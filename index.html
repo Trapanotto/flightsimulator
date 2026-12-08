@@ -1,35 +1,22 @@
 <!doctype html>
 <html lang="de">
   <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
-    />
-    <title>Trapanotto Flight Simulator</title>
-    <meta
-      name="description"
-      content="Flugsimulator im Browser über der echten Schweiz mit swisstopo-Daten – im Neuaufbau."
-    />
-    <meta name="theme-color" content="#0b111c" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Trapanotto Flight Simulator" />
-    <meta
-      property="og:description"
-      content="Flugsimulator im Browser über der echten Schweiz – im Neuaufbau."
-    />
-    <meta property="og:url" content="https://trapanotto.github.io/flightsimulator/" />
-    <link rel="icon" href="/flightsimulator/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Inter:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>fsim – Schweiz</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; font-family: system-ui, sans-serif; }
+      #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #ui { position: fixed; inset: 0; pointer-events: none; color: #fff; }
+      /* compact pill at bottom centre: clear of the minimap, photo panel and touch controls; source credit stays visible */
+      #attribution { position: fixed; left: 50%; transform: translateX(-50%); bottom: 4px; max-width: 60vw; font-size: 10px; line-height: 1.4; color: #fffd; text-shadow: 0 0 3px #000; background: rgba(4, 8, 14, .45); padding: 1px 8px; border-radius: 999px; pointer-events: auto; text-align: center; }
+      #attribution a { color: inherit; }
+    </style>
   </head>
   <body>
-    <canvas id="scene"></canvas>
+    <canvas id="gl"></canvas>
     <div id="ui"></div>
+    <div id="attribution">Geodaten © <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a> · Seen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

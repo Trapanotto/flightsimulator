@@ -2,31 +2,17 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
-    "types": ["vite/client", "@webgpu/types"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "preact",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
     "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedIndexedAccess": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true,
-    "paths": {
-      "@sim": ["./src/sim/index.ts"],
-      "@geo": ["./src/geo/index.ts"],
-      "@world": ["./src/world/index.ts"],
-      "@sky": ["./src/sky/index.ts"],
-      "@aircraft": ["./src/aircraft/index.ts"],
-      "@audio": ["./src/audio/index.ts"],
-      "@ui": ["./src/ui/index.ts"],
-      "@app": ["./src/app/index.ts"]
-    }
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "types": ["vite/client"],
+    "noEmit": true
   },
-  "include": ["src", "tests", "demo", "vite.config.ts"]
+  "include": ["src", "tools"]
 }

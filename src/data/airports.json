@@ -1,0 +1,1088 @@
+{
+ "source": "OurAirports (davidmegginson.github.io/ourairports-data, public domain), downloaded 2026-12-07; NOT AIP-verified; verify before any real-world use",
+ "datum": "WGS84, elevations in metres AMSL converted from ft",
+ "airports": [
+  {
+   "icao": "LSZH",
+   "name": "Zürich Airport",
+   "oa_type": "large_airport",
+   "municipality": "Zurich",
+   "arp": {
+    "lat": 47.458056,
+    "lon": 8.548056
+   },
+   "elevation_m": 431.9,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "01H",
+     "he": "19H",
+     "le_threshold": {
+      "lat": 47.449333,
+      "lon": 8.54772,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 47.451965,
+      "lon": 8.548985,
+      "elev_m": null
+     },
+     "length_m": 307.8,
+     "width_m": 27.7,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": null,
+     "bearing_le_to_he_computed": 18.0,
+     "length_m_from_coords": 308,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "10",
+     "he": "28",
+     "le_threshold": {
+      "lat": 47.4589,
+      "lon": 8.53747,
+      "elev_m": 424.0
+     },
+     "he_threshold": {
+      "lat": 47.4566,
+      "lon": 8.57045,
+      "elev_m": 431.6
+     },
+     "length_m": 2500.0,
+     "width_m": 60.0,
+     "surface": "concrete",
+     "lighted": true,
+     "le_heading_true_oa": 96.0,
+     "bearing_le_to_he_computed": 95.9,
+     "length_m_from_coords": 2493,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "14",
+     "he": "32",
+     "le_threshold": {
+      "lat": 47.483101,
+      "lon": 8.53473,
+      "elev_m": 427.3
+     },
+     "he_threshold": {
+      "lat": 47.4613,
+      "lon": 8.56446,
+      "elev_m": 427.3
+     },
+     "length_m": 3300.1,
+     "width_m": 60.0,
+     "surface": "concrete",
+     "lighted": true,
+     "le_heading_true_oa": 137.0,
+     "bearing_le_to_he_computed": 137.3,
+     "length_m_from_coords": 3297,
+     "le_displaced_threshold_m": 150.0,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "16",
+     "he": "34",
+     "le_threshold": {
+      "lat": 47.475601,
+      "lon": 8.53595,
+      "elev_m": 423.7
+     },
+     "he_threshold": {
+      "lat": 47.4454,
+      "lon": 8.55673,
+      "elev_m": 423.1
+     },
+     "length_m": 3700.0,
+     "width_m": 60.0,
+     "surface": "concrete",
+     "lighted": true,
+     "le_heading_true_oa": 155.0,
+     "bearing_le_to_he_computed": 155.0,
+     "length_m_from_coords": 3704,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": 470.0,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSGG",
+   "name": "Geneva International Airport",
+   "oa_type": "large_airport",
+   "municipality": "Geneva",
+   "arp": {
+    "lat": 46.238098,
+    "lon": 6.10895
+   },
+   "elevation_m": 430.1,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "04",
+     "he": "22",
+     "le_threshold": {
+      "lat": 46.2258,
+      "lon": 6.09092,
+      "elev_m": 430.1
+     },
+     "he_threshold": {
+      "lat": 46.250401,
+      "lon": 6.12699,
+      "elev_m": 416.1
+     },
+     "length_m": 3899.9,
+     "width_m": 50.0,
+     "surface": "concrete",
+     "lighted": true,
+     "le_heading_true_oa": 46.0,
+     "bearing_le_to_he_computed": 45.4,
+     "length_m_from_coords": 3896,
+     "le_displaced_threshold_m": 329.8,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSZB",
+   "name": "Bern Airport",
+   "oa_type": "medium_airport",
+   "municipality": "Bern",
+   "arp": {
+    "lat": 46.912736,
+    "lon": 7.498819
+   },
+   "elevation_m": 509.3,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "14",
+     "he": "32",
+     "le_threshold": {
+      "lat": 46.91931,
+      "lon": 7.490825,
+      "elev_m": 508.4
+     },
+     "he_threshold": {
+      "lat": 46.907389,
+      "lon": 7.505365,
+      "elev_m": 510.2
+     },
+     "length_m": 1730.0,
+     "width_m": 29.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 140.0,
+     "bearing_le_to_he_computed": 140.2,
+     "length_m_from_coords": 1725,
+     "le_displaced_threshold_m": 199.9,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "14L",
+     "he": "32R",
+     "le_threshold": {
+      "lat": 46.914501,
+      "lon": 7.4951,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 46.91,
+      "lon": 7.50058,
+      "elev_m": null
+     },
+     "length_m": 650.1,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 140.0,
+     "bearing_le_to_he_computed": 140.3,
+     "length_m_from_coords": 651,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "14R",
+     "he": "32L",
+     "le_threshold": {
+      "lat": 46.9142,
+      "lon": 7.49449,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 46.909698,
+      "lon": 7.49995,
+      "elev_m": null
+     },
+     "length_m": 647.7,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 140.0,
+     "bearing_le_to_he_computed": 140.4,
+     "length_m_from_coords": 650,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "16L",
+     "he": "34R",
+     "le_threshold": {
+      "lat": 46.910653,
+      "lon": 7.496903,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 46.90938,
+      "lon": 7.497552,
+      "elev_m": null
+     },
+     "length_m": 152.4,
+     "width_m": 61.0,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": null,
+     "bearing_le_to_he_computed": 160.8,
+     "length_m_from_coords": 150,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "16R",
+     "he": "34L",
+     "le_threshold": {
+      "lat": 46.912974,
+      "lon": 7.494629,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 46.908634,
+      "lon": 7.496998,
+      "elev_m": null
+     },
+     "length_m": 515.1,
+     "width_m": 50.0,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": null,
+     "bearing_le_to_he_computed": 159.5,
+     "length_m_from_coords": 515,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSZA",
+   "name": "Lugano Airport",
+   "oa_type": "medium_airport",
+   "municipality": "Agno",
+   "arp": {
+    "lat": 46.004299,
+    "lon": 8.91058
+   },
+   "elevation_m": 278.9,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "01",
+     "he": "19",
+     "le_threshold": {
+      "lat": 45.998501,
+      "lon": 8.90776,
+      "elev_m": 273.1
+     },
+     "he_threshold": {
+      "lat": 46.009998,
+      "lon": 8.91339,
+      "elev_m": 278.9
+     },
+     "length_m": 1414.9,
+     "width_m": 29.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 19.0,
+     "bearing_le_to_he_computed": 18.8,
+     "length_m_from_coords": 1350,
+     "le_displaced_threshold_m": 110.0,
+     "he_displaced_threshold_m": 204.8,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSGS",
+   "name": "Sion Airport",
+   "oa_type": "medium_airport",
+   "municipality": "Sion",
+   "arp": {
+    "lat": 46.219166,
+    "lon": 7.326944
+   },
+   "elevation_m": 482.2,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "07",
+     "he": "25",
+     "le_threshold": {
+      "lat": 46.216698,
+      "lon": 7.314575,
+      "elev_m": 480.1
+     },
+     "he_threshold": {
+      "lat": 46.221981,
+      "lon": 7.339386,
+      "elev_m": 482.2
+     },
+     "length_m": 2000.1,
+     "width_m": 39.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 73.0,
+     "bearing_le_to_he_computed": 72.9,
+     "length_m_from_coords": 1997,
+     "le_displaced_threshold_m": 66.1,
+     "he_displaced_threshold_m": 50.0,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "07G",
+     "he": "25G",
+     "le_threshold": {
+      "lat": 46.218498,
+      "lon": 7.32107,
+      "elev_m": 479.8
+     },
+     "he_threshold": {
+      "lat": 46.220001,
+      "lon": 7.32795,
+      "elev_m": 480.7
+     },
+     "length_m": 559.9,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 73.0,
+     "bearing_le_to_he_computed": 72.5,
+     "length_m_from_coords": 555,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": 100.0,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSZS",
+   "name": "Engadin Airport",
+   "oa_type": "medium_airport",
+   "municipality": "Samedan",
+   "arp": {
+    "lat": 46.5341,
+    "lon": 9.88411
+   },
+   "elevation_m": 1706.9,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "03",
+     "he": "21",
+     "le_threshold": {
+      "lat": 46.527025,
+      "lon": 9.878102,
+      "elev_m": 1706.9
+     },
+     "he_threshold": {
+      "lat": 46.541489,
+      "lon": 9.889842,
+      "elev_m": 1699.0
+     },
+     "length_m": 1799.8,
+     "width_m": 39.6,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 29.0,
+     "bearing_le_to_he_computed": 29.2,
+     "length_m_from_coords": 1842,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": 109.7,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSMM",
+   "name": "Meiringen Air Base",
+   "oa_type": "small_airport",
+   "municipality": "Meiringen",
+   "arp": {
+    "lat": 46.742324,
+    "lon": 8.108919
+   },
+   "elevation_m": 577.6,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "10",
+     "he": "28",
+     "le_threshold": {
+      "lat": 46.743372,
+      "lon": 8.095898,
+      "elev_m": 574.5
+     },
+     "he_threshold": {
+      "lat": 46.741313,
+      "lon": 8.121932,
+      "elev_m": 577.6
+     },
+     "length_m": 2002.8,
+     "width_m": 39.6,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 95.0,
+     "bearing_le_to_he_computed": 96.6,
+     "length_m_from_coords": 1997,
+     "le_displaced_threshold_m": 36.6,
+     "he_displaced_threshold_m": 36.6,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSME",
+   "name": "Emmen Air Base",
+   "oa_type": "medium_airport",
+   "municipality": "Emmen",
+   "arp": {
+    "lat": 47.092444,
+    "lon": 8.305184
+   },
+   "elevation_m": 426.7,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "04",
+     "he": "22",
+     "le_threshold": {
+      "lat": 47.0835,
+      "lon": 8.29507,
+      "elev_m": 426.7
+     },
+     "he_threshold": {
+      "lat": 47.101299,
+      "lon": 8.31517,
+      "elev_m": 422.1
+     },
+     "length_m": 2501.8,
+     "width_m": 39.6,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 37.6,
+     "bearing_le_to_he_computed": 37.5,
+     "length_m_from_coords": 2497,
+     "le_displaced_threshold_m": 110.6,
+     "he_displaced_threshold_m": 181.7,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSMP",
+   "name": "Payerne Air Base",
+   "oa_type": "medium_airport",
+   "municipality": "Payerne",
+   "arp": {
+    "lat": 46.8432,
+    "lon": 6.91506
+   },
+   "elevation_m": 446.5,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "05",
+     "he": "23",
+     "le_threshold": {
+      "lat": 46.834702,
+      "lon": 6.90106,
+      "elev_m": 445.9
+     },
+     "he_threshold": {
+      "lat": 46.8517,
+      "lon": 6.92907,
+      "elev_m": 443.8
+     },
+     "length_m": 2857.8,
+     "width_m": 39.6,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 48.0,
+     "bearing_le_to_he_computed": 48.4,
+     "length_m_from_coords": 2848,
+     "le_displaced_threshold_m": 117.7,
+     "he_displaced_threshold_m": 413.6,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSZR",
+   "name": "Sankt Gallen Altenrhein Airport",
+   "oa_type": "medium_airport",
+   "municipality": "St. Gallen",
+   "arp": {
+    "lat": 47.485001,
+    "lon": 9.56077
+   },
+   "elevation_m": 398.1,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "10",
+     "he": "28",
+     "le_threshold": {
+      "lat": 47.486,
+      "lon": 9.551606,
+      "elev_m": 398.1
+     },
+     "he_threshold": {
+      "lat": 47.4842,
+      "lon": 9.568962,
+      "elev_m": 398.1
+     },
+     "length_m": 1455.1,
+     "width_m": 29.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 99.0,
+     "bearing_le_to_he_computed": 98.7,
+     "length_m_from_coords": 1319,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "10L",
+     "he": "28R",
+     "le_threshold": {
+      "lat": 47.486406,
+      "lon": 9.557414,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 47.485301,
+      "lon": 9.568034,
+      "elev_m": null
+     },
+     "length_m": 809.9,
+     "width_m": 19.8,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 99.0,
+     "bearing_le_to_he_computed": 98.7,
+     "length_m_from_coords": 807,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSZG",
+   "name": "Grenchen Airfield",
+   "oa_type": "medium_airport",
+   "municipality": "Grenchen",
+   "arp": {
+    "lat": 47.181599,
+    "lon": 7.41719
+   },
+   "elevation_m": 430.1,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "06",
+     "he": "24",
+     "le_threshold": {
+      "lat": 47.179846,
+      "lon": 7.411427,
+      "elev_m": 428.9
+     },
+     "he_threshold": {
+      "lat": 47.183485,
+      "lon": 7.423203,
+      "elev_m": 428.2
+     },
+     "length_m": 1000.0,
+     "width_m": 22.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 64.0,
+     "bearing_le_to_he_computed": 65.5,
+     "length_m_from_coords": 978,
+     "le_displaced_threshold_m": 112.8,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "06G",
+     "he": "24G",
+     "le_threshold": {
+      "lat": 47.178901,
+      "lon": 7.412369,
+      "elev_m": 428.9
+     },
+     "he_threshold": {
+      "lat": 47.181499,
+      "lon": 7.420777,
+      "elev_m": 428.9
+     },
+     "length_m": 699.5,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": null,
+     "bearing_le_to_he_computed": 65.6,
+     "length_m_from_coords": 698,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "06L",
+     "he": "24R",
+     "le_threshold": {
+      "lat": 47.180773,
+      "lon": 7.412291,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 47.182239,
+      "lon": 7.417021,
+      "elev_m": null
+     },
+     "length_m": 499.9,
+     "width_m": 18.3,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 66.0,
+     "bearing_le_to_he_computed": 65.5,
+     "length_m_from_coords": 393,
+     "le_displaced_threshold_m": 15.2,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "06R",
+     "he": "24L",
+     "le_threshold": {
+      "lat": 47.179274,
+      "lon": 7.412119,
+      "elev_m": null
+     },
+     "he_threshold": {
+      "lat": 47.181868,
+      "lon": 7.420534,
+      "elev_m": null
+     },
+     "length_m": 700.1,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": true,
+     "le_heading_true_oa": 70.0,
+     "bearing_le_to_he_computed": 65.6,
+     "length_m_from_coords": 698,
+     "le_displaced_threshold_m": 82.3,
+     "he_displaced_threshold_m": 61.0,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSGC",
+   "name": "Les Eplatures Airport",
+   "oa_type": "medium_airport",
+   "municipality": "La Chaux-de-Fonds",
+   "arp": {
+    "lat": 47.0839,
+    "lon": 6.79284
+   },
+   "elevation_m": 1026.6,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "05",
+     "he": "23",
+     "le_threshold": {
+      "lat": 47.081001,
+      "lon": 6.78702,
+      "elev_m": 1026.6
+     },
+     "he_threshold": {
+      "lat": 47.086899,
+      "lon": 6.79909,
+      "elev_m": 1018.9
+     },
+     "length_m": 1129.9,
+     "width_m": 27.1,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 54.0,
+     "bearing_le_to_he_computed": 54.3,
+     "length_m_from_coords": 1125,
+     "le_displaced_threshold_m": 70.1,
+     "he_displaced_threshold_m": 100.0,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSPV",
+   "name": "Wangen-Lachen Airfield",
+   "oa_type": "small_airport",
+   "municipality": "Wangen",
+   "arp": {
+    "lat": 47.204835,
+    "lon": 8.867346
+   },
+   "elevation_m": 406.9,
+   "tier": "core",
+   "runways": [
+    {
+     "le": "08",
+     "he": "26",
+     "le_threshold": {
+      "lat": 47.204411,
+      "lon": 8.864147,
+      "elev_m": 406.9
+     },
+     "he_threshold": {
+      "lat": 47.205284,
+      "lon": 8.870584,
+      "elev_m": 406.9
+     },
+     "length_m": 499.9,
+     "width_m": 18.0,
+     "surface": "asphalt",
+     "lighted": false,
+     "le_heading_true_oa": 74.0,
+     "bearing_le_to_he_computed": 78.7,
+     "length_m_from_coords": 496,
+     "le_displaced_threshold_m": 30.5,
+     "he_displaced_threshold_m": 48.8,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSMD",
+   "name": "Dübendorf Air Base",
+   "oa_type": "medium_airport",
+   "municipality": "Zurich",
+   "arp": {
+    "lat": 47.398602,
+    "lon": 8.64823
+   },
+   "elevation_m": 448.1,
+   "tier": "extra",
+   "runways": [
+    {
+     "le": "11",
+     "he": "29",
+     "le_threshold": {
+      "lat": 47.4016,
+      "lon": 8.63372,
+      "elev_m": 434.9
+     },
+     "he_threshold": {
+      "lat": 47.395302,
+      "lon": 8.66272,
+      "elev_m": 448.1
+     },
+     "length_m": 2354.9,
+     "width_m": 39.6,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 107.8,
+     "bearing_le_to_he_computed": 107.8,
+     "length_m_from_coords": 2292,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "11R",
+     "he": "29L",
+     "le_threshold": {
+      "lat": 47.399592,
+      "lon": 8.635042,
+      "elev_m": 435.3
+     },
+     "he_threshold": {
+      "lat": 47.397144,
+      "lon": 8.646244,
+      "elev_m": 438.0
+     },
+     "length_m": 649.2,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": true,
+     "le_heading_true_oa": 108.0,
+     "bearing_le_to_he_computed": 107.9,
+     "length_m_from_coords": 886,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSMA",
+   "name": "Alpnach Air Base",
+   "oa_type": "medium_airport",
+   "municipality": "Alpnach",
+   "arp": {
+    "lat": 46.943901,
+    "lon": 8.28417
+   },
+   "elevation_m": 445.0,
+   "tier": "extra",
+   "runways": [
+    {
+     "le": "01",
+     "he": "19",
+     "le_threshold": {
+      "lat": 46.936236,
+      "lon": 8.281829,
+      "elev_m": 445.0
+     },
+     "he_threshold": {
+      "lat": 46.949441,
+      "lon": 8.285854,
+      "elev_m": 434.3
+     },
+     "length_m": 1497.8,
+     "width_m": 39.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 11.0,
+     "bearing_le_to_he_computed": 11.8,
+     "length_m_from_coords": 1500,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSGL",
+   "name": "Lausanne la Blécherette Airport",
+   "oa_type": "small_airport",
+   "municipality": "Lausanne",
+   "arp": {
+    "lat": 46.54509,
+    "lon": 6.616629
+   },
+   "elevation_m": 622.1,
+   "tier": "extra",
+   "runways": [
+    {
+     "le": "18",
+     "he": "36",
+     "le_threshold": {
+      "lat": 46.5485,
+      "lon": 6.617,
+      "elev_m": 619.0
+     },
+     "he_threshold": {
+      "lat": 46.542171,
+      "lon": 6.61633,
+      "elev_m": 608.1
+     },
+     "length_m": 875.1,
+     "width_m": 22.9,
+     "surface": "concrete",
+     "lighted": false,
+     "le_heading_true_oa": null,
+     "bearing_le_to_he_computed": 184.2,
+     "length_m_from_coords": 706,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSGE",
+   "name": "Ecuvillens Airfield",
+   "oa_type": "small_airport",
+   "municipality": "Ecuvillens",
+   "arp": {
+    "lat": 46.755279,
+    "lon": 7.075746
+   },
+   "elevation_m": 698.9,
+   "tier": "extra",
+   "runways": [
+    {
+     "le": "09",
+     "he": "27",
+     "le_threshold": {
+      "lat": 46.755596,
+      "lon": 7.070533,
+      "elev_m": 695.2
+     },
+     "he_threshold": {
+      "lat": 46.754967,
+      "lon": 7.080964,
+      "elev_m": 699.2
+     },
+     "length_m": 800.1,
+     "width_m": 22.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 95.0,
+     "bearing_le_to_he_computed": 95.0,
+     "length_m_from_coords": 798,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSZL",
+   "name": "Locarno Airport",
+   "oa_type": "small_airport",
+   "municipality": "Locarno",
+   "arp": {
+    "lat": 46.162535,
+    "lon": 8.878908
+   },
+   "elevation_m": 198.1,
+   "tier": "extra",
+   "runways": [
+    {
+     "le": "08C",
+     "he": "26C",
+     "le_threshold": {
+      "lat": 46.159956,
+      "lon": 8.874561,
+      "elev_m": 198.1
+     },
+     "he_threshold": {
+      "lat": 46.161144,
+      "lon": 8.883458,
+      "elev_m": 198.1
+     },
+     "length_m": 700.1,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 78.0,
+     "bearing_le_to_he_computed": 79.1,
+     "length_m_from_coords": 698,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": null,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "08L",
+     "he": "26R",
+     "le_threshold": {
+      "lat": 46.164616,
+      "lon": 8.872736,
+      "elev_m": 198.1
+     },
+     "he_threshold": {
+      "lat": 46.165982,
+      "lon": 8.882956,
+      "elev_m": 198.1
+     },
+     "length_m": 800.1,
+     "width_m": 22.9,
+     "surface": "asphalt",
+     "lighted": false,
+     "le_heading_true_oa": 78.0,
+     "bearing_le_to_he_computed": 79.1,
+     "length_m_from_coords": 802,
+     "le_displaced_threshold_m": 131.1,
+     "he_displaced_threshold_m": 51.8,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    },
+    {
+     "le": "08R",
+     "he": "26L",
+     "le_threshold": {
+      "lat": 46.158739,
+      "lon": 8.874896,
+      "elev_m": 198.1
+     },
+     "he_threshold": {
+      "lat": 46.159931,
+      "lon": 8.883795,
+      "elev_m": 198.1
+     },
+     "length_m": 700.1,
+     "width_m": 29.9,
+     "surface": "grass",
+     "lighted": false,
+     "le_heading_true_oa": 78.0,
+     "bearing_le_to_he_computed": 79.1,
+     "length_m_from_coords": 698,
+     "le_displaced_threshold_m": null,
+     "he_displaced_threshold_m": 100.0,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  },
+  {
+   "icao": "LSGK",
+   "name": "Saanen Airfield",
+   "oa_type": "small_airport",
+   "municipality": "Saanen",
+   "arp": {
+    "lat": 46.486525,
+    "lon": 7.248359
+   },
+   "elevation_m": 1008.0,
+   "tier": "extra",
+   "runways": [
+    {
+     "le": "08",
+     "he": "26",
+     "le_threshold": {
+      "lat": 46.485331,
+      "lon": 7.239255,
+      "elev_m": 999.1
+     },
+     "he_threshold": {
+      "lat": 46.487793,
+      "lon": 7.258069,
+      "elev_m": 1004.9
+     },
+     "length_m": 1466.1,
+     "width_m": 39.9,
+     "surface": "asphalt",
+     "lighted": true,
+     "le_heading_true_oa": 81.0,
+     "bearing_le_to_he_computed": 79.2,
+     "length_m_from_coords": 1466,
+     "le_displaced_threshold_m": 320.0,
+     "he_displaced_threshold_m": 369.7,
+     "note": "threshold coords are the OurAirports runway-end points; displaced thresholds listed separately (not applied)"
+    }
+   ]
+  }
+ ]
+}

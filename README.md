@@ -1,28 +1,24 @@
-# Trapanotto Flight Simulator
+# Flugsim Schweiz
 
-Flugsimulator im Browser über der echten Schweiz – per Link spielbar, ohne Installation.
+Flugsimulator über der Schweiz im Browser, mit eigener WebGL2-Engine (TypeScript + Vite) und gestreamten Geodaten von swisstopo.
 
-**Stand: Neuaufbau.** Der Simulator entsteht von Grund auf neu (Version 1). Unter
-<https://trapanotto.github.io/flightsimulator/> läuft der jeweilige Zwischenstand. Die
-bisherige Version ist als Tag [`v0.11.0`](../../tree/v0.11.0) abrufbar.
+**Spielen:** https://trapanotto.github.io/flightsimulator/
 
-- [Konzept](docs/KONZEPT.md) – was gebaut wird, in welchen Phasen
-- [Architektur](docs/ARCHITEKTUR.md) – Aufbau, Regeln, Prüfbefehle
+Benötigt einen aktuellen Desktop-Browser mit WebGL2. Flugzeuge: Pilatus PC-21, Cessna 172, Cessna 172 Amphibium, F/A-18C, Airbus A320.
 
-## Entwickeln
+## Entwicklung
 
-```bash
+```
 npm install
-npm run dev
+npm run dev      # http://localhost:5173/
+npm test
+npm run build
 ```
 
-```bash
-npm run check
-```
+## Daten und Quellen
 
-Technik: TypeScript, three.js auf WebGPU (Rückfall WebGL 2), Preact, Vite. Geodaten von
-swisstopo.
+- Gelände, Luftbilder, Gebäude, Vektordaten: © [swisstopo](https://www.swisstopo.admin.ch) (zur Laufzeit geladen, nicht im Repository)
+- Seeumrisse für die Wasserstartpunkte: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL)
+- Flugplatzdaten: [OurAirports](https://ourairports.com/data/) (gemeinfrei), nicht AIP-geprüft
 
-## Lizenz
-
-MIT, siehe [LICENSE](LICENSE). Geodaten: © Daten: swisstopo; Pistenachsen © OpenStreetMap-Mitwirkende.
+Nur zur Unterhaltung. Nicht für die reale Navigation oder Flugvorbereitung geeignet.

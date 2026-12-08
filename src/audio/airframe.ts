@@ -1,145 +1,92 @@
-/**
- * Airframe and listener: wind, gear, buffet and shock levels by type, and where the listener
- * is (cockpit, outside view, fly-by camera) as gain, air absorption, Doppler and the pan and
- * delay of each engine. Plain maths, tested without audio.
- */
-import type { Vec3 } from '@sim';
-import type { Position, SoundProfile } from './profiles';
-import { SOUND_SPEED } from './turbine';
+// Airframe aerodynamic sounds: wind roar, gear/flap rumble, stall buffet, transonic, sonic boom, rain, g-strain, cloud bumps.
+import type { AudioFrame, Controller } from './types';
+import type { Mixer } from './mixer';
+import { Parts } from './synth/voice';
+import { playShot } from './synth/shots';
+import { CrossDetector } from './events';
+import { sampleCloudDensity } from '../render/clouds/coverage';
+import {
+  airframeRumble, buffetGain, buffetRateHz, canopyRain, clamp01, cloudBumpRate, cloudMuffle, creakRate, dynamicPressure,
+  gBreathInterval, gStrain, interiorExteriorMix, propagationDelay, transonicRumble, windRoar,
+} from './mapping';
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const smoothstep = (a: number, b: number, v: number) => {
-  const t = clamp01((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
+export class AirframeController implements Controller {
+  private p: Parts;
+  private windLP; private windG; private rumG; private bufG; private bufLfo; private bufAmt; private tranG; private rainG; private rainBP;
+  private cockpitIn: GainNode;
+  private mach = new CrossDetector(1.02, 0.98);
+  private cloud = 0; private cloudT = 0;
+  private breathT = 1; private creakT = 2; private bumpT = 2;
+  private prevDist = 0; private closing = false; private boomCool = 0;
+  private distOut = { ctx: null as unknown as AudioContext, dest: null as unknown as AudioNode };
 
-/**
- * Wind over the airframe of a turbine type: grows with dynamic pressure (the indicated
- * airspeed), full at the type's `windFullSpeed`, and a little beyond. Inside, the cabin keeps
- * most of it out: a pressurised airliner at 250 kt is quieter than a Cessna at 110.
- */
-export function airframeWind(profile: SoundProfile, ias: number, inside: boolean): number {
-  const q = Math.min(1.4, (ias / profile.windFullSpeed) ** 2);
-  return q * (inside ? (profile.cabin?.wind ?? 0.35) : 0.5);
-}
-
-/** Speed of sound at a height above sea level (standard atmosphere), m/s. */
-export function soundSpeedAt(altitude: number): number {
-  const t = Math.max(216.65, 288.15 - 0.0065 * altitude);
-  return Math.sqrt(1.4 * 287.05 * t);
-}
-
-/**
- * Shock and transonic noise: the canopy and the airframe start to buzz towards Mach 1 and
- * the noise stays high beyond, growing with the dynamic pressure.
- */
-export function shockLevel(profile: SoundProfile, mach: number, ias: number): number {
-  const s = profile.airframe?.shock ?? 0;
-  if (s <= 0) return 0;
-  const q = Math.min(1.5, (ias / profile.windFullSpeed) ** 2);
-  return s * smoothstep(0.82, 1.05, mach) * (0.5 + 0.5 * q);
-}
-
-/** Speed brake buffet: the brake's share out times the dynamic pressure. */
-export function buffetLevel(profile: SoundProfile, speedbrake: number, ias: number): number {
-  const b = profile.airframe?.buffet ?? 0;
-  const q = Math.min(1.3, (ias / (0.6 * profile.windFullSpeed)) ** 2);
-  return b * clamp01(speedbrake) * q;
-}
-
-/** The extended gear roaring in the airstream. */
-export function gearRoarLevel(profile: SoundProfile, gear: number, ias: number): number {
-  const r = profile.airframe?.gearRoar ?? 0;
-  const q = Math.min(1.3, (ias / (0.6 * profile.windFullSpeed)) ** 2);
-  return r * clamp01(gear) * q;
-}
-
-/** The camera relative to the aircraft, in its body axes (x forward, y right, z down). */
-export interface CameraRelative {
-  /** Camera position minus aircraft position, m. */
-  offset: Vec3;
-  /** Camera velocity minus aircraft velocity, m/s. */
-  velocity: Vec3;
-}
-
-/** How the listener hears the aircraft: overall and per engine. */
-export interface Listening {
-  /** Gain for the distance (1 at the usual view distance and closer). */
-  gain: number;
-  /** Air absorption: everything above this is damped, Hz. */
-  lowpassHz: number;
-  /** Doppler factor of the frequencies (above 1 approaching). */
-  pitch: number;
-  /** Per engine: pan -1 left .. 1 right, and the delay of its sound, s. */
-  pans: number[];
-  delays: number[];
-  /** Directivity: share of the fan tones (radiated forward) and the jet (aft), 0..1.2. */
-  forward: number;
-  aft: number;
-}
-
-const ONE: Position[] = [{ x: 0, y: 0, z: 0 }];
-
-/**
- * Where the listener sits: in the cockpit, at the usual outside view behind the aircraft, or
- * at the camera the app reports. The listener looks at the aircraft (forward in the cockpit).
- */
-export function listening(
-  profile: SoundProfile,
-  inside: boolean,
-  camera?: CameraRelative,
-): Listening {
-  const engines = profile.engines ?? ONE;
-  const ref = profile.viewDistance ?? 15;
-  let at: Vec3;
-  let look: Vec3;
-  if (inside) {
-    at = profile.pilot ?? { x: 0, y: 0, z: 0 };
-    look = { x: 1, y: 0, z: 0 };
-  } else {
-    at = camera?.offset ?? { x: -ref, y: 0, z: -0.25 * ref };
-    const d = Math.hypot(at.x, at.y, at.z) || 1;
-    look = { x: -at.x / d, y: -at.y / d, z: -at.z / d };
+  constructor(private m: Mixer) {
+    const p = (this.p = new Parts(m.ctx)), wind = m.bus('wind');
+    const wn = p.noise('pink'); this.windLP = p.filt('lowpass', 1500, 0.5); this.windG = p.gain(0); p.chain(wn, this.windLP, this.windG, wind);
+    const rn = p.noise('brown'); const rl = p.filt('lowpass', 240, 0.7); this.rumG = p.gain(0); p.chain(rn, rl, this.rumG, wind);
+    const bn = p.noise('brown'); const bl = p.filt('lowpass', 75, 0.8); this.bufG = p.gain(0); this.bufLfo = p.osc('sine', 8); this.bufAmt = p.gain(0);
+    this.bufLfo.connect(this.bufAmt); this.bufAmt.connect(this.bufG.gain); p.chain(bn, bl, this.bufG, wind);
+    const tn = p.noise('brown', 1.2); const tb = p.filt('bandpass', 110, 0.6); this.tranG = p.gain(0); p.chain(tn, tb, this.tranG, wind);
+    const an = p.noise('white'); this.rainBP = p.filt('bandpass', 3200, 0.5); const ah = p.filt('highpass', 1200, 0.5); this.rainG = p.gain(0);
+    p.chain(an, ah, this.rainBP, this.rainG, m.bus('cockpit'));
+    this.cockpitIn = p.gain(0); this.cockpitIn.connect(m.bus('cockpit'));
+    this.distOut.ctx = m.ctx; this.distOut.dest = this.cockpitIn;
   }
-  // Right of the view: look x up, with up = -z in body axes.
-  let right = { x: -look.y, y: look.x, z: 0 };
-  const rl = Math.hypot(right.x, right.y);
-  right = rl > 1e-6 ? { x: right.x / rl, y: right.y / rl, z: 0 } : { x: 0, y: 1, z: 0 };
-  const dists = engines.map((e) => Math.hypot(e.x - at.x, e.y - at.y, e.z - at.z) || 0.1);
-  const pans = engines.map((e, i) =>
-    Math.max(-1, Math.min(1, ((e.x - at.x) * right.x + (e.y - at.y) * right.y) / dists[i]!)),
-  );
-  const nearest = Math.min(...dists);
-  const delays = dists.map((d) => (d - nearest) / SOUND_SPEED);
-  if (inside || !camera)
-    return { gain: 1, lowpassHz: 18_000, pitch: 1, pans, delays, forward: 1, aft: 1 };
 
-  const o = camera.offset;
-  const v = camera.velocity;
-  const d = Math.max(1, Math.hypot(o.x, o.y, o.z));
-  // Range rate, positive when the camera and the aircraft move apart.
-  const rate = (o.x * v.x + o.y * v.y + o.z * v.z) / d;
-  const pitch = Math.min(2, Math.max(0.5, dopplerFactor(rate)));
-  // Inverse distance (6 dB per doubling), never louder than the usual view.
-  const gain = Math.min(1, ref / d);
-  // Air absorption grows with frequency and distance: a far aircraft is a dull rumble.
-  const lowpassHz = Math.max(700, 18_000 / (1 + d / 250));
-  const cos = o.x / d;
-  return {
-    gain,
-    lowpassHz,
-    pitch,
-    pans,
-    delays,
-    forward: 0.6 + 0.6 * clamp01(0.5 + 0.5 * cos),
-    aft: 0.6 + 0.6 * clamp01(0.5 - 0.5 * cos),
-  };
-}
+  update(f: AudioFrame) {
+    const s = f.s, p = this.p, env = f.env;
+    if (!s) { p.set(this.windG.gain, 0); p.set(this.rumG.gain, 0); p.set(this.bufG.gain, 0); p.set(this.tranG.gain, 0); p.set(this.rainG.gain, 0); return; }
+    const mix = interiorExteriorMix(f.interior), live = f.silenced ? 0 : 1;
+    const air = f.charMode === 'aircraft' || f.charMode === 'onfoot';
+    // cloud sampling (cheap, 3 Hz)
+    this.cloudT -= f.dt;
+    if (this.cloudT <= 0) {
+      this.cloudT = 0.3;
+      const c = sampleCloudDensity(s.position[0], s.position[1], s.position[2], env, f.engine.time);
+      this.cloud += (c - this.cloud) * 0.5;
+    }
+    const q = dynamicPressure(s.airDensity, s.tas), w = windRoar(q, s.tas), cm = cloudMuffle(this.cloud);
+    const inCab = f.interior;
+    p.set(this.windG.gain, 0.55 * w.gain * (1 - 0.35 * inCab + 0.25 * cm) * live * (air ? 1 : 0), 0.1);
+    p.set(this.windLP.frequency, w.cutoff * (1 - 0.3 * inCab) * (1 - 0.35 * cm), 0.15);
+    p.set(this.rumG.gain, 0.5 * airframeRumble(s.gear, s.flaps, s.speedBrake, q) * live, 0.12);
+    p.set(this.bufG.gain, 0.5 * buffetGain(s.buffet) * (s.onGround ? 0 : 1) * live, 0.05);
+    p.set(this.bufAmt.gain, 0.5 * buffetGain(s.buffet) * (s.onGround ? 0 : 1) * live, 0.05);
+    p.set(this.bufLfo.frequency, buffetRateHz(s.buffet), 0.2);
+    p.set(this.tranG.gain, 0.6 * transonicRumble(s.mach) * (s.mach > 0.8 ? 1 : 0) * live, 0.1);
+    p.set(this.rainG.gain, 0.2 * canopyRain(env.precipitation, s.tas) * mix.int * live, 0.3);
+    p.set(this.cockpitIn.gain, mix.int * live, 0.1);
 
-/**
- * Doppler factor for a sound source and listener moving apart at `rangeRate` m/s (negative
- * when approaching): the listener hears the frequency times c / (c + rate).
- */
-export function dopplerFactor(rangeRate: number, c = SOUND_SPEED): number {
-  return c / Math.max(0.2 * c, c + rangeRate);
+    // stochastic cockpit events (interior only)
+    if (mix.int > 0.3 && live) {
+      const g = Math.abs(s.gForce[1]), strain = gStrain(g), tactical = s.id === 'fa18' || s.id === 'pc21';
+      if (tactical && strain > 0.05) {
+        this.breathT -= f.dt;
+        if (this.breathT <= 0) { this.breathT = gBreathInterval(strain); playShot(this.distOut, 'hick', { volume: 0.4 + 0.5 * strain }); }
+      } else this.breathT = Math.min(this.breathT, 0.5);
+      const cr = creakRate(g);
+      this.creakT -= f.dt;
+      if (this.creakT <= 0) { this.creakT = cr > 0.02 ? 0.4 + Math.random() / cr * 1.2 : 0.8; if (cr > 0.02) playShot(this.distOut, 'creak', { volume: 0.6 + 0.6 * cr, pan: (Math.random() - 0.5) * 0.6 }); }
+      const br = cloudBumpRate(this.cloud, env.turbulence);
+      this.bumpT -= f.dt;
+      if (this.bumpT <= 0) { this.bumpT = br > 0.05 ? (0.5 + Math.random() * 2) / br : 1.5; if (br > 0.05 && !s.onGround) playShot(this.distOut, 'bump', { volume: 0.25 + 0.5 * br, pitch: 0.8 + Math.random() * 0.5 }); }
+    }
+
+    // sonic boom: exterior listener hears it once the aircraft has passed (Mach cone reaches the observer)
+    this.boomCool -= f.dt;
+    const cross = this.mach.update(s.mach);
+    if (cross === 1 && mix.int > 0.5) playShot(this.distOut, 'bump', { volume: 0.5, pitch: 0.7 });
+    const closingNow = f.srcDist < this.prevDist - 0.01;
+    if (this.mach.above && s.mach > 1.05 && mix.ext > 0.5 && !f.silenced && this.boomCool <= 0) {
+      if (this.closing && !closingNow && this.prevDist > 0 && f.srcDist > 20) {
+        const delay = propagationDelay(f.srcDist * 0.9);
+        const v = 0.4 + 0.6 * clamp01(1500 / (f.srcDist + 800));
+        playShot({ ctx: this.m.ctx, dest: this.m.bus('world') }, 'sonicBoom', { volume: v, delay });
+        this.boomCool = 8;
+      }
+    }
+    this.closing = closingNow; this.prevDist = f.srcDist;
+  }
+
+  dispose() { this.p.dispose(); this.cockpitIn.disconnect(); }
 }

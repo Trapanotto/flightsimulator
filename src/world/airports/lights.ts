@@ -1,262 +1,254 @@
-/**
- * All ground lights of an airport as flat arrays for one instanced draw: runway lights from
- * the layout (layout.ts), blue taxiway edge lights along the taxiways, the aerodrome beacon.
- * Pure function of the data: heights come later from the terrain, like the surfaces.
- */
-import { type AirportInfo, LocalFrame, isPaved } from '@geo';
-import type { AirportDetail } from './detail';
-import { type RunwayAxes, type Steps, runToEnd, runwayAxes, runwayPoint } from './geometry';
-import { LIGHT_COLOURS, type Light, LightKind, runwayLights } from './layout';
+// Generates the light instances of one airport (pure, no GL). Positions are stored relative to the
+// airport origin (ap.position x/z, y = ap.elevation) so they stay float32-friendly.
+//
+// Instance layout (16 floats = 4 x vec4):
+//   a0 = (px, py, pz, physical radius m)
+//   a1 = (front rgb, intensity = radiance at night)
+//   a2 = (dirX, dirZ, lobe, kind)      dir = horizontal unit vector towards the viewers who see the FRONT colour
+//   a3 = (back rgb, extra)             extra: strobe phase (0..1), PAPI threshold angle (deg)
+// Directionality: c = dot(dir, viewerDirHoriz). colour = mix(back, front, smoothstep(c)); lobe > 0 narrows the beam: |c|^lobe.
+import { PAPI_ANGLES_DEG } from './papi';
+import { windsockSites, type Airport, type Runway, type RunwayEnd } from './data';
+import { resamplePath, smoothPath } from './geom';
+import { getLayout, type AirportLayout } from './layout';
+import { EDGE_LOBE } from './shaders';
 
-export interface LightOptionsAll {
-  centreSpacing: number;
-  touchdownZone: boolean;
-  /** Metres between taxiway edge lights; 0 = none. */
-  taxiSpacing: number;
-}
+export const LIGHT_FLOATS = 16;
+export const KIND = { steady: 0, strobe: 1, papi: 2, beacon: 3 } as const;
 
-export interface LightBuffers {
+type C3 = readonly [number, number, number];
+const WHITE: C3 = [1.0, 0.9, 0.72];
+const WHITE_COOL: C3 = [1.0, 0.95, 0.88];
+const YELLOW: C3 = [1.0, 0.5, 0.04];
+const GREEN: C3 = [0.04, 1.0, 0.18];
+const RED: C3 = [1.0, 0.04, 0.02];
+const BLACK: C3 = [0, 0, 0];
+const BLUE: C3 = [0.03, 0.12, 1.0];
+const FLOOD: C3 = [1.0, 0.82, 0.55];
+
+export const POLE_HEIGHT = 6.0;
+
+export type GroundFn = (x: number, z: number) => number | null;
+
+export interface AirportLights {
+  data: Float32Array;
   count: number;
-  lon: Float64Array;
-  lat: Float64Array;
-  /** Metres above the ground. */
-  height: Float32Array;
-  /** Colour times intensity (candela) seen from ahead of the axis, and from behind. */
-  colourA: Float32Array;
-  colourB: Float32Array;
-  /** Axis (x, z in the airport frame), kind, parameter. */
-  params: Float32Array;
-  /** Physical radius of the light, metres (how big it looks up close). */
-  size: Float32Array;
+  /** Surface heights of the windsock bases (world y), same order as windsockSites(). */
+  sockGround: number[];
 }
 
-/** Physical radius by kind of light. */
-const SIZE: Record<number, number> = {
-  [LightKind.Omni]: 0.12,
-  [LightKind.Bidirectional]: 0.22,
-  [LightKind.Unidirectional]: 0.25,
-  [LightKind.Papi]: 0.45,
-  [LightKind.Flasher]: 0.35,
-  [LightKind.Beacon]: 0.6,
-};
-
-class Collector {
-  readonly lon: number[] = [];
-  readonly lat: number[] = [];
-  readonly height: number[] = [];
-  readonly colourA: number[] = [];
-  readonly colourB: number[] = [];
-  readonly params: number[] = [];
-  readonly size: number[] = [];
-  private readonly p = { x: 0, y: 0, z: 0 };
-
-  constructor(private readonly frame: LocalFrame) {}
-
-  add(x: number, z: number, l: Light, axisX: number, axisZ: number) {
-    this.p.x = x;
-    this.p.y = 0;
-    this.p.z = z;
-    const g = this.frame.toGeodetic(this.p);
-    this.lon.push(g.lon);
-    this.lat.push(g.lat);
-    this.height.push(l.height);
-    const a = LIGHT_COLOURS[l.colourA];
-    const b = LIGHT_COLOURS[l.colourB];
-    this.colourA.push(a[0] * l.intensity, a[1] * l.intensity, a[2] * l.intensity);
-    this.colourB.push(b[0] * l.intensity, b[1] * l.intensity, b[2] * l.intensity);
-    this.params.push(axisX, axisZ, l.kind, l.param);
-    this.size.push(SIZE[l.kind] ?? 0.2);
+class Builder {
+  a: number[] = [];
+  constructor(readonly ox: number, readonly oy: number, readonly oz: number) {}
+  push(x: number, y: number, z: number, radius: number, front: C3, intensity: number, dx: number, dz: number, lobe: number, kind: number, back: C3, extra = 0) {
+    this.a.push(x - this.ox, y - this.oy, z - this.oz, radius, front[0], front[1], front[2], intensity, dx, dz, lobe, kind, back[0], back[1], back[2], extra);
   }
+  get count() { return this.a.length / LIGHT_FLOATS; }
+}
 
-  finish(): LightBuffers {
-    return {
-      count: this.lon.length,
-      lon: Float64Array.from(this.lon),
-      lat: Float64Array.from(this.lat),
-      height: Float32Array.from(this.height),
-      colourA: Float32Array.from(this.colourA),
-      colourB: Float32Array.from(this.colourB),
-      params: Float32Array.from(this.params),
-      size: Float32Array.from(this.size),
+/** Smooth height profile along a runway centreline sA (m from end 0), extended 1.1 km beyond both ends. */
+export function runwayProfile(rw: Runway, ground: GroundFn): (sA: number) => number {
+  const [a, b] = rw.ends;
+  const L = rw.length, ext = 1100, step = 20;
+  const n = Math.max(2, Math.ceil((L + 2 * ext) / step));
+  const ux = (b.position[0] - a.position[0]) / L, uz = (b.position[2] - a.position[2]) / L;
+  const fb = (s: number) => {
+    const t = Math.min(Math.max(s / L, 0), 1);
+    return a.elevation + (b.elevation - a.elevation) * t;
+  };
+  const ys = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) {
+    const s = -ext + ((L + 2 * ext) * i) / n;
+    const g = ground(a.position[0] + ux * s, a.position[2] + uz * s);
+    ys[i] = g ?? fb(s);
+  }
+  return (s: number) => {
+    const f = ((s + ext) / (L + 2 * ext)) * n;
+    const i = Math.min(Math.max(Math.floor(f), 0), n - 1);
+    const t = Math.min(Math.max(f - i, 0), 1);
+    return ys[i] + (ys[i + 1] - ys[i]) * t;
+  };
+}
+
+export function buildAirportLights(ap: Airport, ground: GroundFn, layout: AirportLayout = getLayout(ap)): AirportLights {
+  const B = new Builder(ap.position[0], ap.position[1], ap.position[2]);
+  const large = ap.size === 'large';
+  let anyLit = false;
+
+  for (const rw of ap.runways) {
+    if (!rw.lighted) continue;
+    anyLit = true;
+    const prof = runwayProfile(rw, ground);
+    const [e0, e1] = rw.ends;
+    const L = rw.length, W = rw.width;
+    const ux = (e1.position[0] - e0.position[0]) / L, uz = (e1.position[2] - e0.position[2]) / L;
+    const instrument = L >= 1200 && rw.surface !== 'grass';
+    const hard = rw.surface !== 'grass';
+    // point at s metres from end 0 along the runway, l metres to the left of the 0->1 direction
+    const at = (s: number, l: number, h: number): [number, number, number] => {
+      const x = e0.position[0] + ux * s + uz * l, z = e0.position[2] + uz * s - ux * l;
+      return [x, (ground(x, z) ?? prof(s)) + h, z];
     };
-  }
-}
 
-/** Every light of the airport. */
-export function buildLights(
-  frame: LocalFrame,
-  airport: AirportInfo,
-  detail: AirportDetail | undefined,
-  opt: LightOptionsAll,
-): LightBuffers {
-  return runToEnd(lightSteps(frame, airport, detail, opt));
-}
-
-export function* lightSteps(
-  frame: LocalFrame,
-  airport: AirportInfo,
-  detail: AirportDetail | undefined,
-  opt: LightOptionsAll,
-): Steps<LightBuffers> {
-  const c = new Collector(frame);
-  const axesAll: RunwayAxes[] = [];
-  for (const r of airport.runways) {
-    const axes = runwayAxes(frame, r);
-    if (isPaved(r.surface)) axesAll.push(axes);
-    for (const l of runwayLights(r, opt, axes.length)) {
-      const [x, z] = runwayPoint(axes, l.s, l.t);
-      c.add(x, z, l, axes.dx * l.axis, axes.dz * l.axis);
+    // ---- edge lights every 60 m (directional: side and rear views are much weaker, see LIGHT_VS lobeW), last 600 m amber (instrument runways)
+    const nEdge = Math.max(1, Math.round(L / 60));
+    for (let i = 0; i <= nEdge; i++) {
+      const s = (L * i) / nEdge;
+      // viewers on side 0 (looking towards end 1) are in direction -u from the light
+      const frontAmber = instrument && s > L - 600, backAmber = instrument && s < 600;
+      for (const side of [-1, 1]) {
+        const p = at(s, side * (W / 2 + 2), 0.3);
+        B.push(p[0], p[1], p[2], 0.15, frontAmber ? YELLOW : WHITE, 450, -ux, -uz, EDGE_LOBE, KIND.steady, backAmber ? YELLOW : WHITE);
+      }
     }
-    yield;
-  }
-  const lit = airport.runways.some((r) => r.lighted);
-  if (lit && detail && opt.taxiSpacing > 0)
-    yield* taxiwayLights(c, frame, detail, axesAll, airport, opt.taxiSpacing);
-  if (lit) {
-    // The aerodrome beacon: on the tower if the map has one, else over the reference point.
-    const at = detail?.towers[0];
-    const p = frame.fromGeodetic(at?.[0] ?? airport.lon, at?.[1] ?? airport.lat, frame.origin.h, {
-      x: 0,
-      y: 0,
-      z: 0,
-    });
-    c.add(
-      p.x,
-      p.z,
-      {
-        s: 0,
-        t: 0,
-        height: at ? 22 : 12,
-        colourA: 'white',
-        colourB: 'green',
-        intensity: 100000,
-        kind: LightKind.Beacon,
-        axis: 1,
-        param: 0,
-      },
-      1,
-      0,
-    );
-  }
-  return c.finish();
-}
 
-/**
- * Blue edge lights on both sides of every taxiway, left out where they would stand on other
- * pavement: inside a runway (and its strip), on another taxiway, or on an apron.
- */
-function* taxiwayLights(
-  c: Collector,
-  frame: LocalFrame,
-  detail: AirportDetail,
-  runways: RunwayAxes[],
-  airport: AirportInfo,
-  spacing: number,
-) {
-  const p = { x: 0, y: 0, z: 0 };
-  const local = (lon: number, lat: number): [number, number] => {
-    frame.fromGeodetic(lon, lat, frame.origin.h, p);
-    return [p.x, p.z];
-  };
-  const lines = detail.taxiways.map((t) => {
-    const pts: Array<[number, number]> = [];
-    for (let i = 0; i < t.line.length; i += 2) pts.push(local(t.line[i]!, t.line[i + 1]!));
-    return { pts, half: t.width / 2 };
-  });
-  const aprons = detail.aprons.map((ring) => {
-    const pts: Array<[number, number]> = [];
-    for (let i = 0; i < ring.length; i += 2) pts.push(local(ring[i]!, ring[i + 1]!));
-    return pts;
-  });
-  const widths = airport.runways.filter((r) => isPaved(r.surface)).map((r) => r.width);
+    // ---- centreline (large airports, every 15 m, red/white in the last 900 m, red last 300 m)
+    if (large && hard) {
+      const nC = Math.floor(L / 15);
+      for (let i = 0; i <= nC; i++) {
+        const s = i * 15;
+        const colFor = (rem: number): C3 => (rem < 300 ? RED : rem < 900 ? (i % 2 === 0 ? RED : WHITE_COOL) : WHITE_COOL);
+        const p = at(s, 0, 0.1);
+        // front: viewer on side 0 flying towards end 1 -> remaining distance = L - s
+        B.push(p[0], p[1], p[2], 0.1, colFor(L - s), 380, -ux, -uz, 2.0, KIND.steady, colFor(s));
+      }
+    }
 
-  // Segment index on a 50 m grid: "is this point on some other taxiway" stays cheap.
-  const CELL = 50;
-  const grid = new Map<string, Array<[number, number, number, number, number, number]>>();
-  lines.forEach(({ pts, half }, li) => {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [ax, az] = pts[i]!;
-      const [bx, bz] = pts[i + 1]!;
-      const pad = half + 2;
-      for (
-        let gx = Math.floor((Math.min(ax, bx) - pad) / CELL);
-        gx <= Math.floor((Math.max(ax, bx) + pad) / CELL);
-        gx++
-      )
-        for (
-          let gz = Math.floor((Math.min(az, bz) - pad) / CELL);
-          gz <= Math.floor((Math.max(az, bz) + pad) / CELL);
-          gz++
-        ) {
-          const key = `${gx},${gz}`;
-          let list = grid.get(key);
-          if (!list) grid.set(key, (list = []));
-          list.push([ax, az, bx, bz, half, li]);
-        }
-    }
-  });
-  const onOtherPavement = (x: number, z: number, own: number) => {
-    for (const s of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
-      if (s[5] === own) continue;
-      const ex = s[2] - s[0];
-      const ez = s[3] - s[1];
-      const l2 = ex * ex + ez * ez;
-      const f = Math.max(0, Math.min(1, ((x - s[0]) * ex + (z - s[1]) * ez) / l2));
-      if (Math.hypot(s[0] + ex * f - x, s[1] + ez * f - z) < s[4] - 0.3) return true;
-    }
-    for (let i = 0; i < runways.length; i++) {
-      const r = runways[i]!;
-      const sx = (x - r.ax) * r.dx + (z - r.az) * r.dz;
-      const tx = (x - r.ax) * r.rx + (z - r.az) * r.rz;
-      if (sx > -60 && sx < r.length + 60 && Math.abs(tx) < widths[i]! / 2 + 10) return true;
-    }
-    for (const ring of aprons) if (insideRing(x, z, ring)) return true;
-    return false;
-  };
+    // ---- per-end lights
+    for (const e of [0, 1] as const) {
+      const thr: RunwayEnd = rw.ends[e];
+      const sgn = e === 0 ? 1 : -1;               // direction of landing along u
+      const hx = ux * sgn, hz = uz * sgn;         // landing direction (into the runway)
+      const sT = e === 0 ? 0 : L;                 // threshold position along u
+      // position at distance d past the threshold (negative = before it), lateral l to the LEFT of the landing direction
+      const pos = (d: number, l: number, h: number) => at(sT + sgn * d, sgn * l, h);
 
-  const light: Light = {
-    s: 0,
-    t: 0,
-    height: 0.3,
-    colourA: 'blue',
-    colourB: 'blue',
-    intensity: 50,
-    kind: LightKind.Omni,
-    axis: 1,
-    param: 0,
-  };
-  for (let li = 0; li < lines.length; li++) {
-    const { pts, half } = lines[li]!;
-    if (li % 20 === 19) yield;
-    let carry = spacing / 2;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [ax, az] = pts[i]!;
-      const [bx, bz] = pts[i + 1]!;
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 1e-3) continue;
-      const nx = -(bz - az) / len;
-      const nz = (bx - ax) / len;
-      let d = carry;
-      for (; d <= len; d += spacing) {
-        const cx = ax + ((bx - ax) * d) / len;
-        const cz = az + ((bz - az) * d) / len;
-        for (const side of [-1, 1]) {
-          const x = cx + nx * side * (half + 0.6);
-          const z = cz + nz * side * (half + 0.6);
-          if (!onOtherPavement(x, z, li)) c.add(x, z, light, 1, 0);
+      // threshold bar (green towards the approach, red towards the runway = runway end lights)
+      const nBar = Math.max(4, Math.round(W / 3));
+      for (let i = 0; i <= nBar; i++) {
+        const l = -W / 2 + (W * i) / nBar;
+        const p = pos(0, l, 0.3);
+        B.push(p[0], p[1], p[2], 0.2, GREEN, 500, -hx, -hz, 0.6, KIND.steady, RED);
+      }
+      // wing bars (green) either side of the threshold
+      for (const sd of [-1, 1]) for (let k = 1; k <= 3; k++) {
+        const p = pos(-1.5, sd * (W / 2 + 3 * k), 0.3);
+        B.push(p[0], p[1], p[2], 0.2, GREEN, 500, -hx, -hz, 0.6, KIND.steady, BLACK);
+      }
+
+      // touchdown-zone barrettes (large airports)
+      if (large && hard) {
+        for (let d = 150; d <= 900; d += 150) for (const sd of [-1, 1]) for (let k = -1; k <= 1; k++) {
+          const p = pos(d + k * 1.5, sd * 9, 0.1);
+          B.push(p[0], p[1], p[2], 0.1, WHITE_COOL, 330, -hx, -hz, 3.0, KIND.steady, BLACK);
         }
       }
-      carry = d - len;
+
+      // approach lighting
+      if (instrument) {
+        if (large) {
+          // centreline barrettes every 30 m out to 900 m + crossbars at 300 / 600 m
+          for (let d = 30; d <= 900; d += 30) {
+            for (let k = -1; k <= 1; k++) {
+              const p = pos(-d, k * 1.5, 1.0);
+              B.push(p[0], p[1], p[2], 0.15, WHITE_COOL, 380, -hx, -hz, 2.5, KIND.steady, BLACK);
+            }
+          }
+          for (const d of [300, 600]) for (const sd of [-1, 1]) for (let k = 1; k <= 5; k++) {
+            const p = pos(-d, sd * (3 + 3 * k), 1.0);
+            B.push(p[0], p[1], p[2], 0.15, WHITE_COOL, 380, -hx, -hz, 2.5, KIND.steady, BLACK);
+          }
+          // sequenced flashing strobes ("rabbit"), 21 units from 900 m (outermost) in to 300 m
+          const nS = 21;
+          for (let i = 0; i < nS; i++) {
+            const d = 900 - i * 30;
+            const p = pos(-d, 0, 1.3);
+            B.push(p[0], p[1], p[2], 0.35, [1, 1, 1], 2500, -hx, -hz, 3.0, KIND.strobe, BLACK, (i / nS) * 0.9);
+          }
+        } else {
+          // simple approach: row of white lights every 60 m to 420 m + crossbar at 300 m
+          for (let d = 60; d <= 420; d += 60) {
+            const p = pos(-d, 0, 1.0);
+            B.push(p[0], p[1], p[2], 0.15, WHITE_COOL, 380, -hx, -hz, 2.0, KIND.steady, BLACK);
+          }
+          for (const sd of [-1, 1]) for (let k = 1; k <= 3; k++) {
+            const p = pos(-300, sd * 3 * k, 1.0);
+            B.push(p[0], p[1], p[2], 0.15, WHITE_COOL, 380, -hx, -hz, 2.0, KIND.steady, BLACK);
+          }
+          if (L >= 1800) {
+            const nS = 6;
+            for (let i = 0; i < nS; i++) {
+              const p = pos(-(420 - i * 60), 0, 1.3);
+              B.push(p[0], p[1], p[2], 0.3, [1, 1, 1], 2000, -hx, -hz, 3.0, KIND.strobe, BLACK, (i / nS) * 0.9);
+            }
+          }
+        }
+      }
+
+      // PAPI: 4 units, left of the runway, ~300 m past the threshold, innermost unit = highest angle
+      if (hard && L >= 900) {
+        for (let i = 0; i < 4; i++) {
+          const p = pos(300, W / 2 + 15 + 9 * i, 1.0);
+          B.push(p[0], p[1], p[2], 0.45, [1, 1, 1], 1400, -hx, -hz, 60, KIND.papi, [1, 1, 1], PAPI_ANGLES_DEG[3 - i]);
+        }
+      }
     }
   }
-}
 
-function insideRing(x: number, z: number, ring: Array<[number, number]>): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, zi] = ring[i]!;
-    const [xj, zj] = ring[j]!;
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  // ---- taxiways: blue edge lights + green centreline lights (lighted airports only)
+  if (anyLit) {
+    const lighted = ap.runways.some((r) => r.lighted && r.surface !== 'grass');
+    for (const tw of layout.taxiways) {
+      if (!lighted || !tw.lighted) continue;
+      const path = smoothPath(tw.pts, tw.radius);
+      if (large) {
+        const r = resamplePath(path, 15);
+        for (let i = 0; i < r.p.length; i++) {
+          const g = ground(r.p[i][0], r.p[i][1]) ?? ap.elevation;
+          B.push(r.p[i][0], g + 0.12, r.p[i][1], 0.07, GREEN, 170, 0, 0, 0, KIND.steady, GREEN);
+        }
+      }
+      if (!large || tw.edge) {
+        const r = resamplePath(path, large ? 30 : 38);
+        const hw = tw.width / 2 + 0.6;
+        for (let i = 0; i < r.p.length; i++) {
+          const a = r.p[Math.max(0, i - 1)], b = r.p[Math.min(r.p.length - 1, i + 1)];
+          const dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const nx = -(b[1] - a[1]) / dl, nz = (b[0] - a[0]) / dl;
+          for (const sd of [-1, 1]) {
+            const x = r.p[i][0] + nx * hw * sd, z = r.p[i][1] + nz * hw * sd;
+            const g = ground(x, z) ?? ap.elevation;
+            B.push(x, g + 0.25, z, 0.07, BLUE, 130, 0, 0, 0, KIND.steady, BLUE);
+          }
+        }
+      }
+    }
+    // apron floodlight masts (4 heads each) and obstruction lights on the tallest structures
+    for (const m of layout.masts) {
+      const g = ground(m[0], m[1]) ?? ap.elevation;
+      for (let k = 0; k < 4; k++) B.push(m[0] + (k % 2 ? 0.8 : -0.8), g + 24.2, m[1] + (k < 2 ? -0.4 : 0.4), 0.3, FLOOD, 900, 0, 0, 0, KIND.steady, FLOOD);
+    }
+    for (const st of layout.structs) {
+      if (st.type === 'mast' && st.sy > 6 && st.y > 20) {
+        const g = ground(st.x, st.z) ?? ap.elevation;
+        B.push(st.x, g + st.y + st.sy + 0.2, st.z, 0.12, RED, 120, 0, 0, 0, KIND.steady, RED);
+      }
+    }
   }
-  return inside;
+
+  // ---- windsocks: obstruction light on top of the pole
+  const sites = windsockSites(ap);
+  const sockGround: number[] = [];
+  for (const s of sites) {
+    const g = ground(s.x, s.z) ?? s.ground;
+    sockGround.push(g);
+    if (anyLit) B.push(s.x, g + POLE_HEIGHT + 0.25, s.z, 0.12, RED, 90, 0, 0, 0, KIND.steady, RED);
+  }
+
+  // ---- aerodrome beacon (white/green rotating), on a 20 m tower at the reference point
+  if (anyLit) {
+    const g = ground(ap.position[0], ap.position[2]) ?? ap.elevation;
+    B.push(ap.position[0], g + 20, ap.position[2], 0.5, [1, 1, 1], 5000, 0, 0, 0, KIND.beacon, [1, 1, 1]);
+  }
+  return { data: new Float32Array(B.a), count: B.count, sockGround };
 }

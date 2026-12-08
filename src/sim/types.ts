@@ -1,337 +1,195 @@
-/**
- * Contracts of the simulation. Plain data, no renderer types: three's Vector3 and Quaternion
- * are structurally compatible, so the render side can pass its own objects in.
- */
+// Contract between flight dynamics, input, aircraft visuals, cockpit, HUD and audio.
+import type { Quat, Vec3 } from '../core/math';
 
-import type { Avionics, AvionicsTelemetry } from './avionicsTypes';
-import type { Cockpit } from './cockpit';
-import type { Failures, InstrumentTelemetry, SystemsTelemetry } from './systemsTypes';
+/** 'a320' = Airbus A320-200 airliner (twin CFM56, fly-by-wire). 'c172f' = Cessna 172 on amphibious floats (seaplane: takes off from / lands on lakes, wheels for runways). */
+export type AircraftId = 'pc21' | 'fa18' | 'c172' | 'c172f' | 'a320';
 
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export interface Quat {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
-}
-
-/**
- * Rigid-body state of one aircraft.
- *
- * World frame: ECEF, metres (WGS84). JavaScript numbers are doubles, so millimetre precision
- * holds over the whole country. Body frame: x forward, y right, z down (flight dynamics
- * convention). `orientation` turns body vectors into world vectors.
- */
-export interface AircraftState {
-  position: Vec3;
-  orientation: Quat;
-  /** Velocity of the centre of gravity in the world frame, m/s. */
-  velocity: Vec3;
-  /** Angular velocity in the body frame, rad/s (roll, pitch, yaw rates). */
-  angularVelocity: Vec3;
-}
-
-/** What the pilot (or the autopilot) commands. Axes -1..1, levers 0..1. */
+/** Pilot inputs after device mapping (input system writes, flight model reads). */
 export interface ControlInput {
-  /** Positive = stick back, nose up. */
+  /** Stick: -1 (nose down / left) .. +1 (nose up / right). */
   pitch: number;
-  /** Positive = roll right. */
   roll: number;
-  /** Positive = nose right. */
+  /** Rudder pedals: -1 left .. +1 right. On the ground also nose-wheel steering. */
   yaw: number;
-  /** One entry per engine. */
-  throttle: number[];
+  /** 0..1. For the jet, > 0.9 engages afterburner progressively. */
+  throttle: number;
+  /** Pitch trim -1..1. */
+  trim: number;
+  /** Flap lever 0..1 (detents are per aircraft). */
   flaps: number;
+  /** Gear lever: true = down. */
   gearDown: boolean;
-  /** Left and right wheel brakes. */
-  brakeLeft: number;
-  brakeRight: number;
+  /** Wheel brakes 0..1 and parking brake. */
+  brake: number;
   parkingBrake: boolean;
-  /** Elevator trim, -1 (nose down) .. 1 (nose up). */
-  pitchTrim: number;
-  /** One entry per engine: 0 idle cut-off .. 1 full rich (piston engines). */
-  mixture: number[];
-  /**
-   * One entry per engine: the starter is engaged while true (held like the key). Optional
-   * so existing callers stay valid; without it a stopped engine only restarts by windmilling.
-   */
-  starter?: boolean[];
-  /**
-   * Phase 4. Reverse is selected (thrust reversers, or a turboprop's power lever lifted over
-   * the gate): `throttle` then commands reverse thrust, 0 idle .. 1 full reverse.
-   */
-  reverse?: boolean;
-  /** Phase 4. Speed brake or spoilers, 0 retracted .. 1 fully out. */
-  speedbrake?: number;
-  /**
-   * Phase 4. One entry per engine: a turboprop's condition lever or a jet's engine master,
-   * 0 cut-off .. 1 run (0.5 is a turboprop's ground idle).
-   */
-  condition?: number[];
-  /** Phase 4. Aileron and rudder trim, -1..1. */
-  rollTrim?: number;
-  yawTrim?: number;
+  /** Speed brake / spoilers 0..1. */
+  speedBrake: number;
+  /** Engine master / ignition. */
+  engineOn: boolean;
+  /** Lights. */
+  navLights: boolean;
+  landingLights: boolean;
+  strobes: boolean;
+  /** Autopilot: hold heading/altitude captured at engagement. */
+  autopilot: boolean;
 }
 
-/** The air at one point. */
-export interface AirSample {
-  /** Velocity of the air mass in the world frame, m/s (wind, up- and downdraughts, gusts). */
-  wind: Vec3;
-  /** kg/m^3 */
-  density: number;
-  /** K */
-  temperature: number;
-  /** Pa */
-  pressure: number;
-  /**
-   * Visible moisture: 0 dry .. 1 in cloud or precipitation. With the temperature it decides
-   * icing. Missing means dry.
-   */
-  moisture?: number;
-}
+/** Full state of the simulated aircraft, updated by the flight model each frame. */
+export interface AircraftState {
+  id: AircraftId;
+  /** World position of the aircraft reference point (CG), metres. */
+  position: Vec3;
+  /** Body -> world. Body axes: +X right wing, +Y up, -Z nose. */
+  orientation: Quat;
+  /** World-frame velocity of the CG (m/s). */
+  velocity: Vec3;
+  /** Body-frame angular velocity (rad/s): x = pitch-up rate, y = yaw-left rate, z = roll-left rate (right-hand rule about body axes). */
+  angularVelocity: Vec3;
+  /** Body-frame linear acceleration felt by the pilot, in g (y = 1 in level flight). */
+  gForce: Vec3;
 
-/** Kind of surface under a wheel; sets rolling and braking friction. */
-export type Surface = 'asphalt' | 'concrete' | 'grass' | 'gravel' | 'snow' | 'water' | 'terrain';
-
-export interface GroundSample {
-  /** Height of the surface above the ellipsoid at this point, metres. */
-  height: number;
-  /** Unit normal of the surface in the world frame. */
-  normal: Vec3;
-  surface: Surface;
-  /** 0 dry .. 1 standing water or slush. */
-  wetness: number;
-}
-
-/**
- * Everything the simulation needs to know about the world. Implemented by the app from the
- * `world` and `sky` packages; the simulation never reaches into them itself.
- */
-export interface Environment {
-  /** Local vertical (unit vector away from the Earth) at a world position. */
-  up(position: Vec3, out: Vec3): Vec3;
-  /** Unit vector towards true north in the horizontal plane at a world position. */
-  north(position: Vec3, out: Vec3): Vec3;
-  /** Height above the ellipsoid of a world position, metres. */
-  altitude(position: Vec3): number;
-  air(position: Vec3, out: AirSample): AirSample;
-  /** Ground below a world position, or undefined while the terrain there is not loaded. */
-  ground(position: Vec3): GroundSample | undefined;
-  /**
-   * Height of the geoid (mean sea level) above the ellipsoid at a world position, metres:
-   * height above sea level = altitude(position) - geoidHeight(position). 0 if not given.
-   */
-  geoidHeight?(position: Vec3): number;
-  /** Magnetic declination at a world position, degrees, positive east. 0 if not given. */
-  magneticDeclination?(position: Vec3): number;
-}
-
-/** One engine as instruments, sound and the 3D model see it. */
-export interface EngineTelemetry {
-  running: boolean;
-  /** Propeller or fan speed, revolutions per minute. */
-  rpm: number;
-  /** Output as a fraction of rated power or thrust, 0..1 (above 1 with afterburner). */
-  power: number;
-  /** kg/s */
-  fuelFlow: number;
-  /** Phase 4, turbine engines; each only where the engine has it. */
-  /** Gas generator speed (a jet's N2, a turboprop's Ng), per cent. */
-  n2?: number;
-  /** Fan speed of a turbofan, per cent. */
-  n1?: number;
-  /** Propeller speed of a turboprop, rpm (`rpm` then holds the same value). */
-  propRpm?: number;
-  /** Torque of a turboprop as a fraction of its limit, 0..1 (above 1 is an exceedance). */
-  torque?: number;
-  /** Turbine temperature: a turboprop's ITT, a jet's EGT, degrees Celsius. */
-  turbineTemperature?: number;
-  /** Afterburner 0 off .. 1 full, and the nozzle opening 0..1. */
-  afterburner?: number;
-  nozzle?: number;
-  /** Reverse thrust or beta is active. */
-  reversing?: boolean;
-  /** The starter is turning the engine. */
-  starting?: boolean;
-  /** Oil pressure (psi) and temperature (°C) of this engine (SystemsTelemetry has the first). */
-  oilPressure?: number;
-  oilTemperature?: number;
-}
-
-/** A placard limit being exceeded (Phase 4). Noted, not a failure: the aircraft flies on. */
-export type Exceedance =
-  /** Above VMO or VNE. */
-  | 'overspeed'
-  /** Above MMO. */
-  | 'mach'
-  /** Flaps out above their speed. */
-  | 'flaps'
-  /** Gear extended above VLE, or moving above VLO. */
-  | 'gear'
-  /** Engine limits. */
-  | 'torque'
-  | 'itt'
-  | 'ng'
-  | 'propeller'
-  | 'egt'
-  | 'n1'
-  /** Load factor beyond the limit (but short of breaking). */
-  | 'load';
-
-/**
- * Derived values of one aircraft, refreshed every step. Everything outside the simulation
- * (instruments, HUD, sound, moving parts of the model, camera) reads these instead of
- * recomputing them. SI units, angles in radians unless the name says degrees.
- */
-export interface Telemetry {
-  /** Simulated seconds since the reset. */
-  time: number;
-  /** Indicated and true airspeed, ground speed, m/s. */
+  // ---- derived air data
+  /** Indicated / true airspeed (m/s), Mach number. */
   ias: number;
   tas: number;
+  mach: number;
   groundSpeed: number;
-  /** Height above the ellipsoid, m. */
+  /** Altitude AMSL (m), height of the lowest wheel above ground (m), vertical speed (m/s). */
   altitude: number;
-  /** Height of the lowest wheel above the ground, m; undefined while the ground is not loaded. */
-  agl: number | undefined;
-  /** m/s, positive up. */
+  agl: number;
   verticalSpeed: number;
-  /** True heading and track over the ground, degrees 0..360. */
-  headingDeg: number;
-  trackDeg: number;
-  /** Nose above the horizon and bank to the right, radians. */
+  /** Radians. heading 0..2PI (0 = north), pitch up +, roll right +. */
+  heading: number;
   pitch: number;
-  bank: number;
-  /** Angle of attack and sideslip, radians. */
-  alpha: number;
-  beta: number;
-  /** Load factor along the body's up axis (1 in level flight). */
-  loadFactor: number;
-  onGround: boolean;
-  /** The stall warning sounds. */
-  stallWarning: boolean;
-  /** Actual positions (they lag the levers): flaps 0..1, gear 0 up .. 1 down. */
-  flaps: number;
-  gear: number;
-  /** Control surface deflections actually reached, -1..1 (elevator, ailerons, rudder). */
-  elevator: number;
-  aileron: number;
-  rudder: number;
-  engines: EngineTelemetry[];
-  /** kg */
+  roll: number;
+  /** Angle of attack and sideslip (rad). */
+  aoa: number;
+  sideslip: number;
+  /** Local air: wind at aircraft (world m/s), static air temperature (K), density (kg/m3). */
+  windAtAircraft: Vec3;
+  airDensity: number;
+
+  // ---- engine / systems
+  /** Actual thrust lever position after lag 0..1 and afterburner 0..1. */
+  throttle: number;
+  afterburner: number;
+  /** Engine speed 0..1 (N1 / torque fraction) and propeller RPM (0 for jets). */
+  engineN: number;
+  propRpm: number;
+  /** Total thrust (N), fuel mass (kg), fuel flow (kg/s), fuel capacity (kg). */
+  thrust: number;
   fuel: number;
-  /** Set once the aircraft is destroyed; the reason is a short code like 'ground' or 'overstress'. */
-  crashed: string | undefined;
-  /** Phase 4: Mach number, and the speed brake or spoiler position actually reached, 0..1. */
-  mach?: number;
-  speedbrake?: number;
-  /** Phase 4: stick shaker and stick pusher active (types with stall protection). */
-  stickShaker?: boolean;
-  stickPusher?: boolean;
-  /** Phase 4: movable stabiliser incidence, rad, positive nose up (types that trim with it). */
-  stabiliser?: number;
-  /** Phase 4: the limits being exceeded now (the same array, refilled every step). */
-  exceedances?: Exceedance[];
-  /** Phase 3: the systems, what the instruments show, and the avionics. */
-  systems?: SystemsTelemetry;
-  instruments?: InstrumentTelemetry;
-  avionics?: AvionicsTelemetry;
-}
+  fuelFlow: number;
+  fuelCapacity: number;
+  engineRunning: boolean;
 
-/** Where and how a flight starts. */
-export interface InitialCondition {
-  /** World position (ECEF) of the aircraft's reference point. On the ground: of the ground below it. */
-  position: Vec3;
-  /** True heading, degrees. */
-  headingDeg: number;
-  /** True airspeed along the heading, m/s (0 on the ground). */
-  speed: number;
+  // ---- surfaces (actual deflections after actuator lag), radians unless noted
+  aileronLeft: number;
+  aileronRight: number;
+  elevator: number;
+  rudder: number;
+  /** 0..1 */
+  flaps: number;
+  /** 0 = up, 1 = down & locked. */
+  gear: number;
+  speedBrake: number;
+  /** Per wheel (nose/tail, left main, right main): strut compression 0..1 and wheel rotation angle (rad). */
+  gearCompression: [number, number, number];
+  wheelRotation: [number, number, number];
+  /** Nose wheel steering angle (rad). */
+  steering: number;
+
+  // ---- flags
   onGround: boolean;
-  /** Engines running (default true). */
-  enginesRunning?: boolean;
+  /** True while floats/hull are in contact with water. */
+  onWater: boolean;
+  /** Water rudder / float immersion 0..1 (0 = airborne, 1 = displacement taxi; ~0.2 on the step). */
+  floatImmersion: number;
+  stalled: boolean;
+  /** 0..1 stall warning / buffet intensity. */
+  buffet: number;
+  overspeed: boolean;
+  crashed: boolean;
   /**
-   * Phase 4: a retractable gear's lever in the air (default up; on the ground always down).
-   * The flap lever is taken from `controls.flaps` as set before the reset.
+   * Set once at the moment of a crash (null otherwise). The destruction system
+   * uses it to break the airframe apart; the flight model freezes afterwards.
    */
-  gearDown?: boolean;
+  crash: CrashInfo | null;
+  /** False after the pilot has bailed out / left the aircraft (controls are then ignored, engine keeps its state). */
+  occupied: boolean;
+  /** Echo of current inputs (for cockpit animation). */
+  controls: ControlInput;
 }
 
-/** The aircraft types the simulation knows. */
-export type AircraftId = 'c172' | 'pc12' | 'a320' | 'fa18';
-
-/** Published figures of a type, for the hangar and the briefing. SI units. */
-export interface AircraftSpecs {
-  /** e.g. 'Pilatus Aircraft, Stans'. */
-  maker: string;
-  /** e.g. 'Pratt & Whitney Canada PT6A-67P, 1200 shp'. */
-  powerplant: string;
-  /** m */
-  span: number;
-  length: number;
-  height: number;
-  /** kg */
-  emptyMass: number;
-  /** m/s: typical cruise, and the maximum (VMO or VNE). */
-  cruiseSpeed: number;
-  maxSpeed: number;
-  /** Maximum operating Mach number, for types that have one. */
-  maxMach?: number;
-  /** m */
-  ceiling: number;
-  range: number;
-  /** m/s at sea level. */
-  climbRate: number;
-  /** m at maximum mass, sea level: take-off and landing ground roll. */
-  takeoffRoll: number;
-  landingRoll: number;
-  seats: number;
-  /** Year of the first flight. */
-  firstFlight: number;
-}
-
-/** Figures of a type that menus and the camera need without flying it. */
+/** Static description used by HUD/cockpit (speeds in m/s). */
 export interface AircraftInfo {
   id: AircraftId;
   name: string;
-  engines: number;
-  /** m/s: stall speed clean and in landing configuration, never-exceed speed. */
+  /** Stall (clean), stall (landing config), best climb, never exceed, max gear, max flaps. */
   vs: number;
   vs0: number;
+  vy: number;
   vne: number;
-  /** kg */
-  maxTakeoffMass: number;
+  vle: number;
+  vfe: number;
+  /** Approach speed and rotation speed. */
+  vapp: number;
+  vr: number;
+  maxG: number;
+  minG: number;
+  hasAfterburner: boolean;
+  hasPropeller: boolean;
   retractableGear: boolean;
-  /** Phase 4: what kind of aircraft it is (sound, interface and camera choose by it). */
-  category?: 'piston' | 'turboprop' | 'airliner' | 'fighter';
-  /** Phase 4: it has a speed brake or spoilers, and reverse thrust. */
-  speedbrake?: boolean;
-  reverse?: boolean;
-  /** Phase 4: m/s, approach speed in landing configuration and rotation speed at take-off. */
-  vApproach?: number;
-  vRotate?: number;
-  /** Phase 4: published figures for the hangar. */
-  specs?: AircraftSpecs;
+  /** Has floats (can operate from water). */
+  floats: boolean;
+  /** Pilot eye position in body coordinates (m). */
+  eyePoint: [number, number, number];
+  /** Wheel contact points in body coordinates when fully extended (nose, left main, right main). */
+  wheels: [[number, number, number], [number, number, number], [number, number, number]];
+  /** Overall dimensions (m): wingspan, length, height. */
+  span: number;
+  length: number;
+  height: number;
 }
 
-/** A simulated aircraft: advanced in fixed steps, read by renderer, audio and instruments. */
-export interface SimAircraft {
-  readonly info: AircraftInfo;
+/** Why the airframe was lost (UI hint texts). */
+export type CrashCause = 'terrain' | 'water' | 'gearDownWaterLanding' | 'ditching' | 'sinking';
+
+export interface CrashInfo {
+  /** Reason of the crash; 'gearDownWaterLanding' = amphibian put down on water with the wheels extended (flipped over). */
+  cause?: CrashCause;
+  /** Sim time (s) of the impact. */
+  time: number;
+  /** World position of the first hull contact and surface normal there. */
+  point: [number, number, number];
+  normal: [number, number, number];
+  /** World velocity (m/s) and body angular velocity (rad/s) of the airframe just before impact. */
+  velocity: [number, number, number];
+  angularVelocity: [number, number, number];
+  /** Impact speed along the surface normal (m/s) and whether the surface was water. */
+  normalSpeed: number;
+  water: boolean;
+  /** Fuel on board (kg) – drives fireball size. */
+  fuel: number;
+}
+
+export function defaultControls(): ControlInput {
+  return { pitch: 0, roll: 0, yaw: 0, throttle: 0, trim: 0, flaps: 0, gearDown: true, brake: 0, parkingBrake: false, speedBrake: 0, engineOn: true, navLights: true, landingLights: false, strobes: true, autopilot: false };
+}
+
+/** Service key under which the active player aircraft is published: engine.services.get(PLAYER_SERVICE) as PlayerService. */
+export const PLAYER_SERVICE = 'player';
+export interface PlayerService {
   readonly state: AircraftState;
-  /** Written by the app from the pilot's input before each step. */
+  readonly info: AircraftInfo;
   readonly controls: ControlInput;
-  readonly telemetry: Telemetry;
-  /** Every switch, knob and lever, by name. */
-  readonly cockpit: Cockpit;
-  readonly failures: Failures;
-  /** The navigation database and the flight plan are handed in here. */
-  readonly avionics: Avionics;
-  /** Places the aircraft, trimmed for the condition, and clears everything else. */
-  reset(start: InitialCondition, env: Environment): void;
-  /** Advances by `dt` seconds (always the fixed step). */
-  step(dt: number, env: Environment): void;
+  /** Teleport: position (world), heading (rad), speed (m/s); onGround places the wheels on the terrain. */
+  reset(opts: { position: ArrayLike<number>; heading: number; speed: number; onGround: boolean; aircraft?: AircraftId }): void;
+  /** Incremented by every reset(): UI / destruction close stale crash screens and per-flight statistics when it changes. */
+  readonly resetCount?: number;
+  /**
+   * True after an on-ground reset() until the surface below the aircraft is stable (or a timeout): the aircraft is
+   * frozen (no integration, crash-immune) at the requested place, at rest. The UI need not hold the sim itself.
+   */
+  readonly placementPending?: boolean;
 }
