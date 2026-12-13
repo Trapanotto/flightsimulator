@@ -4,7 +4,7 @@ import { pavementFunctions } from './runway.js'
 import { apronGLSL, apronPlan, localPosition, crossings } from './apron.js'
 import { FieldDetail } from './field-detail.js'
 import { FieldTrafficDraw } from './field-traffic-draw.js'
-import { program } from './gl.js'
+import { program, texture } from './gl.js'
 import { viewGLSL } from './sky.js'
 
 // Game lighting layout derived from the selected strip's axes. It is not
@@ -46,6 +46,7 @@ const vertex =
 layout(location=0) in vec4 loc;
 uniform vec2 viewport;
 uniform vec4 strip;
+uniform float runwayBusy;
 out vec3 tint;
 out float fade,diameter,category;
 void main(){
@@ -54,7 +55,7 @@ void main(){
   vec3 rel=view*p;
   gl_Position=project(p,1.,99000.);
   category=loc.w;
-  float radius=category>=12.?.52:category>=10.?.083:category>=6.?.44:category==0.?.067:.131;
+  float radius=category>=13.?.112:category>=12.?.52:category>=10.?.083:category>=6.?.44:category==0.?.067:.131;
   diameter=radius*viewport.y/(max(1.,rel.z)*lens.y);
   // Edge and centre lamps are much closer together on the taxiways.
   // Limit the distant halo before additive point sprites start overlapping.
@@ -70,6 +71,8 @@ void main(){
   if(category==10.)tint=vec3(.052,.364,1.);
   if(category==11.)tint=vec3(.014,1.,.384);
   if(category==12.)tint=vec3(1.,.924,.758);
+  if(category==13.)tint=vec3(1.,.036,.009);
+  if(category>=14.)tint=vec3(1.,.535,.023);
   if(category>=6.&&category<10.){
     float slope=atan(-p.y,max(1.,dot(p.xz,strip.zw)));
     tint=mix(vec3(1.,.032,.013),vec3(1.,.954,.845),step(.049+.0035*(category-6.),slope));
@@ -77,6 +80,8 @@ void main(){
   float bias=category>=5.?1.:category==0.?.35:.69;
   fade=(.54+.68*dusk+.34*rain)*bias/(1.+distance*.00048)*(1.-smoothstep(2200.,7000.,distance))*exp(-distance/visibility);
   if(category>=10.)fade*=.33+.91*dusk;
+  if(category==13.)fade*=runwayBusy*2.8*(1.-smoothstep(320.,1100.,distance));
+  if(category>=14.)fade*=2.3*(.08+.92*step(.0,sin(time*4.6)*(category==14.?1.:-1.)))*(1.-smoothstep(510.,1370.,distance));
   if(taxi){
     // Approximate the 20 m spacing projected into the image plane.
     // A grazing view sees many lamps in the same pixel, unlike a side view.
@@ -99,6 +104,26 @@ void main(){
   frag=vec4(tint*(core*1.7+glow*.63),fade);
 }`
 
+function paintedStands(gl) {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 640
+  const ctx = c.getContext('2d')
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = '900 124px Arial'
+  for (let i = 0; i < 8; i++) {
+    const x = (i % 2) * 256 + 128,
+      y = Math.floor(i / 2) * 160 + 80
+    ctx.fillStyle = '#0a0a0a'
+    ctx.fillRect(x - 122, y - 74, 244, 148)
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(x - 116, y - 68, 232, 136)
+    ctx.fillStyle = '#080808'
+    ctx.fillText((i > 3 ? 'S' : 'E') + (5 + (i % 4)), x, y + 6, 218)
+  }
+  return texture(gl, c)
+}
 export class FieldLights {
   constructor(gl) {
     this.gl = gl
@@ -166,8 +191,21 @@ export class FieldLights {
       gl.bufferData(gl.ARRAY_BUFFER, this.bufferData, gl.DYNAMIC_DRAW)
     }
     if (!this.count) return
+    this.runwayBusy = +(
+      !!fieldTraffic?.enabled &&
+      fieldTraffic.strip === strip &&
+      !!(fieldTraffic.reserved || fieldTraffic.crossing || fieldTraffic.departure?.runway)
+    )
     if (this.plan) {
-      this.pavement.use(uniforms)
+      this.board ??= paintedStands(gl)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, this.board)
+      this.pavement.use({
+        ...uniforms,
+        standBoards: 0,
+        runwayBusy: this.runwayBusy,
+        jetParked: +!fieldTraffic?.enabled,
+      })
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(false)
@@ -193,6 +231,7 @@ export class FieldLights {
     }
     this.detail.draw(world, cam, uniforms, this.count)
     this.shader.use(uniforms)
+    this.shader.set('runwayBusy', this.runwayBusy)
     gl.bindVertexArray(this.vao)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE)

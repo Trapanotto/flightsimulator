@@ -3,6 +3,8 @@ import { townLights, townsGLSL } from './towns.js'
 import { SunMaps, landscapeGLSL } from './landlight.js'
 import { LakeMirror } from './mirror.js'
 import { CloudPass } from './cloud-history.js'
+import { CloudBudget } from './cloud-budget.js'
+import { gradientVolume, materialGLSL } from './terrain-material.js'
 import { Optics } from './optics.js'
 import { program } from './gl.js'
 import { runwayShader, numberTexture } from './runway.js'
@@ -72,6 +74,7 @@ void main(){
 }`
 const groundFrag =
   viewGLSL +
+  materialGLSL +
   landscapeGLSL +
   runwayShader +
   townsGLSL +
@@ -90,29 +93,16 @@ void main(){
   vec3 p=vpos+eye;
   vec3 rd=normalize(vpos);
   float dist=length(vpos);
+  vec3 materialPos=p+vec3(0.,dot(vpos.xz,vpos.xz)/12742000.,0.);
+  float pixelScale=max(length(dFdx(materialPos)),length(dFdy(materialPos)));
+  vec3 surfaceNormal=n;
   vec3 raw=texture(ortho,uv).rgb;
   if(detailMix<1.)raw=mix(texture(parentMap,uv*parentUV.z+parentUV.xy).rgb,raw,detailMix);
   float rough=1.-smoothstep(.01,.83,n.y);
   float near=1.-smoothstep(550.,8500.,dist);
   // Fracture planes and bedding follow local relief, independent of the
   // orthophoto orientation. Fade small details before they shimmer.
-  float stone=0.;
-  if(rough>.001&&near>.01){
-    vec3 q=p+vec3(0.,p.x*.112-p.z*.063,0.);
-    float warp=(noise3(q*.019)-.5)*6.1+(noise3(q*.076)-.5)*1.42;
-    q.y+=warp;
-    float strata=noise3(q*vec3(.091,.64,.083));
-    float fold=abs(noise3(q*vec3(.29,.093,.235))-.46);
-    float split=1.-smoothstep(.009,.091,fold);
-    float ledge=1.-smoothstep(.008,.103,abs(strata-.438));
-    float grain=noise3(q*.47)+.49*noise3(q*1.63)-.745;
-    float local=1.-smoothstep(255.,2140.,dist);
-    stone=(.41*(strata-.435)+(.42*grain-.182*split-.139*ledge)*local)*rough*near;
-    vec3 shale=mix(vec3(.38,.383,.389),vec3(.624,.586,.539),noise3(q*.084));
-    raw=mix(raw,shale,.224*rough*near*(1.-smoothstep(.48,.82,raw.b)));
-    vec3 bump=vec3(noise3(q*.807)-.5,strata-.5,noise3(q*.69+3.5)-.5);
-    n=normalize(n+.54*rough*local*bump);
-  }
+  float stone=outcrop(materialPos,pixelScale,rough*near,raw,n);
   float grey=dot(raw,vec3(.235,.664,.101));
   vec3 color=mix(vec3(grey),raw,1.16);
   color=max(vec3(.0),(color-.25)*1.11+.252);
@@ -124,8 +114,7 @@ void main(){
   float bank=shore.r*(1.-smoothstep(.71,.972,abs(face.y)/max(length(face),1e-11)));
   float water=shore.r-bank;
   if(bank>.001)color=mix(color,vec3(.469,.453,.403)*(.96+stone),bank);
-  float pixelScale=max(length(dFdx(vpos)),length(dFdy(vpos)));
-  float mountain=landShadow(p+vec3(0.,water*3.2,0.),n);
+  float mountain=landShadow(p+vec3(0.,water*3.2,0.),surfaceNormal);
   float shadow=1.-(1.-cloudShade(p))*(1.-mountain);
   vec2 precip=frontMotion.w>0.?weatherCell(p.xz,0.).ga:vec2(rain);
   vec3 indirect=mix(vec3(.57,.67,.796),vec3(.534,.601,.77),warmth);
@@ -135,25 +124,20 @@ void main(){
   color*=diffuse*light*(1.+stone)*(.926+.083*smoothstep(-.09,.05,exposure))*(1.-shadow*.114);
   color+=vec3(.015,.027,.048)*(1.-grey)*light;
 
-  if(water<.05&&p.y>2320.){
-     float ice=smoothstep(.48,.85,grey)*smoothstep(2250.,3160.,p.y)*smoothstep(.19,.70,n.y);
-     float powder=noise3(p*.17)+.42*noise3(p*.91)-.71;
-     color+=ice*(vec3(.97,.984,1.)*powder*.13*near+.087*pow(max(0.,dot(reflect(rd,n),sun)),29.))*light;
-  }
   // Broken snow fields collect on benches and gullies. Sample in metres
   // across tile boundaries, with detail limited by the pixel footprint.
   float alpenglow=warmth*(1.-rain)*smoothstep(.025,.18,sun.y);
   if(water<.05 && p.y>1920.){
-    vec3 q=p*vec3(.0042,.0027,.0042);
+    vec3 q=materialPos*vec3(.0042,.0027,.0042);
     float ridge=noise3(q)+.48*noise3(q*2.36)+.18*noise3(q*6.91)-.83;
     float rock=noise3(q*vec3(8.,2.,8.))-.5;
     float pack=smoothstep(2220.,3250.,p.y+ridge*470.+(n.z-.15)*190.);
-    float slope=smoothstep(.18,.64,n.y+ridge*.39+rock*.28);
+    float slope=smoothstep(.18,.64,surfaceNormal.y+ridge*.39+rock*.28);
     float crag=noise3(q*vec3(2.43,6.51,3.61))-.5;
     // Bands of exposed rock interrupt the firn above the snow line.
     // The texture follows world space. Suppress frequencies below a pixel.
     float fine=1.-smoothstep(6.,33.,pixelScale);
-    vec3 fissure=p*vec3(.023,.013,.027);
+    vec3 fissure=materialPos*vec3(.023,.013,.027);
     fissure.y+=.21*fissure.x-.31*fissure.z+2.8*ridge+.44*rock;
     float strata=noise3(fissure*vec3(.27,2.8,.32))-.5;
     float comb=noise3(fissure*vec3(2.6,.62,1.75))-.5;
@@ -168,7 +152,14 @@ void main(){
     float relief=.71+.41*grey+.16*rock+.14*crag+.23*reliefNoise;
     color*=1.+.33*reliefNoise*pack;
     color=mix(color,snow*relief,coverIce*.88);
+    float ice=max(coverIce,smoothstep(.48,.85,grey)*pack*slope);
     color+=vec3(.47,.172,.066)*sunlit*pack*alpenglow*(1.-coverIce)*light;
+    // Roll off the white shoulder before writing into the 8-bit scene.
+    // Otherwise sunlit snow loses both its sky tint and its relief.
+    float peak=max(color.r,max(color.g,color.b));
+    float bright=max(0.,peak-.72);
+    color*=mix(1.,min(1.,(.72+.28*bright/(.28+bright))/max(.001,peak)),smoothstep(1920.,2200.,p.y));
+    if(ice>.002)color+=ice*snowRelief(materialPos,n,rd,pixelScale,sunlit,color);
   }
   if(water<.05){
     float shade=1.-smoothstep(.03,.59,exposure)*(1.-shadow);
@@ -200,24 +191,10 @@ void main(){
     vec3 lake=mix(color*vec3(.76,1.04,1.13),airColor(reflected),.075+.59*pow(1.-abs(rd.y),4.));
     color=mix(color,lake+spec*vec3(1.,.89,.6)+wave*.033,water);
   }
-  if(dist<290.&&water<.1){
-    vec3 lp=vec3(p.xz*.52,.214);
-    float a=noise3(lp),b=noise3(lp*5.2),c=noise3(lp*18.),d=noise3(lp*48.);
-    float surface=.39*(a-.5)+.61*(b-.5)+.57*(c-.5)+.37*(d-.5);
-    vec3 ground=mix(color,vec3(.206,.216,.119)*light,.135);
-    ground*=1.+surface;
-    ground+=vec3(.162,.132,.079)*smoothstep(.68,.92,c)*b*light;
-    color=mix(color,ground,1.-smoothstep(46.,290.,dist));
-  }
+  if(water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,pixelScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
   color*=mix(vec3(1.),vec3(.711,.93,1.58),night);
   color+=cityLights(p,n,dist,water);
   color=runwaySurface(color,p,dist,rd,shadow);
-  if(dist<1200.&&water<.1){
-    float grass=smoothstep(.006,.055,raw.g-raw.r)*smoothstep(.004,.069,raw.g-raw.b);
-    float grain=noise3(p*vec3(1.4,.32,1.4))-.5;
-    float mottling=noise3(p*vec3(.14,.03,.14))-.5;
-    color*=1.+grass*(.45*grain+.38*mottling)*(1.-smoothstep(60.,1200.,dist));
-  }
   color=planeLighting(color,p);
   if(pulse>.001)color+=vec3(.36,.48,.99)*pulse*exp(-length(bolt-p)*.00061);
   vec4 sky=texture(skyMap,gl_FragCoord.xy/viewport);
@@ -274,6 +251,7 @@ export class Atmosphere {
     this.sky = program(gl, full, viewGLSL + cloudShader)
     this.backdrop = program(gl, full, backdrop)
     this.layers = new CloudPass(gl, full, this.sky)
+    this.cloudBudget = new CloudBudget(gl)
     this.mirror = new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
     this.ground = program(gl, groundVert, groundFrag)
     this.drops = program(gl, full, rainFrag)
@@ -283,11 +261,28 @@ export class Atmosphere {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
       data[i] = seed >>> 24
     }
+    // Clouds sample the scalar field dozens of times per ray. Reserve
+    // the larger, mipmapped gradient texture for the terrain pass only.
     gl.activeTexture(gl.TEXTURE1)
-    const tex = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_3D, tex)
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, data)
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.activeTexture(gl.TEXTURE6)
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
+    gl.texImage3D(
+      gl.TEXTURE_3D,
+      0,
+      gl.RGBA8,
+      64,
+      64,
+      64,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      gradientVolume(data),
+    )
+    gl.generateMipmap(gl.TEXTURE_3D)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     this.cloudVolume = gl.createTexture()
     const upload = (size, cells) => {
       gl.activeTexture(gl.TEXTURE9)
@@ -389,9 +384,6 @@ export class Atmosphere {
       dimensions: [strip.length, strip.width],
       apronID: strip.apronID,
     }
-    const scale = [0.48, 0.675, 0.88][settings.quality]
-    const w = Math.round(width * scale),
-      h = Math.round(height * scale)
     const revision = [
       settings.weather,
       settings.weather === 6 ? settings.frontOffset : 0,
@@ -404,7 +396,13 @@ export class Atmosphere {
       world.grid.lat,
     ].join('/')
     gl.clear(gl.DEPTH_BUFFER_BIT)
+    const scale =
+      [0.48, 0.675, 0.88][settings.quality] *
+      this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
+    const w = Math.max(1, Math.round(width * scale)),
+      h = Math.max(1, Math.round(height * scale))
     this.layers.render(uniforms, w, h, revision)
+    this.cloudBudget.end()
     this.mirror.render(world, cam, uniforms, settings.quality, buildings, revision)
     this.optics.begin(width, height, settings.quality)
     uniforms.reflectionPass = +this.optics.enabled
@@ -418,7 +416,7 @@ export class Atmosphere {
       uniforms.rain = local.wet
       uniforms.windSpeed = local.wind + 3
     }
-    world.draw(this.ground, uniforms)
+    world.draw(this.ground, { ...uniforms, noiseTex: 6 })
     if (local) uniforms.rain = local.rain
     // The terrain already composes the sky and water masks. Draw later
     // objects through the same extinction field as the ground behind them.

@@ -1,5 +1,6 @@
 import { basis, orient, add, mul, sub, clamp } from './math.js'
 import { apronStart, localPosition } from './apron.js'
+import { terminals, terminalSolids } from './airport-terminal.js'
 import { fleet } from './data.js'
 import { gearLayout } from './undercarriage.js'
 import { close, collectTriangles, solidBox, sweep } from './solid.js'
@@ -150,6 +151,12 @@ export function airfieldSolids(out, world, lights, pos, range) {
   for (const item of p.signs)
     if (near(item.a, item.b, 2))
       put(item.a, item.b, 0, (box) => box('Rollwegschild ' + item.label, [0, 0.6, 0], 3.3, 1.1, 0.2))
+  for (const m of p.windsocks)
+    if (near(m.a, m.b, 1))
+      put(m.a, m.b, 0, (box) => {
+        box('Windsackmast', [0, 3.86, 0], 0.17, 7.72, 0.17)
+        box('Windsacksockel', [0, 0.17, 0], 1.12, 0.34, 1.12)
+      })
   const traffic = lights.fieldTraffic
   const active = traffic?.enabled && traffic.strip === s
   if (active) {
@@ -207,17 +214,18 @@ export function airfieldSolids(out, world, lights, pos, range) {
           box('Bodenpersonal', [0, 0.95, 0], 1.42, 1.91, 1.42),
         )
   }
-  if (s.code === 'LSZH' && e.lounge?.active && e.lounge.strip === s) {
+  if (terminals[s.code] && e.lounge?.active && e.lounge.strip === s) {
     const a = apronStart(s.code).along
-    if (!near(a, -389, 62)) return
+    const side = terminals[s.code].side
+    if (!near(a, side, 80)) return
     const axes = { r: [s.dx, 0, s.dz], u: [0, 1, 0], f: [s.dz, 0, -s.dx] }
-    for (const [name, i, j, h, w, d, base = 0] of [
-      ['Hangar 05', -35.5, -18.5, 12.9, 40, 36],
-      ['Empfang', 0, -12.6, 9.45, 32, 25.55],
-      ['Vordach', 0, 1.96, 0.34, 32.9, 4.21, 4.1],
-      ['Bürotrakt', 35.5, -16, 12.8, 39, 32],
-    ]) {
-      const [x, z] = localPosition(s, a + i, -369.4 + j)
+    for (const [name, i, j, h, w, d, base = 0] of terminalSolids(s.code)) {
+      if (
+        !near(a + i, side + j, 0.5 * Math.max(w, d)) ||
+        Math.abs(pos[1] - e.lounge.base - base - h / 2) > range + h * 0.5
+      )
+        continue
+      const [x, z] = localPosition(s, a + i, side + j)
       solidBox(out, name, [x, e.lounge.base + base + h / 2, z], axes, w, h, d)
     }
   }

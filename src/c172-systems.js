@@ -1,4 +1,5 @@
 import { clamp, damp, RAD, DEG, angle } from './math.js'
+import { SkyhawkPilot } from './c172-pilot.js'
 
 // Original simulator tuning. The receivers use a fictional beacon at the
 // selected runway threshold. Frequencies are internal, never real navaids.
@@ -20,6 +21,21 @@ export const c172Hints = {
   'c172-xpdr': 'Transponder · STBY / ALT',
   'c172-trim-plus': 'Höhenrudertrimmung · Nase hoch',
   'c172-trim-minus': 'Höhenrudertrimmung · Nase tief',
+  'c172-ap': 'AP · Autopilot ein / aus',
+  'c172-track': 'HDG · Kursmarke folgen / Flügel waagrecht',
+  'c172-sync': 'SYNC · Kursmarke auf Flugrichtung setzen',
+  'c172-hold': 'ALT · Aktuelle Höhe halten',
+  'c172-vertical': 'VS · Vertikalgeschwindigkeit halten',
+  'c172-arm': 'ARM · Zielhöhe anfliegen und halten',
+  'c172-level-minus': 'Zielhöhe · −100 ft · Mausrad',
+  'c172-level-plus': 'Zielhöhe · +100 ft · Mausrad',
+  'c172-rate-minus': 'VS · −100 ft/min · Mausrad',
+  'c172-rate-plus': 'VS · +100 ft/min · Mausrad',
+  'c172-timer': 'Flugzeitmesser · Start / Stopp / Null',
+  'c172-test': 'Kontrolllampen prüfen',
+  ...Object.fromEntries(
+    Array.from({ length: 8 }, (_, n) => ['c172-code-' + n, 'Transponder · Ziffer ' + n]),
+  ),
 }
 const modulo = (v, m) => ((v % m) + m) % m
 const beacon = 113800
@@ -50,6 +66,14 @@ export class SkyhawkSystems {
     this.nav = [beacon, 112350]
     this.com = [122800, 121500]
     this.xpdr = !cold
+    this.code = '7000'
+    this.entry = ''
+    this.entryTime = 0
+    this.pilot = new SkyhawkPilot()
+    this.timer = 0
+    this.timing = false
+    this.lampTest = 0
+    this.flow = 0
     this.key = cold ? 0 : 1
   }
   step(dt, s, f) {
@@ -58,6 +82,11 @@ export class SkyhawkSystems {
     this.rpm = damp(this.rpm, target, s.running ? 3.8 : starting ? 6 : 2.55, dt)
     if (!target && this.rpm < 0.5) this.rpm = 0
     this.hobbs += (dt * this.rpm) / (2400 * 3600)
+    if (this.timing) this.timer += dt
+    this.lampTest = Math.max(0, this.lampTest - dt)
+    this.entryTime = Math.max(0, this.entryTime - dt)
+    if (!s.screens || !this.entryTime) this.entry = ''
+    this.flow = s.running ? s.flow * (0.132 + 0.868 * f.throttle) : 0
     this.key = damp(this.key, starting ? 1.34 : s.running ? 1 : 0, 24, dt)
     this.oilPressure = damp(this.oilPressure, clamp(this.rpm / 850) * (71 + 4 * f.throttle), 2.3, dt)
     this.oilTemp = damp(
@@ -80,7 +109,14 @@ export class SkyhawkSystems {
     this.generation = s.master && this.alt && s.running && this.rpm > 615
     const live = s.master && (this.generation || this.charge > 0.004)
     const draw = live
-      ? 3 + 6 * s.avionics + 3 * s.nav + 8 * s.landing + 9 * this.pitot + 1.5 * s.panel + 112 * starting
+      ? 3 +
+        6 * s.avionics +
+        3 * s.nav +
+        8 * s.landing +
+        9 * this.pitot +
+        1.5 * s.panel +
+        112 * starting +
+        4 * this.pilot.enabled
       : 0
     this.amps = this.generation ? Math.min((1 - this.charge) * 105, 28) : -draw
     this.charge = clamp(this.charge + (dt * this.amps) / (24 * 3600))
@@ -121,19 +157,46 @@ export class SkyhawkSystems {
       return (name === 'obs' ? 'VOR-Kurs' : 'Kursmarke') + ' · ' + padCourse(this[name])
     }
     if (name === 'trim') {
+      this.pilot.disconnect('Trimmrad betätigt')
       f.trim = clamp(f.trim + step * 0.01, -0.15, 0.15)
       return 'Trimmung · ' + Math.round((f.trim / 0.15) * 100) + ' %'
     }
     if (!s.master) return 'Zuerst Batterie einschalten'
+    if (name === 'test') {
+      this.lampTest = 2.4
+      return 'Kontrolllampen · Test'
+    }
     if (name === 'alt' || name === 'pitot') {
       this[name] = !this[name]
       return (name === 'alt' ? 'Generator' : 'Staurohrheizung') + (this[name] ? ' ein' : ' aus')
     }
     if (!s.screens) return 'Avionik ohne Strom'
+    if (name === 'timer') {
+      if (this.timing) {
+        this.timing = false
+        return 'Stoppuhr · ' + this.timer.toFixed(1) + ' s'
+      }
+      if (this.timer > 0) {
+        this.timer = 0
+        return 'Stoppuhr zurückgesetzt'
+      }
+      this.timing = true
+      return 'Stoppuhr läuft'
+    }
+    if (name === 'code') {
+      this.entry += action
+      this.entryTime = 8
+      if (this.entry.length < 4) return 'Transponder · ' + this.entry.padEnd(4, '–')
+      this.code = this.entry
+      this.entry = ''
+      return 'Transponder · ' + this.code
+    }
     if (name === 'xpdr') {
+      this.entry = ''
       this.xpdr = !this.xpdr
       return this.xpdr ? 'Transponder · ALT' : 'Transponder · Bereitschaft'
     }
+    if (name !== 'nav' && name !== 'com') return this.pilot.operate(id, f)
     const radio = this[name],
       com = name === 'com'
     if (action === 'swap') radio.reverse()

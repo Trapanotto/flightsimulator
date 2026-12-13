@@ -10,6 +10,9 @@ import {
   rockers,
   pairs,
   radios,
+  pilotKeys,
+  xpdrKeys,
+  encoderKeys,
   pulls,
   travel,
 } from './c172-layout.js'
@@ -197,7 +200,42 @@ function panel(m, plinth) {
       m.tube(at(x, y - 7, 24), at(x, y - 3, 24), 0.00088, white)
     }
   }
-  for (const x of [583, 738]) knurl(m, at(x, 32, 14), 0.007, 0.015, graphite)
+  // Thin bronze trim around the elastomer switches. Rubber keys and lenses
+  // use the same atlas as the numerals so the backlight travels with them.
+  for (const [x, y] of [...pilotKeys, ...xpdrKeys]) {
+    const big = y < 100,
+      w = big ? 19 : 14,
+      h = big ? 15 : 11
+    plinth(m, at(x, y, 1), w * 0.001, h * 0.001, 0.003, 0.0015, black)
+    m.surface(
+      4,
+      1,
+      (u, v) => at(x + (u - 0.5) * (w - 1), y + (v - 0.5) * (h - 1), 3.5 + 0.4 * Math.sin(PI * u)),
+      lens,
+      (u, v) => uv(x + (u - 0.5) * (w - 1), y + (v - 0.5) * (h - 1)),
+    )
+  }
+  for (const [x, y, id] of encoderKeys) {
+    barrel(m, at(x, y, 3), 0.01, 0.005, metal)
+    knurl(m, at(x, y, 14), 0.008, 0.012, graphite)
+    m.tube(at(x - 3.4, y, 16), at(x + 3.4, y, 16), 0.00078, white)
+    if (id.endsWith('plus')) m.tube(at(x, y - 3.4, 16), at(x, y + 3.4, 16), 0.00078, white)
+  }
+  for (const [x, y] of [
+    [785, 151],
+    [1076, 151],
+    [785, 236],
+    [1076, 236],
+  ])
+    screw(m, at(x, y, 3))
+  for (const [x, y, w, h] of [
+    [930, 139, 311, 3],
+    [930, 248, 311, 3],
+    [775, 193, 3, 109],
+    [1085, 193, 3, 109],
+  ]) {
+    plinth(m, at(x, y, 3), w * 0.001, h * 0.001, 0.005, 0.001, black)
+  }
   for (const x of [589, 732]) knurl(m, at(x, 253, 17), 0.009, 0.018, black)
   knurl(m, at(797, 196, 17), 0.012, 0.018, graphite)
   for (let i = 0; i < 16; i++) {

@@ -34,6 +34,14 @@ Die Simulation verarbeitet bodennahe Werte für Wind und Böen, Bewölkung, Nied
 
 Mit **F7** schaltest du im Flug die Filmkamera ein. **H** blendet die Instrumente aus. Bewege die Maus mit gedrückter rechter Taste, um den Bildausschnitt zu ändern. **F7** bringt dich zurück zur Verfolgerkamera. Die Flugsteuerung bleibt aktiv.
 
+## Karriere und Landetraining
+
+**Karriere** im Hauptmenü öffnet zehn Missionen. Starte mit **Erster Alleinflug** in der Cessna 172 oder **Ins Engadin** in der TBM 960. Nach der Landung Schub mit **S** abbauen und mit **B** auf der Piste abbremsen. In der Auswertung kannst du den Anflug aus vier Kameras in 3D ansehen und direkt wiederholen. [Missionen, Sterne und Wiederholungen](docs/Karriere.md)
+
+![Einparken am beleuchteten Terminal in Samedan auf lokalem Testgelände](docs/Stand-S5.jpg)
+
+Die [Cockpit-Steuerung](docs/Cockpit-Steuerung.md) erklärt den Autopiloten der Cessna 172 und die Drehknöpfe. **K** zeigt die Checkliste. Der nächste passende Schalter hat einen Leuchtrahmen. Bei unterstützten Schritten kannst du die zugehörige Taste in der Liste anklicken.
+
 ## Seit Version 0.9
 
 **[Flugplanung](docs/Flugplanung.md)** öffnet eine verschiebbare Karte mit Luftbildern, Landeskarte und Geländeprofil. Zwischen neun Schweizer Flugplätzen kannst du eigene Strecken zeichnen, die Reisehöhe, den Tankinhalt und die Zuladung einstellen. Mit **Y** öffnest du im Flug die Streckenkarte, wählst einen Ausweichplatz oder überspringst einen Wegpunkt. Abgeschlossene Reisen stehen im lokalen Flugbuch.
@@ -54,11 +62,11 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 ![Regenfront im Abendlicht über dem Brienzersee](docs/Regenbogen.jpg)
 
-**[Cessna 172 Skyhawk](docs/Skyhawk.md)** wählen und mit **Kaltstart** am Boden beginnen. **V** vergrössert die 14 Rundinstrumente. Mit der Maus lassen sich 27 Bedienelemente vom Zündschloss bis zum Funkgerät erreichen. **K** öffnet die Checkliste.
+**[Cessna 172 Skyhawk](docs/Skyhawk.md)** wählen und mit **Kaltstart** am Boden beginnen. **V** vergrössert die 14 Rundinstrumente. Mit der Maus lassen sich 47 Bedienelemente vom Zündschloss bis zum Funkgerät erreichen. **K** öffnet die Checkliste.
 
 ![Kurvenflug aus dem linken Sitz der Skyhawk](docs/c172-bank.jpg)
 
-**[Ankommende Flugzeuge](docs/Platzverkehr.md)** belegen die Piste in den beiden TBM-Platzrunden. In Zürich landet ein A320 vor dem Start, in Samedan eine CJ4 vor der Rückkehr zum Stand. Beim Halt an der roten Tafel kann die nächste Etappe mit **Z** vorgemerkt werden. Unter Einstellungen lässt sich der Flugverkehr ausschalten.
+**[Ankommende Flugzeuge](docs/Platzverkehr.md)** belegen die Piste in den beiden geführten Platzrunden. In Zürich landet ein A320 vor dem Start, in Samedan eine CJ4 vor der Rückkehr zum Stand. Beim Halt an der roten Tafel kann die nächste Etappe mit **Z** vorgemerkt werden. Unter Einstellungen lässt sich der Flugverkehr ausschalten.
 
 **[Zürcher Altstadt](docs/Altstadt.md)** mit Trams in beiden Richtungen, Fussgängern, Anlegestegen und schaukelnden Booten. Die Engine blendet neu geladene Gebäude über die sichtbaren Häuser und Bäume dahinter. Der [Qualitätsvergleich](docs/Vergleich.md) und der [Entwicklungsplan](ENTWICKLUNGSPLAN.md) beschreiben die verbleibenden Lücken.
 
@@ -86,7 +94,7 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 **In der TBM 960** mit **V** auf die drei Bildschirme schauen. Unter dem mittleren Bildschirm **MAP**, **ENGINE**, **ELEC** oder **CHECK** anklicken. Unter **ELEC** schaltet **GEN** den Generator um. **Umschalt + V** zeigt die Mittelkonsole. Den Leistungshebel mit der linken Maustaste ziehen. [Anzeigen und Hebel im Bild](docs/Flotte.md#daher-tbm-960).
 
-**Vorfeld Zürich oder Vorfeld Samedan** im Menü «Startposition» mit der TBM wählen. Am Standplatz mit **U** über die ausgefahrene Treppe aussteigen. Draussen schaltet **E** die Tür und die Treppe um, **I** führt in die Kabine und **U** zurück an den Pilotensitz. Für den Weg über die Treppe übernimmt das Spiel die Kamera. [Bodenbetrieb und Einschränkungen](docs/Flugplatz.md).
+**Vorfeld Zürich oder Vorfeld Samedan** im Menü «Startposition» mit der TBM oder Cessna 172 wählen. Am Standplatz mit **U** aussteigen. Draussen schaltet **E** die Tür und bei der TBM die Treppe um, **I** führt in die Kabine und **U** zurück an den Pilotensitz. Für den Weg über die Treppe übernimmt das Spiel die Kamera. [Bodenbetrieb und Einschränkungen](docs/Flugplatz.md).
 
 **Talnebel** lässt sich bei einer frühen Morgenstunde über Samedan beobachten. Die Wolken haben ein unregelmässigeres Höhenprofil und eine zusätzliche tiefe Schicht. Feuchtigkeit und Nebel sind simuliert.
 
@@ -261,6 +269,10 @@ Weitere Prüfungen lassen sich einzeln starten.
 | `node tests/cloud-render.js` | Elf Himmelsansichten mit drei Qualitätsstufen, Messung der Wolkendeckung und Bildstabilität |
 | `node tests/impact-scenes.js --profile` | Fünf Zeitpunkte vom Einschlag bis zum abziehenden Rauch auf lokalem Testgelände |
 | `npm.cmd run cache-test` | Zwei Browserstarts mit gleichem Profil, Kachelabrufe, Speichergrenzen und Löschen mit synthetischen Daten |
+| `node tests/career-browser.js --profile` | Mission in Edge mit lokalem Testgelände, Aufsetzen, Wiederholung, Rang, Rückkehr und Kaltstart am Stand |
+| `node tests/intercity.js --profile --career` | Alpenkurier mit lokalem Testgelände, von E5 nach S5 mit Flugauswertung |
+| `node tests/terminal-scenes.js --profile` | Vorfeld, Beleuchtung, Einweiser und Windsäcke |
+| `node tests/landscape-render.js --profile` | Oberflächen, Bäume und Wolken mit vereinfachtem Testgelände |
 | `node tests/menu-performance.js --profile` | Vergleich von Grafikstufen, Wolkenflug und Cockpit in Edge mit lokalem Testgelände. Misst Bildabstände und prüft die HUD-Grösse bei 125 % Skalierung |
 | `npm.cmd run startup-test` | Drei parallele Auswahlen, statisches Menü, Startortsuche, Flugstart und Abbruch, Sprung mit Schirm, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
 | `npm.cmd run plan-test` | Streckeneditor, Tank und Zuladung, Kartenwechsel, Umleitung im Flug |

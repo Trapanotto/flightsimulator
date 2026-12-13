@@ -1,7 +1,7 @@
 import { gearLayout } from './undercarriage.js'
 import { clamp, damp, RAD, angle } from './math.js'
 import { aerobatics } from './aerobatics.js'
-import { wheelTurn, loading } from './rigid-flight.js'
+import { wheelTurn, loading, groundFactor } from './rigid-flight.js'
 import { AircraftSystems } from './systems.js'
 const g = 9.81
 export class Flight {
@@ -61,7 +61,7 @@ export class Flight {
     this.throttle = a.thrust ? clamp(this.throttle + input.power * dt * 0.39) : 0
     const sys = this.systems
     if (sys) {
-      sys.step(dt, this, input)
+      sys.step(dt, this, input, settings)
       input = {
         ...input,
         roll: sys.roll,
@@ -108,7 +108,12 @@ export class Flight {
     const rudder = input.yaw * (this.onGround ? groundTurn : heli ? 0.91 : 0.21)
     let turn = rudder
     if (this.onGround && !assist && !heli) turn = wheelTurn(this, dt, rudder, input.brake, settings)
-    else this.wheelSlip = 0
+    else if (this.onGround && !heli && this.wheelSlip) {
+      // Friction takes time to remove a crosswind component at touchdown.
+      const grip = (5.7 - 2.4 * wet) * (1 - 0.43 * input.brake)
+      this.wheelSlip -= clamp(this.wheelSlip, -grip * dt, grip * dt)
+      if (this.speed < 0.2) this.wheelSlip = 0
+    } else this.wheelSlip = 0
     if (heli) {
       this.pitch = damp(this.pitch, -this.speed / 260 + input.pitch * 0.33 + this.trim, 2.2, dt)
       this.speed = clamp(
@@ -145,7 +150,11 @@ export class Flight {
       this.stall = this.alpha > 0.218 && !this.onGround
       const separation = clamp((Math.abs(this.alpha) - 0.215) / 0.245)
       const cl = clamp((0.24 + this.alpha * 4.25 + flap) * (1 - separation * 0.81), -0.88, 1.3)
-      const lift = clamp(q * cl, -3.6, 5.3)
+      // The manual flight model already includes ground effect. Blend in
+      // the cushion on assisted approaches as the wing nears the surface.
+      const cushion =
+        !this.onGround && this.vs < 0 && this.gear ? groundFactor(agl - 0.2 * a.clearance, a.span) : 0
+      const lift = clamp(q * cl * (1 + 0.055 * cushion), -3.6, 5.3)
       this.load = lift
       const drive =
         forceScale *
@@ -162,12 +171,20 @@ export class Flight {
         g *
         q *
         (cd0 +
-          (sail ? 0.027 : 0.062) * cl * cl +
+          (sail ? 0.027 : 0.062) * cl * cl * (1 - 0.25 * cushion) +
           flap * 0.039 +
           (a.retract ? this.gearPos * 0.009 : 0) +
           separation * 0.28 +
           brakeDrag)
-      const friction = this.onGround ? 0.155 + input.brake * (4.8 - 1.25 * wet) : 0
+      // Residual lift, wheel spin-up and lateral grip reduce the available
+      // braking force in the first seconds of the rollout.
+      let traction = 1
+      if (this.onGround && this.touchdown && s > 8) {
+        const contact = clamp((t - this.touchdown.time) * 3.4)
+        const slip = clamp(Math.abs(this.wheelSlip) / 5)
+        traction = (0.22 + 0.78 * contact) * (1 - 0.27 * clamp(lift)) * (1 - 0.38 * slip ** 2)
+      }
+      const friction = this.onGround ? 0.155 + input.brake * (4.8 - 1.25 * wet) * traction : 0
       this.speed = clamp(
         this.speed + dt * (drive - drag - g * Math.sin(this.gamma) - friction),
         0,
@@ -243,7 +260,26 @@ export class Flight {
           this.crashed = true
           return
         }
-        this.touchdown = { vs: this.vs, x: p[0], z: p[2], time: this.time }
+        const forwardX = Math.sin(this.heading),
+          forwardZ = -Math.cos(this.heading)
+        const vx =
+          (free ? this.path.f[0] * this.speed : airspeed * forwardX) + wind * (windAxis?.[0] ?? 1)
+        const vz =
+          (free ? this.path.f[2] * this.speed : airspeed * forwardZ) + wind * (windAxis?.[1] ?? 0.17)
+        const drift = vz * forwardX - vx * forwardZ
+        this.touchdown = {
+          vs: this.vs,
+          x: p[0],
+          z: p[2],
+          time: this.time,
+          drift,
+          speed: this.speed,
+          groundspeed: Math.hypot(vx, vz),
+        }
+        if (!heli) {
+          this.speed = Math.max(0, vx * forwardX + vz * forwardZ)
+          this.wheelSlip = clamp(drift, -5, 5)
+        }
         if (sys) sys.springRate = -this.vs * 0.81
         this.attitude = this.path = null
         this.dynamics = null

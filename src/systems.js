@@ -88,6 +88,11 @@ export class AircraftSystems {
     if (id === 'flaps') return f.flaps > 0
     return this[id] === true
   }
+  wheelAction(id, delta) {
+    if (!id || !delta || !/-(plus|minus)$/.test(id)) return null
+    if (!((this.c172 && id.startsWith('c172-')) || (this.cj4 && id.startsWith('cj4-')))) return null
+    return id.slice(0, id.lastIndexOf('-') + 1) + (delta < 0 ? 'plus' : 'minus')
+  }
   operate(id, f) {
     if (this.cj4 && (id.startsWith('cj4-') || id === 'engine' || id === 'fuel'))
       return this.cj4.operate(id, this, f)
@@ -146,9 +151,10 @@ export class AircraftSystems {
     else return ''
     return label + (this[id] ? ' ein' : ' aus')
   }
-  step(dt, f, input) {
+  step(dt, f, input, settings) {
     if (this.cj4) this.cj4.step(dt, this, f)
     else this.stepEngine(dt, f)
+    if (this.c172) input = this.c172.pilot.step(dt, f, input, settings)
     this.roll = damp(this.roll, input.roll, 14, dt)
     this.pitch = damp(this.pitch, input.pitch, 13, dt)
     this.yaw = damp(this.yaw, input.yaw, 12, dt)

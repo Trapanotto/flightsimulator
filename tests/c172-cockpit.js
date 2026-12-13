@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
+import { cached, offline } from './offline.js'
 mkdirSync('.playwright', { recursive: true })
 // Instrumented build only reads simulation state and projects the handles.
 // Every interaction below is sent to the real canvas event handlers.
@@ -30,6 +31,11 @@ const server = await createServer({
       enforce: 'pre',
       transform(src, id) {
         if (id.endsWith('/src/main.js')) return src + observation
+        if (cached && id.endsWith('/src/world.js'))
+          return (
+            "import { replayFetch } from '/tests/route-fixture.js'\n" +
+            src.replace('await fetch(url, options)', 'await replayFetch(url, options)')
+          )
       },
     },
   ],
@@ -40,6 +46,7 @@ const context = await chromium.launchPersistentContext('', {
   headless: true,
   viewport: { width: 1800, height: 1080 },
   args: ['--enable-webgl', '--ignore-gpu-blocklist'],
+  ...offline,
 })
 const p = context.pages()[0],
   errors = []
@@ -65,6 +72,10 @@ try {
   await p.goto(server.resolvedUrls.local[0])
   await p.waitForSelector('#load', { state: 'hidden' })
   await p.locator('.aircraft-option').nth(1).click()
+  if (cached) {
+    await p.fill('#departure-query', 'LSZH')
+    await press('Enter')
+  }
   await p.click('#start')
   await p.getByRole('button', { name: /Kaltstart/ }).click()
   await p.click('#fly')
@@ -87,7 +98,7 @@ try {
   await wait(1350)
   await shot('day')
   const r = await state()
-  assert.equal(Object.keys(r.points).length, 27)
+  assert.equal(Object.keys(r.points).length, 47)
   assert.equal(r.panelWidth, 2200)
   assert.ok(
     r.screens &&
@@ -122,6 +133,16 @@ try {
   assert.equal(g.com[0], 121500)
   assert.equal(g.nav[1], 112400)
   assert.ok(g.pitot && g.xpdr)
+  await click('c172-timer')
+  for (const n of '5261') await click('c172-code-' + n)
+  await click('c172-timer')
+  await click('c172-test')
+  const [bx, by] = (await state()).points['c172-baro-minus']
+  await p.mouse.move(bx, by)
+  await p.mouse.wheel(0, -100)
+  await p.waitForFunction(() => window.skyState().sky.baro === 1015)
+  const r2 = (await state()).sky
+  assert.ok(r2.lampTest && r2.timer > 0 && !r2.timing && r2.code === '5261')
   await click('parking')
   const [x, y] = (await state()).points.powerLever
   await p.mouse.move(x, y)
@@ -146,15 +167,28 @@ try {
   await p.getByRole('button', { name: 'Zur Flugauswahl' }).click()
   await p.getByRole('button', { name: 'Mittag' }).click()
   await p.keyboard.press('Escape')
+  if (cached) {
+    await p.fill('#departure-query', 'Interlaken')
+    await press('Enter')
+  }
   await p.click('#start')
-  await p.getByRole('button', { name: /In der Luft/ }).click()
+  await p.locator('dialog [data-mode="0"]').click()
   await p.click('#fly')
   await p.waitForFunction(() => window.skyState().mode === 'flight')
   await press('c')
   await press('h')
   await wait(2700)
+  await press('v')
+  await wait(1250)
+  for (const id of ['sync', 'ap', 'track', 'level-plus', 'level-plus', 'arm']) await click('c172-' + id)
+  const a = (await state()).sky.pilot
+  assert.ok(a.enabled && a.armed && a.mode === 'VS' && a.heading)
+  await p.mouse.move(20, 30)
+  await wait(900)
+  await shot('automatic')
   await p.keyboard.down('ArrowRight')
   await p.waitForFunction(() => window.skyState().sky.gyroRoll > 0.24)
+  assert.equal((await state()).sky.pilot.enabled, false)
   await shot('bank')
   await p.keyboard.up('ArrowRight')
   await wait(1800)

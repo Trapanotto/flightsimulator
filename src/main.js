@@ -1,3 +1,4 @@
+import { LandingRecorder } from './career.js'
 import { LiveWeather } from './live-weather.js'
 import { startPrograms, finishPrograms } from './gl.js'
 import { prepare, menuProgress, selectRegion, startupError } from './startup.js'
@@ -29,7 +30,7 @@ import { Instruments } from './hud.js'
 import { runway, landingReport } from './runway.js'
 import { Cockpit } from './cockpit.js'
 import { Circuit } from './circuit.js'
-import { Voyage, saveFlight } from './voyage.js'
+import { Voyage, saveFlight, apronAircraft } from './voyage.js'
 import { TaxiGuide } from './taxi-guide.js'
 import { FieldLights } from './airfield.js'
 import { Cabin, Jumper } from './people.js'
@@ -162,6 +163,7 @@ const app = {
   cinematic,
   inspect,
   toggleCabin,
+  operate,
   toggleWalk,
   jump,
   returnToSeat,
@@ -252,10 +254,10 @@ function reset() {
       ? new Circuit(world.runway, app.apron)
       : null
   if (app.plan) world.runway = app.circuit.strip
+  app.landing = new LandingRecorder(app.plan ? app.circuit.path.dest : world.runway)
   if (app.circuit) app.flight.systems.mapZoom = 10
   if (app.start) app.flight.heading = world.runway.heading
-  const stand =
-    app.apron && app.start === 3 && app.spec.id === 'falcon' && apronStart(world.runway.code)
+  const stand = app.apron && app.start === 3 && apronAircraft(app.spec) && apronStart(world.runway.code)
   if (stand) {
     const [x, z] = localPosition(world.runway, stand.along, stand.side)
     app.flight.pos[0] = x
@@ -308,6 +310,7 @@ function resume() {
   audio()
 }
 function home() {
+  ui.career.leave()
   sound.mute()
   app.state = 'home'
   reset()
@@ -671,6 +674,10 @@ canvas.addEventListener(
       cockpit.head[2] = clamp(cockpit.head[2] + e.deltaY * 0.00032, -0.17, 0.18)
       return
     }
+    if (app.state === 'flight' && !app.drag && !e.ctrlKey && !e.metaKey) {
+      const action = app.flight.systems?.wheelAction?.(pick(e), e.deltaY)
+      if (action) return operate(action)
+    }
     if (app.state === 'flight') zoom = clamp(zoom * Math.exp(e.deltaY * 0.00063), 0.61, 1.77)
   },
   { passive: true },
@@ -767,7 +774,7 @@ function simulate(dt, ts) {
                 : app.start === 1
                   ? 'W  Schub erhöhen     ·     ↓  Abheben     ·     Esc  Menü'
                   : 'Pfeiltasten  Steuern   ·   W / S  Schub   ·   C  Kamera   ·   I  Kabine   ·   X  Absprung   ·   Esc  Menü'
-      notify(hint, 5200)
+      notify(app.assignment ? app.assignment.title + '  ·  ' + app.assignment.task : hint, 5200)
     }
     return
   }
@@ -864,8 +871,13 @@ function simulate(dt, ts) {
       startImpact(f, false)
       break
     }
-    if (wasAirborne && f.onGround) notify(landingReport(f, world.runway), 9000)
+    if (app.plan && app.landing.rwy !== app.circuit.path.dest)
+      app.landing = new LandingRecorder(app.circuit.path.dest)
+    app.landing.update(f, wasAirborne)
+    if (wasAirborne && f.onGround) notify(landingReport(f, world.runway), 5500)
   }
+  const disconnect = f.systems?.c172?.pilot?.takeAlert?.()
+  if (disconnect) notify(disconnect, 3200)
   const [lng, lat] = world.grid.geo(jumper?.pos ?? f.pos)
   if (lng < 5.42 || lng > 11.11 || lat < 45.64 || lat > 47.98) {
     release()
@@ -1020,9 +1032,11 @@ function render(ts) {
     app.liveWeather.update(lon, lat)
   }
   simulate(dt, ts)
-  const { cam, dir } = cameras(w / h, app.state === 'paused' || app.state === 'ended' ? 0 : dt)
-  const f = app.flight
-  const jumped = app.walk?.kind === 'jump'
+  const replay = app.replay?.frame(dt, w / h)
+  const { cam, dir } =
+    replay ?? cameras(w / h, app.state === 'paused' || app.state === 'ended' ? 0 : dt)
+  const f = replay?.flight ?? app.flight
+  const jumped = !replay && app.walk?.kind === 'jump'
   const ground = jumped ? app.walk.ground : f.ground
   const inMenu = app.state === 'home' || app.state === 'loading'
   world.select(
@@ -1068,12 +1082,22 @@ function render(ts) {
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
   buildings.draw(cam, uniforms, settings.quality, false, sky.optics)
   lights.draw(world, cam, uniforms, app.circuit?.fieldTraffic)
-  traffic.update(f, dir, now, settings, heightAt)
-  airspace.draw(traffic, cam, uniforms)
+  if (!replay) {
+    traffic.update(f, dir, now, settings, heightAt)
+    airspace.draw(traffic, cam, uniforms)
+  }
   street.draw(world, cam, settings, uniforms)
-  groundEffects.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
-  taxiGuide.draw(app, uniforms)
+  if (!replay) {
+    groundEffects.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
+    taxiGuide.draw(app, uniforms)
+  }
   sky.optics.finish(uniforms, settings.quality)
+  if (replay) {
+    aircraft.draw(f, dir, cam, uniforms, false)
+    sky.overlay(uniforms, false, f.speed, cockpit)
+    requestAnimationFrame(render)
+    return
+  }
   const inside = app.view === 1
   const cabinVisit = hasBoarding(f) && app.walk && !jumped
   f.visit172 = f.spec.id === 'sport' && !!cabinVisit
@@ -1096,6 +1120,7 @@ function render(ts) {
   if (inside) cockpit.draw(app, uniforms, dir, ts)
   instruments.draw(app, cam)
   ui.checklist()
+  ui.career.update(ts)
   if (
     app.state === 'flight' &&
     app.circuit?.full &&

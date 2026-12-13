@@ -127,7 +127,42 @@ function models(gl) {
     hitch.tube([side * 0.17, 0.25, -4.55], [side * 0.17, 0.22, -4.78], 0.043, yellow)
     hitch.oval([side * 0.17, 0.22, -4.78], [0.06, 0.08, 0.08], metal, 10)
   }
-  return [sign, mast, car, cart, hitch].map((g) => g.build(gl))
+  const sock = new Shape()
+  // Five bands on a continuous, open sleeve. The vertex shader rotates the
+  // hoop and the guy lines together, and bends the tail in the wind.
+  const orange = [0.994, 0.189, 0.045]
+  const enamel = [0.976, 0.972, 0.913]
+  box(sock, 0, 0.11, 0, 1.12, 0.48, 1.12, metal)
+  for (let i = 0; i < 8; i++)
+    sock.tube(
+      [0, i * 0.88, 0],
+      [0, (i + 1) * 0.88, 0],
+      0.084 - i * 0.004,
+      i % 2 ? orange : enamel,
+      0.08 - i * 0.004,
+    )
+  sock.tube([0, 7.04, 0], [0, 7.65, 0], 0.037, metal)
+  sock.oval([0, 7.67, 0], [0.126, 0.133, 0.126], [1, 0.118, 0.041, 3], 10)
+  const rim = (t) => [0.5, 7.05 + 0.46 * Math.cos(t), 0.46 * Math.sin(t)]
+  for (let i = 0; i < 20; i++) {
+    const t = (i * Math.PI) / 10
+    sock.tube(rim(t), rim(t + Math.PI / 10), 0.024, metal, 0.024, 5)
+    if (i % 5 === 0) sock.tube([0, 7.04, 0], rim(t), 0.014, black, 0.014, 4)
+  }
+  for (let i = 0; i < 5; i++) {
+    sock.surface(
+      5,
+      16,
+      (u, v) => {
+        const t = (i + u) / 5,
+          a = 2 * Math.PI * v
+        const r = 0.46 - 0.244 * t
+        return [0.5 + t * 3.86, 7.05 + r * Math.cos(a), r * Math.sin(a)]
+      },
+      [...(i % 2 ? enamel : orange), 4],
+    )
+  }
+  return [sign, mast, car, cart, hitch, sock].map((g) => g.build(gl))
 }
 function boards(gl, signs) {
   const c = document.createElement('canvas')
@@ -164,13 +199,35 @@ export class ApronEquipment {
  layout(location=3)in vec2 tex;
  uniform vec3 origin;
  uniform mat3 rot;
+ uniform float row;
  uniform float stretch;
  out vec3 p,n,body;
  out vec2 uv;
  out vec4 material;
  void main(){
-  p=origin-eye+rot*(point*vec3(1.,stretch,1.));
-  body=point;n=rot*normal;uv=tex;material=paint;
+  vec3 position=point*vec3(1.,stretch,1.);
+  vec3 norm=normal;
+  if(paint.a==4. && row>=0.){
+    float t=clamp((point.x-.5)/3.86,0.,1.);
+    float speed=max(0.,windSpeed-3.);
+    float lift=smoothstep(.0,8.,speed);
+    float phase=time*(2.4+min(speed,16.)*.56)-t*9.;
+    // Integrate the tangent of the sleeve rather than stretching its
+    // endpoints. The mouth stays attached to the hoop even in still air.
+    float angle=(1.-lift)*1.47*(1.-exp(-5.5*t))+.152*t+.153*sin(phase)*lift*t;
+    vec2 arc=vec2(0.);
+    for(int i=0;i<5;i++){
+      float f=(float(i)+.5)*t*.2;
+      float bend=(1.-lift)*1.47*(1.-exp(-5.5*f))+.152*f+.153*sin(phase+(t-f)*9.)*lift*f;
+      arc+=vec2(cos(bend),-sin(bend));
+    }
+    float offset=point.y-7.05;
+    position.xy=vec2(.5,7.05)+.772*t*arc+offset*vec2(sin(angle),cos(angle));
+    position.z+=t*t*(.056+.155*lift)*sin(phase*.73+point.z);
+    norm.xy=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*norm.xy;
+  }
+  p=origin-eye+rot*position;
+  body=point;n=rot*norm;uv=tex;material=paint;
   gl_Position=project(p,1.,99000.);
  }`,
       viewGLSL +
@@ -194,6 +251,11 @@ export class ApronEquipment {
  if(round(material.a)==1.)col=texture(board,vec2(uv.x,(row+uv.y)*.125)).rgb*(.74+.27*light);
  if(round(material.a)==2.)col+=material.rgb*(.47+.41*cos(time*11.));
  if(round(material.a)==3.)col+=material.rgb*(.33+dusk);
+ if(round(material.a)==4.){
+   float seam=abs(fract((body.x-.5)/.772+.5)-.5);
+   col=material.rgb*(light*(.64+.52*abs(dot(sun,normal)))+.33*dusk);
+   col*=1.-.16*(1.-smoothstep(.007,.013+fwidth(seam),seam));
+ }
  }
  frag=vec4(atmosphere(col,p),1.);
  }`,
@@ -231,6 +293,9 @@ export class ApronEquipment {
       } else this.models[index].draw()
     }
     for (const [i, e] of plan.signs.entries()) draw(0, e.a, e.b, 0, i)
+    const wind = Math.atan2(u.windAxis[1], u.windAxis[0])
+    for (const m of plan.windsocks)
+      draw(5, m.a, m.b, wind - s.heading + 0.039 * Math.sin(u.time * 2.32 + m.a))
     for (const m of plan.masts) draw(1, m.a, m.b, -Math.PI / 2, 0, plan.id === 1 ? 1.9 : 1)
     const active = !!traffic?.enabled
     if (active) {
@@ -250,7 +315,7 @@ export class ApronEquipment {
         draw(0, point.a, point.b, -Math.PI * 0.5, -1, 1, i === 1 ? this.jet : this.sport)
       }
     }
-    this.lounge.draw(world, u)
+    this.lounge.draw(world, u, this.crew.guide)
     this.crew.draw(world, u)
   }
 }

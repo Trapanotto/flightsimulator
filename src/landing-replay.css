@@ -1,0 +1,61 @@
+dialog.flight-replay {
+  margin: auto auto 3vh;
+  width: min(1080px, 96vw);
+  padding: 14px 20px;
+  background: #071524e8;
+  backdrop-filter: blur(15px);
+  border-radius: 16px;
+}
+dialog.flight-replay::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.flight-replay .dialogtitle {
+  margin-bottom: 6px;
+}
+.flight-replay .dialogtitle h2 {
+  font-size: 16px;
+}
+.flight-replay .round {
+  width: 26px;
+  height: 26px;
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.replay-controls input {
+  flex: 1;
+  min-width: 60px;
+  accent-color: #ef3547;
+}
+.replay-controls output {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 107px;
+}
+.replay-controls .action,
+.replay-controls select {
+  width: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 14px;
+  border: 1px solid #a9cbe339;
+  border-radius: 9px;
+  background: #1c354e;
+}
+@media (max-width: 870px) {
+  .replay-controls {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .replay-controls input {
+    flex-basis: 42%;
+  }
+  .replay-controls .action,
+  .replay-controls select {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+}

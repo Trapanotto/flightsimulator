@@ -41,6 +41,27 @@ export const radios = [
   [90, 'com'],
   [151, 'nav'],
 ]
+// Shared by the panel engraving, physical buttons and ray intersections.
+export const pilotKeys = [
+  ['ap', 'AP'],
+  ['track', 'HDG'],
+  ['sync', 'SYNC'],
+  ['hold', 'ALT'],
+  ['vertical', 'VS'],
+  ['arm', 'ARM'],
+].map(([id, legend], index) => [605 + 22 * index, 41, 'c172-' + id, legend])
+export const encoderKeys = [
+  [583, 33, 'c172-level-minus'],
+  [738, 33, 'c172-level-plus'],
+  [586, 202, 'c172-rate-minus'],
+  [741, 202, 'c172-rate-plus'],
+]
+export const xpdrKeys = Array.from({ length: 8 }, (_, n) => [
+  603 + n * 16,
+  269,
+  'c172-code-' + n,
+  '' + n,
+])
 export const travel = {
   parking: (s) => (s.parking ? 64 : 31),
   powerLever: (_, throttle) => 88 - throttle * 47,
@@ -56,7 +77,7 @@ export function targets(s, throttle) {
   return [
     ...pulls.map(([x, y, id]) => [x, y, travel[id](s, throttle), id, 28, 27]),
     [119, 317, 30, 'engine', 37, 36],
-    [701, travel.flaps(s), 32, 'flaps', 30, 43],
+    [701, travel.flaps(s), 32, 'flaps', 30, 19],
     ...rockers.map(([x, id]) => [x, 313, 12, id, id === 'master' || id === 'c172-alt' ? 13 : 18, 31]),
     ...pairs.map(([x, y, id]) => [x, y, 21, 'c172-' + id, 15, 14]),
     ...radios.flatMap(([y, id]) => [
@@ -64,7 +85,12 @@ export function targets(s, throttle) {
       [731, y, 25, 'c172-' + id + '-plus', 17, 22],
       [660, y, 12, 'c172-' + id + '-swap', 52, 20],
     ]),
-    [659, 254, 12, 'c172-xpdr', 81, 22],
+    ...pilotKeys.map(([x, y, id]) => [x, y, 4, id, 10.9, 11]),
+    ...encoderKeys.map(([x, y, id]) => [x, y, 14, id, 13, 19]),
+    ...xpdrKeys.map(([x, y, id]) => [x, y, 4, id, 7.95, 7]),
+    [659, 247, 4, 'c172-xpdr', 81, 14],
+    [797, 196, 17, 'c172-timer', 20, 23],
+    [160, 14, 1, 'c172-test', 35, 9],
     [476, 293, 22, 'c172-trim-plus', 17, 20],
     [476, 335, 22, 'c172-trim-minus', 17, 20],
   ]

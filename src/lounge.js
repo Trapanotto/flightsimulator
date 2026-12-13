@@ -1,6 +1,7 @@
-// A fictional business aviation facility for the game, behind the edge
-// of the existing Zürich apron. Local x follows the strip and +z faces E5.
+// Both terminals share one shading pass and a second pass for the glazing.
+// Local x follows the strip and +z faces the apron.
 import { Shape } from './aircraft.js'
+import { terminals, tower, engadin, drawDockPanel, dockMessage } from './airport-terminal.js'
 import { localPosition, apronStart } from './apron.js'
 import { program, texture } from './gl.js'
 import { viewGLSL } from './sky.js'
@@ -23,7 +24,7 @@ const inside = [0.38, 0.267, 0.182, 10],
   strip = [0.983, 0.795, 0.531, 11],
   slate = [0.333, 0.363, 0.396, 2]
 const twenty = [1, 0.85, 0.076, 12]
-function symbols(gl) {
+function symbols(gl, alpine) {
   const canvas = document.createElement('canvas')
   canvas.width = 2048
   canvas.height = 512
@@ -36,12 +37,19 @@ function symbols(gl) {
     c.fillText(msg, x, y, w)
   }
   c.textBaseline = 'alphabetic'
-  line('ZÜRICH', 324, 141, 615, 136, 700)
+  line(alpine ? 'SAMEDAN' : 'ZÜRICH', 324, 141, 615, 136, 700)
   c.textBaseline = 'middle'
-  line('B U S I N E S S   A V I A T I O N', 1370, 76, 1290, 91, 500)
+  line(
+    alpine ? 'E N G A D I N   A I R P O R T' : 'B U S I N E S S   A V I A T I O N',
+    1370,
+    76,
+    1290,
+    91,
+    500,
+  )
   c.fillRect(671, 22, 6, 102)
-  line('H A N G A R    0 5', 515, 238, 993, 112)
-  line('A R R I V A L S', 1536, 238, 976, 105)
+  line(alpine ? 'H A N G A R   S' : 'H A N G A R    0 5', 515, 238, 993, 112)
+  line(alpine ? 'A I R S I D E' : 'A R R I V A L S', 1536, 238, 976, 105)
   line('E5', 256, 407, 464, 197, 800)
   line('E6', 768, 407, 464, 197, 800)
   line('CREW', 1280, 407, 486, 143)
@@ -61,7 +69,7 @@ function volume(g, x, y, z, w, h, d, material) {
       )
     }
 }
-function architecture(gl) {
+function architecture(gl, code) {
   const g = new Shape(),
     windows = new Shape()
   const box = (...args) => volume(g, ...args)
@@ -78,6 +86,52 @@ function architecture(gl) {
       (u, v) => [a + u * tw, 4 * (b + v * th)],
     )
   }
+  const tools = {
+    g,
+    windows,
+    box,
+    bar,
+    sheet,
+    label,
+    black,
+    frame,
+    zinc,
+    steel,
+    white,
+    concrete,
+    wood,
+    glass,
+    warm,
+    red,
+    panel,
+    window: darkWindow,
+    inside,
+    strip,
+    slate,
+    twenty,
+  }
+  const alpine = code === 'LSZS'
+  if (alpine) engadin(tools)
+  else zurich(tools)
+  tower(code, tools)
+  const [by, bz, bw] = terminals[code].board
+  box(0, by, bz, bw, bw * 0.235, 0.23, black)
+  const display = new Shape()
+  display.surface(
+    1,
+    1,
+    (u, v) => [(u - 0.5) * bw * 0.958, by + (0.5 - v) * bw * 0.214, bz + 0.126],
+    [1, 1, 1, 13],
+    (u, v) => [2048 * u, 2048 * v],
+  )
+  return {
+    body: g.build(gl),
+    panes: windows.build(gl),
+    display: display.build(gl),
+    letters: symbols(gl, alpine),
+  }
+}
+function zurich({ g, windows, box, bar, sheet, label }) {
   // The slab sits behind the existing safety line. Its foot extends under
   // the streamed triangulated surface, including when the terrain LOD changes.
   box(0, -1.63, -20, 116, 3.96, 49, concrete)
@@ -175,8 +229,8 @@ function architecture(gl) {
   box(0, 7.888, 0.459, 32.57, 0.061, 0.28, strip)
   // A square cross in metres with a 6:7 central bar to arm ratio.
   box(-11.69, 8.97, 0.598, 1.619, 1.619, 0.137, red)
-  box(-11.69, 8.97, 0.692, 1.104, 0.331, 0.058, white)
-  box(-11.69, 8.97, 0.691, 0.331, 1.104, 0.057, white)
+  box(-11.69, 8.97, 0.692, 1.104, 0.331, 0.058, [1, 1, 1, 15])
+  box(-11.69, 8.97, 0.691, 0.331, 1.104, 0.057, [1, 1, 1, 15])
   label(1.7, 8.979, 0.598, 23.18, 1.684, [0, 0, 2048, 159])
   // Stand identifier pylon and crew entrance divide the two wings.
   box(17.98, 5.68, -11.39, 4.04, 11.13, 24.21, wood)
@@ -274,7 +328,6 @@ function architecture(gl) {
         10,
       )
   }
-  return { body: g.build(gl), panes: windows.build(gl), letters: symbols(gl) }
 }
 
 const vertex =
@@ -322,6 +375,11 @@ void main(){
  float specular=max(.0,dot(back,sun));
  float gloss=pow(specular,80.);
  float metal=material.a;
+ if(metal==13.){
+   vec3 led=texture(signs,label).rgb;
+   frag=vec4(atmosphere(led*(1.05+.12*dusk),p),fade);
+   return;
+ }
  float vertical=1.-abs(N.y);
  float daylight=light*(1.-cloudShade(p+eye)*.72);
  float direct=max(0.,dot(sun,N))*daylight;
@@ -392,25 +450,32 @@ void main(){
  if(metal==7.)col+=base*(.69+step(11.,y)*nightLight*pow(.5+.5*cos(time*3.25),16.));
  if(metal==11.)col=base*(.82+.58*nightLight);
  if(metal==12.)col=base*(.948+.076*nightLight);
- if(abs(x+11.69)<.7&&abs(y-8.97)<.7&&z>.676)col=vec3(1.);
+ if(metal==14.){
+   float azimuth=time*1.88;
+   float beam=pow(max(0.,-dot(normalize(p.xz),vec2(cos(azimuth),sin(azimuth)))),36.);
+   col=base*(.82+1.73*beam);
+ }
+ if(metal==15.)col=vec3(1.);
  frag=vec4(atmosphere(col,p),fade);
 }`
 export class Lounge {
   constructor(gl) {
     this.gl = gl
     this.shader = program(gl, vertex, fragment)
+    this.models = {}
   }
-  draw(world, u) {
+  draw(world, u, guide) {
     const s = world.runway,
       gl = this.gl
     this.active = false
-    if (s.code !== 'LSZH') return
-    const [x, z] = localPosition(s, apronStart(s.code).along, -369.4)
-    const d = Math.hypot(x - u.eye[0], z - u.eye[2], u.eye[1] - 421)
-    if (d >= 2560) return
+    const terminal = terminals[s.code]
+    if (!terminal) return
+    const [x, z] = localPosition(s, apronStart(s.code).along, terminal.side)
+    const d = Math.hypot(x - u.eye[0], z - u.eye[2], u.eye[1] - terminal.elevation)
+    if (d >= 3280) return
     const ground = world.elevation([x, 0, z])
     if (!ground || ground.z < 11) return
-    if (!this.model) this.model = architecture(gl)
+    this.model = this.models[s.code] ??= architecture(gl, s.code)
     if (this.strip !== s) {
       this.strip = s
       this.appeared = u.time
@@ -418,7 +483,7 @@ export class Lounge {
     }
     this.base += Math.min(0.08, Math.max(-0.08, 0.112 * (ground.h - this.base)))
     this.active = true
-    const fade = Math.max(0, Math.min(1, (2560 - d) / 570, (u.time - this.appeared) * 1.7))
+    const fade = Math.max(0, Math.min(1, (3280 - d) / 710, (u.time - this.appeared) * 1.7))
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.model.letters)
     this.shader.use({
@@ -431,6 +496,27 @@ export class Lounge {
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     this.model.body.draw()
+    if (d < 450) {
+      const reading = dockMessage(s.code, guide)
+      if (reading.join(' ') !== this.reading) {
+        this.reading = reading.join(' ')
+        if (!this.ctx) {
+          const canvas = document.createElement('canvas')
+          canvas.width = 512
+          canvas.height = 128
+          this.ctx = canvas.getContext('2d')
+        }
+        drawDockPanel(this.ctx, ...reading)
+        if (!this.display) this.display = texture(gl, this.ctx.canvas)
+        else {
+          gl.bindTexture(gl.TEXTURE_2D, this.display)
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.ctx.canvas)
+          gl.generateMipmap(gl.TEXTURE_2D)
+        }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.display)
+      this.model.display.draw()
+    }
     gl.depthMask(false)
     this.model.panes.draw()
     gl.depthMask(true)

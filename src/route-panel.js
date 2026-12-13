@@ -3,7 +3,7 @@ import { airports, pad } from './data.js'
 import { clamp, DEG } from './math.js'
 import { Chart, canvasFrame, plot } from './route-chart.js'
 import { samplePath } from './route-profile.js'
-import { track, tour, tours, standAt, validPlan, estimate, journal } from './voyage.js'
+import { track, tour, tours, apronAircraft, standAt, validPlan, estimate, journal } from './voyage.js'
 
 const fmt = (n) => Math.round(n).toLocaleString('de-CH')
 const km = (n) => (n / 1000).toFixed(1).replace('.', ',') + ' km'
@@ -48,7 +48,7 @@ export function planner({ app, panel, open, back, apply, live }) {
       p.start = 0
       p.apron = false
     }
-    if (!standAt(p.from) || app.spec.id !== 'falcon') p.apron = false
+    if (!standAt(p.from) || !apronAircraft(app.spec)) p.apron = false
     p.level = Math.max(
       p.level,
       Math.ceil((Math.max(airports[p.from][5], airports[p.to][5]) + 500) / 50) * 50,
@@ -241,7 +241,7 @@ export function planner({ app, panel, open, back, apply, live }) {
       const starts = [[0, 'In der Luft · Reisehöhe']]
       if (app.spec.id !== 'sail')
         starts.push([1, 'Auf der Piste · Motor läuft'], [3, 'Kaltstart · Piste ' + airports[p.from][1]])
-      if (app.spec.id === 'falcon' && standAt(p.from))
+      if (apronAircraft(app.spec) && standAt(p.from))
         starts.push([4, 'Vorfeld · Kaltstart am Stand ' + standAt(p.from)])
       select($('#launchAt'), starts, p.apron ? 4 : p.start, (v) => {
         p.apron = v === '4'

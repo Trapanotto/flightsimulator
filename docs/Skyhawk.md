@@ -1,5 +1,7 @@
 # Cessna 172 Skyhawk · HB-LUX
 
+[Autopilot, Checklistenmarkierung, Stoppuhr und Transponder im Spiel](Cockpit-Steuerung.md)
+
 Die Skyhawk hat einen linken Pilotensitz, zwei bewegliche Steuerhörner und ein analoges Brett mit 14 Rundinstrumenten. Die Szene entsteht aus eigener WebGL2-Geometrie und gezeichneten Skalen. Unter dem Blendschutz sitzen einzelne Fassungen mit gewölbten Deckgläsern. Die Kreisel laufen nach dem Motorstart an. Der Magnetkompass über dem Brett zeigt den Kurs bereits bei ausgeschalteter Batterie.
 
 ![Skyhawk über dem Berner Oberland in einer Rechtskurve](c172-bank.jpg)
@@ -38,14 +40,14 @@ Die bekannten Tasten 1 bis 8 und F bleiben verfügbar. Zum Abstellen im Spiel an
 
 Diese Konfiguration ist ein eigenständiger Spielentwurf. Die Einstellungen und Abläufe sind ausschliesslich für Trapanotto Flight Simulator gedacht. Skalen, Drehzahlen, thermisches Verhalten und elektrische Lasten sind angenähert. Das rote Gemischbedienelement hat die beiden Stellungen offen und geschlossen. Die Fuel-Anzeigen teilen den simulierten Tankvorrat gleichmässig auf beide Seiten auf. Die Anzeige der Heizlast simuliert keinen vereisungsbedingten Instrumentenausfall.
 
-Die fiktive NAV-Station **113,80 MHz** liegt an der Schwelle der für die Szene gewählten Piste. Das DME zeigt die horizontale Entfernung in nautischen Meilen. Bei anderer Frequenz oder ab 80 NM fallen die Empfangsanzeigen aus. Das System verwendet die Kursreferenz der Spielwelt ohne magnetische Missweisung. COM und Transponder speichern ihre Einstellungen lokal. Sprechfunk, ATC und ein reales Stationsnetz fehlen. Sicherungen, Intercom-Tasten und Handschuhfach sind optische Details.
+Die fiktive NAV-Station **113,80 MHz** liegt an der Schwelle der für die Szene gewählten Piste. Das DME zeigt die horizontale Entfernung in nautischen Meilen. Bei anderer Frequenz oder ab 80 NM fallen die Empfangsanzeigen aus. Das System verwendet die Kursreferenz der Spielwelt ohne magnetische Missweisung. COM und Transponder behalten ihre Einstellungen im laufenden Flug. Sprechfunk, ATC und ein reales Stationsnetz fehlen. Sicherungen sind optische Details.
 
 ## Prüfung
 
-- `node --test tests/c172-systems.test.js` prüft unter anderem Anlasser, Generator, Geräteausfall, Kursdurchgang bei 60, 120 und 240 Hz sowie die 27 Klickziele aus drei Sitzpositionen.
-- `node tests/c172-cockpit.js` startet einen lokalen Vite-Server auf Port 4611 und einen temporären Edge-Kontext. Der Lauf führt den Kaltstart über Mausereignisse durch, prüft die Treffer in der Instrumentenansicht, zieht den Gaszug, wechselt zur Nacht und fliegt eine Rechtskurve. Der abschliessende Musterwechsel prüft die Rückkehr zur ursprünglichen Displayauflösung. Bilder landen unter `.playwright/c172-*.jpg`.
+- `node --test tests/c172-systems.test.js` prüft unter anderem Anlasser, Generator, Geräteausfall, Kursdurchgang bei 60, 120 und 240 Hz sowie die 47 Klickziele aus drei Sitzpositionen.
+- `node tests/c172-cockpit.js --profile` startet einen lokalen Vite-Server auf Port 4611 und einen temporären Edge-Kontext mit Testgelände. Der Lauf führt den Kaltstart über Mausereignisse durch, prüft die Treffer in der Instrumentenansicht, zieht den Gaszug, wechselt zur Nacht und fliegt eine Rechtskurve. Der abschliessende Musterwechsel prüft die Rückkehr zur ursprünglichen Displayauflösung. Bilder landen unter `.playwright/c172-*.jpg`.
 
-Die gezeigten Bilder stammen aus diesem Lauf bei 1800 × 1080 Pixeln.
+Die Aufnahmen in Meiringen zeigen einen früheren Stand. Die Bilder der Instrumente bei Tag und Nacht zeigen den aktuellen Stand bei 1800 × 1080 Pixeln auf Testgelände.
 
 ## Vom Vorfeld in die Kabine · Version 0.9
 

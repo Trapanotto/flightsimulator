@@ -109,6 +109,7 @@ export function validPlan(p) {
     )
   )
 }
+export const apronAircraft = (spec) => spec.id === 'falcon' || spec.id === 'sport'
 export function standAt(code) {
   return code === 'LSZH' ? 'E5' : code === 'LSZS' ? 'S5' : null
 }
@@ -232,9 +233,11 @@ export class Voyage {
     this.index = 0
     this.visible = true
     this.full = true
-    this.stand = f.spec.id === 'falcon' && standAt(plan.to)
+    // Skyhawk flights opt into the stand-to-stand procedure with an apron start.
+    this.useStands = f.spec.id === 'falcon' || (f.spec.id === 'sport' && plan.apron)
+    this.stand = this.useStands && standAt(plan.to)
     this.taxi =
-      plan.apron && plan.start === 3 && f.spec.id === 'falcon' && standAt(plan.from)
+      plan.apron && plan.start === 3 && apronAircraft(f.spec) && standAt(plan.from)
         ? new TaxiRoute(this.strip)
         : null
     this.phase = this.taxi ? 'outbound' : f.onGround ? 'departure' : 'flight'
@@ -285,7 +288,7 @@ export class Voyage {
     this.path = track(revised, grid)
     this.points = this.path.pts.slice(1)
     this.index = this.points.length - 2
-    this.stand = f.spec.id === 'falcon' && standAt(to)
+    this.stand = this.useStands && standAt(to)
     this.strip = this.path.dest
     this.visible = true
     return true

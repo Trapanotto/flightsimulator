@@ -127,6 +127,7 @@ uniform highp sampler2D atlasTex;
 uniform vec3 atlas;
 uniform vec4 district;
 uniform float fade,horizon;
+uniform vec2 viewport;
 out vec3 p,shade;
 out vec2 crown;
 flat out vec3 traits;
@@ -138,7 +139,10 @@ void main(){
  float ground=dot(tex.rg,vec2(6528.,25.5));
  float d=distance(centre,eye.xz);
  float id=tree.w/32767.;
- float alpha=fade*smoothstep(529.,1030.,d)*(1.-smoothstep(.51*horizon,.835*horizon,d));
+ float dist=length(vec2(d,ground-eye.y));
+ float pixels=tree.z*viewport.y/(2.*lens.y*max(1.,dist));
+ float alpha=fade*smoothstep(633.,1320.,d)*(1.-smoothstep(.51*horizon,.835*horizon,d));
+ alpha*=smoothstep(1.4,7.2,pixels)*(1.-smoothstep(2090.,2380.,ground));
  if(alpha<.01||tex.a<.002||ground<1.||ground>2380.||max(abs(tc.x-.5),abs(tc.y-.5))>=.5){
    gl_Position=vec4(2.,2.,2.,1.);return;
  }
@@ -149,8 +153,13 @@ void main(){
  vec2 xz=centre+vec2(toEye.y,-toEye.x)*w*crown.x;
  p=vec3(xz.x,ground+tree.z*(.534+crown.y*.47),xz.y)-eye;
  p.y-=dot(p.xz,p.xz)/12742000.;
- vec3 leaves=mix(vec3(.107,.213,.106),vec3(.263,.348,.151),fract(id*77.33));
- shade=mix(leaves,vec3(.079,.167,.126),fir)*light;
+ // Keep distant tree colours within the exposure of their near meshes.
+ // A stand shares a tint so unrelated bright dots never pepper the hills.
+ float stand=.5+.26*sin(dot(centre,vec2(.017,.009)))+.22*sin(dot(centre,vec2(-.026,.035)));
+ float variety=.63*stand+.37*fract(id*77.33);
+ vec3 leaves=mix(vec3(.123,.182,.109),vec3(.216,.258,.142),variety);
+ vec3 needles=mix(vec3(.079,.132,.104),vec3(.119,.178,.138),variety);
+ shade=mix(leaves,needles,fir)*light;
  traits=vec3(fir,alpha,id);
  gl_Position=project(p,1.,99000.);
 }`
@@ -161,11 +170,16 @@ flat in vec3 traits;
 out vec4 frag;
 void main(){
  float fir=traits.x;
- float leaves=noise3(vec3(crown*4.3,traits.z*85.));
+ vec2 footprint=fwidth(crown);
+ float aa=clamp(max(footprint.x,footprint.y)*.52,.025,.52);
+ float leaves=aa<.42?noise3(vec3(crown*4.3,traits.z*85.))-.5:0.;
+ leaves*=1.-smoothstep(.08,.42,aa);
  float w=mix(.883-.42*pow(abs(crown.y),2.74),.59-.413*crown.y,fir);
  float edge=mix(length(crown*vec2(1.,.91)),abs(crown.x)+crown.y*.36+.291,fir);
- if(abs(crown.x)>w+.386*(leaves-.5)||edge>leaves*.367+.782)discard;
- float diffuse=.77+.236*crown.y+.43*leaves+.22*dot(normalize(vec3(crown,.53)),view*sun);
- vec3 col=mix(atmosphere(shade*diffuse,p),vec3(.507,.606,.694)*light,.232*smoothstep(950.,6010.,length(p)));
- frag=vec4(col,traits.y);
+ float coverage=1.-smoothstep(-aa,aa,max(abs(crown.x)-w,edge-.965)-.372*leaves);
+ float alpha=traits.y*coverage;
+ if(alpha<.024)discard;
+ float diffuse=.89+.206*crown.y+.34*leaves+.18*dot(normalize(vec3(crown,.53)),view*sun);
+ vec3 col=shade*diffuse+vec3(.01,.017,.029)*light;
+ frag=vec4(atmosphere(col,p),alpha);
 }`

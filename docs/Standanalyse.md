@@ -2,6 +2,8 @@
 
 13. Dezember 2026 · WebGL2 · Schwerpunkt Gaming-PC mit Tastatur und Maus
 
+> Diese Analyse beschreibt den Stand vor dem Karriere-Update. [Inzwischen umgesetzte Funktionen, Bilder und Messwerte](Karriere.md) · [Cockpit-Steuerung](Cockpit-Steuerung.md)
+
 **Am stärksten ist der Simulator beim Alpenflug im Abendlicht und in einer vollständigen TBM-Platzrunde.** In geringer Höhe, beim Wechsel des Flugzeugtyps und nach einem freien Anflug fällt das Erlebnis deutlich ab. Für den angestrebten AAA-Eindruck zählt, ob die Qualität vom ersten Klick bis zum Abstellen der Maschine hält. Das gelingt bisher nur in einzelnen Kombinationen.
 
 [Menü ansehen](Hauptmenue.jpg) · [Messung](#performance-im-browser) · [Entwicklungsplan](#empfohlene-reihenfolge)

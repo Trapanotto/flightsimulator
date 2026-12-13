@@ -130,11 +130,11 @@ test('C172 · Wendezeiger folgt einem Drei-Grad-Kreis über die ±180°-Grenze',
     assert.ok(Math.abs(a.turnRate / RAD - 3) < 0.001)
   }
 })
-test('C172 · Alle 27 Ziele bleiben beim Sitzversatz und verschiedener Hebelstellung treffbar', () => {
+test('C172 · Alle 47 Ziele bleiben beim Sitzversatz und verschiedener Hebelstellung treffbar', () => {
   for (const start of [0, 1, 3]) {
     const { f, s } = panel(start)
     const hit = targets(s, f.throttle)
-    assert.equal(new Set(hit.map((t) => t[3])).size, 27)
+    assert.equal(new Set(hit.map((t) => t[3])).size, 47)
     for (const head of [
       [0, 0, 0],
       [0.075, -0.047, -0.075],

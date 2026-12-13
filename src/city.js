@@ -352,7 +352,7 @@ void main(){if(p.y+eye.y<clipLevel||smoothstep(0.,.77,reveal)*(1.-smoothstep(.65
       for (const tile of trees) {
         const far = Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > detailRange
         this.forest.set('reveal', tile.reveal)
-        tile.draw(far)
+        tile.draw(far, cam, range * 0.69, detailRange)
       }
     }
     // Keep riverside pedestrians and trees in the underlay as well.

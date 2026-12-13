@@ -17,13 +17,13 @@ void main(){
  int k=quad/10+(c>>1);
  float angle=float((quad+(c&1))%10)*.62831853;
  float height=level[k];
- if(lamp.w==5.&&k<4)height-=.426;
+ if((lamp.w==5.||lamp.w>=14.)&&k<4)height-=.426;
  if((lamp.w==3.||lamp.w==4.)&&k<4)height+=.143;
  vec3 normal=vec3(cos(angle),0.,sin(angle));
  p=lamp.xyz-eye+vec3(0.,height,0.)+normal*radii[k];
  N=normalize(normal+vec3(0.,k>6?.73:.025,0.));
  col=k<3?vec3(.224,.229,.217):k<6?vec3(.798,.46,.046):vec3(.72,.758,.768);
- if(lamp.w==0.||(lamp.w>=6.&&lamp.w!=10.)||length(p)>265.)gl_Position=vec4(2.,2.,2.,1.);
+ if(lamp.w==0.||(lamp.w>=6.&&lamp.w<14.&&lamp.w!=10.)||length(p)>265.)gl_Position=vec4(2.,2.,2.,1.);
  else gl_Position=project(p,1.,99000.);
 }`
 const grass =

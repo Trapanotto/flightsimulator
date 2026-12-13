@@ -6,6 +6,8 @@ import {
   rockers,
   pairs,
   radios,
+  pilotKeys,
+  xpdrKeys,
   pulls,
   targets,
 } from './c172-layout.js'
@@ -125,7 +127,8 @@ function plate(c, s) {
       }
   }
   box(124, 6, 432, 16, 2, '#141619', '#828683')
-  text(s.spec.reg, 161, 14, 11, white)
+  text(s.spec.reg, 151, 14, 10, white)
+  text('TEST', 185, 14, 6.5, ivory)
   for (const [i, str] of ['LOW VOLTS', 'OIL PRESS', 'VAC', 'STALL', 'PITOT HT', 'LOW FUEL'].entries()) {
     const x = 228 + i * 59
     box(x - 28, 8, 56, 12, 1, '#201d1c', '#4a4643')
@@ -143,12 +146,11 @@ function plate(c, s) {
     line(575, y + 1, 746, y + 1, '#666564')
     for (const x of [575, 746]) disk(x, y + 4, 1.5, '#08090b')
   }
-  text('A U D I O      •      I N T E R C O M', 660, 18, 7, ivory)
-  for (const [i, str] of ['COM 1', 'COM 2', 'BOTH', 'NAV 1', 'NAV 2', 'ADF', 'DME', 'TEST'].entries()) {
-    const x = 598 + 18 * i
-    box(x - 8, 29, 16, 13, 1, '#111317', '#525352')
-    text(str, x, 36, 4.6, steel)
-    disk(x, 25, 1.25, '#161a17')
+  box(595, 12, 131, 19, 2, '#051519', '#5f6260')
+  for (const x of [583, 738]) text('SEL', x, 18, 7.4, ivory)
+  for (const [x, y, , str] of pilotKeys) {
+    box(x - 10, y - 8, 20, 16, 2, grad(y - 7, y + 7, '#393a3c', '#191b1b'), '#72716e')
+    text(str, x, y + 1, str === 'SYNC' ? 6.6 : 8, white)
   }
   for (const [y, id] of radios) {
     text(id.toUpperCase() + '   1', 594, y - 24, 7.4)
@@ -159,23 +161,22 @@ function plate(c, s) {
     text('⇄', 660, y + 16, 11, ivory)
     text('+', 731, y + 17)
   }
-  text('DME', 588, 201, 8)
-  box(604, 188, 124, 26, 1, '#0c1413', '#505255')
+  for (const x of [586, 740]) text('VS', x, 186, 7, ivory)
+  box(598, 189, 131, 26, 1, '#0c1413', '#505255')
+  text('DME   /   NM', 661, 184, 6.2, ivory)
   text('XPDR', 591, 237, 7)
   text('MODE  C', 720, 236, 7)
   box(612, 234, 92, 27, 2, '#0e1315', '#565754')
-  for (let i = 0; i < 8; i++) {
-    const x = 609 + i * 14
-    box(x - 5, 264, 10, 10, 1, '#111317', '#515354')
-    text(i, x, 269, 6, ivory)
+  for (const [x, y, , str] of xpdrKeys) {
+    box(x - 7, y - 5.5, 14, 11, 1, '#111317', '#515354')
+    text(str, x, y, 8.7, ivory)
   }
-  box(774, 150, 312, 95, 4, grad(135, 236, '#4b4e50', '#626666'), '#242728')
-  box(777, 154, 306, 87, 3, null, '#747777')
-  text('S K Y H A W K', 934, 194, 17, ivory, 'Georgia')
-  line(850, 208, 1015, 208, '#a19e91', 0.8)
-  text('1 7 2     /     ' + s.spec.reg, 934, 218, 9, ivory)
-  box(811, 163, 247, 12, 2, '#222427')
-  text('NORMAL CATEGORY      •      NO ACROBATIC MANEUVERS', 934, 169, 6.5, ivory)
+  box(775, 139, 310, 109, 5, grad(139, 248, '#3d3f40', '#161819'), '#0a0a0a')
+  text('CHRONO', 798, 166, 7)
+  text('PUSH', 798, 219, 6.2, ivory)
+  shadow(c, 798, 198, 14)
+  text('S K Y H A W K    1 7 2     /     F L I G H T   M O N I T O R', 940, 149, 7, ivory)
+  box(816, 156, 250, 83, 4, grad(156, 239, '#102126', '#081014'), '#676868')
   for (const [x, id, label] of rockers) {
     shadow(c, x, 315, 21)
     box(x - 12, 292, 24, 43, 1.5, '#0b0c0d', '#929497')
@@ -474,6 +475,77 @@ function instrument(c, kind, f, settings, nav) {
   }
 }
 
+const activeGreen = '#8cffa8',
+  aqua = '#87dcdc'
+const duration = (seconds) =>
+  [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')
+function pilotDisplay(c, f, p) {
+  const a = f.systems.c172,
+    ap = a.pilot
+  const { text, line, box } = p
+  const speedMode = ap.enabled && ap.mode === 'VS'
+  const level = ap.selected ?? Math.round(a.altitude(f.pos[1] * 3.28084) / 100) * 100
+  const vertical = (ap.vs >= 0 ? '+' : '') + ap.vs
+  const course = String(a.hdg || 360).padStart(3, '0')
+  const left = ap.enabled ? (ap.heading ? 'HDG' : 'ROL') : 'STBY'
+  const right = ap.enabled ? ap.mode : 'SEL'
+  const pilotColour = ap.enabled ? activeGreen : aqua
+  const modeFlags = [
+    ap.enabled,
+    ap.enabled && ap.heading,
+    false,
+    ap.enabled && !speedMode,
+    speedMode,
+    ap.armed,
+  ]
+  for (const [i, [x, y]] of pilotKeys.entries()) {
+    if (modeFlags[i] || a.lampTest) {
+      box(x - 9, y - 7, 18, 14, 1, '#4ffe942a')
+      line(x - 6, y - 5, x + 6, y - 5, activeGreen, 1.4)
+    }
+  }
+  if (ap.flash > 0) {
+    text('AP  DISC', 661, 22, 13, Math.floor(ap.flash * 4) % 2 ? red : orange, 'monospace')
+  } else {
+    text(left, 611, 22, 10.9, pilotColour, 'monospace')
+    text(course, 642, 22, 11.9, ivory, 'monospace')
+    text(right, 671, 22, 10.9, pilotColour, 'monospace')
+    text(
+      speedMode ? vertical : ap.enabled ? Math.round(ap.hold) : level,
+      704,
+      22,
+      11.9,
+      ivory,
+      'monospace',
+    )
+  }
+  const metric = (label, value, x, y, color = ivory) => {
+    text(label, x, y, 7.8, aqua)
+    text(value, x, y + 14, 14.3, color, 'monospace')
+  }
+  line(822, 198, 1060, 198, '#224345', 0.9)
+  for (const x of [899, 982]) line(x, 162, x, 234, '#224345', 0.9)
+  metric(ap.armed ? 'ARM  /  FT' : 'SEL  /  FT', level, 858, 166, ap.armed ? activeGreen : yellow)
+  metric('V/S  /  FPM', Math.round(f.vs * 19.685) * 10, 940, 166)
+  metric('FUEL  /  L/H', a.flow.toFixed(1), 1023, 166)
+  metric(
+    a.timing ? 'CHRONO  RUN' : 'CHRONO',
+    duration(a.timer),
+    858,
+    208,
+    a.timing ? activeGreen : ivory,
+  )
+  metric('BUS  /  V', a.volts.toFixed(1), 940, 208, a.volts < 26 ? yellow : activeGreen)
+  metric(
+    'ENDUR  /  H:M',
+    a.flow > 1 ? duration((f.systems.tank / a.flow) * 60) : '--:--',
+    1023,
+    208,
+    f.systems.tank < 17 ? yellow : ivory,
+  )
+  c.shadowBlur = 0
+}
+
 // One immutable plate and a single upload per refresh, including moving hands,
 // radio displays and the annunciator strip.
 export class SkyhawkDisplay {
@@ -497,7 +569,8 @@ export class SkyhawkDisplay {
     }
     const c = this.canvas.getContext('2d')
     c.drawImage(this.plate, 0, 0, width, atlasHeight)
-    const { box, line, disk, text } = pen(c)
+    const p = pen(c)
+    const { box, line, disk, text } = p
     c.save()
     c.translate(0, 53)
     box(820, 370, 220, 49, 2, ink)
@@ -536,7 +609,7 @@ export class SkyhawkDisplay {
         'PITOT HT',
         'LOW FUEL',
       ].entries())
-        if (alarm[i]) {
+        if (alarm[i] || a.lampTest) {
           const x = 228 + i * 59,
             color = i === 4 ? '#6adc96' : i === 1 || i === 3 ? '#fc623b' : yellow
           c.shadowColor = color
@@ -547,7 +620,7 @@ export class SkyhawkDisplay {
         }
     }
     if (s.screens) {
-      for (const x of [598, 652, 706]) disk(x, 25, 1.5, '#88ffa1')
+      pilotDisplay(c, f, p)
       c.shadowColor = '#ef620f83'
       c.shadowBlur = 6
       for (const [y, id] of radios) {
@@ -564,7 +637,14 @@ export class SkyhawkDisplay {
       text(nav.on ? app.world.runway.code : '— — —', 623, 201, 11, '#73ff8a', 'monospace')
       text(nav.on ? nav.distance.toFixed(1) + ' NM' : '— — . —', 683, 201, 13, '#73ff8a', 'monospace')
       text(a.xpdr ? 'ALT' : 'STBY', 633, 247, 10, orange, 'monospace')
-      text('7000', 674, 247, 17, yellow, 'monospace')
+      text(
+        a.entry ? a.entry.padEnd(4, '_') : a.code,
+        674,
+        247,
+        17,
+        a.entry ? white : yellow,
+        'monospace',
+      )
       c.shadowBlur = 0
     }
     line(457, 314 - f.trim * 174, 466, 314 - f.trim * 174, yellow, 3)

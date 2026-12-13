@@ -24,7 +24,7 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 | Selbst ausprobieren | Unterschied zur vorigen Version | Grenze in Version 0.8 |
 | --- | --- | --- |
 | [Regenbogen über dem Brienzersee](Regenbogen.jpg) | Auf der [Wetterkarte](Regenkarte.jpg) dem Regenband entgegenfliegen. Am Rand des Schauers ändern sich Wind, Sicht, Niederschlag und Ton gemeinsam. | Die [Alpenfront](Wetterfront.md) ist synthetisch. Ihre Struktur wiederholt sich entlang der Feldachsen nach 36 km. |
-| [Kaltstart in der Skyhawk](Skyhawk.md) | 14 Rundinstrumente, 27 anklickbare Bedienelemente, drehzahlabhängiger Unterdruck und Beleuchtung bei schwacher Batterie. | Die Navigation nutzt eine vereinfachte Funkstation. Andere Flieger brauchen eigene Geräte, Stromkreise und Bedienabläufe. |
+| [Kaltstart in der Skyhawk](Skyhawk.md) | 14 Rundinstrumente, 47 anklickbare Bedienelemente, [Autopilot](Cockpit-Steuerung.md), drehzahlabhängiger Unterdruck und Beleuchtung bei schwacher Batterie. | Die Navigation nutzt eine vereinfachte Funkstation. Andere Flieger brauchen eigene Geräte, Stromkreise und Bedienabläufe. |
 | [Samedan am Rollhalt S2](S2-Tag.jpg) | Eine CJ4 landet und rollt von der Piste. Beim Start in Zürich kommt der [A320](E1-Airbus.jpg) vor der eigenen Maschine zum Zug. | Die [beiden Begegnungen](Platzverkehr.md) folgen festen Bahnen. Es fehlen mehrere konkurrierende Flugzeuge und ein Tower mit Funk. |
 | [Zürich bei Dämmerung](Abendlicht.jpg) | Auf den Brücken bewegen sich [Trams und Fussgänger](Tram.jpg). Unterhalb liegen [Boote](Stege.jpg). Gestaffeltes Nachladen verdeckt die Umgebung seltener schlagartig. | Der [Bildvergleich](Altstadt.md) isoliert den Fassadenwechsel. Bei schlechter Verbindung können Quartiere weiterhin zu spät eintreffen. |
 

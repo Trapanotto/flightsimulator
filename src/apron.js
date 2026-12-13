@@ -57,6 +57,15 @@ export function apronPlan(s) {
   const lamp = (a, b, kind, height) => lights.push({ a, b, kind, height })
   const step = layout.id === 1 ? 28 : 20
   const [a0, , , a1] = exits
+  const hold = (a, sign) => {
+    const b = sign * (s.width * 0.5 + half + 5)
+    for (let d = -Math.floor(half / 3); d <= Math.floor(half / 3); d++) lamp(a + d * 3, b, 13, 0.09)
+    for (const side of [-1, 1]) {
+      const edge = a + side * (half + 1.1)
+      lamp(edge, b - 0.22, 14, 0.74)
+      lamp(edge, b + 0.22, 15, 0.74)
+    }
+  }
   for (let j = 0; j <= Math.floor((a1 - a0) / step); j++) {
     const a = a0 + j * step
     const clear = exits.every((e) => Math.abs(e - a) > radius * 0.72 + half)
@@ -65,6 +74,7 @@ export function apronPlan(s) {
     lamp(a, lane, 11, 0.067)
   }
   for (const [i, e] of exits.entries()) {
+    hold(e, direction)
     const signOffset = s.width * 0.5 + 9
     signs.push({
       a: e + (e < 85 ? 1 : -1) * (radius + half),
@@ -79,6 +89,7 @@ export function apronPlan(s) {
     }
   }
   if (lane > 0) {
+    hold(dock, -1)
     signs.push({ a: dock - radius - half, b: -s.width / 2 - 7, label: 'P', arrow: -1 })
     for (let d = s.width / 2 + 7; d < width; d += 12) lamp(dock, -d, 11, 0.067)
   }
@@ -92,7 +103,13 @@ export function apronPlan(s) {
     masts.push({ a, b })
     lamp(a, b, 12, layout.id === 1 ? 15 : 8)
   }
-  return { ...layout, lights, signs, stands, masts }
+  // Keep the sleeves clear of approach lights, the taxi path and crossings.
+  const windsocks = [
+    { a: 160, b: s.width * 0.5 + 31 },
+    { a: dock - 93, b: -width - depth * 0.44 },
+    { a: s.length - 186, b: s.width * 0.5 + 31 },
+  ]
+  return { ...layout, lights, signs, stands, masts, windsocks }
 }
 // A single terrain shader writes markings and pavement on top of the
 // original elevation triangles, so there is no floating decal or z-fighting.
@@ -108,6 +125,19 @@ const [zExits, zLane, zDock] = params(layouts.LSZH)
 const [sExits, sLane, sDock] = params(layouts.LSZS)
 export const apronGLSL = `
 uniform float apronID;
+uniform sampler2D standBoards;
+uniform float runwayBusy;
+uniform float jetParked;
+// Soft box projections in the strip's coordinate frame. This keeps every
+// silhouette on the same terrain triangles, including inclined aprons.
+float terminalProjection(vec2 origin, vec2 slope, vec2 halfSize, float height, float softness){
+  vec2 inv=sign(slope+.00001)/max(abs(slope),vec2(.0001));
+  vec2 a=(-halfSize-origin)*inv, b=(halfSize-origin)*inv;
+  vec2 nearSide=min(a,b), farSide=max(a,b);
+  float start=max(0.,max(nearSide.x,nearSide.y));
+  float end=min(height,min(farSide.x,farSide.y));
+  return smoothstep(-softness,softness,end-start);
+}
 float apronCurve(vec2 p,float r){
  return abs(length(max(vec2(0.),r-abs(p)))-r);
 }
@@ -150,7 +180,7 @@ vec4 apronSurface(vec2 st,vec3 p,float aa,float dist,vec3 rd,float shadow){
  aa=max(aa,min(.37,.32*max(fwidth(st.x),fwidth(st.y))));
  float guide=1.-smoothstep(.082-aa,.103+aa,center);
  float paint=max(guide,1.-smoothstep(.048-aa,.085+aa,border));
- float red=0.,white=0.;
+ float red=0.,white=0.,signBlack=0.;
  if(full>.01){
    float bay=mod(apronY-.22*dock.z,dock.z)-.5*dock.z;
    float stand=abs(bay);
@@ -166,6 +196,25 @@ vec4 apronSurface(vec2 st,vec3 p,float aa,float dist,vec3 rd,float shadow){
      red=rect(vec2(stand-dock.z*.425,head+.06*dock.y),vec2(.152,dock.y*.336),aa);
      red=max(red,rect(vec2(stand,apronX-.916*dock.y),vec2(.425*dock.z,.12),aa));
      white=rect(vec2(stand-dock.z*.392,head+.06*dock.y),vec2(.07,dock.y*.336),aa);
+     // Two identifiers in opposite directions. Mip filtering on the same
+     // terrain triangles as the paint keeps the labels steady at grazing angles.
+     float station=floor(apronY/dock.z-.22);
+     vec2 uv=vec2(bay,apronX-.305*dock.y)/vec2(5.1,3.15);
+     if(apronX<5.)uv=-vec2(bay,apronX-2.34)/vec2(4.53,2.47);
+     if(max(abs(uv.x),abs(uv.y))<.5) {
+       vec2 glyph=vec2((mod(station,2.)+.5+uv.x)*.5,
+         ((zurich?0.:2.)+floor(station*.5)+.5-uv.y)*.25);
+       vec4 ink=texture(standBoards,glyph);
+       paint=mix(paint,ink.r,ink.a);
+       signBlack=ink.a*(1.-ink.r);
+     }
+     float crosswalk=rect(vec2(bay+dock.z*.345,apronX-dock.y*.791),vec2(1.02,dock.y*.152),aa);
+     white=max(white,crosswalk*rect(vec2(abs(mod(apronX,1.12)-.56),0.),vec2(.266,1.),aa));
+     float gap=apronX-.629*dock.y;
+     float hatched=rect(vec2(stand-.242*dock.z,gap),vec2(.057*dock.z,2.43),aa);
+     float stripe=abs(mod(stand+gap,1.35)-.675);
+     red=max(red,hatched*(1.-smoothstep(.094-aa,.132+aa,stripe)));
+     red=max(red,hatched*step(-.157,max(abs(stand-dock.z*.242)-.057*dock.z,abs(gap)-2.44)));
    }
    paint=max(paint,1.-smoothstep(.084-aa,.113+aa,abs(apronX-5.)));
    white=max(white,rect(vec2(mod(apronY,4.)-1.,apronX-dock.y*.823),vec2(.96,.09),aa));
@@ -175,7 +224,7 @@ vec4 apronSurface(vec2 st,vec3 p,float aa,float dist,vec3 rd,float shadow){
    float bar=1.-smoothstep(.084-aa,.122+aa,abs(mod(holdPos,.52)-.26));
    paint=max(paint,bar*(holdPos>0.?1.:step(.6,mod(a,1.25))));
  }
- float rough=hash(floor(st*28.))-.5;
+ float rough=(hash(floor(st*28.))-.5)*(1.-smoothstep(.017,.081,aa));
  float macro=noise3(vec3(st*.192,1.6))-.5;
  vec2 panel=st/vec2(5.6,6.24);
  vec2 seam=abs(fract(panel+.5)-.5);
@@ -184,14 +233,32 @@ vec4 apronSurface(vec2 st,vec3 p,float aa,float dist,vec3 rd,float shadow){
  vec3 surface=mix(vec3(.326,.33,.348),vec3(.544,.553,.57),.82*full);
  surface+=.051*(hash(floor(panel))-.5)+rough*.093+macro*.117-crack-dark;
  float wear=.95-.29*smoothstep(.281,.58,rough+macro*.61);
- for(int j=0;j<2;j++){
- vec2 q=vec2(apronX-.54*dock.y,apronY-dock.z*(j==0?1.72:3.72));
- vec2 rj=j==0?vec2(7.,6.3):vec2(4.2,4.6);
- surface*=1.-.43*exp(-dot(q/rj,q/rj)*1.33);
- }
  surface=mix(surface,vec3(.99,.707,.033),paint*wear);
  surface=mix(surface,vec3(.87,.171,.096),red*wear);
  surface=mix(surface,vec3(.93,.937,.89),white*wear);
+ surface=mix(surface,vec3(.051,.049,.046),signBlack*wear);
+ if(full>.1 && dist<1450.) {
+   vec2 slope=vec2(dot(sun.xz,strip.zw),dot(sun.xz,vec2(strip.w,-strip.z)))/max(.22,sun.y);
+   vec2 local=vec2(apronY-dock.z*.72,apronX+dock.x-(zurich?369.4:122.5));
+   float shade=terminalProjection(local-vec2(0.,10.),slope,vec2(zurich?55.:49.,10.),zurich?11.:9.,.39+aa);
+   vec2 tower=zurich?vec2(68.,20.):vec2(19.5,7.);
+   shade=max(shade,terminalProjection(local-tower,slope,vec2(zurich?4.3:2.43),zurich?33.:11.,.55+aa));
+   for(int j=0;j<2;j++){
+     if(j==0&&jetParked<.5)continue;
+     vec2 q=vec2(apronY-dock.z*(j==0?1.72:3.72),apronX-.54*dock.y);
+     vec2 rj=j==0?vec2(4.7,6.1):vec2(3.2,4.3);
+     surface*=1.-.4*exp(-dot(q/rj,q/rj)*1.33);
+     float h=j==0?1.58:1.18;
+     float radius=j==0?7.8:5.48;
+     vec2 wing=q+slope*(j==0?.89:1.91);
+     wing.y+=j==0?abs(wing.x)*.245:.34;
+     float skin=rect(q+slope*h,vec2(j==0?.87:.59,j==0?7.29:3.95),.32+aa);
+     float airfoil=rect(wing,vec2(radius,(j==0?1.51:.89)-abs(wing.x)*.109),.225+aa);
+     shade=max(shade,max(skin,airfoil));
+   }
+   surface*=1.-shade*.51*(1.-dusk)*(1.-.83*shadow)*(1.-smoothstep(940.,1450.,dist));
+   surface+=vec3(1.,.65,.34)*.19*dusk*exp(-max(0.,-local.y-2.)*.213)*(1.-smoothstep(11.,19.,abs(local.x)));
+ }
  float wet=rain*smoothstep(-.54,.55,.21+macro+rough*.081);
  surface*=light*mix(vec3(.96,1.,1.04),sunTint(),.55)*(1.-shadow*.22)*(1.-wet*.32);
  surface=mix(surface,airColor(reflect(rd,vec3(0.,1.,0.))),wet*(.076+.32*pow(1.-abs(rd.y),4.)));
@@ -200,6 +267,10 @@ vec4 apronSurface(vec2 st,vec3 p,float aa,float dist,vec3 rd,float shadow){
  surface+=vec3(1.,.893,.698)*dusk*exp(-pool/(dock.w*1.49))*.36*full;
  float green=abs(mod(a-exits.x+(zurich?14.:10.),zurich?28.:20.)-(zurich?14.:10.));
  surface+=vec3(.019,.439,.155)*dusk*exp(-length(vec2(green,along))*.51);
+ if(abs(holdPos)<5. && fromCross<hw&&runwayBusy>.5){
+   vec2 lamp=vec2(abs(mod(fromCross+1.5,3.)-1.5),holdPos*.52);
+   surface+=vec3(.88,.035,.015)*exp(-length(lamp)*2.8)*(.12+dusk+rain*.43);
+ }
  float outside=smoothstep(-.38,.25,edge);
  float mask=max(outside,paint*step(abs(x),r)*step(fromCross,r));
  return vec4(atmosphere(planeLighting(surface,p),p-eye),width*mask*(1.-smoothstep(3000.,5700.,dist)));

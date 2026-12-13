@@ -1,6 +1,7 @@
+import { careerControls } from './career-ui.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices, keyMap } from './flight-menu.js'
 import { icon } from './icons.js'
-import { departureSpot, port, standAt } from './voyage.js'
+import { departureSpot, port, standAt, apronAircraft } from './voyage.js'
 import { switches } from './systems.js'
 import { places, airports, weatherNames, clock } from './data.js'
 import { departurePicker } from './departure-picker.js'
@@ -40,6 +41,7 @@ export const notify = (() => {
 })()
 export function interfaceUI(app) {
   const { settings: s } = app
+  const career = careerControls(app, panel, { open, close, home, resume, restart, refresh })
   let back = null
   let anchor = null
   function close() {
@@ -210,6 +212,7 @@ export function interfaceUI(app) {
     $('fly').querySelector('span').textContent = launching ? 'Abbrechen' : 'Flug starten'
     $('fly').querySelector('i').innerHTML = icon(launching ? 'close' : 'arrow')
     $('scene').hidden = menu
+    if (app.state !== 'flight') $('approach-aid').hidden = true
     if (menu) {
       $('load').hidden = true
       $('course').hidden = true
@@ -237,7 +240,7 @@ export function interfaceUI(app) {
     app.spec = a
     if (app.plan) {
       if (a.id === 'sail') app.plan.start = 0
-      if (a.id !== 'falcon') app.plan.apron = false
+      if (!apronAircraft(a)) app.plan.apron = false
       applyPlan(app.plan)
       return
     }
@@ -246,7 +249,7 @@ export function interfaceUI(app) {
       app.start = 0
       notify('Der Segler startet in der Luft.')
     }
-    choose(app.place, app.start, app.practice && a.id === 'falcon', app.apron && a.id === 'falcon')
+    choose(app.place, app.start, app.practice && apronAircraft(a), app.apron && apronAircraft(a))
   })
   function position() {
     open('Startposition', '', close, $('start'))
@@ -274,7 +277,7 @@ export function interfaceUI(app) {
     })
     if (app.plan) {
       const stand = standAt(app.plan.from)
-      if (stand && app.spec.id === 'falcon')
+      if (stand && apronAircraft(app.spec))
         option(
           grid,
           'Vorfeld ' + port[0],
@@ -291,7 +294,7 @@ export function interfaceUI(app) {
       )
       return
     }
-    if (app.spec.id === 'falcon') {
+    if (apronAircraft(app.spec)) {
       for (const [airport, stand, details] of [
         ['LSZH', 'E5', 'Zürich · Piste 16 und zurück zum Empfang'],
         ['LSZS', 'S5', 'Samedan · Piste 03 und Runde im Engadin'],
@@ -324,7 +327,7 @@ export function interfaceUI(app) {
         )
       }
     }
-    if (app.spec.id === 'falcon')
+    if (apronAircraft(app.spec))
       option(
         grid,
         'Übungsrunde Zürich',
@@ -343,7 +346,7 @@ export function interfaceUI(app) {
       'note',
       panel,
       app.spec.id !== 'sail'
-        ? app.spec.id === 'falcon'
+        ? apronAircraft(app.spec)
           ? 'Ab E5 und S5 führt dich die Rollkarte zur Piste. M öffnet die Karte, J schaltet die Hinweise um, Z aktiviert die Rollhilfe.'
           : 'Beim Kaltstart öffnet sich das 3D-Cockpit. V vergrössert die Instrumente, K schaltet die Checkliste um.'
         : 'Pistenstart und Anflug verwenden den zugeordneten Flugplatz. Der Segler startet immer in der Luft.',
@@ -673,7 +676,9 @@ export function interfaceUI(app) {
             )
             .join('    /    '),
         )
+      career.log(panel)
       const actions = el('div', 'stack', panel)
+      career.extra(actions)
       action(
         actions,
         'Zum Rundgang',
@@ -700,7 +705,9 @@ export function interfaceUI(app) {
       c.strip.name.toUpperCase() +
         '   /   ' +
         c.strip.code +
-        '   ·   DAHER TBM 960   ·   ' +
+        '   ·   ' +
+        app.spec.name.toUpperCase() +
+        '   ·   ' +
         app.spec.reg,
     )
     const route = el('div', 'log-route', panel)
@@ -727,7 +734,9 @@ export function interfaceUI(app) {
       el('small', '', cell, label)
       el('strong', '', cell, value)
     }
+    career.log(panel)
     const actions = el('div', 'stack', panel)
+    career.extra(actions)
     action(
       actions,
       'Zum Rundgang',
@@ -771,9 +780,10 @@ export function interfaceUI(app) {
     if (app.circuit?.full && app.circuit.record) action(stack, 'Flugauswertung', logbook)
     action(stack, 'Pilot und Kabine', pilot)
     action(stack, 'Steuerung', controls)
-    action(stack, 'Wetter & Zeit', weather)
+    if (!app.assignment) action(stack, 'Wetter & Zeit', weather)
+    career.extra(stack)
     action(stack, 'Einstellungen', settings)
-    action(stack, 'Flug neu starten', restart)
+    action(stack, app.start === 2 ? 'Anflug wiederholen' : 'Flug neu starten', restart)
     action(stack, 'Zur Flugauswahl', home)
   }
   function resume() {
@@ -824,7 +834,8 @@ export function interfaceUI(app) {
       el('small', '', el('span', '', stats, v), label)
     }
     const stack = el('div', 'stack', panel)
-    action(stack, 'Erneut fliegen', restart, true)
+    action(stack, app.start === 2 ? 'Anflug wiederholen' : 'Erneut fliegen', restart, true)
+    if (app.assignment) action(stack, 'Zur Karriere', career.backToBoard)
     action(stack, 'Zur Flugauswahl', home)
     refresh()
   }
@@ -902,7 +913,8 @@ export function interfaceUI(app) {
       notify('Vollbild ist hier nicht verfügbar.')
     }
   }
-  let previousChecklist = ''
+  let previousChecklist = '',
+    previousFlight
   function course() {
     const box = $('course'),
       c = app.circuit,
@@ -967,7 +979,8 @@ export function interfaceUI(app) {
     if (!show) return
     const { title, items } = app.circuit?.checklist(f) ?? f.systems.checklist(f, app.start === 2)
     const signature = JSON.stringify([title, items, app.circuit?.phase])
-    if (previousChecklist === signature) return
+    if (previousChecklist === signature && previousFlight === f) return
+    previousFlight = f
     previousChecklist = signature
     box.replaceChildren()
     const head = el('div', 'checkhead', box)
@@ -982,7 +995,19 @@ export function interfaceUI(app) {
       const row = el('div', done ? 'checked' : i === next ? 'current' : '', box)
       el('span', '', row, text)
       const key = switches.find((s) => s[0] === id)?.[3] || id
-      el('kbd', '', row, done ? '✓' : key)
+      if (
+        i === next &&
+        switches.some((sw) => sw[0] === id) &&
+        !(id === 'engine' && f.systems.engine === 'starting')
+      ) {
+        const trigger = el('button', 'check-switch', row)
+        trigger.setAttribute('aria-label', text)
+        trigger.title = text + ' (' + key + ')'
+        el('kbd', '', trigger, key)
+        trigger.onclick = () => {
+          if (app.state === 'flight' && app.flight === f && !app.walk) app.operate(id)
+        }
+      } else el('kbd', '', row, done ? '✓' : key)
     }
     if (next === -1)
       el(
@@ -1000,5 +1025,5 @@ export function interfaceUI(app) {
             : 'Reiseflug',
       )
   }
-  return { refresh, pause, end, resume, controls, checklist, logbook, chart, network }
+  return { refresh, pause, end, resume, controls, checklist, logbook, chart, network, career }
 }

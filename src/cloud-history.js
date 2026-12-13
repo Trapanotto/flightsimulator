@@ -134,24 +134,31 @@ export class CloudHistory {
     this.filter = filter
     this.frame = gl.createFramebuffer()
     this.textures = [gl.createTexture(), gl.createTexture()]
+    this.sizes = new Map()
     this.index = 0
     this.range = gl.createTexture()
   }
+  allocate(tex, w, h) {
+    const size = this.sizes.get(tex)
+    if (size?.w === w && size.h === h) return
+    const gl = this.gl
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    if (!size) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    }
+    this.sizes.set(tex, { w, h })
+  }
   accumulate(u, w, h, revision) {
     const gl = this.gl
-    if (this.w !== w || this.h !== h) {
-      this.w = w
-      this.h = h
-      this.previous = null
-      gl.activeTexture(gl.TEXTURE12)
-      for (const t of [...this.textures, this.range]) {
-        gl.bindTexture(gl.TEXTURE_2D, t)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      }
-    }
+    // Reproject the old colour at its native size for one more frame.
+    // Resizing both buffers at once would erase all accumulated detail.
+    gl.activeTexture(gl.TEXTURE12)
+    if (!this.previous) this.allocate(this.textures[this.index], w, h)
+    this.allocate(this.textures[this.index ^ 1], w, h)
+    this.allocate(this.range, w, h)
     const prior = this.previous ?? u
     const delta = u.time - prior.time
     const advect = delta * (u.frontMotion?.[3] || u.windSpeed)
@@ -166,7 +173,6 @@ export class CloudHistory {
       revision === this.revision &&
       Math.abs(delta) < 0.36 &&
       Math.hypot(...travel) < 90
-    gl.activeTexture(gl.TEXTURE12)
     gl.bindTexture(gl.TEXTURE_2D, this.textures[this.index])
     this.index ^= 1
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)

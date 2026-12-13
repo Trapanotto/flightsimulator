@@ -7,9 +7,9 @@ import { skySeat } from './c172-cabin.js'
 import { CockpitDisplay, panelWidth, panelHeight, buttonY, switchX } from './display.js'
 import { switches } from './systems.js'
 import { skyhawkMesh } from './c172-model.js'
-import { pick172 } from './c172-layout.js'
+import { pick172, targets as skyTargets, at as skyPoint } from './c172-layout.js'
 import { citationMesh } from './cj4-model.js'
-import { pickCJ4, seat as citationSeat } from './cj4-layout.js'
+import { pickCJ4, seat as citationSeat, targets as jetTargets } from './cj4-layout.js'
 
 // Local cabin axes in metres from the pilot's nominal eye position. All
 // markings and hit tests use the same physical panel dimensions.
@@ -17,6 +17,62 @@ const scale = 0.00086,
   zFace = -0.812,
   top = -0.214
 const panelPoint = (x, y, dz = 0) => [(x - panelWidth / 2) * scale, top - y * scale, zFace + dz]
+
+// Project the grip, rather than its mounting screw, onto the display atlas.
+// The illuminated corners then stay around the control as the seat moves.
+function checklistGuide(canvas, app, head) {
+  if (!app.checklist || !app.hud || app.walk || app.state !== 'flight') return
+  const f = app.flight,
+    s = f.systems
+  const checklist = app.circuit?.checklist(f) ?? s.checklist(f, app.start === 2)
+  let id = checklist.items.find((row) => !row[2])?.[1]
+  if (!id || id === '…' || (id === 'engine' && s.engine === 'starting')) return
+  const ctx = canvas.getContext('2d')
+  const frame = (x, y, w, h) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.strokeStyle = '#6ff4ff'
+    ctx.shadowColor = '#1cb8f6'
+    ctx.shadowBlur = 6
+    ctx.lineWidth = s.c172 || s.cj4 ? 2.3 : 4
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (const dx of [-1, 1])
+      for (const dy of [-1, 1]) {
+        ctx.moveTo(dx * w, dy * h * 0.44)
+        ctx.lineTo(dx * w, dy * h)
+        ctx.lineTo(dx * w * 0.46, dy * h)
+      }
+    ctx.stroke()
+    ctx.restore()
+  }
+  if (s.c172 || s.cj4) {
+    if (id === 'S') id = 'powerLever'
+    if (s.cj4 && (id === 'engine' || id === 'fuel')) {
+      const i = s.cj4.engines.findIndex(
+        (e) => (id === 'engine' ? e.state !== 'off' : e.fuel) === s.wentFlying,
+      )
+      if (i < 0) return
+      id = 'cj4-' + (i ? 'r' : 'l') + (id === 'engine' ? '-start' : '-fuel')
+    }
+    if (s.cj4 && id === 'powerLever') return
+    const target = s.c172
+      ? skyTargets(s, f.throttle).find((t) => t[3] === id)
+      : jetTargets(s, f.throttle, f.gear).find((t) => t[1] === id)
+    if (!target) return
+    const p = s.c172 ? skyPoint(...target) : target[0]
+    const k = ((s.c172 ? -0.735 : -0.909) - head[2]) / (p[2] - head[2])
+    const x = (head[0] + (p[0] - head[0]) * k) * 1000 + (s.c172 ? 281 : 373)
+    const y = -(head[1] + (p[1] - head[1]) * k) * 1000 - (s.c172 ? 158 : 152)
+    const w = s.c172 ? target[4] : target[2] * 1000
+    const h = s.c172 ? target[5] : target[3] * 1000
+    frame(x, Math.min(y, (s.c172 ? 420 : 446) - h - 3), w, h)
+  } else {
+    const i = switches.findIndex(([name]) => name === id)
+    if (i >= 0 && s.has(id)) frame(switchX(i), buttonY, 51, 56)
+  }
+}
 const graphite = [0.125, 0.142, 0.157],
   charcoal = [0.064, 0.071, 0.085],
   rubber = [0.035, 0.039, 0.046],
@@ -97,6 +153,9 @@ void main(){
     float pool=pow(max(0.,cos((mm.x-50.)*.027)),2.);
     float ink=smoothstep(.13,.75,base.r);
     col=base*(light+panelLight*(glass?.71+.32*ink:.24+.57*ink+.09*pool));
+    bool monitor=mm.x>816.&&mm.x<1066.&&mm.y>156.&&mm.y<239.;
+    bool pilotDisplay=mm.x>595.&&mm.x<726.&&mm.y>12.&&mm.y<31.;
+    if(radio>.5&&(monitor||pilotDisplay))col=mix(col,base,.95);
     if(glass){
       float sky=smoothstep(-.16,.32,reflect(dir,n).y+.23*dir.x);
       col+=vec3(.061,.077,.092)*brightness*sky*(.25+.75*rim);
@@ -441,6 +500,7 @@ export class Cockpit {
     gl.bindTexture(gl.TEXTURE_2D, this.tex)
     if (ts >= this.next) {
       const canvas = this.display.update(app, this.hover)
+      checklistGuide(canvas, app, this.head)
       if (this.texWidth !== canvas.width) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
         this.texWidth = canvas.width

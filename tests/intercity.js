@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
 mkdirSync('.playwright', { recursive: true })
 const replay = process.argv.includes('--profile')
+const career = replay && process.argv.includes('--career')
 const faults = replay && process.argv.includes('--faults')
 const delay = replay && (faults || process.argv.includes('--delay'))
 const prefix = faults
@@ -134,6 +135,14 @@ async function reach(condition) {
   return t
 }
 try {
+  if (career)
+    await p.addInitScript(() => {
+      const triple = { best: 95, last: 95, flights: 1 }
+      localStorage.setItem(
+        'trapanotto-career-v1',
+        JSON.stringify({ licence: triple, valley: triple, dusk: triple }),
+      )
+    })
   await p.goto(server.resolvedUrls.local[0])
   await p.waitForSelector('#load', { state: 'hidden' })
   if (replay)
@@ -145,10 +154,16 @@ try {
       document.body.append(label)
     })
   await p.evaluate(() => localStorage.removeItem('alpine-route-v1'))
-  await p.click('#planner')
-  await p.selectOption('#launchAt', '4')
-  await p.click('#usePlan')
-  await p.click('#fly')
+  if (career) {
+    await p.click('#career')
+    await p.locator('.duty').filter({ hasText: 'Alpenkurier' }).click()
+    await p.click('.briefing .primary')
+  } else {
+    await p.click('#planner')
+    await p.selectOption('#launchAt', '4')
+    await p.click('#usePlan')
+    await p.click('#fly')
+  }
   await p.waitForSelector('#checklist')
   await key('1')
   await key('2')
@@ -222,6 +237,12 @@ try {
   await reach((t) => t.stand < 2 && t.speed < 0.4 && !t.assist)
   for (const k of ['8', '4', '3', '2', '1']) await key(k)
   await p.getByText('Ankunft in Samedan').waitFor()
+  if (career) {
+    assert.match(await p.innerText('.award-line'), /Punkte/)
+    assert.ok(
+      await p.evaluate(() => JSON.parse(localStorage.getItem('trapanotto-career-v1')).summit?.best > 0),
+    )
+  }
   await shot('result')
   const data = await read()
   assert.equal(data.strip, 'LSZS')

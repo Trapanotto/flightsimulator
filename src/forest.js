@@ -1,6 +1,7 @@
 import { landscapeGLSL } from './landlight.js'
 import { program } from './gl.js'
 import { viewGLSL } from './sky.js'
+import { partitionForest, drawStands } from './forest-batches.js'
 
 // Both LODs share exactly the same closed crown. Top-down views see the
 // whorls near its tip as well as the sides. Branches and trunks can recede
@@ -53,11 +54,15 @@ const float heights[6]=float[6](-.05,.235,.32,.56,.81,1.);
 const float broad[6]=float[6](.018,.012,.152,.269,.214,0.);
 const float fir[6]=float[6](.016,.01,.195,.151,.077,0.);
 void main(){
-  vec3 key=seeds(tree.xz);
   vec3 offset=tree.xyz-eye;
   float distanceToTree=length(offset);
   pixels=tree.w*viewport.y/(2.*lens.y*max(1.,distanceToTree));
   detail=1.-smoothstep(.52*detailRange,.96*detailRange,distanceToTree);
+  if(pixels<=1.35||(gl_VertexID>${tip}&&detail<=0.)){
+    gl_Position=vec4(2.,2.,2.,1.);
+    return;
+  }
+  vec3 key=seeds(tree.xz);
   // Nearby stands share their palette. Increase the conifer fraction with
   // altitude while retaining gaps of lighter deciduous foliage.
   float stand=.5+.26*sin(dot(tree.xz,vec2(.017,.009)))+.22*sin(dot(tree.xz,vec2(-.026,.035)));
@@ -189,12 +194,13 @@ void main(){
 }`
 export const forestShader = (gl) => program(gl, vert, frag)
 export function vegetation(gl, instances) {
+  const { points, groups } = partitionForest(instances)
   const vao = gl.createVertexArray(),
     buf = gl.createBuffer(),
     count = instances.length / 4
   gl.bindVertexArray(vao)
   gl.bindBuffer(gl.ARRAY_BUFFER, buf)
-  gl.bufferData(gl.ARRAY_BUFFER, instances, gl.STATIC_DRAW)
+  gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW)
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
   gl.vertexAttribDivisor(0, 1)
@@ -207,22 +213,29 @@ export function vegetation(gl, instances) {
   } else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, shared.buffer)
   shared.users++
   gl.bindVertexArray(null)
+  let offset = 0
+  const position = (first) => {
+    if (first === offset) return
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 16 * first)
+    offset = first
+  }
+  const span = (first, n, far) => {
+    position(first)
+    gl.drawElementsInstanced(gl.TRIANGLES, far ? farCount : elements.length, gl.UNSIGNED_BYTE, 0, n)
+  }
   return {
     trees: true,
     count,
     cast() {
       gl.bindVertexArray(vao)
+      position(0)
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, count)
     },
-    draw(far) {
+    draw(far, cam, range, detailRange) {
       gl.bindVertexArray(vao)
-      gl.drawElementsInstanced(
-        gl.TRIANGLES,
-        far ? farCount : elements.length,
-        gl.UNSIGNED_BYTE,
-        0,
-        count,
-      )
+      if (groups && cam) drawStands(groups, cam, range, detailRange, span)
+      else span(0, count, far)
     },
     dispose() {
       gl.deleteBuffer(buf)

@@ -18,7 +18,7 @@ export const keyMap = {
   'Kamera & Anzeigen': [
     ['C H', 'Kamera / Anzeigen wechseln'],
     ['Rechts', 'Mit rechter Maustaste umsehen'],
-    ['Mausrad', 'Kamera zoomen'],
+    ['Mausrad', 'Kamera zoomen · über Drehknöpfen der Cessna 172 und CJ4 den Wert ändern'],
     ['Shift Ziehen', 'Sitz verschieben · R zentriert'],
     ['F7', 'Filmkamera ein- und ausschalten'],
     ['N', 'Detailkameras an der Maschine · C zurück'],
