@@ -36,7 +36,6 @@ try {
   })
   p.setDefaultTimeout(22000)
   await p.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
-  await p.click('#location')
   const btn = (name) => p.locator('dialog').getByRole('button', { name })
   await p.getByRole('button', { name: /^Brienzersee/ }).click()
   await p.click('#weather')

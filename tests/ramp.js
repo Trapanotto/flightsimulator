@@ -76,7 +76,7 @@ try {
     await p.click('#start')
     await p.getByRole('button', { name: new RegExp('^Vorfeld ' + airport) }).click()
     assert.equal(await p.locator('#position').innerText(), 'Vorfeld')
-    assert.equal(await p.locator('#place').innerText(), airport)
+    assert.equal(await p.locator('.departure-list .chosen strong').innerText(), airport)
     await p.click('#fly')
     await p.waitForSelector('#checklist')
     await wait(1200)

@@ -106,11 +106,11 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 ## Flugauswahl
 
-Beim Öffnen siehst du direkt die Startortauswahl. Wähle unter **Fluggebiete** einen Überflug, unter **Flugplätze** einen der neun Flugplätze oder unter **Szenen** eine Kombination aus Ort, Wetter und Uhrzeit. Der grosse Ortsname zeigt den aktuellen Start. Über die Leiste unten kannst du Flugzeug, Startposition, Wetter und Tageszeit ändern. Alles wird sofort übernommen. Mit **Flug starten** geht es direkt ins Spiel.
+Beim Öffnen siehst du direkt die Startortauswahl. Wähle unter **Fluggebiete** einen Überflug, unter **Flugplätze** einen der neun Flugplätze oder unter **Szenen** eine Kombination aus Ort, Wetter und Uhrzeit. Die Auswahl ist direkt in der Liste rot markiert. Über die Leiste unten kannst du Flugzeug, Startposition, Wetter und Tageszeit ändern. Alles wird sofort übernommen. Mit **Flug starten** geht es direkt ins Spiel.
 
 Die lokale Suche findet 15 Fluggebiete und neun Flugplätze nach Name, Region oder ICAO-Code. Wer **LSZH** eingibt und **Enter** drückt, startet standardmässig auf der Zürcher Piste. Unter **Startposition** stehen auch Landeanflug, Kaltstart und je nach Flugzeug Übungsrunden zur Wahl. Für den Segler stehen Luftstart und Anflug zur Verfügung. Für weitere Orte kannst du die Online-Suche von swisstopo verwenden.
 
-**Enter** übernimmt den ersten Treffer. Mit **Pfeil abwärts** gelangst du zu den Suchergebnissen und kannst mit den Pfeiltasten navigieren. Die Pfeile neben dem Ortsnamen im Hauptmenü blättern durch die Fluggebiete oder die Flugplätze der gewählten Startposition.
+**Enter** übernimmt den ersten Treffer. Mit **Pfeil abwärts** gelangst du zu den Suchergebnissen und kannst mit den Pfeiltasten navigieren.
 
 ![Lokale Auswahl nach Ort und Startposition](docs/Startorte.jpg)
 

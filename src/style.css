@@ -44,9 +44,6 @@ canvas#instruments,
 header,
 .toolbar,
 .brand,
-.place,
-.arrows,
-.region,
 .field,
 .primary,
 .launchbar,
@@ -138,8 +135,7 @@ svg {
     display: none;
   }
 }
-.toolbar,
-.arrows {
+.toolbar {
   gap: 10px;
 }
 .round {
@@ -156,68 +152,12 @@ svg {
 .round:hover {
   background: #182a41ad;
 }
-.place {
-  gap: 28px;
-  margin: 0 0 clamp(24px, 4.5vh, 58px);
-  align-items: flex-end;
-}
-#location {
-  text-align: left;
-  text-shadow: 0 4px 22px #07162955;
-}
-#location:hover {
-  background: transparent;
-}
-.region,
 small,
 .eyebrow {
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-}
-.region {
-  gap: 12px;
-  font-size: clamp(11px, 0.92vw, 16px);
-  margin-left: 4px;
-  letter-spacing: 0.18em;
-}
-.flag {
-  display: block;
-  width: 1.45em;
-  height: 1.45em;
-  background: var(--red);
-  position: relative;
-  border-radius: 2px;
-}
-.flag:before,
-.flag:after {
-  content: '';
-  position: absolute;
-  inset: 40% 17%;
-  background: white;
-}
-.flag:after {
-  inset: 17% 40%;
-}
-h1 {
-  font-size: clamp(54px, min(7.65vw, 12vh), 166px);
-  line-height: 1.03;
-  font-weight: 660;
-  letter-spacing: -0.065em;
-  margin: 12px 0 0 -0.035em;
-}
-.arrows {
-  padding-bottom: clamp(4px, 1.16vw, 23px);
-}
-.arrows button {
-  background: #081c2f36;
-  border-color: #ffffff8a;
-  width: 39px;
-  height: 39px;
-}
-.arrows button:hover {
-  background: #ffffff36;
 }
 .launchbar {
   padding: 10px;
@@ -388,15 +328,13 @@ h1 {
   #hangar {
     padding: 20px 18px 32px;
   }
-  .round,
-  .arrows button {
+  .round {
     width: 36px;
     height: 36px;
   }
   .round svg {
     width: 17px;
   }
-  .arrows,
   .toolbar {
     gap: 6px;
   }
@@ -425,18 +363,6 @@ h1 {
   .primary {
     grid-column: 1/-1;
     height: 50px;
-  }
-  h1 {
-    font-size: clamp(33px, 10vw, 54px);
-  }
-  .place {
-    gap: 14px;
-    justify-content: space-between;
-    margin-bottom: 19px;
-  }
-  .region {
-    font-size: 10px;
-    margin-left: 0;
   }
   .brand {
     font-size: 16px;
@@ -469,13 +395,6 @@ h1 {
 @media (max-height: 520px) {
   #hangar {
     padding: 12px 22px 21px;
-  }
-  .place {
-    margin-bottom: 10px;
-  }
-  h1 {
-    font-size: 34px;
-    margin-top: 4px;
   }
   .field {
     height: 46px;
@@ -606,6 +525,7 @@ dialog.wide {
   height: 36px;
   flex-shrink: 0;
 }
+h1,
 h2 {
   font-size: clamp(26px, 2.4vw, 40px);
   font-weight: 640;
@@ -920,13 +840,6 @@ kbd {
   fill: none;
   width: 19px;
   height: 19px;
-}
-#place {
-  max-width: 78vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0 0.06em 0.05em 0;
 }
 #course {
   position: fixed;

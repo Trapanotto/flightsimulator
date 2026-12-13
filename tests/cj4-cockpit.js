@@ -100,7 +100,6 @@ try {
       'position:fixed;bottom:4px;left:50%;transform:translateX(-50%);padding:4px 8px;font:11px sans-serif;background:#222;color:white;z-index:9999;pointer-events:none'
     document.body.append(label)
   })
-  await p.click('#location')
   await p.getByRole('button', { name: /^Zürich\b/ }).click()
   await p.click('#fleet')
   await p.locator('dialog .aircraft-option').filter({ hasText: 'Citation' }).click()

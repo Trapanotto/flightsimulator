@@ -3,19 +3,15 @@
   --deck-gap: clamp(16px, 3.3vh, 52px);
   --sidebar: clamp(410px, 34vw, 700px);
   display: grid;
-  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--deck-gap) clamp(32px, 4vw, 92px);
+  row-gap: var(--deck-gap);
   padding: clamp(20px, 4.1vh, 64px) var(--gap) clamp(42px, 6.9vh, 92px);
   background: linear-gradient(150deg, #142e4a, #091b31 65%, #07121f);
 }
-#hangar header,
-.launchbar {
-  grid-column: 1/-1;
-}
 #hangar::before {
   background:
-    linear-gradient(180deg, #08182c70, transparent 23%, transparent 52%, #05102191 74%, #030b18ee),
+    linear-gradient(180deg, #08182c70, transparent 23%, transparent 60%, #05102145 78%, #030b18ee),
     linear-gradient(90deg, #06152788, transparent 62%);
 }
 .departures,
@@ -29,6 +25,7 @@
   border-radius: clamp(16px, 1.35vw, 28px);
 }
 .departures {
+  width: var(--sidebar);
   --inset: clamp(18px, 1.65vw, 34px);
   --item: clamp(41px, 5.2vh, 78px);
   display: flex;
@@ -50,7 +47,7 @@
   justify-content: space-between;
   gap: 6px;
 }
-.departure-head h2 {
+.departure-head h1 {
   font-size: clamp(23px, 1.9vw, 39px);
   line-height: 1.08;
 }
@@ -216,44 +213,6 @@
   outline: 2px solid #ff4a5f;
   outline-offset: -2px;
 }
-#selection {
-  min-width: 0;
-  align-self: end;
-  padding-bottom: 1.3vh;
-}
-#selection .place {
-  margin: 0;
-  gap: clamp(16px, 2vw, 30px);
-  align-items: center;
-}
-#location {
-  min-width: 0;
-  overflow: hidden;
-}
-#place {
-  font-size: clamp(40px, min(6.5vw, 10.7vh), 146px);
-  margin: 9px 0 0;
-  padding: 0 0.08em 0.04em 0;
-  max-width: none;
-  text-shadow: 0 4px 22px #0116304d;
-}
-#departure-detail {
-  display: block;
-  color: #f0f5fb;
-  font-size: clamp(13px, 1vw, 21px);
-  font-weight: 520;
-  margin-top: 5px;
-  text-shadow: 0 1px 6px #010e2a;
-}
-#selection .arrows {
-  padding: 0;
-}
-#selection .arrows button {
-  background: #101e3361;
-}
-#selection .arrows button:hover {
-  background: #101e33a1;
-}
 .launchbar .field {
   flex: 1 1 0;
   display: flex;
@@ -343,7 +302,6 @@ dialog.launch-options .aircraft-option svg:first-child {
   #hangar {
     --gap: 3vw;
     --sidebar: 39vw;
-    column-gap: 3vw;
   }
   .departures {
     --inset: 17px;
@@ -384,12 +342,6 @@ dialog.launch-options .aircraft-option svg:first-child {
   .departure-list {
     grid-template-columns: 1fr;
   }
-  #selection .place {
-    flex-wrap: wrap;
-  }
-  #place {
-    font-size: 46px;
-  }
   .launchbar .field {
     padding-inline: 9px;
   }
@@ -406,8 +358,7 @@ dialog.launch-options .aircraft-option svg:first-child {
   #hangar {
     --gap: 18px;
     --deck-gap: 12px;
-    grid-template-columns: 100%;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    --sidebar: 100%;
     padding: 17px 18px 32px;
   }
   .departures {
@@ -421,7 +372,7 @@ dialog.launch-options .aircraft-option svg:first-child {
   .departure-modes button {
     padding-block: 11px;
   }
-  .departure-head h2 {
+  .departure-head h1 {
     font-size: 22px;
   }
   .departure-find {
@@ -432,24 +383,6 @@ dialog.launch-options .aircraft-option svg:first-child {
   }
   .departure-list {
     gap: 2px;
-  }
-  #selection {
-    padding: 0 4px;
-  }
-  #place {
-    font-size: clamp(26px, 8vw, 40px);
-    margin: 4px 0 0;
-  }
-  #departure-detail {
-    font-size: 11px;
-    margin-top: 3px;
-  }
-  #selection .place {
-    gap: 8px;
-  }
-  #selection .arrows button {
-    width: 32px;
-    height: 32px;
   }
   .launchbar {
     display: grid;
@@ -477,7 +410,7 @@ dialog.launch-options .aircraft-option svg:first-child {
 @media (max-width: 760px) and (max-height: 610px) {
   #hangar {
     overflow: auto;
-    grid-template-rows: auto 310px auto auto;
+    grid-template-rows: auto 310px auto;
   }
 }
 @media (max-height: 520px) and (min-width: 761px) {
@@ -503,9 +436,6 @@ dialog.launch-options .aircraft-option svg:first-child {
   }
   .departure-modes button {
     padding-block: 8px;
-  }
-  #place {
-    font-size: 36px;
   }
   .launchbar .field {
     height: 44px;

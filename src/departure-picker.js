@@ -25,10 +25,9 @@ export function departurePicker(app, choose, option) {
   function mark() {
     for (const row of rows()) {
       const active = row.place
-        ? !app.plan &&
-          (row.airport
-            ? app.start !== 0 && row.place.airport === app.place.airport
-            : !app.start && row.place === app.place)
+        ? row.airport
+          ? (app.start !== 0 || !!app.plan) && row.place.airport === app.place.airport
+          : !app.start && row.place === app.place
         : !app.start && row.dataset.scene === app.place.scene
       row.classList.toggle('chosen', active)
       row.setAttribute('aria-pressed', String(active))

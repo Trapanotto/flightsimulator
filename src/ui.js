@@ -4,7 +4,7 @@ import { departureSpot, port } from './voyage.js'
 import { switches } from './systems.js'
 import { places, airports, fleet, weatherNames, clock } from './data.js'
 import { departurePicker } from './departure-picker.js'
-import { startModes as starts, nextDeparture, departureName } from './departures.js'
+import { startModes as starts } from './departures.js'
 const $ = (id) => document.getElementById(id)
 const panel = $('panel')
 const conditions = ['sun', 'cloud', 'overcast', 'rain', 'tower', 'storm', 'front']
@@ -126,29 +126,8 @@ export function interfaceUI(app) {
     }
   }
   function refresh() {
-    const { place, spec, start } = app
-    const port = airports[place.airport]
-    $('place').textContent = app.plan ? place.name : departureName(place, start)
-    const spot = app.spot
-    $('place').title = $('place').textContent
-    $('departure-detail').textContent = app.plan
-      ? 'Flugplan · ' + app.plan.from + ' → ' + app.plan.to
-      : start === 2
-        ? 'Anflug · 3,4 km vor der Schwelle'
-        : start
-          ? port[5].toLocaleString('de-CH') +
-            ' m ü. M. · ' +
-            (app.apron
-              ? 'Stand ' + (place.airport === 'LSZS' ? 'S5' : 'E5')
-              : start === 3
-                ? 'Triebwerk aus'
-                : 'Startbereit auf der Piste')
-          : place.custom
-            ? 'Freiflug · ' + place.lat.toFixed(3) + '° N  ' + place.lon.toFixed(3) + '° E'
-            : place.alt.toLocaleString('de-CH') + ' m ü. M.  ·  Kurs ' + Math.round(spot.heading) + '°'
+    const { spec, start } = app
     refreshDepartures()
-    $('region').textContent =
-      start && !app.plan ? place.airport + '  ·  Piste ' + port[1] : place.region
     $('planner').classList.toggle('active', !!app.plan)
     $('planner').querySelector('span').textContent = app.plan ? 'Flugplan bearbeiten' : 'Flugplanung'
     $('position').textContent = app.practice
@@ -189,9 +168,7 @@ export function interfaceUI(app) {
     const menu = app.state === 'home' || launching
     $('hangar').hidden = !menu
     $('hangar').toggleAttribute('data-launching', launching)
-    for (const section of document.querySelectorAll(
-      '#hangar header,.departures,#selection,.launchbar .field',
-    ))
+    for (const section of document.querySelectorAll('#hangar header,.departures,.launchbar .field'))
       section.inert = launching
     $('fly').querySelector('span').textContent = launching ? 'Abbrechen' : 'Flug starten'
     $('fly').querySelector('i').innerHTML = icon(launching ? 'close' : 'arrow')
@@ -215,9 +192,6 @@ export function interfaceUI(app) {
     app.start = start
     app.reset()
     refresh()
-  }
-  function shift(d) {
-    choose(nextDeparture(app.place, app.start, d), app.start)
   }
   const refreshDepartures = departurePicker(app, choose, option)
   function hangar() {
@@ -851,12 +825,6 @@ export function interfaceUI(app) {
   }
   const chart = () => showPlanner(true)
   $('planner').onclick = () => showPlanner(false)
-  $('location').onclick = () => {
-    $('departure-query').focus()
-    $('departure-query').select()
-  }
-  $('previous').onclick = () => shift(-1)
-  $('next').onclick = () => shift(1)
   $('settings').onclick = settings
   for (const [id, show] of [
     ['fleet', hangar],

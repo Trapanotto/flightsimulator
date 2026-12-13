@@ -53,7 +53,7 @@ try {
   await page.locator('dialog .option').nth(1).click()
   await page.waitForTimeout(4100)
   await shot('modelRunway')
-  assert.equal(await page.locator('#place').innerText(), 'Zürich')
+  assert.equal(await page.locator('.departure-list .chosen strong').innerText(), 'Zürich')
   assert.equal(await page.locator('#position').innerText(), 'Auf der Piste')
   assert.deepEqual(errors, [])
   await page.route('https://*.geo.admin.ch/**', (route) =>

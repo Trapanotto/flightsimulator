@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { airports, places, launch } from '../src/data.js'
-import { airfields, customPlace, departureName, nextDeparture, matches } from '../src/departures.js'
+import { customPlace, departureName, matches } from '../src/departures.js'
 
 test('Startort · ICAO, Umlaute und Kombinationen werden lokal gefunden', () => {
   for (const text of ['Zürich', 'Zurich', 'ZUERICH', 'lszh', 'zur LSZH']) {
@@ -16,20 +16,18 @@ test('Startort · ICAO, Umlaute und Kombinationen werden lokal gefunden', () => 
   assert.equal(matches('', 0).length, places.length)
 })
 
-test('Startort · Jeder Flugplatz kommt pro Runde nur einmal vor und Name und Start stimmen überein', () => {
+test('Startort · Die Liste zeigt jeden Flugplatz einmal und der Name stimmt mit dem Start überein', () => {
   for (const mode of [1, 2, 3]) {
-    const seen = new Set()
-    let selected = airfields[0]
-    for (let i = 0; i < airfields.length; i++) {
+    const listed = matches('', mode)
+    assert.deepEqual(
+      listed.map((p) => p.airport),
+      Object.keys(airports),
+    )
+    for (const selected of listed) {
       const expected = airports[selected.airport][0]
       assert.equal(departureName(selected, mode), expected)
       assert.equal(launch(selected, mode).name, expected)
-      seen.add(selected.airport)
-      selected = nextDeparture(selected, mode, 1)
     }
-    assert.equal(selected, airfields[0])
-    assert.equal(nextDeparture(selected, mode, -1), airfields.at(-1))
-    assert.equal(seen.size, Object.keys(airports).length)
   }
 })
 

@@ -5,11 +5,6 @@ import { airports, places } from './data.js'
 export const airfields = Object.keys(airports).map((code) => places.find((p) => p.airport === code))
 export const startModes = ['In der Luft', 'Auf der Piste', 'Landeanflug', 'Kaltstart']
 export const departureName = (place, start) => (start ? airports[place.airport][0] : place.name)
-export function nextDeparture(place, start, d) {
-  const list = start ? airfields : places
-  const i = list.findIndex((p) => (start ? place.airport === p.airport : place.name === p.name))
-  return list[i < 0 ? (d < 0 ? list.length - 1 : 0) : (i + d + list.length) % list.length]
-}
 
 export function normal(s) {
   return s
