@@ -2,7 +2,9 @@
 
 ## Lackierungen
 
-So sehen die neun spielbaren Modelle bei identischer Beleuchtung im WebGL2-Test aus. Die Aufnahmen zeigen den Schriftzug **Trapanotto Flight Simulator** auf der rechten Rumpfseite. Zur Kontrolle der anderen Seite und der Oberseiten erzeugt `npm.cmd run livery-test` weitere Ansichten im Ordner `.playwright`.
+So sehen die neun spielbaren Modelle bei identischer Beleuchtung im WebGL2-Test aus. Der kleine Schriftzug **Trapanotto Flight Simulator** steht beidseitig hinter den Fenstern oder der Cockpithaube. Auf den Tragflächen bleiben die Kennzeichen und die Schweizerkreuze. Zur Kontrolle der anderen Seite und der Oberseiten erzeugt `npm.cmd run livery-test` weitere Ansichten im Ordner `.playwright`.
+
+Mit `npm.cmd run livery-test -- --previews` rendert die Engine zusätzlich alle neun transparenten Vorschaubilder neu und speichert sie als WebP in `public/fleet`. Dadurch benötigt die Auswahl beim Spielen keine eigene 3D-Szene.
 
 | Daher TBM 960 | Cessna 172 Skyhawk | Cessna Citation CJ4 Gen3 |
 | --- | --- | --- |

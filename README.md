@@ -112,6 +112,12 @@ Die lokale Suche findet 15 Fluggebiete und neun Flugplätze nach Name, Region od
 
 **Enter** übernimmt den ersten Treffer. Mit **Pfeil abwärts** gelangst du zu den Suchergebnissen und kannst mit den Pfeiltasten navigieren.
 
+Mit **/** springst du zur Ortssuche. Unter **Flugzeug** siehst du alle neun Modelle in ihrer aktuellen Lackierung. Die Galerie lädt ihre Vorschaubilder beim ersten Öffnen. Suche zum Beispiel nach **CJ4**, **Segelflugzeug** oder **HB-MER**. Mit den Pfeiltasten wechselst du die Vorschau, mit **Enter** wählst du die Maschine und mit **Esc** schliesst du die Auswahl ohne Wechsel. **Strg + Enter** startet mit den bereits übernommenen Einstellungen.
+
+![Flugzeugauswahl mit den neun Modellen](docs/Trapanotto-Auswahl.jpg)
+
+Das Tastatursymbol oder **F1** öffnet die Steuerung. Im Flug pausiert die Simulation während der Suche. Gib zum Beispiel **Fahrwerk**, **G** oder **Fallschirm** ein. Mit **F1** oder **Esc** setzt du den Flug fort.
+
 ![Lokale Auswahl nach Ort und Startposition](docs/Startorte.jpg)
 
 Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Überflug **Fluggebiete → Brienzersee** und **Startposition → In der Luft** auswählen. Zweimal C und einmal H geben die Sicht frei. Auf «Hoch» und «Ultra» spiegeln die Seen sichtbare Berghänge, Wolken und Gebäude. Der Modus «Leistung» verwendet eine einfachere Himmelsspiegelung.
@@ -144,7 +150,7 @@ Im freien Fall folgt die Aussenkamera der Körperhaltung. Sie fährt bei der Öf
 | --- | --- |
 | ![Springer mit Gurtzeug](docs/Freifall-Test.jpg) | ![Neunzellenschirm](docs/Schirm-Test.jpg) |
 
-**Aufprall** kann abhängig von Fluglage, Geschwindigkeit und Geländeneigung zum Bruch der Maschine führen. Die Simulation zerlegt das Aussenmodell, bewegt die Teile einzeln und zeigt Staub und Funken. Ein schwerer Aufprall mit Treibstoff löst einen Feuerball und Rauch aus. Mit Esc lässt sich die kurze Aufprallszene überspringen. Das Schadensmodell ist ein Spieleffekt.
+**Aufprall** kann abhängig von Fluglage, Geschwindigkeit und Geländeneigung zum Bruch der Maschine führen. Die Simulation bewegt die Teile einzeln und zeigt Staub und Funken. Bei einem schweren Einschlag mit Treibstoff steigt ein [Feuerball](docs/Brand-Test.jpg) vom Aufschlagort auf. Das [brennende Wrack](docs/Rauch-Test.jpg) rutscht weiter und beleuchtet die Umgebung. Der Wind trägt den Rauch davon. Beim Segler und mit leerem Tank entfällt der Brand. Die Bilder entstanden mit lokalem Testgelände. Mit **Esc** lässt sich die kurze Aufprallszene überspringen. Das Schadensmodell ist ein Spieleffekt.
 
 ## Übungsrunde Zürich in der Daher TBM 960
 
@@ -249,6 +255,9 @@ Weitere Prüfungen lassen sich einzeln starten.
 | Befehl | Prüfumfang |
 | --- | --- |
 | `npm.cmd run livery-test` | 3D-Aufnahmen der neun Modelle von beiden Seiten, der Tragflächen und der TBM-Verglasung ohne externe Verbindungen |
+| `node tests/runway-paint.js` | Kontrast und zeitliche Stabilität der Pistenmarkierungen in WebGL2 über 60 Bewegungsschritte |
+| `node tests/cloud-render.js` | Elf Himmelsansichten mit drei Qualitätsstufen, Messung der Wolkendeckung und Bildstabilität |
+| `node tests/impact-scenes.js --profile` | Fünf Zeitpunkte vom Einschlag bis zum abziehenden Rauch auf lokalem Testgelände |
 | `npm.cmd run cache-test` | Zwei Browserstarts mit gleichem Profil, Kachelabrufe, Speichergrenzen und Löschen mit synthetischen Daten |
 | `npm.cmd run startup-test` | Statisches Menü, Startortsuche, Flugstart und Abbruch, Sprung mit Schirm, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
 | `npm.cmd run plan-test` | Streckeneditor, Tank und Zuladung, Kartenwechsel, Umleitung im Flug |

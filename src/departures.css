@@ -287,14 +287,6 @@ dialog.launch-options .dialogtitle h2 {
 dialog.launch-options .option {
   padding: 11px;
 }
-dialog.launch-options .aircraft-option {
-  min-height: 74px;
-  gap: 9px;
-}
-dialog.launch-options .aircraft-option svg:first-child {
-  width: 43px;
-  height: 39px;
-}
 #hangar[data-launching] [inert] {
   opacity: 0.68;
 }

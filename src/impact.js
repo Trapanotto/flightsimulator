@@ -178,7 +178,9 @@ export class Impact {
     this.particles = []
     this.size = Math.max(f.spec.length, f.spec.span)
     this.seed = 107 + Math.floor(f.speed * 97)
-    this.origin = f.pos.slice()
+    this.origin = this.hit.contact.point.slice()
+    const axis = settings.live?.axis ?? [1, 0.17]
+    this.wind = mul([axis[0], 0, axis[1]], settings.wind ?? 0)
     this.heading = Math.atan2(this.hit.v[0], -this.hit.v[2])
     this.geometry = splitAirframe(model, f, this.hit)
     this.pieces = this.geometry.parts
@@ -210,26 +212,41 @@ export class Impact {
       p.lastDust = 0
     }
     this.core ??= this.pieces[0]
-    this.burst(this.hit.contact.point, 23 + Math.floor(k * 58), v, k)
     this.fire = this.hit.level === 2 && f.spec.thrust > 0 && f.systems.tank > 0
-    this.nextFire = 0
+    this.burst(this.hit.contact.point, 23 + Math.floor(k * (this.fire ? 14 : 58)), v, k)
+    this.nextFire = 0.07
     if (this.fire) {
-      const src = add(this.hit.contact.point, [0, 0.76, 0])
-      for (let i = 0; i < 52; i++) {
-        const dir = norm([this.rand() - 0.5, this.rand() * 0.81, this.rand() - 0.5])
-        const spark = i > 29
+      // A short-lived, expanding volume remains at the fuel spill, separate
+      // from the burning wreckage that keeps sliding along the surface.
+      this.radius = (2.25 + 0.34 * Math.cbrt(f.systems.tank)) * (0.63 + 0.37 * k)
+      this.drift = mul(add(v, mul(n, normal)), 0.23)
+      this.updateFireball()
+      const src = add(this.origin, mul(n, 0.45))
+      for (let i = 0; i < 64; i++) {
+        const dir = norm(add([this.rand() - 0.5, this.rand() * 0.32, this.rand() - 0.5], mul(n, 0.07)))
+        const spark = i >= 12
         this.particles.push({
           pos: src.slice(),
-          v: add(mul(dir, (spark ? 38 : 12) * (0.38 + this.rand())), mul(v, 0.04)),
+          v: add(mul(dir, (spark ? 35 : 11) * (0.38 + this.rand())), this.drift),
           age: 0,
-          life: spark ? 0.53 + this.rand() * 1.4 : 0.43 + this.rand() * 0.78,
-          scale: spark ? 0.72 + this.rand() : 1.2 + this.rand() * 1.51,
+          life: spark ? 0.43 + this.rand() * 1.56 : 0.47 + this.rand() * 0.68,
+          scale: spark ? 0.65 + this.rand() : 0.4 + this.rand() * 0.66,
           kind: spark ? 1 : 2,
           spark,
-          ground: src[1] - 0.85,
+          ground: this.origin[1] - 0.15,
         })
       }
     }
+  }
+  updateFireball() {
+    const t = this.age
+    const expansion = 1 - Math.exp(-6.2 * t)
+    const rise = this.radius * (0.1 + 0.25 * expansion + 0.68 * t)
+    const drift = add(mul(this.drift, expansion * 0.41), mul(this.wind, t * (1 - Math.exp(-0.48 * t))))
+    const center = add(add(this.origin, drift), [0, rise, 0])
+    this.ball = [...center, this.radius * (0.08 + expansion * 0.95 + t * 0.16)]
+    this.flash = 2.15 * Math.exp(-t * 11) + 0.78 * Math.exp(-t * t * 3.8)
+    this.glow = (0.37 + 0.06 * Math.sin(t * 17) + 0.046 * Math.sin(t * 41)) * (1 - Math.exp(-t * 6))
   }
   rand() {
     this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0
@@ -322,26 +339,44 @@ export class Impact {
           p.sleep = true
       }
     }
-    if (this.fire && this.age > this.nextFire) {
+    if (this.fire) this.updateFireball()
+    if (this.fire && this.age >= this.nextFire) {
       this.nextFire = this.age + 0.049
-      const center = add(this.core.pos, [0, 0.1, 0])
-      for (let i = 0; i < 5; i++) {
-        const smoke = i < 2
+      const scale = this.radius / 5.2
+      for (let i = 0; i < 6; i++) {
+        const smoke = i === 0 || i === 1
+        const spark = i === 5
+        const spill = i === 0 && this.age < 1.45
+        const center = spill ? this.ball : this.core.pos
+        const spread = scale * (spill ? 4.9 : 2.35)
+        const motion = spill ? this.drift : this.core.v
+        const v = add(mul(motion, 0.26), [
+          this.rand() * 3 - 1.5,
+          this.rand() * 2 + 2.8,
+          this.rand() * 3 - 1.5,
+        ])
         this.particles.push({
-          pos: add(center, [(this.rand() - 0.5) * 2, 0, (this.rand() - 0.5) * 2]),
-          v: [this.rand() * 3 - 1, this.rand() * 3 + 3.4, this.rand() * 2 - 1],
+          pos: add(center, [
+            (this.rand() - 0.5) * spread,
+            smoke ? 1.25 * scale : 0,
+            (this.rand() - 0.5) * spread,
+          ]),
+          v: mul(v, spark ? 2.2 : 1),
           age: 0,
-          life: smoke ? 3 + this.rand() : 0.4 + 0.39 * this.rand(),
-          scale: (smoke ? 1.23 : 0.69) * (0.76 + this.rand() * 0.6),
-          kind: smoke ? 3 : 2,
-          ground: center[1] - 2,
+          life: smoke ? 2.5 + this.rand() : 0.4 + 0.49 * this.rand(),
+          scale: (smoke ? 1.57 : spark ? 0.52 : 0.78) * scale * (0.75 + this.rand() * 0.55),
+          kind: smoke ? 3 : spark ? 1 : 2,
+          spark,
+          ground: center[1] - 2 * scale,
         })
       }
     }
     for (const p of this.particles) {
       p.age += dt
       p.pos = add(p.pos, mul(p.v, dt))
-      p.v = mul(p.v, Math.exp(-dt * (p.spark ? 0.55 : p.kind === 3 ? 0.23 : 2.23)))
+      const drag = Math.exp(-dt * (p.spark ? 0.69 : p.kind === 3 ? 0.47 : 2.23))
+      const advection = p.spark ? 0 : p.kind === 3 ? 1 : 0.28
+      p.v = add(mul(p.v, drag), mul(this.wind, (1 - drag) * advection))
       p.v[1] += dt * (p.spark ? -9.81 : p.kind === 3 ? 1.98 : p.kind === 2 ? 3.1 : 0.22)
       if (p.pos[1] < p.ground) p.age = p.life
     }
@@ -349,10 +384,14 @@ export class Impact {
   }
   camera(aspect) {
     const t = this.age,
-      a = this.heading - 0.65 - 0.34 * Math.min(1, t / 4)
-    const d = Math.max(12, this.size * 1.42) + Math.min(12, t * 4)
-    const focus = add(this.core.pos, [0, 0.47, 0])
-    const pos = add(focus, [-Math.sin(a) * d, 0.57 * d, Math.cos(a) * d])
+      a = this.heading - 0.92 - 0.27 * Math.min(1, t / 4)
+    const offset = this.fire ? sub(this.ball, this.core.pos) : [0, 0, 0]
+    const tracking = Math.exp(-t * t * 0.79)
+    const d =
+      (Math.max(12, this.size * 1.24) + Math.min(8, t * 3) + tracking * Math.hypot(...offset) * 0.45) /
+      Math.min(1, aspect / 1.16)
+    const focus = add(add(this.core.pos, mul(offset, 0.46 * tracking)), [0, this.fire ? 1.1 : 0.47, 0])
+    const pos = add(focus, [-Math.sin(a) * d, 0.39 * d, Math.cos(a) * d])
     pos[1] = Math.max(pos[1], (this.sample(pos) ?? 0) + 3)
     const pitch = Math.atan2(focus[1] - pos[1], d)
     return { ...basis(a, pitch), pos, aspect, tan: 0.48 }

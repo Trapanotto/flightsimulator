@@ -265,14 +265,17 @@ float densityAt(vec3 p, float lod, out float margin){
  float y=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
  if(y<.0||y>1.)return 0.;
  vec3 w=cloudPoint(p);
- w.x-=y*(414.+windSpeed*51.)+smoothstep(.62,.97,y)*convection*1340.;
- float f=band(w);
+ // Only mature convective tops fan out. Keep smaller clouds upright and
+ // let neighbouring columns bend at different heights in the local wind.
  float flow=noise3(w*.00055);
- float base=.012+.128*flow+.087*max(.0,-f);
- float updraft=smoothstep(-.096,.395,f+.21*(flow-.5));
- float roof=.259+.526*updraft+convection*(.075+.105*updraft)+.126*(flow-.5);
+ float head=smoothstep(.62+.07*flow,.99,y);
+ w.xz-=windAxis*(y*(190.+windSpeed*34.)+head*convection*(465.+570.*flow));
+ float f=band(w);
+ float base=.011+.108*flow+.078*max(.0,-f);
+ float updraft=smoothstep(-.135,.398,f+.29*(flow-.5));
+ float roof=.247+.53*updraft+convection*(.093+.103*updraft)+.172*(flow-.5);
  float profile=.41*smoothstep(base-.054,base+.091,y)-.41-.38*smoothstep(roof*.64,roof,y);
- float body=f*.88+profile-.062-.075*y;
+ float body=f*.88+profile-.033-.058*y;
  if(body<-.315||y>roof+.09)return 0.;
  vec3 q=w*vec3(.000064,.000086-.000034*convection,.000064)+vec3(.412,.13,.791);
  q+=vec3(.018,.036,.029)*(flow-.5);
@@ -282,47 +285,53 @@ float densityAt(vec3 p, float lod, out float margin){
  q.xz+=vec2(.059,-.073)*(flow-.5)*updraft;
  q.z+=.011*(flow-.5)*y;
  vec3 lobes=textureLod(cloudTex,q,0.).rgb;
- float shape=body+(.618*lobes.r+.382*lobes.g-.49)*1.42;
+ float shape=body+(.594*lobes.r+.406*lobes.g-.49)*1.42;
  margin=shape;
- if(shape<-.16)return 0.;
+ if(shape<-.165)return 0.;
  if(lod>.06){
-  vec3 curl=textureLod(cloudTex,turn*q*3.86-vec3(.0,time*.00053,.0),0.).rgb;
-  float fine=noise3(w*.034);
-  float erosion=(.17*lobes.g+.199*lobes.b+.325*curl.r+.201*curl.g+.105*curl.b-.512)*1.71+(fine-.5)*.087;
-  shape+=erosion*lod;
+  // Nest small overturning cells in rising billows. Advect each octave
+  // with the same air mass so a bank keeps its shape during a fly-by.
+  vec3 r=turn*q*4.06+vec3(.036,.051,.04)*(lobes.gbr-.5)-vec3(.0,time*.00049,.0);
+  vec3 curl=textureLod(cloudTex,r,0.).rgb;
+  float erosion=(.15*lobes.g+.18*lobes.b+.34*curl.r+.21*curl.g+.12*curl.b-.502)*1.67;
+  vec3 detail=textureLod(cloudTex,turn*r*4.17+.046*(curl.brg-.5),0.).rgb;
+  float fine=dot(detail-.5,vec3(.235,.142,.079));
+  shape+=lod*smoothstep(-.165,-.082,shape)*(erosion+fine*lod);
  }
- float ragged=base+.131*(.5-lobes.g)+.087*(.5-lobes.b);
- return smoothstep(-.013,.227,shape)*smoothstep(-.067,.049,y-ragged)*(1.-smoothstep(roof-.12,roof+.07,y));
+ float ragged=base+.142*(.5-lobes.g)+.11*(.5-lobes.b);
+ return smoothstep(-.031,.23,shape)*smoothstep(-.067,.061,y-ragged)*(1.-smoothstep(roof-.12,roof+.07,y));
 }
 
 float densityAt(vec3 p,float lod){float ignore;return densityAt(p,lod,ignore);}
 vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   // Integrate extinction towards the sun in increasingly broad steps.
-  float a=densityAt(p+sun*89.,lod*.82);
-  float b=densityAt(p+sun*347.,.0);
-  float c=densityAt(p+sun*1050.,.0);
-  float tau=.47*den+1.63*a+2.56*b+2.76*c;
+  float a=densityAt(p+sun*79.,lod*.91);
+  float b=densityAt(p+sun*321.,.0);
+  float c=densityAt(p+sun*1090.,.0);
+  float tau=.54*den+1.73*a+2.74*b+3.11*c;
   float direct=exp(-tau);
-  direct*=mix(1.,.74+.52*noise3(p*.009),lod*(1.-smoothstep(.48,.85,den)));
-  float multiple=.57*exp(-.42*tau)+.207*exp(-.126*tau);
-  float edge=pow(mu,8.)*.46+pow(mu,65.)*1.55+pow(mu,480.)*1.92;
+  float multiple=.574*exp(-.52*tau)+.215*exp(-.146*tau);
+  float edge=pow(mu,8.)*.4+pow(mu,65.)*1.74+pow(mu,480.)*2.36;
   float powder=1.-exp(-den*3.7);
   float above=clamp(height*1.35+.13,0.,1.);
 
   vec3 low=mix(vec3(.027,.059,.116),vec3(.039,.041,.108),warmth);
   vec3 high=mix(vec3(.15,.238,.384),vec3(.181,.136,.283),warmth);
-  vec3 ambient=mix(low,high,above)*(.69+.31*multiple);
+  vec3 ambient=mix(low,high,above)*(.57+.43*multiple);
+  // Thin sun-facing skirts receive light through the edge. The same
+  // optical depths attenuate it in a thick, shadowed core.
+  float silver=pow(mu,4.)*direct*(1.-den)*(1.-.67*c);
   vec3 solar=mix(vec3(1.,.936,.801),vec3(1.,.423,.17),warmth);
   float columnRain=frontMotion.w>0.?weatherCell(p.xz,0.).g*(1.-smoothstep(.19,.78,height)):rain;
   float brightness=(direct*(.789+edge)+multiple*(.44+.46*powder))*(1.-.5*columnRain);
-  brightness*=.76+.24*smoothstep(.03,.41,height)+.18*clamp(den-a,-1.,1.);
+  brightness*=.69+.31*smoothstep(.025,.49,height)+.255*clamp(den-a,-1.,1.);
   float rim=clamp(.39*direct+.46*powder+.15*above,.0,1.);
   float glow=sunset.w*(.51+.32*rim);
   float sunlit=smoothstep(-.192,.05,sunset.y+height*.108);
   solar=mix(solar,vec3(1.157,.329,.108),glow);
   brightness*=mix(1.,.17+1.09*sunlit,sunset.w);
   vec3 radiance=ambient*(1.-.37*columnRain)+solar*brightness;
-  radiance+=vec3(.052,.029,.106)*glow*(1.-direct);
+  radiance+=vec3(.052,.029,.106)*glow*(1.-direct)+silver*solar*.54;
   radiance*=1.-dusk*.31-storm*.14;
   float side=smoothstep(-.27,.6,dot(sun,normalize(p-eye)));
   float evening=warmth*(1.-night)*(1.-columnRain);
@@ -330,9 +339,9 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   radiance+=vec3(.89,.271,.071)*evening*direct*side*side;
   // Convert from radiance to display colour with a soft shoulder.
   vec3 col=pow(1.-exp(-radiance*1.56),vec3(.58));
-  col+=.14*direct*solar+.031*multiple;
+  col+=.105*direct*solar+.024*multiple+.08*silver;
   col+=(.19-.14*night)*glow*sunlit*vec3(.71,.169,.046)*above*(1.-columnRain);
-  col=clamp((col-.52)*(1.078+.16*evening)+.52,.0,1.22);
+  col=clamp((col-.52)*(1.075+.11*evening)+.52,.0,1.22);
   if(pulse>.001){
     vec3 origin=vec3(bolt.x,cloudLayer.x+904.,bolt.z);
     col+=pulse*vec3(.55,.674,1.)*exp(-length(p-origin)*.00058);
@@ -392,7 +401,7 @@ void main(){
      float d=cursor+stride*(.1+.8*fract(jitter+float(i)*.75487766));
      vec3 p=eye+rd*d;
      float height=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
-     float lod=1.-smoothstep(19000.,42500.,d);
+     float lod=1.-smoothstep(12900.,41500.,d);
      float den=densityAt(p,lod,margin);
      if(probe<=0.&&(den>.00035||margin>-.055)){
        // Revisit the whole interval and the preceding edge, even when
@@ -404,12 +413,14 @@ void main(){
      cursor+=stride;
      if(den<.00035){if(cursor>=probe)probe=0.;continue;}
      probe=cursor+small*3.;
-     float extinction=1.-exp(-den*.0058*stride);
+     float tail=(1.-smoothstep(39000.,52000.,d))*smoothstep(0.,7.,steps+10.-float(i));
+     float extinction=1.-exp(-den*.0056*stride*tail);
      if(extinction>.04)first=min(first,max(.0,d-stride*.48));
      vec3 c=scatter(p,height,den,mu,d,lod);
      float haze=1.-exp(-d*(.57+rain*.56)/visibility);
-     haze=mix(haze,1.,smoothstep(23000.,50000.,d)*.68);
-     c=mix(c,farAir,haze);
+     float distant=smoothstep(18400.,51000.,d);
+     haze=mix(haze,1.,distant*.86);
+     c=mix(c,mix(farAir,col,distant*.78),haze);
      float weight=extinction*(1.-cloud.a);
      cloud+=vec4(c,1.)*weight;
      moment+=weight*d;

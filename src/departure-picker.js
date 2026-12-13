@@ -155,7 +155,7 @@ export function departurePicker(app, choose, option) {
   }
   search.oninput = () => render(true)
   search.onkeydown = (e) => {
-    if (e.isComposing) return
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
     const first =
       result.querySelector('button') ??
       (tours.hidden ? grid : tours).querySelector('button:not([hidden])')

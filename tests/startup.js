@@ -106,8 +106,35 @@ try {
   assert.ok(!(await page.evaluate(() => window.warming().ready)))
   assert.match(await page.title(), /Trapanotto Flight Simulator/)
   assert.match(await page.locator('.brand').textContent(), /Trapanotto Flight Simulator/)
+  assert.equal(
+    await page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.includes('/fleet/')),
+    ),
+    false,
+  )
   await page.click('#fleet')
+  const previews = page.locator('.aircraft-option img')
+  assert.equal(await previews.count(), 9)
+  assert.ok(
+    await previews.evaluateAll(async (list) => {
+      await Promise.all(list.map((img) => img.decode()))
+      return list.every((img) => img.naturalWidth >= 400 && img.naturalHeight >= 80)
+    }),
+  )
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await page.locator('.aircraft-option:focus strong').textContent(), 'Airbus H125')
+  assert.equal(await page.locator('#aircraftName').textContent(), 'Daher TBM 960')
+  const filter = page.getByRole('searchbox', { name: 'Flugzeug suchen' })
+  await filter.fill('unbekannt')
+  assert.ok(await page.locator('.fleet-menu [role=status]').isVisible())
+  await filter.fill('hb mer')
+  assert.equal(
+    await page.locator('.aircraft-option:visible strong').textContent(),
+    'Cessna Citation CJ4 Gen3',
+  )
+  await filter.fill('')
   await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#fleet:focus').count())
   await page.mouse.click(890, 266)
   assert.ok((await page.locator('.backdrop').getAttribute('src')).endsWith('/alpine-valley.jpg'))
   await page.locator('.backdrop').evaluate((img) => img.decode())
@@ -119,6 +146,15 @@ try {
   assert.equal(launch.time, 0)
   assert.equal(launch.gl, 0)
   await shot('ready')
+  await page.keyboard.press('F1')
+  await page.waitForSelector('dialog.key-guide[open]')
+  await shot('controls')
+  await page.getByRole('searchbox', { name: 'Steuerung durchsuchen' }).fill('Fallschirm')
+  assert.equal(await page.locator('.key-groups section:visible h3').textContent(), 'Kabine & Absprung')
+  await page.getByRole('searchbox', { name: 'Steuerung durchsuchen' }).fill('G')
+  assert.match(await page.locator('.keys span:nth-child(even):visible').innerText(), /Fahrwerk/)
+  await page.keyboard.press('F1')
+  assert.equal(await page.locator('dialog[open]').count(), 0)
   await page.route('https://api.open-meteo.com/**', (r) =>
     r.fulfill({
       json: {
@@ -153,11 +189,19 @@ try {
   await page.click('#weather')
   await page.getByRole('button', { name: 'Klar', exact: true }).click()
   assert.equal(await page.locator('#conditions').innerText(), 'Klar')
+  assert.ok(await page.locator('.weather-list .chosen:focus').count())
+  await page.keyboard.press('ArrowRight')
+  assert.match(await page.locator('.weather-list .option:focus').innerText(), /Leicht bewölkt/)
   assert.ok(await page.locator('#panel').evaluate((e) => !e.matches(':modal')))
   await page.click('#fly')
   console.log('Start angefordert')
   await page.waitForSelector('#flightbar')
   console.log('Flug gestartet')
+  await page.keyboard.press('F1')
+  await page.waitForSelector('dialog.key-guide[open]')
+  assert.ok(await page.locator('#flightbar').isHidden())
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#flightbar')
   // A heading-up aircraft on the compact north-up vector map, a separate
   // chart on M, and no map when the pilot disables the overlay.
   const overlay = () => page.evaluate(() => window.mapState())
@@ -197,7 +241,8 @@ try {
   await menu()
   const selected = () => page.innerText('.departure-list .chosen[aria-pressed="true"] strong')
   assert.equal(await selected(), 'Interlaken')
-  await page.focus('#departure-query')
+  await page.keyboard.press('/')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'departure-query')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
@@ -205,11 +250,19 @@ try {
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Enter')
   assert.equal(await selected(), 'Interlaken')
-  await page.click('#fly')
+  await page.keyboard.press('Control+Enter')
   await page.locator('#fly').filter({ hasText: 'Abbrechen' }).waitFor()
   assert.ok(await page.locator('#scene').isHidden())
   await page.keyboard.press('Escape')
   await page.locator('#fly').filter({ hasText: 'Flug starten' }).waitFor()
+  await page.click('#fleet')
+  await filter.fill('CJ4')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.innerText('#aircraftName'), 'Cessna Citation CJ4 Gen3')
+  await page.click('#fleet')
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.innerText('#aircraftName'), 'Daher TBM 960')
   await page.click('#fleet')
   await page.keyboard.press('Escape')
   await page.click('[data-kind="port"]')
@@ -228,6 +281,7 @@ try {
   assert.equal(await selected(), 'Zermatt')
   assert.equal(await page.locator('dialog[open]').count(), 0)
   await page.click('#fleet')
+  await previews.evaluateAll((list) => Promise.all(list.map((img) => img.decode())))
   await shot('fleet')
   await page.locator('.aircraft-option').nth(1).click()
   assert.match(await page.innerText('#aircraftName'), /172/)
@@ -264,6 +318,22 @@ try {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(120)
     await shot(width)
+    await page.click('#fleet')
+    await previews.evaluateAll((list) => Promise.all(list.map((img) => img.decode())))
+    await shot('fleet-' + width)
+    const fits = await page.evaluate(() => {
+      const gallery = document.querySelector('.fleet-grid')
+      const panel = document.querySelector('#panel').getBoundingClientRect()
+      return (
+        panel.left >= 0 &&
+        panel.right <= innerWidth &&
+        panel.bottom <= document.querySelector('.launchbar').getBoundingClientRect().top &&
+        gallery.scrollWidth <= gallery.clientWidth + 1 &&
+        (innerWidth <= 760 || gallery.scrollHeight <= gallery.clientHeight + 1)
+      )
+    })
+    assert.ok(fits, 'Flugzeugauswahl bei ' + width + ' × ' + height)
+    await page.keyboard.press('Escape')
     const layout = await page.evaluate(() => {
       const title = document.querySelector('.departure-list .chosen strong')
       return {

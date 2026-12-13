@@ -1090,7 +1090,7 @@ function render(ts) {
   )
     aircraft.draw(f, dir, cam, uniforms, inside)
   groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
-  if (f.wreck) plume.draw(f.wreck.particles, cam, uniforms)
+  if (f.wreck) plume.draw(f.wreck, cam, uniforms, settings.quality)
   sky.overlay(uniforms, inside, f.speed, cockpit)
   if (app.walk) interior.draw(app, cam, uniforms, dir, cockpit, ts)
   if (inside) cockpit.draw(app, uniforms, dir, ts)

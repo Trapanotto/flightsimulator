@@ -18,7 +18,9 @@ uniform vec3 lightX,lightY;
 uniform float shadowAmount;
 uniform vec3 aircraft,lamp;
 uniform vec4 contactFrame,axles;
-uniform float flash;
+uniform float flash,fireGlow;
+uniform vec4 firelight;
+uniform vec4 burnOrigin;
 vec3 planeLighting(vec3 color,vec3 p){
   vec3 planeDelta=aircraft-p;
   if(lamp.y<1.){
@@ -34,7 +36,21 @@ vec3 planeLighting(vec3 color,vec3 p){
       color*=1.-shade*shadowAmount*(.55-.35*rain);
     }
   }
-  color+=vec3(1.,.387,.092)*flash*exp(-length(planeDelta)*.136);
+  if(flash+fireGlow>0.){
+    vec3 scrape=aircraft-burnOrigin.xyz;
+    vec3 fromOrigin=p-burnOrigin.xyz;
+    float along=clamp(dot(fromOrigin,scrape)/max(.001,dot(scrape,scrape)),0.,1.);
+    vec3 offset=fromOrigin-scrape*along;
+    float size=burnOrigin.w*mix(1.,.31,smoothstep(.0,.75,along));
+    if(dot(offset,offset)<size*size){
+      float grain=.69*noise3(p*1.3)+.31*noise3(p*10.6);
+      float charred=1.-smoothstep(.0,.91,length(offset)/size+.43*(grain-.5));
+      color*=1.-charred*(.89-.28*grain);
+    }
+    vec3 toBall=(firelight.xyz-p)/(2.+firelight.w);
+    float energy=flash/(1.+1.5*dot(toBall,toBall))+fireGlow/(1.+dot(planeDelta,planeDelta)*.095);
+    color+=vec3(1.,.387,.092)*energy;
+  }
 
   if(contactFrame.w>.01&&dot(planeDelta,planeDelta)<576.){
     vec2 q=vec2(dot(planeDelta.xz,contactFrame.xy),dot(planeDelta.xz,vec2(contactFrame.y,-contactFrame.x)));

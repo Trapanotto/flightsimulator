@@ -1,23 +1,13 @@
-import { schemes } from './livery.js'
+import { fleetMenu, navigateChoices, keyMap } from './flight-menu.js'
 import { icon } from './icons.js'
 import { departureSpot, port } from './voyage.js'
 import { switches } from './systems.js'
-import { places, airports, fleet, weatherNames, clock } from './data.js'
+import { places, airports, weatherNames, clock } from './data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from './departures.js'
 const $ = (id) => document.getElementById(id)
 const panel = $('panel')
 const conditions = ['sun', 'cloud', 'overcast', 'rain', 'tower', 'storm', 'front']
-const silhouettes = [
-  'M30 2Q26 6 27 21L4 30v5l23-3 1 15-9 5v3h22v-3l-9-5 1-15 23 3v-5L33 21Q34 6 30 2',
-  'M30 5q-4 0-4 12L3 19v9l24 1 1 17-10 4v4h24v-4l-10-4 1-17 24-1v-9l-23-2Q34 5 30 5',
-  'M30 1Q26 5 27 24L4 38v4l23-8v3h-5v8h6v3l-8 6v3l10-2 10 2v-3l-8-6v-3h6v-8h-5v-3l23 8v-4L33 24Q34 5 30 1',
-  'M30 7q-7 4-6 14L7 4l-2 2 17 20L4 44l2 2 18-17 4 5 1 15-6 3v2h14v-2l-6-3 1-15 4-5 18 17 2-2-18-18L55 6l-2-2-17 17Q37 10 30 7',
-  'M30 12q-2 0-2 12L0 28v3l29-2v15l-7 2v2h16v-2l-7-2V29l29 2v-3l-28-4q0-12-2-12',
-  'M30 1Q26 3 26 21l-8 5v-5h-5v8L1 37v4l25-9 2 14-10 7v3l12-2 12 2v-3l-10-7 2-14 25 9v-4l-12-8v-8h-5v5l-8-5Q34 3 30 1',
-  'M30 5Q26 5 26 21h-7v-8h-5v9L1 24v6h25l2 14-11 4v5h26v-5l-11-4 2-14h25v-6l-13-2v-9h-5v8h-7Q34 5 30 5',
-  'M30 6h-4v8H4v8h22v3H6v7h21l1 12-10 4v5h24v-5l-10-4 1-12h21v-7H34v-3h22v-8H34V6z',
-]
 function el(tag, cls, parent, text) {
   const child = document.createElement(tag)
   child.className = cls
@@ -55,8 +45,10 @@ export function interfaceUI(app) {
   let anchor = null
   function close() {
     panel.close()
+    if (anchor === $('fleet') || panel.classList.contains('key-guide')) panel.replaceChildren()
     anchor?.setAttribute('aria-expanded', 'false')
     anchor = null
+    panel.style.removeProperty('top')
     panel.style.removeProperty('bottom')
     panel.style.removeProperty('left')
     panel.style.removeProperty('max-height')
@@ -65,6 +57,13 @@ export function interfaceUI(app) {
   function placeMenu() {
     if (!anchor) return
     const region = anchor.getBoundingClientRect()
+    if (anchor === $('fleet')) {
+      const area = document.querySelector('.departures').getBoundingClientRect()
+      panel.style.top = Math.max(8, area.top) + 'px'
+      panel.style.bottom = Math.max(8, innerHeight - area.bottom) + 'px'
+      panel.style.left = area.left + 'px'
+      return
+    }
     const bottom = Math.max(
       12,
       innerHeight - document.querySelector('.launchbar').getBoundingClientRect().top + 10,
@@ -74,6 +73,10 @@ export function interfaceUI(app) {
     panel.style.left = Math.max(12, Math.min(innerWidth - panel.offsetWidth - 12, region.left)) + 'px'
   }
   window.addEventListener('resize', placeMenu)
+  $('hangar').addEventListener('scroll', placeMenu)
+  panel.addEventListener('keydown', (e) => {
+    if (anchor || panel.classList.contains('preview')) navigateChoices(e)
+  })
   document.addEventListener(
     'pointerdown',
     (event) => {
@@ -82,6 +85,35 @@ export function interfaceUI(app) {
     true,
   )
   document.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.defaultPrevented || event.altKey) return
+    if (event.key === 'F1' && !event.ctrlKey && !event.metaKey) {
+      if ((!panel.open || anchor) && ['home', 'flight'].includes(app.state) && !$('hangar').inert) {
+        event.preventDefault()
+        if (!event.repeat) quickHelp()
+      } else if (panel.open && panel.classList.contains('key-guide')) {
+        event.preventDefault()
+        if (!event.repeat) back?.()
+      }
+      return
+    }
+    if (app.state !== 'home' || $('hangar').inert || (panel.open && !anchor)) return
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.repeat) {
+      event.preventDefault()
+      restart()
+      return
+    }
+    if (
+      event.key === '/' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.target.matches('input,select,textarea')
+    ) {
+      event.preventDefault()
+      if (anchor) close()
+      $('departure-query').focus()
+      $('departure-query').select()
+      return
+    }
     if (!anchor || event.key !== 'Escape') return
     event.preventDefault()
     const previous = anchor
@@ -99,6 +131,7 @@ export function interfaceUI(app) {
     if (back) {
       const x = el('button', 'round', head)
       x.title = 'Zurück'
+      x.setAttribute('aria-label', anchor ? 'Schliessen' : 'Zurück')
       x.innerHTML = icon('close')
       x.onclick = back
     }
@@ -170,6 +203,7 @@ export function interfaceUI(app) {
     $('hangar').toggleAttribute('data-launching', launching)
     for (const section of document.querySelectorAll('#hangar header,.departures,.launchbar .field'))
       section.inert = launching
+    $('fly').title = launching ? 'Abbrechen (Esc)' : 'Flug starten (Strg + Eingabe)'
     $('fly').querySelector('span').textContent = launching ? 'Abbrechen' : 'Flug starten'
     $('fly').querySelector('i').innerHTML = icon(launching ? 'close' : 'arrow')
     $('scene').hidden = menu
@@ -195,47 +229,22 @@ export function interfaceUI(app) {
   }
   const refreshDepartures = departurePicker(app, choose, option)
   function hangar() {
-    open('Flugzeug wählen', 'wide', close, $('fleet'))
-    const grid = el('div', 'choices', panel)
-    fleet.forEach((a, i) => {
-      const svg =
-        '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="' +
-        (silhouettes[i] ?? silhouettes[0]) +
-        '"/></svg>'
-      const b = option(
-        grid,
-        a.name,
-        a.type +
-          ' · ' +
-          a.span.toLocaleString('de-CH', { maximumFractionDigits: 2 }) +
-          ' m ' +
-          (a.id === 'heli' ? 'Rotor' : 'Spannweite'),
-        a === app.spec,
-        () => {
-          app.spec = a
-          if (app.plan) {
-            if (a.id === 'sail') app.plan.start = 0
-            if (a.id !== 'falcon') app.plan.apron = false
-            applyPlan(app.plan)
-            return
-          }
-          if (a.id === 'sail' && app.start === 3) app.start = 1
-          if (a.id === 'sail' && app.start === 1) {
-            app.start = 0
-            notify('Der Segler startet in der Luft.')
-          }
-          choose(
-            app.place,
-            app.start,
-            app.practice && a.id === 'falcon',
-            app.apron && a.id === 'falcon',
-          )
-        },
-        svg,
-      )
-      b.classList.add('aircraft-option')
-      b.style.setProperty('--lacquer', schemes[a.id].colour)
-      b.style.setProperty('--stripe', schemes[a.id].accent)
+    open('Flugzeug wählen', 'fleet-menu', close, $('fleet'))
+    fleetMenu(panel, app.spec, (a) => {
+      if (app.spec === a) return close()
+      app.spec = a
+      if (app.plan) {
+        if (a.id === 'sail') app.plan.start = 0
+        if (a.id !== 'falcon') app.plan.apron = false
+        applyPlan(app.plan)
+        return
+      }
+      if (a.id === 'sail' && app.start === 3) app.start = 1
+      if (a.id === 'sail' && app.start === 1) {
+        app.start = 0
+        notify('Der Segler startet in der Luft.')
+      }
+      choose(app.place, app.start, app.practice && a.id === 'falcon', app.apron && a.id === 'falcon')
     })
   }
   function position() {
@@ -336,6 +345,9 @@ export function interfaceUI(app) {
     }
   }
   function weather() {
+    const last = panel.querySelector('.weather-list') && panel.contains(document.activeElement)
+    const scroll = last ? panel.scrollTop : 0
+    const focused = last ? [...panel.querySelectorAll('button')].indexOf(document.activeElement) : -1
     const done = app.state === 'home' ? close : pause
     open('Wetter & Zeit', 'preview', done, app.state === 'home' ? $('weather') : null)
     const grid = el('div', 'choices weather-list', panel)
@@ -427,59 +439,58 @@ export function interfaceUI(app) {
           : 'Simulierte Bedingungen. Die Turbulenz nimmt bei dichter Bewölkung und Regen zu.',
     )
     if (!anchor) action(panel, 'Fertig', done, true)
-  }
-  const keys = [
-    ['V K', 'Instrumentenansicht / Checkliste'],
-    ['⇧ V', 'TBM und Citation · Mittelkonsole und Leistungshebel'],
-    ['F7', 'Filmkamera ein- und ausschalten'],
-    ['F8', 'Ladezustand von Piste und Umgebung'],
-    ['F9', 'Scheibenwischer · A320, King Air und H125'],
-    ['E', 'Beim Rundgang die Tür öffnen · TBM mit Treppe, Skyhawk mit Tritt'],
-    ['Y', 'Streckenkarte bei aktivem Flugplan'],
-    ['I', 'Kabine betreten / zum Pilotensitz zurück'],
-    ['U', 'Am Boden aussteigen / einsteigen'],
-    ['Shift U', 'Im Stand abstellen und aussteigen'],
-    ['X', 'Abspringen · Leertaste öffnet den Fallschirm'],
-    ['W A S D', 'Gehen / Fallschirm steuern · Maus ziehen zum Umsehen'],
-    ['J', 'Hinweise zur Platzrunde ein / aus'],
-    ['Z', 'Platzrunde · Rollhilfe bis zum nächsten Halt'],
-    ['1 2 3 4', 'Batterie, Kraftstoff, Motor, Avionik'],
-    ['5 6 7 8', 'Position, Landelicht, Panellicht, Parkbremse'],
-    ['Shift Ziehen', 'Sitzposition verschieben · R zentriert'],
-    ['↑ ↓', 'Nase senken / heben'],
-    ['← →', 'Links / rechts rollen'],
-    ['W S', 'Schub oder Kollektiv erhöhen / senken'],
-    ['A D', 'Seitenruder oder am Boden lenken'],
-    ['⇧ B', 'Im Stand mit gelöster Parkbremse zurückschieben'],
-    ['Q E', 'Trimmung senken / heben'],
-    ['B', 'Bremsen halten'],
-    ['G F', 'Fahrwerk / Klappenstufe'],
-    ['C H', 'Kamera / Anzeigen wechseln'],
-    ['O', 'Ton ein- oder ausschalten'],
-    ['N', 'Detailkameras an der Maschine · C zurück'],
-    ['T', 'Begleitkamera mit Blick auf Kondensstreifen'],
-    ['L', 'Flughelfer umschalten'],
-    ['M', 'Navigationskarte'],
-    ['⇧ M', 'Minimap ein- und ausblenden'],
-    ['P Esc', 'Pause und Flugmenü'],
-    ['Ziehen', 'Links ziehen zum Fliegen und zum Lenken beim Rollen'],
-    ['Rechts', 'Mit rechter Maustaste umsehen'],
-    ['Mausrad', 'Kamera zoomen'],
-  ]
-  function controls() {
-    open('Steuerung', '', app.state === 'home' ? settings : pause)
-    const table = el('div', 'keys', panel)
-    for (const [key, desc] of keys) {
-      const k = el('span', '', table)
-      key.split(' ').forEach((n) => el('kbd', '', k, n))
-      el('span', '', table, desc)
+    if (focused >= 0) {
+      panel.scrollTop = scroll
+      panel.querySelectorAll('button')[focused]?.focus()
     }
-    el(
-      'p',
-      'note',
-      panel,
-      'Für eine Rolle in der EXTRA 330LX ← oder → halten, für einen Looping mit Leistung ↓ ziehen. L schaltet die Stabilisierung ab. In der Kabine bleibt die Simulation aktiv. Nach dem Absprung öffnet sich der Schirm mit Leertaste oder bei aktiven Flughelfern automatisch in Bodennähe.',
-    )
+  }
+  function quickHelp() {
+    if (app.state === 'flight') {
+      app.pause()
+      refresh()
+      controls(resume)
+    } else if (app.state === 'home') controls(close)
+  }
+  $('help').onclick = $('flightHelp').onclick = quickHelp
+  function controls(done) {
+    const onBack = typeof done === 'function' ? done : app.state === 'home' ? settings : pause
+    open('Steuerung', 'key-guide', onBack)
+    const query = el('input', '', panel)
+    query.type = 'search'
+    query.placeholder = 'Funktion oder Taste suchen'
+    query.setAttribute('aria-label', 'Steuerung durchsuchen')
+    const groups = el('div', 'key-groups', panel)
+    const rows = []
+    for (const [title, bindings] of Object.entries(keyMap)) {
+      const group = el('section', '', groups)
+      el('h3', '', group, title)
+      const table = el('div', 'keys', group)
+      for (const [key, desc] of bindings) {
+        const k = el('span', '', table)
+        key.split(' ').forEach((n) => el('kbd', '', k, n))
+        const label = el('span', '', table, desc)
+        rows.push({
+          k,
+          label,
+          group,
+          keys: key.toLowerCase().split(' '),
+          terms: [key, desc, title].join(' ').toLowerCase(),
+        })
+      }
+    }
+    const empty = el('p', 'note', groups, 'Keine passende Steuerung gefunden.')
+    empty.hidden = true
+    query.oninput = () => {
+      const term = query.value.toLowerCase().trim()
+      for (const { group } of rows) group.hidden = true
+      for (const { k, label, group, keys, terms } of rows) {
+        k.hidden = label.hidden = !(term.length === 1 ? keys.includes(term) : terms.includes(term))
+        if (!k.hidden) group.hidden = false
+      }
+      empty.hidden = rows.some(({ group }) => !group.hidden)
+      groups.scrollTop = 0
+    }
+    if (matchMedia('(pointer:fine)').matches) query.focus()
   }
   function mixer() {
     open('Klangmischer', '', settings)
@@ -835,11 +846,18 @@ export function interfaceUI(app) {
     field.setAttribute('aria-expanded', 'false')
     field.setAttribute('aria-controls', 'panel')
     field.setAttribute('aria-haspopup', 'dialog')
+    field.onkeydown = (event) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      event.preventDefault()
+      if (anchor !== field) field.click()
+      else (panel.querySelector('.chosen') || panel.querySelector('.option'))?.focus()
+    }
     field.onclick = () => {
       if (anchor === field) return close()
       show()
-      const current = panel.querySelector('.chosen')
-      if (current) current.scrollIntoView({ block: 'nearest' })
+      const current = panel.querySelector('.chosen') || panel.querySelector('.option')
+      current?.focus({ preventScroll: true })
+      current?.scrollIntoView({ block: 'nearest' })
     }
   }
   $('menu-hour').oninput = (e) => {

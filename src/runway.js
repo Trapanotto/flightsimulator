@@ -71,42 +71,63 @@ float rect(vec2 p,vec2 size,float aa){
 export const runwayShader =
   pavementFunctions +
   `
+// The pixel footprint on the runway is very long and narrow near the horizon.
+// Integrate paint over each projected axis, retaining the area of subpixel lines.
+float paintBand(float offset,float halfSize,float span){
+  return clamp((halfSize-abs(offset))/span+.5,0.,min(1.,2.*halfSize/span));
+}
+float paintDashes(float position,float span,float phase,float period,float painted,vec2 limits){
+  vec2 tips=clamp(position+vec2(-.5,.5)*span,limits.x,limits.y)-phase;
+  vec2 cycle=floor(tips/period);
+  vec2 integral=cycle*painted+clamp(tips-cycle*period,0.,painted);
+  return clamp((integral.y-integral.x)/span,0.,1.);
+}
 vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
   vec2 rel=p.xz-strip.xy;
   float L=dimensions.x,hw=dimensions.y*.5;
   float side=dot(rel,vec2(-strip.w,strip.z));
   float along=dot(rel,strip.zw);
   float d=min(along,L-along),x=abs(side);
-  float aa=clamp(.0006*dist,.008,1.1);
-  if(x>hw+17.||d< -8.||dist>11000.)return original;
   vec2 coord=vec2(side,along);
-  float asphalt=rect(coord-vec2(0.,L*.5),vec2(hw,L*.5),aa);
-  float stripe=rect(vec2(x-hw+1.,0.),vec2(.26,1.),aa);
-  float center=rect(vec2(side,mod(along,60.)-29.),vec2(.32,15.),aa)*smoothstep(69.,74.,d);
-  float threshold=rect(vec2(mod(x,hw/8.)-hw/16.,d-18.),vec2(hw*.032,13.),aa)*step(1.9,x)*step(x,hw-1.7);
-  float target=rect(vec2(x-hw*.47,d-min(L*.18,315.)),vec2(hw*.122,22.),aa);
-  float touchdown=rect(vec2(x-hw*.48,mod(d+4.,150.)-9.),vec2(hw*.075,10.),aa)*step(100.,d)*step(d,min(780.,L*.36));
-  vec2 uv=vec2(side/16.,-(d-51.)/27.);
-  if(along>L*.5)uv.x=-uv.x;
-  float digit=textureLod(numberTex,vec2(uv.x*.5+(along>L*.5?.75:.25),uv.y+.5),max(0.,log2(aa*16.))).a*step(abs(uv.x),.5)*step(abs(uv.y),.5);
+  // Derivatives must be taken before the early exit, abs or any repetition.
+  vec2 dx=dFdx(coord),dy=dFdy(coord);
+  if(x>hw+17.||d< -8.||dist>11000.)return original;
+  vec2 footprint=max(vec2(.012),1.14*sqrt(dx*dx+dy*dy));
+  float across=footprint.x,forward=footprint.y;
+  float asphalt=paintBand(side,hw,across)*paintBand(along-.5*L,.5*L,forward);
+  float stripe=paintBand(x-hw+1.,.26,across);
+  float center=paintBand(side,.32,across)*paintDashes(along,forward,14.,60.,30.,vec2(72.,L-72.));
+  float threshold=paintDashes(x,across,hw*.0305,hw/8.,hw*.064,vec2(1.9,hw-1.7))*paintBand(d-18.,13.,forward);
+  float target=paintBand(x-hw*.47,hw*.122,across)*paintBand(d-min(L*.18,315.),22.,forward);
+  float touchdown=paintBand(x-hw*.48,hw*.075,across)*paintDashes(d,forward,-5.,150.,20.,vec2(100.,min(780.,L*.36)));
+  float digit=paintBand(side,8.,across)*paintBand(d-51.,13.5,forward);
+  if(digit>0.){
+    vec2 scale=vec2(1./32.,-1./27.)*(along>L*.5?-1.:1.);
+    vec2 uv=vec2(side*scale.x+(along>L*.5?.75:.25),.5-(d-51.)/27.);
+    digit*=textureGrad(numberTex,uv,dx*scale,dy*scale).a;
+  }
   float markings=max(max(max(stripe,center),max(threshold,target)),max(touchdown,digit));
   float close=1.-smoothstep(17.,220.,dist);
   float medium=1.-smoothstep(105.,1650.,dist);
-  float coarse=noise3(vec3(coord*.092,1.3))-.5;
-  float wear=noise3(vec3(coord*vec2(1.7,.019),7.6));
-  float grain=hash(floor(coord*49.))-.5;
-  float fines=hash(floor(coord*13.))-.5;
+  // Avoid replacing the aliasing of the paint with sparkling asphalt.
+  // Interpolate the aggregate and roll off each band as it becomes subpixel.
+  float span=max(across,forward);
+  float coarse=(noise3(vec3(coord*.092,1.3))-.5)*(1.-smoothstep(6.,20.,span));
+  float wear=mix(noise3(vec3(coord*vec2(1.7,.019),7.6)),.5,smoothstep(.65,2.,max(across*1.7,forward*.019)));
+  float grain=(noise3(vec3(coord*49.,3.))-.5)*(1.-smoothstep(.013,.043,span));
+  float fines=(noise3(vec3(coord*13.,9.))-.5)*(1.-smoothstep(.052,.158,span));
+  float mottling=(noise3(vec3(coord*vec2(6.1,2.6),14.))-.5)*(1.-smoothstep(.65,2.,max(across*6.1,forward*2.6)));
   vec2 panel=coord/vec2(5.3,7.75);
-  float slab=(hash(floor(panel))-.5)*.023;
+  float slab=(hash(floor(panel))-.5)*.023*(1.-smoothstep(2.,8.,span));
   vec2 seam=abs(fract(panel+.5)-.5);
-  float crack=(1.-smoothstep(.0,.004+.02*aa,min(seam.x,seam.y)))*.115*close;
+  float crack=max(paintBand(seam.x*5.3,.011,across),paintBand(seam.y*7.75,.015,forward))*.115*close;
   float rubber=(1.-smoothstep(.1,2.94,abs(x-2.52+coarse*.6)))*
-    (.035+.21*wear+.07*hash(vec2(floor(side*9.),.5)))*smoothstep(42.,265.,d)*(1.-smoothstep(510.,1280.,d));
+    (.035+.21*wear+.07*mix(hash(vec2(floor(side*9.),.5)),.5,smoothstep(.07,.25,across)))*smoothstep(42.,265.,d)*(1.-smoothstep(510.,1280.,d));
   rubber+=.053*(1.-smoothstep(.0,1.3,abs(x-4.3)))*wear;
-  float chip=smoothstep(.45,.77,grain+fines*.57)*close;
+  float chip=smoothstep(.32,.56,grain+fines*.57+mottling*.22)*close;
   float stripeWear=(.036+.12*wear+.43*chip+.045*coarse);
-  float aggregate=(grain*.072+fines*.084)*close+(.026*wear+.054*coarse)*medium;
-  float grooves=.016*cos(along*98.)*close*(1.-smoothstep(.01,.045,aa));
+  float aggregate=(grain*.102+fines*.093+mottling*.078)*close+(.026*wear+.054*coarse)*medium;
+  float grooves=.016*cos(along*98.)*close*(1.-smoothstep(.016,.038,forward));
   vec3 pavement=mix(vec3(.298,.305,.318)+slab,vec3(.963,.958,.88),markings*(1.-stripeWear));
   pavement+=aggregate-rubber-crack+grooves;
   float stripEdge=(1.-smoothstep(hw+3.,hw+4.6+coarse,x))*smoothstep(-5.,-.5,d);
@@ -138,8 +159,9 @@ vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
     }
   }
   float studs=length(vec2(side-.6,mod(along,15.)-7.5));
-  pavement=mix(pavement,vec3(.128,.136,.149),close*(1.-smoothstep(.136,.161,studs)));
-  pavement+=vec3(1.,.93,.78)*close*(1.-smoothstep(.027,.091,studs));
+  float studDetail=close*(1.-smoothstep(.075,.39,span));
+  pavement=mix(pavement,vec3(.128,.136,.149),studDetail*(1.-smoothstep(.136,.161,studs)));
+  pavement+=vec3(1.,.93,.78)*studDetail*(1.-smoothstep(.027,.091,studs));
   return mix(base,pavement,stripEdge);
 }
 `

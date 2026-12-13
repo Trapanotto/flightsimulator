@@ -61,7 +61,10 @@ vec3 lettering(sampler2D atlas,vec3 base,vec3 point,vec2 tex){
  vec2 mask=vec2(.75,.625)-vec2(sign(point.x)*p.x*.48,p.y*.0635);
  float ink=texture(atlas,mask).r;
  vec3 dye=wordmark.w>0.?vec3(1.):vec3(.024,.071,.155);
- return mix(base,dye,ink*step(max(abs(p.x),abs(p.y)),.51));
+ // Fade when the letters cover less than two pixels instead of aliasing
+ // the neighbouring atlas regions into a solid rectangle.
+ float visibility=1.-smoothstep(.28,.7,fwidth(p.y));
+ return mix(base,dye,ink*visibility*step(max(abs(p.x),abs(p.y)),.51));
 }
 vec3 insignia(sampler2D atlas,vec3 point,vec2 tex){
  vec3 base=texture(atlas,tex).rgb;

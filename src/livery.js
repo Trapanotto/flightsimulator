@@ -2,20 +2,21 @@ import { texture } from './gl.js'
 
 export const brand = 'Trapanotto Flight Simulator'
 
+// One small title on each aft fuselage flank, clear of the glazing.
 // Positions are relative to a ten-unit hull (aft, up, width, height).
 // The height sign selects light letters on lacquer or dark letters on pearl.
 const pearl = '#f8faff',
   ink = '#091b34'
 export const schemes = {
-  falcon: { colour: '#de1031', trim: '#6e0825', accent: '#ffce8b', label: [-0.24, 0.114, 4.34, 0.266] },
-  sport: { colour: '#1460d3', trim: '#092753', accent: '#52dcff', label: [-0.974, 0.2, 4.05, -0.235] },
-  jet: { colour: '#244886', trim: '#071831', accent: '#ffc66a', label: [-0.69, 0.592, 3.95, 0.19] },
-  heli: { colour: '#ffae06', trim: '#172431', accent: '#ff5716', label: [-2.14, -0.186, 3.26, -0.222] },
-  sail: { colour: '#00b5cb', trim: '#043860', accent: '#92edc7', label: [-0.426, 0.162, 4.93, -0.246] },
-  liner: { colour: '#005783', trim: '#0c2650', accent: '#10cabb', label: [-0.53, 0.441, 4.79, -0.21] },
-  twin: { colour: '#006451', trim: '#062e32', accent: '#e9bd6a', label: [-0.362, 0.557, 4.26, -0.165] },
-  bi: { colour: '#fb5717', trim: '#142744', accent: '#ffd148', label: [-0.36, 0.103, 4.19, 0.25] },
-  extra: { colour: '#7529bb', trim: '#250f4a', accent: '#ff489c', label: [-0.286, 0.129, 4.96, 0.287] },
+  falcon: { colour: '#de1031', trim: '#6e0825', accent: '#ffce8b', label: [2.32, 0.404, 1.55, 0.105] },
+  sport: { colour: '#1460d3', trim: '#092753', accent: '#52dcff', label: [1.01, 0.21, 1.4, -0.094] },
+  jet: { colour: '#244886', trim: '#071831', accent: '#ffc66a', label: [1.475, 0.355, 0.56, 0.038] },
+  heli: { colour: '#ffae06', trim: '#172431', accent: '#ff5716', label: [-0.48, 0.53, 1.01, 0.068] },
+  sail: { colour: '#00b5cb', trim: '#043860', accent: '#92edc7', label: [1.97, 0.203, 1.58, -0.107] },
+  liner: { colour: '#005783', trim: '#0c2650', accent: '#10cabb', label: [3.665, 0.187, 0.82, 0.055] },
+  twin: { colour: '#006451', trim: '#062e32', accent: '#e9bd6a', label: [3.119, 0.375, 0.974, -0.066] },
+  bi: { colour: '#fb5717', trim: '#142744', accent: '#ffd148', label: [2.567, 0.295, 0.985, 0.067] },
+  extra: { colour: '#7529bb', trim: '#250f4a', accent: '#ff489c', label: [2.39, 0.245, 1.46, 0.099] },
 }
 export const pigment = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 export function hullUV(scale) {
@@ -153,15 +154,11 @@ export function livery(gl, a, size = 2048) {
     fill(0, 395, 1024, 2, '#0710238a')
     fill(510, 395, 2, 117, '#071023a6')
     for (let i = 8; i < 1010; i += 14) fill(i, 402, 3, 2, '#09204755')
-    if (!side) {
-      c.translate(1024, 0)
-      c.scale(-1, 1)
+    if (side) {
+      const inner = a.id === 'twin' || a.id === 'liner' ? 328 : 150
+      const width = 708 - inner
+      title(a.reg, inner + width / 2, 222, width * 0.77, 112, ink)
     }
-    const inner = a.id === 'twin' || a.id === 'liner' ? 328 : 150
-    const width = 708 - inner
-    if (!side)
-      title(brand, 1024 - inner - width / 2, 226, width, Math.min(128, (102 * a.span) / a.length), ink)
-    else title(a.reg, inner + width / 2, 222, width * 0.77, 112, ink)
     c.restore()
   }
   fill(0, 1024, 1024, 1024, colour)

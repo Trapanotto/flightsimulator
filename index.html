@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/startup.css" />
     <link rel="stylesheet" href="/src/departures.css" />
+    <link rel="stylesheet" href="/src/flight-menu.css" />
   </head>
   <body>
     <canvas hidden id="scene" aria-label="3D-Flugsimulator"></canvas>
@@ -26,6 +27,14 @@
           <button id="planner" aria-label="Flugplanung">
             <i data-icon="route"></i><span>Flugplanung</span>
           </button>
+          <button
+            class="round"
+            id="help"
+            data-icon="keyboard"
+            aria-label="Steuerung"
+            title="Steuerung (F1)"
+            aria-keyshortcuts="F1"
+          ></button>
           <button
             class="round"
             id="sound"
@@ -58,6 +67,8 @@
           <i data-icon="search"></i>
           <input
             id="departure-query"
+            title="Startort suchen (/)"
+            aria-keyshortcuts="/"
             type="search"
             placeholder="Ort, Region oder ICAO-Code"
             aria-label="Startort suchen"
@@ -107,7 +118,9 @@
             aria-label="Tageszeit"
           />
         </label>
-        <button class="primary" id="fly"><span>Flug starten</span> <i data-icon="arrow"></i></button>
+        <button class="primary" id="fly" aria-keyshortcuts="Control+Enter Meta+Enter">
+          <span>Flug starten</span> <i data-icon="arrow"></i>
+        </button>
       </div>
       <div id="startup">
         <progress max="100" value="0" aria-label="Startgebiet laden"></progress>
@@ -115,6 +128,14 @@
       </div>
     </main>
     <div id="flightbar" hidden class="toolbar">
+      <button
+        class="round"
+        id="flightHelp"
+        data-icon="keyboard"
+        aria-label="Steuerung"
+        title="Steuerung (F1)"
+        aria-keyshortcuts="F1"
+      ></button>
       <button
         class="round"
         id="pilot"

@@ -742,7 +742,9 @@ float occlusion(vec3 pos,vec3 normal){
   }
   return lit/9.;
 }
-uniform float alpha,damage,flash;
+uniform float alpha,damage,flash,fireGlow;
+uniform vec4 firelight;
+uniform vec3 aircraft;
 uniform float inside,navLights,landingLight,lengthScale;
 uniform float aperture,visit,skyhawk;
 out vec4 frag;
@@ -873,7 +875,17 @@ void main(){
     float grime=smoothstep(.37,.68,noise3(coord*3.7)+.16*noise3(coord*25.));
     color=mix(color,color*vec3(.26,.237,.23),damage*(.24+.76*grime));
   }
-  color+=vec3(.82,.284,.04)*flash*.56;
+  if(flash+fireGlow>0.){
+    vec3 source=firelight.xyz-(eye+ray);
+    vec3 nearby=aircraft-(eye+ray)+vec3(0.,1.3,0.);
+    float radius=2.+firelight.w;
+    float hot=flash/(1.+dot(source,source)/(radius*radius));
+    float glow=fireGlow/(1.+dot(nearby,nearby)*.083);
+    vec3 lit=source*hot+nearby*glow;
+    lit/=max(.0001,length(lit));
+    float specular=pow(max(.0,dot(lit,reflected)),8.);
+    color+=vec3(1.,.34,.055)*(hot+glow)*(.084+.56*max(0.,dot(lit,N))+.86*specular);
+  }
   frag=vec4(color,alpha);
 }`
 const shadowVert =

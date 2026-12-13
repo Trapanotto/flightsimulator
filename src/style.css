@@ -794,29 +794,9 @@ kbd {
   font-size: 10px;
   color: #bfc9d5;
 }
-.aircraft-option {
-  display: flex;
-  gap: 18px;
-  min-height: 89px;
-}
-.aircraft-option svg:first-child {
-  height: 51px;
-  width: 56px;
-  fill: var(--lacquer);
-  stroke: color-mix(in srgb, var(--stripe), white 38%);
-  stroke-width: 1.2;
-  paint-order: stroke;
-  filter: drop-shadow(0 2px 3px #02051470);
-}
 @media (max-width: 570px) {
   .choices {
     grid-template-columns: 1fr;
-  }
-  .aircraft-option {
-    min-height: 64px;
-  }
-  .aircraft-option svg:first-child {
-    height: 36px;
   }
   .option {
     padding: 11px;
@@ -835,7 +815,6 @@ kbd {
   text-align: center;
   line-height: 1.4;
 }
-.aircraft-option > .tick > svg,
 .option > .tick > svg {
   fill: none;
   width: 19px;

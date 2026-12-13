@@ -11,6 +11,7 @@ layout(location=1) out vec4 resolvedRange;
 uniform highp sampler3D cloudTex,noiseTex;
 ${frontGLSL}
 uniform vec3 fractus,eye,sun;
+uniform vec2 lowWind;
 uniform vec4 sunset;
 uniform float windSpeed,time,frame,light,warmth,rain,night,steps,waterLine;
 
@@ -24,41 +25,46 @@ vec4 lowDeck(vec3 ray,out float moment,out float first){
  if(fractus.z<=.01||fractus.y<=waterLine)return low;
  vec2 bounds=vec2(max(fractus.x,waterLine),fractus.y);
  vec2 t=(bounds-eye.yy)/(abs(ray.y)<.0001?.0001:ray.y);
- float a=max(0.,min(t.x,t.y)),b=min(15200.,max(t.x,t.y));
+ float reach=mix(19800.,13500.,fractus.z);
+ float a=max(0.,min(t.x,t.y)),b=min(reach,max(t.x,t.y));
  if(b<=a)return low;
  float n=steps>80.?24.:steps>45.?18.:9.;
+ // At grazing angles a single sample can span a whole drifting cloud.
+ // Reserve extra samples for those long rays; vertical views cost as before.
+ n+=floor((steps>45.?22.:13.)*smoothstep(2300.,10400.,b-a));
  float stride=(b-a)/n;
  uvec2 xy=uvec2(gl_FragCoord.xy);
  uint seed=xy.x*1664525u+xy.y*1013904223u;
  seed=(seed^(seed>>16u))*2246822519u;
  seed=(seed^(seed>>13u))*3266489917u;
  float jitter=fract(float(seed^(seed>>16u))*2.3283064e-10+frame*.618034);
- for(int i=0;i<24;i++){
+ for(int i=0;i<46;i++){
    if(float(i)>=n||low.a>.986)break;
    float f=(float(i)+.016+.968*fract(jitter+float(i)*.75487766))/n;
    float d=mix(a,b,f*f*.56+f*.44);
    vec3 world=eye+ray*d;
-   vec3 p=world-(frontMotion.w>0.?vec3(1.,0.,.17)*frontMotion.z:vec3(.62,0.,.32)*time*windSpeed);
+   vec3 p=world-vec3(lowWind.x,0.,lowWind.y)*(frontMotion.w>0.?frontMotion.z:time*windSpeed);
    vec2 localCell=frontMotion.w>0.?weatherCell(world.xz,0.).rg:vec2(.5,rain);
    float h=(p.y-fractus.x)/(fractus.y-fractus.x);
    vec2 s=p.xz*.00041+vec2(9.27,8.68);
    float moist=textureLod(noiseTex,vec3(s,14.4)/64.,0.).r*.72+textureLod(noiseTex,vec3(s*2.47,32.8)/64.,0.).r*.28;
    moist+=(localCell.r-.5)*.526;
    if(moist+.21*fractus.z<.49)continue;
-   vec3 q=p*vec3(.000164,.00051,.000164);
+   vec3 q=p*vec3(.000164,.00046,.000164);
    vec3 detail=textureLod(cloudTex,q,0.).rgb;
-   float veil=1.-smoothstep(.06,.435,abs(h-.43-.38*(detail.g-.5)));
-   float margin=moist+.204*fractus.z-.795+(detail.r-.5)*.61+(detail.b-.5)*.32-.38*(1.-veil);
-   float den=smoothstep(0.,.22,margin)*veil;
+   float veil=1.-smoothstep(.06,.435,abs(h-.455-.34*(detail.g-.5)));
+   float margin=moist+.25*fractus.z-.794+(detail.r-.5)*.61+(detail.b-.5)*.32-.38*(1.-veil);
+   float den=smoothstep(-.015,.24,margin)*veil*smoothstep(0.,.095,min(h,1.-h));
    if(den<.001)continue;
-   float alpha=(1.-exp(-den*(.44+1.12*f)*stride*.00167))*(1.-smoothstep(9000.,15200.,d));
+   float distanceFade=1.-smoothstep(.43*reach,reach,d);
+   float alpha=(1.-exp(-den*(.44+1.12*f)*stride*.00138))*distanceFade;
    float weight=(1.-low.a)*alpha;
    first=min(first,max(0.,d-.25*stride));
    moment+=weight*d;
    vec3 tint=mix(vec3(.943,.958,1.),vec3(1.,.727,.602),warmth*.68);
    float shade=textureLod(cloudTex,q+sun*vec3(.024,.081,.024),0.).r;
    float direct=clamp(.423+(.546-shade)*1.14+h*.57+.23*max(0.,dot(ray,sun)),.21,1.);
-   vec3 color=mix(vec3(.326,.405,.531),tint,direct)*(1.-localCell.g*.432)*light;
+   vec3 color=mix(vec3(.303,.387,.513),tint,direct)*(1.-localCell.g*.432)*light;
    color=mix(color,vec3(.121,.15,.21),night*.73);
    color=mix(color,vec3(.84,.347,.186)*direct+.098,sunset.w*.49*(1.-localCell.g));
    low+=vec4(color,1.)*weight;
@@ -101,18 +107,25 @@ void main(){
   vec3 prev=priorView*(ray*mix(45000.,max(80.,metres),smoothstep(.0,.16,current.a))+displacement);
   vec2 loc=.5+.5*prev.xy/(priorLens*max(.1,prev.z));
   vec4 history=textureLod(lastSky,loc,0.);
+  // Only the main deck is present in skyMap. Composite the visible lower
+  // deck over each neighbour before using it to constrain temporal colour.
   vec4 lo=current,hi=current,nearby=vec4(0.);
   for(int j=0;j<4;j++){
     vec2 delta=vec2(j<2?1.:-1.,(j==0||j==2)?1.:-1.)*.78*stepSize;
     vec4 c=texture(skyMap,tc+delta);
+    if(visibleLow>.001){
+      c.rgb=c.rgb*(1.-visibleLow)+low.rgb*(visibleLow/max(.001,low.a));
+      c.a+=low.a*(1.-c.a);
+    }
     nearby+=c*.25;lo=min(lo,c);hi=max(hi,c);
   }
   float weight=retain*step(0.,prev.z)*(1.-smoothstep(.49,.5,max(abs(loc.x-.5),abs(loc.y-.5))));
   float shift=length(loc-tc);
   weight*=1.-.86*smoothstep(.07,.41,shift);
   weight*=1.-.37*smoothstep(.008,.095,shift)*smoothstep(.18,.69,abs(history.a-current.a));
-  history=clamp(history,lo-.039,hi+.039);
-  vec4 filtered=mix(current,nearby,.25*(1.-smoothstep(.0,.08,low.a)));
+  float variance=.038+.08*smoothstep(.0,.41,visibleLow)*(1.-smoothstep(.04,.26,shift));
+  history=clamp(history,lo-variance,hi+variance);
+  vec4 filtered=mix(current,nearby,.19+.27*(1.-weight));
   frag=mix(filtered,history,weight);
 }`
 export class CloudHistory {
@@ -142,8 +155,12 @@ export class CloudHistory {
     const prior = this.previous ?? u
     const delta = u.time - prior.time
     const advect = delta * (u.frontMotion?.[3] || u.windSpeed)
-    const lowShift = u.frontMotion?.[3] ? [0, 0, 0] : [0.38 * advect, 0, -0.15 * advect]
-    const travel = sub(sub(u.eye, prior.eye), [advect, 0, advect * 0.17])
+    // Rotate the slower lower deck relative to the actual wind. The
+    // weather front instead transports both layers as a single system.
+    const [x, z] = u.windAxis
+    const lowWind = u.frontMotion?.[3] ? [x, z] : [0.655 * x - 0.209 * z, 0.209 * x + 0.655 * z]
+    const lowShift = [(x - lowWind[0]) * advect, 0, (z - lowWind[1]) * advect]
+    const travel = sub(sub(u.eye, prior.eye), [advect * x, 0, advect * z])
     const keep =
       this.previous &&
       revision === this.revision &&
@@ -165,6 +182,7 @@ export class CloudHistory {
     this.filter.use({
       ...u,
       lastSky: 12,
+      lowWind,
       lowShift,
       travel,
       priorView: prior.view,

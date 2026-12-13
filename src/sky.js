@@ -371,9 +371,10 @@ export class Atmosphere {
       lens: [cam.tan * cam.aspect, cam.tan],
       eye: cam.pos,
       incident: +!!flight.wreck,
-      flash: flight.wreck?.fire
-        ? 2.9 * Math.exp(-flight.wreck.age * 4.8) + 0.31 + 0.057 * Math.sin(time * 37)
-        : 0,
+      firelight: flight.wreck?.ball ?? [0, 0, 0, 1],
+      burnOrigin: flight.wreck?.fire ? [...flight.wreck.origin, flight.wreck.radius] : [0, 0, 0, 0],
+      flash: flight.wreck?.flash ?? 0,
+      fireGlow: flight.wreck?.glow ?? 0,
       aircraft: flight.pos,
       ...contactLight(flight, direction),
       lamp: flight.systems?.landing
