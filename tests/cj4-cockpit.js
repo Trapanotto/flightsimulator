@@ -194,7 +194,7 @@ try {
   await p.getByRole('button', { name: 'Zur Flugauswahl' }).click()
   await p.click('#weather')
   await p.getByRole('button', { name: 'Mittag' }).click()
-  await p.getByRole('button', { name: 'Fertig' }).click()
+  await p.keyboard.press('Escape')
   await p.click('#start')
   await p.getByRole('button', { name: /In der Luft/ }).click()
   await p.click('#fly')

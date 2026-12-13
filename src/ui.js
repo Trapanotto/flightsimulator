@@ -3,12 +3,11 @@ import { icon } from './icons.js'
 import { departureSpot, port } from './voyage.js'
 import { switches } from './systems.js'
 import { places, airports, fleet, weatherNames, clock } from './data.js'
-import { scenicFlights, loadScenic } from './scenic.js'
-import { request } from './world.js'
+import { departurePicker } from './departure-picker.js'
+import { startModes as starts, nextDeparture, departureName } from './departures.js'
 const $ = (id) => document.getElementById(id)
 const panel = $('panel')
 const conditions = ['sun', 'cloud', 'overcast', 'rain', 'tower', 'storm', 'front']
-const starts = ['In der Luft', 'Auf der Piste', 'Landeanflug', 'Kaltstart']
 const silhouettes = [
   'M30 2Q26 6 27 21L4 30v5l23-3 1 15-9 5v3h22v-3l-9-5 1-15 23 3v-5L33 21Q34 6 30 2',
   'M30 5q-4 0-4 12L3 19v9l24 1 1 17-10 4v4h24v-4l-10-4 1-17 24-1v-9l-23-2Q34 5 30 5',
@@ -53,11 +52,45 @@ export const notify = (() => {
 export function interfaceUI(app) {
   const { settings: s } = app
   let back = null
+  let anchor = null
   function close() {
     panel.close()
+    anchor?.setAttribute('aria-expanded', 'false')
+    anchor = null
+    panel.style.removeProperty('bottom')
+    panel.style.removeProperty('left')
+    panel.style.removeProperty('max-height')
     back = null
   }
-  function open(title, cls = '', onback = close) {
+  function placeMenu() {
+    if (!anchor) return
+    const region = anchor.getBoundingClientRect()
+    const bottom = Math.max(
+      12,
+      innerHeight - document.querySelector('.launchbar').getBoundingClientRect().top + 10,
+    )
+    panel.style.bottom = bottom + 'px'
+    panel.style.maxHeight = Math.max(130, innerHeight - bottom - 14) + 'px'
+    panel.style.left = Math.max(12, Math.min(innerWidth - panel.offsetWidth - 12, region.left)) + 'px'
+  }
+  window.addEventListener('resize', placeMenu)
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (anchor && !panel.contains(event.target) && !anchor.contains(event.target)) close()
+    },
+    true,
+  )
+  document.addEventListener('keydown', (event) => {
+    if (!anchor || event.key !== 'Escape') return
+    event.preventDefault()
+    const previous = anchor
+    close()
+    previous.focus({ preventScroll: true })
+  })
+  function open(title, cls = '', onback = close, field = null) {
+    if (anchor && anchor !== field) close()
+    anchor = field
     back = onback
     panel.className = cls
     panel.replaceChildren()
@@ -69,7 +102,16 @@ export function interfaceUI(app) {
       x.innerHTML = icon('close')
       x.onclick = back
     }
-    if (!panel.open) panel.showModal()
+    if (anchor) {
+      panel.classList.add('launch-options')
+      panel.setAttribute('aria-label', title)
+      anchor.setAttribute('aria-expanded', 'true')
+      if (!panel.open) panel.show()
+      placeMenu()
+    } else {
+      panel.setAttribute('aria-label', title)
+      if (!panel.open) panel.showModal()
+    }
     panel.scrollTop = 0
   }
   panel.oncancel = (e) => {
@@ -86,7 +128,25 @@ export function interfaceUI(app) {
   function refresh() {
     const { place, spec, start } = app
     const port = airports[place.airport]
-    $('place').textContent = start && !app.plan ? port[0] : place.name
+    $('place').textContent = app.plan ? place.name : departureName(place, start)
+    const spot = app.spot
+    $('place').title = $('place').textContent
+    $('departure-detail').textContent = app.plan
+      ? 'Flugplan · ' + app.plan.from + ' → ' + app.plan.to
+      : start === 2
+        ? 'Anflug · 3,4 km vor der Schwelle'
+        : start
+          ? port[5].toLocaleString('de-CH') +
+            ' m ü. M. · ' +
+            (app.apron
+              ? 'Stand ' + (place.airport === 'LSZS' ? 'S5' : 'E5')
+              : start === 3
+                ? 'Triebwerk aus'
+                : 'Startbereit auf der Piste')
+          : place.custom
+            ? 'Freiflug · ' + place.lat.toFixed(3) + '° N  ' + place.lon.toFixed(3) + '° E'
+            : place.alt.toLocaleString('de-CH') + ' m ü. M.  ·  Kurs ' + Math.round(spot.heading) + '°'
+    refreshDepartures()
     $('region').textContent =
       start && !app.plan ? place.airport + '  ·  Piste ' + port[1] : place.region
     $('planner').classList.toggle('active', !!app.plan)
@@ -102,34 +162,48 @@ export function interfaceUI(app) {
         : starts[start]
     $('aircraftName').textContent = spec.name
     $('wicon').innerHTML = icon(conditions[s.weather])
-    $('conditions').textContent =
-      (app.liveWeather.active
-        ? s.live
-          ? (app.liveWeather.failed ? 'Stand ' : 'Live · ') + s.live.name
-          : app.liveWeather.failed
-            ? 'Wetter offline'
-            : 'Wetter lädt'
-        : s.weather === 1
-          ? 'Heiter'
-          : weatherNames[s.weather]) +
-      ' · ' +
-      clock(s.hour)
+    $('conditions').textContent = app.liveWeather.active
+      ? s.live
+        ? (app.liveWeather.failed ? 'Stand ' : 'Live · ') + s.live.name
+        : app.liveWeather.failed
+          ? 'Wetter offline'
+          : 'Wetter lädt'
+      : s.weather === 1
+        ? 'Heiter'
+        : weatherNames[s.weather]
+    $('menu-hour').value = s.hour
+    $('hour-display').textContent = clock(s.hour)
+    $('menu-hour').setAttribute('aria-valuetext', clock(s.hour))
+    $('menu-hour').style.setProperty('--time', (s.hour / 23.75) * 100 + '%')
     const report = panel.querySelector('.live-report')
     if (report)
       report.textContent = app.liveWeather.active
         ? app.liveWeather.status
         : 'Aktuelle Bedingungen am Flugort'
-    $('motion').innerHTML = icon(app.still ? 'play' : 'pause')
-    $('motion').ariaLabel = $('motion').title = app.still ? 'Vorschau abspielen' : 'Vorschau anhalten'
     $('sound').innerHTML = icon(s.sound ? 'sound' : 'mute')
     $('sound').title = s.sound ? 'Ton ausschalten' : 'Ton einschalten'
     $('sound').ariaLabel = $('sound').title
     $('flightSound').innerHTML = $('sound').innerHTML
     $('flightSound').ariaLabel = $('flightSound').title = $('sound').title + ' (O)'
-    $('hangar').hidden = app.state !== 'home'
+    const launching = app.state === 'loading'
+    const menu = app.state === 'home' || launching
+    $('hangar').hidden = !menu
+    $('hangar').toggleAttribute('data-launching', launching)
+    for (const section of document.querySelectorAll(
+      '#hangar header,.departures,#selection,.launchbar .field',
+    ))
+      section.inert = launching
+    $('fly').querySelector('span').textContent = launching ? 'Abbrechen' : 'Flug starten'
+    $('fly').querySelector('i').innerHTML = icon(launching ? 'close' : 'arrow')
+    $('scene').hidden = menu
+    if (menu) {
+      $('load').hidden = true
+      $('course').hidden = true
+      $('checklist').hidden = true
+    }
     $('flightbar').hidden = app.state !== 'flight' || !app.hud
     $('instruments').hidden =
-      app.state === 'home' || app.state === 'impact' || (app.state === 'ended' && !!app.flight.wreck)
+      menu || app.state === 'impact' || (app.state === 'ended' && !!app.flight.wreck)
   }
   const choose = (place, start = 0, practice = false, apron = false) => {
     close()
@@ -143,77 +217,11 @@ export function interfaceUI(app) {
     refresh()
   }
   function shift(d) {
-    const i = places.findIndex((p) => p.name === app.place.name)
-    choose(places[(i + d + places.length) % places.length], app.start)
+    choose(nextDeparture(app.place, app.start, d), app.start)
   }
-  function map() {
-    open('Fluggebiet wählen', 'wide')
-    const search = el('input', '', panel)
-    search.type = 'search'
-    search.placeholder = 'Ort oder Berg in der Schweiz suchen und Enter drücken'
-    search.ariaLabel = 'Ortssuche bei swisstopo'
-    search.maxLength = 70
-    const result = el('div', 'stack', panel)
-    search.onkeydown = async (e) => {
-      if (e.key !== 'Enter' || search.value.trim().length < 2) return
-      const q = search.value.trim()
-      result.textContent = 'Suche …'
-      try {
-        const url =
-          'https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&origins=gg25,gazetteer&lang=de&limit=5&searchText='
-        const { results } = await (await request(url + encodeURIComponent(q))).json()
-        if (q !== search.value.trim()) return
-        result.replaceChildren()
-        for (const { attrs } of results) {
-          const { lon, lat } = attrs
-          if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
-          const name = attrs.label.replace(/<[^>]+>/g, '').trim()
-          const distance = (k) => Math.hypot((airports[k][2] - lon) * 0.68, airports[k][3] - lat)
-          const airport = Object.keys(airports).sort((a, b) => distance(a) - distance(b))[0]
-          option(
-            result,
-            name,
-            'Freiflug · ' + lat.toFixed(3) + '° N   ' + lon.toFixed(3) + '° E',
-            false,
-            () =>
-              choose({
-                name,
-                region: 'Schweiz',
-                lon,
-                lat,
-                alt: 3900,
-                heading: 135,
-                airport,
-                custom: true,
-              }),
-            icon('pin'),
-          )
-        }
-        if (!result.childElementCount) result.textContent = 'Kein Ort gefunden.'
-      } catch {
-        result.textContent = 'Die Ortssuche ist gerade nicht erreichbar.'
-      }
-    }
-    search.oninput = () => result.replaceChildren()
-    el('div', 'eyebrow', panel, 'Szenen mit Wetter und Tageszeit')
-    const views = el('div', 'tour-grid', panel)
-    for (const scene of scenicFlights) {
-      const card = el('button', 'tour', views)
-      const thumb = el('img', '', card)
-      thumb.alt = ''
-      thumb.src = import.meta.env.BASE_URL + 'tour-' + scene.key + '.jpg'
-      el('strong', '', card, scene.label)
-      el('span', '', card, scene.details)
-      card.onclick = () => choose(loadScenic(app, scene))
-    }
-    el('div', 'eyebrow', panel, 'Ausgewählte Fluggebiete')
-    const grid = el('div', 'choices', panel)
-    for (const p of places)
-      option(grid, p.name, p.region + ' · ' + p.airport, app.place === p, () => choose(p), icon('pin'))
-    search.focus()
-  }
+  const refreshDepartures = departurePicker(app, choose, option)
   function hangar() {
-    open('Flugzeug wählen', 'wide')
+    open('Flugzeug wählen', 'wide', close, $('fleet'))
     const grid = el('div', 'choices', panel)
     fleet.forEach((a, i) => {
       const svg =
@@ -257,7 +265,7 @@ export function interfaceUI(app) {
     })
   }
   function position() {
-    open('Startposition')
+    open('Startposition', '', close, $('start'))
     const grid = el('div', 'stack', panel)
     const port = airports[app.place.airport]
     const runway = port[0] + ' · ' + app.place.airport + ' / ' + port[1]
@@ -277,7 +285,7 @@ export function interfaceUI(app) {
         app.start === i && !app.practice && !app.apron,
         () => choose(app.place, i),
         icon(i === 1 ? 'takeoff' : 'plane'),
-      )
+      ).dataset.mode = i
     })
     if (app.spec.id === 'falcon') {
       for (const [airport, stand, details] of [
@@ -355,7 +363,7 @@ export function interfaceUI(app) {
   }
   function weather() {
     const done = app.state === 'home' ? close : pause
-    open('Wetter & Zeit', 'preview', done)
+    open('Wetter & Zeit', 'preview', done, app.state === 'home' ? $('weather') : null)
     const grid = el('div', 'choices weather-list', panel)
     weatherNames.forEach((w, i) =>
       option(
@@ -410,7 +418,7 @@ export function interfaceUI(app) {
         panel,
         'Bewölkung, Sicht, Niederschlag und Bodenwind werden alle 15 Minuten und bei grösseren Ortswechseln aktualisiert. Die Tageszeit bleibt frei wählbar.',
       )
-      action(panel, 'Fertig', done, true)
+      if (!anchor) action(panel, 'Fertig', done, true)
       return
     }
     if (s.weather === 6)
@@ -444,7 +452,7 @@ export function interfaceUI(app) {
             : 'Gewitter ohne Blitze und Donner.'
           : 'Simulierte Bedingungen. Die Turbulenz nimmt bei dichter Bewölkung und Regen zu.',
     )
-    action(panel, 'Fertig', done, true)
+    if (!anchor) action(panel, 'Fertig', done, true)
   }
   const keys = [
     ['V K', 'Instrumentenansicht / Checkliste'],
@@ -843,22 +851,38 @@ export function interfaceUI(app) {
   }
   const chart = () => showPlanner(true)
   $('planner').onclick = () => showPlanner(false)
-  $('map').onclick = $('location').onclick = map
+  $('location').onclick = () => {
+    $('departure-query').focus()
+    $('departure-query').select()
+  }
   $('previous').onclick = () => shift(-1)
   $('next').onclick = () => shift(1)
-  $('fleet').onclick = hangar
   $('settings').onclick = settings
-  $('start').onclick = position
-  $('weather').onclick = weather
-  $('fly').onclick = restart
+  for (const [id, show] of [
+    ['fleet', hangar],
+    ['start', position],
+    ['weather', weather],
+  ]) {
+    const field = $(id)
+    field.setAttribute('aria-expanded', 'false')
+    field.setAttribute('aria-controls', 'panel')
+    field.setAttribute('aria-haspopup', 'dialog')
+    field.onclick = () => {
+      if (anchor === field) return close()
+      show()
+      const current = panel.querySelector('.chosen')
+      if (current) current.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  $('menu-hour').oninput = (e) => {
+    if (anchor) close()
+    s.hour = +e.target.value
+    refresh()
+  }
+  $('fly').onclick = () => (app.state === 'loading' ? home() : restart())
   $('pause').onclick = pause
   $('pilot').onclick = pilot
   $('camera').onclick = () => app.camera()
-  $('motion').onclick = () => {
-    app.still = !app.still
-    if (!app.still) app.waitForPan = false
-    refresh()
-  }
   $('flightSound').onclick = () => $('sound').click()
   $('sound').onclick = () => {
     s.sound = !s.sound

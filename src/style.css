@@ -31,18 +31,11 @@ canvas#instruments,
   pointer-events: none;
 }
 #hangar {
-  background: linear-gradient(
-    180deg,
-    #0f203641,
-    transparent 23%,
-    transparent 50%,
-    #07162833 62%,
-    #040c18c7 100%
-  );
+  background: #101f34;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  pointer-events: none;
   padding: clamp(24px, 4.9vh, 68px) var(--gap) clamp(40px, 7.4vh, 105px);
 }
 [hidden] {

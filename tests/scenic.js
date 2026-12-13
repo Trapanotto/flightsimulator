@@ -40,7 +40,7 @@ try {
   p.setDefaultTimeout(32000)
   for (const scene of scenicFlights) {
     await p.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
-    await p.click('#location')
+    await p.click('[data-kind="tour"]')
     const card = p.getByRole('button', { name: new RegExp('^' + scene.label) })
     if (!thumbs) {
       assert.equal(

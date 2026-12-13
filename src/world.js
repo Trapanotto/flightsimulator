@@ -289,7 +289,7 @@ export class World {
           for (const c of t.children) c.priority = Math.min(c.priority, priority + 0.31)
         }
       }
-      // The splash hides the LOD handover. Keep a coarse fallback and
+      // The menu hides the LOD handover. Keep a coarse fallback and
       // request the final photographs, not every temporary intermediate.
       const needsImage =
         z === minZ ||
@@ -309,9 +309,8 @@ export class World {
         const root = visit(minZ, i, j)
         if (root) this.roots.push(root)
       }
-    // Once the menu is interactive, sharpen its view and warm the adjoining
-    // sectors before the first orbit. Do not spend bandwidth on hidden land
-    // during the initial load. A partial tree is not a ready panorama.
+    // Once the departure view is ready, warm nearby sectors. Slow down
+    // menu polling only once all selected leaves have terrain and imagery.
     const ready = (t) => t.gpu && (t.children?.length ? t.children.every(ready) : t.tex)
     this.surroundingsReady = surroundings && this.roots.length > 0 && this.roots.every(ready)
     list.sort((a, b) => a.priority - b.priority)

@@ -16,8 +16,13 @@ const server = await createServer({
       transform(src, id) {
         if (id.endsWith('/src/main.js'))
           return src.replace(
-            '  previewFrame(world, app.lod)',
-            '  window.pan=()=>({wait:app.waitForPan,t:app.showcase.time}); window.mapState=()=>({ready:!!instruments.minimap?.chart,mini:settings.minimap,full:app.showMap}); if (previewLoading) window.launchFrame={drawn:world.drawList.length, missing:world.missingImages,lod:app.lod, time:app.showcase.time,gl:gl.getError()}\n  previewFrame(world, app.lod)',
+            'const ui = interfaceUI(app)',
+            `
+            const ui = interfaceUI(app)
+            window.jumpState=()=>app.walk && ({time:app.walk.time,inflation:app.walk.inflation,external:app.walk.external});
+            window.warming=()=>({ready:startAreaReady,drawn:world.drawList.length,missing:world.missingImages,lod:app.lod,gl:gl.getError(),time:app.showcase.time})
+            window.mapState=()=>({ready:!!instruments.minimap?.chart,mini:settings.minimap,full:app.showMap})
+          `,
           )
         if (!id.endsWith('/src/world.js')) return
         assert.ok(src.includes('await fetch(url,'))
@@ -48,8 +53,11 @@ try {
     return route.abort()
   })
   const page = await browser.newPage()
-  page.setDefaultTimeout(90000)
-  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(20000)
+  page.on('pageerror', (e) => {
+    console.error(e.stack)
+    errors.push(e.message)
+  })
   await page.addInitScript(() => {
     const mode = location.search
     if (mode === '?no-gl') {
@@ -76,51 +84,41 @@ try {
       }
       return fetch(url, options)
     }
-    window.samples = []
-    document.addEventListener('DOMContentLoaded', () => {
-      const bar = document.querySelector('#startup [role=progressbar]')
-      const record = () => window.samples.push(Number(bar.getAttribute('aria-valuenow')))
-      new MutationObserver(record).observe(bar, { attributes: true })
-      record()
-    })
   })
   const shot = (name) => page.screenshot({ path: '.playwright/startup-' + name + '.jpg', quality: 94 })
-  async function menu(skipped = false) {
-    await page.waitForSelector('#startup', { state: 'detached' })
-    assert.equal(await page.locator('#hangar').evaluate((e) => e.inert), false)
+  async function menu() {
+    await page.waitForSelector('#hangar:not([inert])')
     assert.ok(await page.locator('#fly').isVisible())
-    const launch = await page.evaluate(() => window.launchFrame)
-    assert.equal(launch.time, 0)
-    assert.equal(launch.gl, 0)
-    if (!skipped) {
-      assert.ok(launch.drawn > 0)
-      assert.equal(launch.missing, 0)
-      assert.ok(launch.lod >= 10)
-    }
-    console.log('Erstes Bild', launch)
-    const values = await page.evaluate(() => window.samples)
-    assert.equal(values.at(-1), 100)
-    assert.deepEqual(
-      values,
-      values.slice().sort((a, b) => a - b),
+    assert.ok(await page.locator('#departure-query').isVisible())
+    assert.equal(await page.locator('dialog[open]').count(), 0)
+    assert.ok((await page.locator('.departure-list button').count()) > 0)
+    assert.ok(await page.locator('#scene').isHidden())
+    assert.equal(await page.locator('#motion').count(), 0)
+    assert.equal(
+      await page.locator('.backdrop').evaluate((e) => getComputedStyle(e).animationName),
+      'none',
     )
-    console.log('Menü', [...new Set(values)].join(' → '))
+    console.log('Menü bedienbar nach', await page.evaluate(() => Math.round(performance.now())), 'ms')
   }
   await page.goto(origin + '/?hold')
-  await page.waitForFunction(() => !!window.held && window.launchFrame?.drawn > 0)
+  await menu()
+  await page.waitForFunction(() => window.held)
+  assert.ok(!(await page.evaluate(() => window.warming().ready)))
   assert.match(await page.title(), /Trapanotto Flight Simulator/)
-  assert.match(await page.locator('.startup-title strong').textContent(), /Trapanotto Flight Simulator/)
-  assert.equal(await page.locator('#fly').isVisible(), false)
-  await page.keyboard.press('Tab')
-  assert.ok(!(await page.evaluate(() => document.activeElement.closest('#hangar'))))
-  await page.waitForTimeout(6100)
-  assert.equal(await page.locator('#fly').isVisible(), false)
+  assert.match(await page.locator('.brand').textContent(), /Trapanotto Flight Simulator/)
+  await page.click('#fleet')
+  await page.keyboard.press('Escape')
+  await page.mouse.click(890, 266)
+  assert.ok((await page.locator('.backdrop').getAttribute('src')).endsWith('/alpine-valley.jpg'))
+  await page.locator('.backdrop').evaluate((img) => img.decode())
   await shot('desktop')
   await page.evaluate(() => window.release())
-  await menu()
-  assert.match(await page.locator('.brand').textContent(), /Trapanotto Flight Simulator/)
   await page.waitForFunction(() => window.refining)
-  assert.deepEqual(await page.evaluate(() => window.pan()), { wait: true, t: 0 })
+  const launch = await page.evaluate(() => window.warming())
+  assert.ok(launch.ready && launch.drawn > 0 && launch.lod >= 10)
+  assert.equal(launch.time, 0)
+  assert.equal(launch.gl, 0)
+  await shot('ready')
   await page.route('https://api.open-meteo.com/**', (r) =>
     r.fulfill({
       json: {
@@ -146,13 +144,20 @@ try {
   await page.locator('.live-report').filter({ hasText: 'Schnee' }).waitFor({ timeout: 10000 })
   await shot('live')
   await page.click('.live-weather')
-  await page.click('dialog .primary')
+  await page.keyboard.press('Escape')
   await page.evaluate(() => window.refine())
-  await page.waitForFunction(() => !window.pan().wait && window.pan().t > 0, null, { timeout: 40000 })
+  assert.equal(await page.evaluate(() => window.warming().time), 0)
+  assert.ok(await page.locator('#scene').isHidden())
   await page.click('#fleet')
   await page.keyboard.press('Escape')
+  await page.click('#weather')
+  await page.getByRole('button', { name: 'Klar', exact: true }).click()
+  assert.equal(await page.locator('#conditions').innerText(), 'Klar')
+  assert.ok(await page.locator('#panel').evaluate((e) => !e.matches(':modal')))
   await page.click('#fly')
+  console.log('Start angefordert')
   await page.waitForSelector('#flightbar')
+  console.log('Flug gestartet')
   // A heading-up aircraft on the compact north-up vector map, a separate
   // chart on M, and no map when the pilot disables the overlay.
   const overlay = () => page.evaluate(() => window.mapState())
@@ -171,14 +176,80 @@ try {
   await shot('cinematic')
   await page.keyboard.press('F7')
   await page.locator('#toast').filter({ hasText: 'Verfolgerkamera' }).waitFor()
+  await page.keyboard.press('x')
+  await page.waitForFunction(() => window.jumpState()?.time > 1.5)
+  await page.keyboard.press('h')
+  await shot('jump')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => window.jumpState()?.inflation > 0.36)
+  await shot('opening')
+  await page.waitForFunction(() => window.jumpState()?.inflation === 1)
+  await shot('chute')
+  await page.keyboard.press('c')
+  await page.waitForFunction(() => window.jumpState()?.external === false)
+  assert.equal(await page.evaluate(() => window.warming().gl), 0)
+  await page.keyboard.press('h')
   await page.keyboard.press('Escape')
   await page.getByText('Zur Flugauswahl', { exact: true }).click()
   await page.waitForSelector('#hangar')
-  assert.equal(await page.locator('#startup').count(), 0)
+  assert.ok(await page.locator('#scene').isHidden())
   await page.goto(origin + '/?slow')
-  await page.waitForFunction(() => window.samples.includes(50))
+  await menu()
+  await page.click('#next')
+  assert.notEqual(await page.locator('#place').textContent(), 'Interlaken')
+  await page.click('#previous')
+  await page.click('#fly')
+  await page.locator('#fly').filter({ hasText: 'Abbrechen' }).waitFor()
+  assert.ok(await page.locator('#scene').isHidden())
+  await page.keyboard.press('Escape')
+  await page.locator('#fly').filter({ hasText: 'Flug starten' }).waitFor()
+  await page.click('#fleet')
+  await page.keyboard.press('Escape')
+  await page.click('[data-kind="port"]')
+  assert.equal(await page.locator('.departure-list .option').count(), 9)
+  await page.locator('.departure-list .option').nth(1).click()
+  assert.equal(await page.innerText('#place'), 'Samedan')
+  assert.equal(await page.innerText('#position'), 'Auf der Piste')
+  await page.click('[data-kind="tour"]')
+  await page.locator('.tour img').evaluateAll((list) => Promise.all(list.map((img) => img.decode())))
+  await shot('tours')
+  await page.locator('.tour').first().click()
+  assert.equal(await page.innerText('#place'), 'Brienzersee')
+  assert.equal(await page.innerText('#hour-display'), '18:00')
+  await page.click('#map')
+  await page.locator('.departure-list .option').nth(1).click()
+  assert.equal(await page.innerText('#place'), 'Zermatt')
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  await page.click('#fleet')
+  await shot('fleet')
+  await page.locator('.aircraft-option').nth(1).click()
+  assert.match(await page.innerText('#aircraftName'), /172/)
+  assert.equal(await page.innerText('#place'), 'Zermatt')
+  await page.locator('#menu-hour').fill('8.5')
+  assert.equal(await page.innerText('#hour-display'), '08:30')
+  await shot('departures')
+  const search = page.getByRole('searchbox', { name: 'Startort suchen' })
+  await search.fill('LSZH')
+  assert.equal(await page.locator('.departure-list .option').count(), 1)
+  await page.keyboard.press('Enter')
+  assert.equal(await page.innerText('#place'), 'Zürich')
+  assert.equal(await page.innerText('#position'), 'Auf der Piste')
+  await page.click('#start')
+  await page.click('[data-mode="2"]')
+  await page.waitForTimeout(180)
+  await shot('airports')
+  await search.fill('LSZS')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.innerText('#place'), 'Samedan')
+  assert.equal(await page.innerText('#position'), 'Landeanflug')
+  await page.click('#map')
+  await search.fill('interlaken')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.innerText('#place'), 'Interlaken')
+  assert.equal(await page.innerText('#position'), 'In der Luft')
   for (const [width, height] of [
     [1440, 900],
+    [1280, 720],
     [1024, 768],
     [390, 844],
     [2048, 864],
@@ -186,28 +257,34 @@ try {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(120)
     await shot(width)
+    const layout = await page.evaluate(() => {
+      const title = document.getElementById('place')
+      return {
+        clipped: title.scrollWidth - title.clientWidth,
+        bottom: document.getElementById('fly').getBoundingClientRect().bottom,
+        overflow: document.getElementById('hangar').scrollWidth - innerWidth,
+      }
+    })
+    assert.ok(
+      layout.bottom <= height && layout.overflow <= 1 && layout.clipped <= 1,
+      JSON.stringify({ width, ...layout }),
+    )
   }
-  await page.waitForSelector('#startup button')
-  assert.equal(await page.locator('#fly').isVisible(), false)
-  assert.ok((await page.evaluate(() => window.samples.at(-1))) < 100)
-  await shot('no-service')
-  await page.locator('#startup button').click()
-  await menu(true)
+  assert.ok(await page.locator('#fly').isVisible())
+  assert.equal(await page.evaluate(() => window.warming().ready), false)
   await page.setViewportSize({ width: 1360, height: 768 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(origin + '/?no-gl')
-  await page.waitForSelector('#startup.failed a')
-  assert.match(await page.innerText('#startup'), /WebGL 2/)
+  await page.waitForSelector('#error a')
+  assert.match(await page.innerText('#error'), /WebGL 2/)
   await shot('unavailable')
   await page.goto(origin + '/')
-  assert.equal(
-    await page.locator('#startup img').evaluate((e) => getComputedStyle(e).animationName),
-    'none',
-  )
   await menu()
   assert.deepEqual(errors, [])
   assert.deepEqual(external, [])
-  console.log('Vorschau, Rückkehr, Zeitlimit, WebGL-Fehler und reduzierte Bewegung geprüft.')
+  console.log(
+    'Statisches Menü, Nachladen, Rückkehr, Startabbruch, WebGL-Fehler und reduzierte Bewegung geprüft.',
+  )
 } finally {
   await browser?.close()
   await server.close()

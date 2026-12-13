@@ -1,0 +1,513 @@
+/* One departure screen. Only the catalogue scrolls. */
+#hangar {
+  --deck-gap: clamp(16px, 3.3vh, 52px);
+  --sidebar: clamp(410px, 34vw, 700px);
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--deck-gap) clamp(32px, 4vw, 92px);
+  padding: clamp(20px, 4.1vh, 64px) var(--gap) clamp(42px, 6.9vh, 92px);
+  background: linear-gradient(150deg, #142e4a, #091b31 65%, #07121f);
+}
+#hangar header,
+.launchbar {
+  grid-column: 1/-1;
+}
+#hangar::before {
+  background:
+    linear-gradient(180deg, #08182c70, transparent 23%, transparent 52%, #05102191 74%, #030b18ee),
+    linear-gradient(90deg, #06152788, transparent 62%);
+}
+.departures,
+.launchbar {
+  background: linear-gradient(135deg, #15283ce6, #091524e8);
+  border: 1px solid #ffffff30;
+  box-shadow:
+    0 16px 52px #010b192e,
+    inset 0 1px #ffffff08;
+  backdrop-filter: blur(22px) saturate(1.24);
+  border-radius: clamp(16px, 1.35vw, 28px);
+}
+.departures {
+  --inset: clamp(18px, 1.65vw, 34px);
+  --item: clamp(41px, 5.2vh, 78px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--inset) 0 10px;
+  color: #f3f7fd;
+  overflow: hidden;
+}
+.departure-head,
+.departure-find,
+.departure-modes {
+  margin-inline: var(--inset);
+  flex: none;
+}
+.departure-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.departure-head h2 {
+  font-size: clamp(23px, 1.9vw, 39px);
+  line-height: 1.08;
+}
+.departure-count {
+  color: #bccddd;
+  font-size: clamp(11px, 0.82vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+.departure-find {
+  position: relative;
+  margin-top: clamp(14px, 1.9vh, 24px);
+}
+.departure-find i {
+  position: absolute;
+  top: 50%;
+  left: 15px;
+  transform: translateY(-50%);
+  color: #cfdeef;
+  pointer-events: none;
+}
+.departure-find svg {
+  width: 19px;
+  height: auto;
+}
+#departure-query {
+  width: 100%;
+  height: clamp(40px, 5vh, 60px);
+  background: #07131f9c;
+  border: 1px solid #cce0ff40;
+  border-radius: 10px;
+  padding: 0 14px 0 44px;
+  font-size: clamp(13px, 0.95vw, 18px);
+  text-overflow: ellipsis;
+}
+#departure-query::placeholder {
+  color: #b5c7d8;
+  opacity: 1;
+}
+#departure-query:focus {
+  outline: 2px solid #cae7ffaf;
+  outline-offset: 0;
+}
+.departure-modes {
+  display: flex;
+  gap: clamp(16px, 1.8vw, 32px);
+  border-bottom: 1px solid #cbdffc26;
+  margin-bottom: 9px;
+}
+.departure-modes button {
+  color: #a8bbcf;
+  padding: clamp(13px, 1.94vh, 24px) 1px 13px;
+  font-size: clamp(13px, 0.95vw, 18px);
+  font-weight: 580;
+  position: relative;
+}
+.departure-modes button[aria-pressed='true'],
+.departure-modes button:hover {
+  color: white;
+  background: none;
+}
+.departure-modes button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #ff394b;
+  border-radius: 3px;
+}
+.departure-body {
+  padding: 2px calc(var(--inset) - 10px) 3px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a2b9d070 transparent;
+  overscroll-behavior: contain;
+}
+.departure-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 5px;
+}
+.departures .option {
+  min-width: 0;
+  padding: 3px 11px;
+  gap: 7px;
+  min-height: var(--item);
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: none;
+  justify-content: space-between;
+}
+.departures .option span {
+  min-width: 0;
+}
+.departures .option strong,
+.departures .option small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.departures .option strong {
+  font-size: clamp(14px, min(1.02vw, 1.8vh), 20px);
+  letter-spacing: -0.025em;
+}
+.departures .option small {
+  color: #a6bacd;
+  font-size: clamp(11px, min(0.79vw, 1.42vh), 16px);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.departures .option:hover {
+  background: #abc8f516;
+}
+.departures .option.chosen {
+  border-color: #ff6474b8;
+  background: linear-gradient(115deg, #df253e4a, #c6324921);
+  color: white;
+}
+.departures .option.chosen small {
+  color: #f1d4dc;
+}
+.departures .option:not(.chosen) .tick {
+  display: none;
+}
+.departures .option .tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #ed2f42;
+  color: white;
+}
+.departures .option .tick svg {
+  width: 13px;
+  height: auto;
+  stroke-width: 2.6;
+}
+.departures button:focus-visible {
+  outline-offset: -2px;
+}
+.departure-search {
+  font-size: 14px;
+  padding: 10px;
+  text-align: left;
+  color: #abdfff;
+  overflow-wrap: anywhere;
+}
+.departure-results:empty {
+  display: none;
+}
+.departures .tour-grid {
+  grid-template-columns: 1fr;
+  padding: 0 8px;
+}
+.departures .tour {
+  height: clamp(85px, 14vh, 175px);
+  aspect-ratio: auto;
+}
+.departures .tour.chosen {
+  outline: 2px solid #ff4a5f;
+  outline-offset: -2px;
+}
+#selection {
+  min-width: 0;
+  align-self: end;
+  padding-bottom: 1.3vh;
+}
+#selection .place {
+  margin: 0;
+  gap: clamp(16px, 2vw, 30px);
+  align-items: center;
+}
+#location {
+  min-width: 0;
+  overflow: hidden;
+}
+#place {
+  font-size: clamp(40px, min(6.5vw, 10.7vh), 146px);
+  margin: 9px 0 0;
+  padding: 0 0.08em 0.04em 0;
+  max-width: none;
+  text-shadow: 0 4px 22px #0116304d;
+}
+#departure-detail {
+  display: block;
+  color: #f0f5fb;
+  font-size: clamp(13px, 1vw, 21px);
+  font-weight: 520;
+  margin-top: 5px;
+  text-shadow: 0 1px 6px #010e2a;
+}
+#selection .arrows {
+  padding: 0;
+}
+#selection .arrows button {
+  background: #101e3361;
+}
+#selection .arrows button:hover {
+  background: #101e33a1;
+}
+.launchbar .field {
+  flex: 1 1 0;
+  display: flex;
+}
+.launchbar #fleet {
+  flex-grow: 1.36;
+}
+.launchbar #weather {
+  flex-grow: 1.13;
+}
+.launchbar #daytime {
+  flex-grow: 1.08;
+  gap: 14px;
+}
+.launchbar .field[aria-expanded='true'] {
+  background: #ffffff17;
+}
+.launchbar .field[aria-expanded='true'] i:last-child {
+  transform: rotate(180deg);
+}
+#menu-hour {
+  min-width: 36px;
+  width: 100%;
+  height: 26px;
+  flex: 1 1 0;
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+  accent-color: white;
+}
+#menu-hour::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #cddbec var(--time), #ffffff45 var(--time));
+}
+#menu-hour::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  margin-top: -5px;
+  box-shadow: 0 1px 5px #08122399;
+}
+#hour-display {
+  font-variant-numeric: tabular-nums;
+}
+dialog.launch-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 10;
+  width: min(440px, calc(100vw - 24px));
+  padding: 18px;
+  box-shadow: 0 14px 58px #020b1d66;
+  border-radius: 16px;
+  background: #0d1c2bfa;
+}
+dialog.launch-options.preview:has(.weather-list) {
+  width: min(440px, calc(100vw - 24px));
+}
+dialog.launch-options.wide {
+  width: min(680px, calc(100vw - 24px));
+}
+dialog.launch-options .dialogtitle {
+  margin-bottom: 12px;
+}
+dialog.launch-options .dialogtitle h2 {
+  font-size: 23px;
+}
+dialog.launch-options .option {
+  padding: 11px;
+}
+dialog.launch-options .aircraft-option {
+  min-height: 74px;
+  gap: 9px;
+}
+dialog.launch-options .aircraft-option svg:first-child {
+  width: 43px;
+  height: 39px;
+}
+#hangar[data-launching] [inert] {
+  opacity: 0.68;
+}
+@media (max-width: 1100px) {
+  #hangar {
+    --gap: 3vw;
+    --sidebar: 39vw;
+    column-gap: 3vw;
+  }
+  .departures {
+    --inset: 17px;
+  }
+  .departures .option {
+    padding-inline: 8px;
+  }
+  .departure-list {
+    column-gap: 0;
+  }
+  .launchbar #daytime {
+    gap: 9px;
+  }
+}
+@media (max-height: 828px) {
+  #hangar {
+    --deck-gap: 14px;
+    padding-top: 16px;
+  }
+  .departures {
+    --inset: 16px;
+    --item: clamp(40px, 5.7vh, 47px);
+  }
+  .departure-modes button {
+    padding-block: 11px;
+  }
+  .departure-find {
+    margin-top: 12px;
+  }
+  .departures .option {
+    padding-block: 2px;
+  }
+}
+@media (max-width: 900px) and (min-width: 761px) {
+  #hangar {
+    --sidebar: 42vw;
+  }
+  .departure-list {
+    grid-template-columns: 1fr;
+  }
+  #selection .place {
+    flex-wrap: wrap;
+  }
+  #place {
+    font-size: 46px;
+  }
+  .launchbar .field {
+    padding-inline: 9px;
+  }
+  .launchbar #daytime {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  #menu-hour {
+    height: 16px;
+  }
+}
+@media (max-width: 760px) {
+  #hangar {
+    --gap: 18px;
+    --deck-gap: 12px;
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    padding: 17px 18px 32px;
+  }
+  .departures {
+    --inset: 15px;
+    --item: 48px;
+    background: linear-gradient(150deg, #15283cd9, #091524ed);
+  }
+  .departure-modes {
+    margin-bottom: 6px;
+  }
+  .departure-modes button {
+    padding-block: 11px;
+  }
+  .departure-head h2 {
+    font-size: 22px;
+  }
+  .departure-find {
+    margin-top: 10px;
+  }
+  .departures .option {
+    padding: 7px;
+  }
+  .departure-list {
+    gap: 2px;
+  }
+  #selection {
+    padding: 0 4px;
+  }
+  #place {
+    font-size: clamp(26px, 8vw, 40px);
+    margin: 4px 0 0;
+  }
+  #departure-detail {
+    font-size: 11px;
+    margin-top: 3px;
+  }
+  #selection .place {
+    gap: 8px;
+  }
+  #selection .arrows button {
+    width: 32px;
+    height: 32px;
+  }
+  .launchbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .launchbar .field {
+    padding: 0 9px;
+    height: 48px;
+    gap: 6px;
+  }
+  .launchbar .field span {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .launchbar #daytime {
+    gap: 9px;
+  }
+  .launchbar .field i:last-child svg {
+    width: 12px;
+  }
+  .launchbar .primary {
+    height: 45px;
+  }
+}
+@media (max-width: 760px) and (max-height: 610px) {
+  #hangar {
+    overflow: auto;
+    grid-template-rows: auto 310px auto auto;
+  }
+}
+@media (max-height: 520px) and (min-width: 761px) {
+  #hangar {
+    padding: 9px 20px 21px;
+    --deck-gap: 8px;
+  }
+  #hangar header .round,
+  #hangar #planner {
+    height: 34px;
+  }
+  .departure-head {
+    display: none;
+  }
+  .departures {
+    padding-top: 8px;
+  }
+  .departure-find {
+    margin-top: 0;
+  }
+  #departure-query {
+    height: 31px;
+  }
+  .departure-modes button {
+    padding-block: 8px;
+  }
+  #place {
+    font-size: 36px;
+  }
+  .launchbar .field {
+    height: 44px;
+  }
+}

@@ -1,7 +1,9 @@
+import { Skydiver } from './skydiver.js'
+import { Parachute } from './parachute.js'
 import { program } from './gl.js'
 import { Shape } from './aircraft.js'
 import { createLounge, drawLounge } from './tbm-cabin.js'
-import { PI, basis, cameraMatrix, modelMatrix, sub, add, dot, mul } from './math.js'
+import { PI, basis, cameraMatrix, modelMatrix, add, dot, mul } from './math.js'
 
 const vert = `
 layout(location=0) in vec3 point;
@@ -11,18 +13,13 @@ layout(location=3) in vec2 coords;
 uniform mat3 view,rotation;
 uniform vec3 offset;
 uniform vec2 lens;
-uniform float inflation,time;
+uniform float inflation;
 out vec3 N,P,localPoint;
 flat out vec4 albedo;
 out vec2 uv;
 void main(){
   vec3 v=point;
-  if(inflation>=0.){
-    v.x*=.075+.925*inflation;
-    v.y=.47+(v.y-.47)*(.33+.67*inflation);
-    v.z=v.z*(.18+.82*inflation)+3.*(1.-inflation)*(v.y-.46);
-    v.y+=.055*sin(v.x*2.7+time*4.)*smoothstep(3.,6.,v.y);
-  }
+
   localPoint=v;
   P=rotation*v+offset;
   vec3 p=view*P;
@@ -255,65 +252,12 @@ function cabin(gl, c) {
   }
   return m.build(gl)
 }
-function body(gl) {
-  const m = new Shape()
-  m.oval([0, 0.14, 0], [0.243, 0.371, 0.156], red)
-  m.oval([0, 0.538, 0], [0.149, 0.164, 0.161], white)
-  m.oval([0, 0.54, -0.079], [0.145, 0.103, 0.109], slate)
-  block(m, [0, 0.165, 0.18], 0.381, 0.526, 0.18, navy)
-  block(m, [0, 0.189, 0.286], 0.31, 0.062, 0.036, red)
-  for (const s of [-1, 1]) {
-    m.tube([0.134 * s, 0.361, 0.251], [0.135 * s, -0.053, 0.251], 0.034, leather)
-    m.tube([0.131 * s, -0.091, 0], [0.205 * s, -0.491, 0.056], 0.119, navy, 0.097)
-    m.tube([0.205 * s, -0.491, 0.056], [0.253 * s, -0.82, 0.179], 0.095, slate, 0.069)
-    m.oval([0.253 * s, -0.82, 0.138], [0.083, 0.076, 0.142], dark)
-    m.tube([0.16 * s, 0.332, 0], [0.412 * s, 0.162, -0.032], 0.094, red, 0.074)
-    m.tube([0.412 * s, 0.162, -0.032], [0.548 * s, 0.451, -0.075], 0.079, red, 0.055)
-    m.oval([0.548 * s, 0.452, -0.075], [0.069, 0.08, 0.069], dark)
-  }
-  return m.build(gl)
-}
-function canopy(gl) {
-  const m = new Shape()
-  const surface = (x, z) => [x, 5.93 - 0.098 * x * x - 0.26 * z * z, z]
-  for (let cell = 0; cell < 13; cell++) {
-    const x = -4.225 + cell * 0.65
-    const mat = [0, 1, 11, 12].includes(cell) ? navy : [2, 6, 10].includes(cell) ? white : red
-    m.surface(
-      8,
-      20,
-      (u, v) => {
-        const p = surface(x + 0.65 * u, 1.47 * Math.cos(v * 2 * PI))
-        p[1] += (0.18 + 0.087 * Math.sin(u * PI)) * Math.sin(2 * PI * v)
-        return p
-      },
-      mat,
-    )
-    for (const u of [0, 1])
-      m.surface(
-        12,
-        1,
-        (v, t) => {
-          const p = surface(x + 0.65 * u, 1.47 * Math.cos(v * 2 * PI))
-          p[1] += (t * 2 - 1) * 0.18 * Math.sin(v * 2 * PI)
-          return p
-        },
-        mat,
-      )
-    if (cell % 2 === 0)
-      for (const z of [-1.12, 0.97]) {
-        const X = x + 0.325
-        m.tube([Math.sign(X) * 0.199, 0.357, 0], surface(X, z), 0.011, trim, 0.006, 5)
-      }
-  }
-  return m.build(gl)
-}
 export class Interior {
   constructor(gl) {
     this.gl = gl
     this.shader = program(gl, vert, frag)
-    this.body = body(gl)
-    this.canopy = canopy(gl)
+    this.body = new Skydiver(gl)
+    this.canopy = new Parachute(gl)
   }
   draw(app, cam, uniforms, dir, cockpit, ts) {
     const person = app.walk
@@ -337,29 +281,23 @@ export class Interior {
     if (inside) cockpit.refresh(app, ts)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
-    const turn = basis(person.heading || 0, 0, person.bank || 0)
+    if (!inside) {
+      const anchors = this.body.draw(person, cam, uniforms)
+      if (person.inflation > 0.001) this.canopy.draw(person, cam, uniforms, anchors)
+      return
+    }
     shader.use({
-      view: cameraMatrix(inside ? person.local : cam),
-      rotation: modelMatrix(inside ? basis(0) : turn),
-      offset: inside ? mul(person.pos, -1) : sub(person.pos, cam.pos),
+      view: cameraMatrix(person.local),
+      rotation: modelMatrix(basis(0)),
+      offset: mul(person.pos, -1),
       lens: [cam.tan * cam.aspect, cam.tan],
       instruments: 0,
-      sun: inside
-        ? [dot(uniforms.sun, dir.r), dot(uniforms.sun, dir.u), -dot(uniforms.sun, dir.f)]
-        : uniforms.sun,
-      room: inside ? [person.width, person.height, person.pitch] : [0, 0, 0],
+      sun: [dot(uniforms.sun, dir.r), dot(uniforms.sun, dir.u), -dot(uniforms.sun, dir.f)],
+      room: [person.width, person.height, person.pitch],
       brightness: uniforms.light,
       time: uniforms.time,
       inflation: -1,
     })
-    if (inside) {
-      this.cabin.draw()
-      return
-    }
-    if (person.external) this.body.draw()
-    if (person.inflation > 0.012) {
-      shader.set('inflation', person.inflation)
-      this.canopy.draw()
-    }
+    this.cabin.draw()
   }
 }

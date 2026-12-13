@@ -19,10 +19,12 @@ const server = await createServer({
       transform(src, id) {
         if (id.endsWith('/src/main.js'))
           return src.replace(
-            '  previewFrame(world, app.lod)',
+            'const ui = interfaceUI(app)',
             `
-     if(previewLoading)window.firstDraw={count:world.drawList.length,missing:world.missingImages,stats:world.stream.stats(),gl:gl.getError(),downloads:window.downloads.slice()};window.snapshot=()=>({stats:world.stream.stats()})
-     previewFrame(world, app.lod)`,
+            const ui = interfaceUI(app)
+            window.snapshot=()=>({stats:world.stream.stats()})
+            window.firstDraw=()=>({ready:startAreaReady,count:world.drawList.length,missing:world.missingImages,stats:world.stream.stats(),gl:gl.getError(),downloads:window.downloads.slice()})
+          `,
           )
         if (!id.endsWith('/src/world.js')) return
         return (
@@ -68,20 +70,17 @@ async function start(pass) {
       }
     })
     await p.goto(origin + base)
-    await p.waitForFunction(
-      () => !document.querySelector('#startup') || document.querySelector('#startup.failed'),
-      null,
-      { timeout: 65000 },
-    )
-    assert.equal(await p.locator('#startup').count(), 0, errors.join('\n'))
+    await p.waitForSelector('#hangar:not([inert])')
+    const menu = await p.evaluate(() => Math.round(performance.now()))
+    await p.waitForFunction(() => window.firstDraw().ready, null, { timeout: 65000 })
     const t = await p.evaluate(() => Math.round(performance.now()))
-    const { count, missing, gl, stats } = await p.evaluate(() => window.firstDraw)
+    const { count, missing, gl, stats, downloads: urls } = await p.evaluate(() => window.firstDraw())
     assert.ok(count > 0)
     assert.equal(missing, 0)
     assert.equal(gl, 0)
     assert.equal(stats.diskErrors, 0)
-    const urls = await p.evaluate(() => window.firstDraw.downloads)
     console.log(pass, {
+      menu,
       ms: t,
       count,
       missing,
@@ -89,7 +88,7 @@ async function start(pass) {
       fromDisk: stats.diskHits,
       stored: stats.diskCount,
     })
-    await p.waitForFunction(() => snapshot().stats.diskCount >= window.firstDraw.downloads.length)
+    await p.waitForFunction((count) => snapshot().stats.diskCount >= count, urls.length)
     if (pass === 2) {
       const storage = await p.evaluate(async () => {
         const { TileCache } = await import('./src/tile-cache.js')

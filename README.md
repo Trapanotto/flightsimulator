@@ -2,13 +2,13 @@
 
 [Im Browser spielen](https://trapanotto.github.io/flightsimulator/)
 
-Ein Schweizer Flugsimulator für Desktopbrowser mit einer eigenen WebGL2-Engine. Die Maschine, das Gelände und das Licht der Flugauswahl werden bereits in Echtzeit gerendert.
+Ein Schweizer Flugsimulator für Desktopbrowser mit einer eigenen WebGL2-Engine. Im statischen Hauptmenü kannst du den Flug vorbereiten, während das Startgebiet im Hintergrund lädt.
 
-![Die TBM 960 über Interlaken in der WebGL2-Flugauswahl](docs/Trapanotto-Interlaken.jpg)
+![Flugauswahl mit festem Alpenmotiv und Ladeanzeige](docs/Hauptmenue.jpg)
 
-[Ladebild](docs/Trapanotto-Ladebild.jpg) · [Flug mit Minimap](docs/Trapanotto-Minimap.jpg) · [Alle neun Lackierungen](docs/Flotte.md) · [Alpenflug](docs/Trapanotto-Alpenflug.jpg) · [Filmkamera](docs/Trapanotto-Filmkamera.jpg)
+[Startort auswählen](docs/Startorte.jpg) · [Flug mit Minimap](docs/Trapanotto-Minimap.jpg) · [Alle neun Lackierungen](docs/Flotte.md) · [Alpenflug](docs/Trapanotto-Alpenflug.jpg) · [Filmkamera](docs/Trapanotto-Filmkamera.jpg)
 
-Die Spielaufnahmen stammen aus einem lokalen Test mit zuvor geladenen Höhenkacheln und Luftbildern. Da einige feinere Kacheln fehlten, habe ich die Vorschau für die Aufnahmen manuell freigegeben.
+Das [Menübild](docs/Startbild.md) ist eine Illustration. Die Flugaufnahmen über Schweizer Gelände zeigen zuvor geladene Höhenkacheln und Luftbilder. Für die aktuellen Aufnahmen des Springers wurde vereinfachtes Testgelände verwendet.
 
 ## Start unter Windows
 
@@ -18,21 +18,21 @@ Für die Entwicklung wurden Node.js 26 und Microsoft Edge mit aktivierter Hardwa
 
 ## Erster Blick über die Alpen
 
-Der **Trapanotto Flight Simulator** öffnet mit einer TBM 960 im Abendlicht um 18:45 Uhr. Das Titelbild ist eine Illustration. Die Flugauswahl und der Flug werden in WebGL2 berechnet. Zuerst lädt der Simulator das sichtbare Gelände und die Luftbilder bis Zoomstufe 13. Sobald der erste Blick vollständig ist, kannst du die Flugauswahl nutzen. Die feineren Details und die Landschaft hinter der Kamera laden weiter. Die automatische Kamerafahrt beginnt erst, wenn die umliegenden Geländekacheln samt Luftbildern bereit sind.
+Das Hauptmenü zeigt ein festes Alpenbild, unabhängig von Startort, Flugzeug und Wetter. Die Vorauswahl ist ein Abendflug mit der TBM 960 über Interlaken. Unten links siehst du den Ladefortschritt. Zuerst lädt der Simulator die Landschaft für die gewählte Startansicht, danach feinere Details und angrenzende Gebiete. Wenn du einen anderen Startort auswählst, wechselt auch das Ladegebiet.
 
 Der Browser bereitet die Grafikprogramme und die Geodaten gleichzeitig vor. Je nach Zahl der CPU-Kerne verarbeiten bis zu drei Web Worker die Höhenmodelle und Uferlinien. Das Abruflimit des Geodienstes bleibt unverändert.
 
 Die **Minimap** oben rechts zeigt deinen Kurs, Seen, Strassen, Flugverkehr und das Ziel. Norden liegt oben. **Umschalt + M** schaltet sie dauerhaft ein oder aus. **M** öffnet und schliesst die grosse Karte. Die Minimap nutzt die vorhandenen lokalen Strassen- und Seedaten.
 
-Wenn die Verbindung stockt, kannst du nach vier Sekunden ab dem ersten gerenderten Bild mit unvollständiger Landschaft fortfahren. Ohne Höhenkacheln ist ein Flug dort noch nicht möglich. **F8** zeigt den [Ladezustand](docs/Geodaten.md). Bei einer Dienstsperre enden die Abrufe.
+Du kannst jederzeit **Flug starten** wählen. Bei langsamer Verbindung wartet das Spiel im Menü auf die benötigten Höhenkacheln. Mit **Abbrechen** oder **Esc** kehrst du zur Auswahl zurück. Im Flug zeigt **F8** den [Ladezustand](docs/Geodaten.md). Bei einem verweigerten Zugriff stoppt die Anwendung weitere Geodatenabrufe.
 
 Beim nächsten Start werden gültige Kacheln aus dem lokalen Browserspeicher verwendet. Nutze dasselbe Browserprofil und dieselbe Adresse inklusive Port. GitHub Pages und der lokale Server haben getrennte Speicher. Mit **F8** siehst du die Treffer und kannst den Kachelspeicher leeren.
 
-Unter **Wetter & Zeit → Livewetter** kannst du aktuelle Modelldaten von [Open-Meteo](https://open-meteo.com/en/docs) für die simulierte Flugposition einschalten. Erst dann überträgt das Spiel die auf zwei Nachkommastellen gerundete Flugposition. Eine Aktualisierung erfolgt nach 15 Minuten oder 15 km Ortswechsel, frühestens nach einer Minute. Bei einem Ausfall bleibt der letzte Stand oder dein manuelles Wetter aktiv. Die Uhrzeit wählst du selbst.
+Unter **Wetter → Livewetter** kannst du aktuelle Modelldaten von [Open-Meteo](https://open-meteo.com/en/docs) für die simulierte Flugposition einschalten. Erst dann überträgt das Spiel die auf zwei Nachkommastellen gerundete Flugposition. Eine Aktualisierung erfolgt nach 15 Minuten oder 15 km Ortswechsel, frühestens nach einer Minute. Bei einem Ausfall bleibt der letzte Stand oder dein manuelles Wetter aktiv. Die Uhrzeit wählst du selbst.
 
 Die Simulation verarbeitet bodennahe Werte für Wind und Böen, Bewölkung, Niederschlag und Sicht. Die Wolkenbasis ist geschätzt. Diese Daten eignen sich ausschliesslich zum Spielen. Wetterdaten von Open-Meteo, für die Simulation angepasst unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Für den kostenlosen API-Zugang gelten die [Bedingungen für nicht kommerzielle Nutzung](https://open-meteo.com/en/terms).
 
-Mit **F7** nutzt du im Flug die Kamerafahrt der Flugauswahl. **H** blendet die Instrumente aus. Bewege die Maus mit gedrückter rechter Taste, um den Bildausschnitt zu ändern. **F7** bringt dich zurück zur Verfolgerkamera. Die Flugsteuerung bleibt aktiv.
+Mit **F7** schaltest du im Flug die Filmkamera ein. **H** blendet die Instrumente aus. Bewege die Maus mit gedrückter rechter Taste, um den Bildausschnitt zu ändern. **F7** bringt dich zurück zur Verfolgerkamera. Die Flugsteuerung bleibt aktiv.
 
 ## Seit Version 0.9
 
@@ -50,7 +50,7 @@ Mit **F7** nutzt du im Flug die Kamerafahrt der Flugauswahl. **H** blendet die I
 
 ## Seit Version 0.8
 
-Für einen ersten Eindruck unter **Fluggebiet** die Szene **Regenbogen** wählen, dann **Flug starten** und mit **H** die Anzeigen ausblenden. Die [Alpenfront](docs/Wetterfront.md) zieht über den Brienzersee. Mit **M** sieht man das Regenband auf der Karte. Die beiden weiteren [Szenen](docs/Flugideen.jpg) zeigen die [Zürcher Stadtlichter](docs/Abendlicht.jpg) und den [Morgennebel im Engadin](docs/Fruehnebel.jpg). Die Auswahl setzt Uhrzeit, Wetter, Startposition und Blickrichtung. Das gewählte Flugzeug bleibt erhalten.
+Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, dann **Flug starten** und mit **H** die Anzeigen ausblenden. Die [Alpenfront](docs/Wetterfront.md) zieht über den Brienzersee. Mit **M** sieht man das Regenband auf der Karte. Die beiden weiteren [Szenen](docs/Flugideen.jpg) zeigen die [Zürcher Stadtlichter](docs/Abendlicht.jpg) und den [Morgennebel im Engadin](docs/Fruehnebel.jpg). Die Auswahl setzt Uhrzeit, Wetter, Startposition und Blickrichtung. Das gewählte Flugzeug bleibt erhalten.
 
 ![Regenfront im Abendlicht über dem Brienzersee](docs/Regenbogen.jpg)
 
@@ -106,9 +106,15 @@ Für einen ersten Eindruck unter **Fluggebiet** die Szene **Regenbogen** wählen
 
 ## Flugauswahl
 
-Die Flugauswahl zeigt ein bewegtes Panorama mit Kamerafahrt und Flugzeugbewegung. Mit der Pause-Schaltfläche rechts oben lässt sich die Vorschau anhalten. Das Starten setzt Position und Fluglage unabhängig von der Vorschau zurück.
+Beim Öffnen siehst du direkt die Startortauswahl. Wähle unter **Fluggebiete** einen Überflug, unter **Flugplätze** einen der neun Flugplätze oder unter **Szenen** eine Kombination aus Ort, Wetter und Uhrzeit. Der grosse Ortsname zeigt den aktuellen Start. Über die Leiste unten kannst du Flugzeug, Startposition, Wetter und Tageszeit ändern. Alles wird sofort übernommen. Mit **Flug starten** geht es direkt ins Spiel.
 
-Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Überflug **Fluggebiet → Brienzersee** und **Startposition → In der Luft** auswählen. Zweimal C und einmal H geben die Sicht frei. Auf «Hoch» und «Ultra» spiegeln die Seen sichtbare Berghänge, Wolken und Gebäude. Der Modus «Leistung» verwendet eine einfachere Himmelsspiegelung.
+Die lokale Suche findet 15 Fluggebiete und neun Flugplätze nach Name, Region oder ICAO-Code. Wer **LSZH** eingibt und **Enter** drückt, startet standardmässig auf der Zürcher Piste. Unter **Startposition** stehen auch Landeanflug, Kaltstart und je nach Flugzeug Übungsrunden zur Wahl. Für den Segler stehen Luftstart und Anflug zur Verfügung. Für weitere Orte kannst du die Online-Suche von swisstopo verwenden.
+
+**Enter** übernimmt den ersten Treffer. Mit **Pfeil abwärts** gelangst du zu den Suchergebnissen und kannst mit den Pfeiltasten navigieren. Die Pfeile neben dem Ortsnamen im Hauptmenü blättern durch die Fluggebiete oder die Flugplätze der gewählten Startposition.
+
+![Lokale Auswahl nach Ort und Startposition](docs/Startorte.jpg)
+
+Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Überflug **Fluggebiete → Brienzersee** und **Startposition → In der Luft** auswählen. Zweimal C und einmal H geben die Sicht frei. Auf «Hoch» und «Ultra» spiegeln die Seen sichtbare Berghänge, Wolken und Gebäude. Der Modus «Leistung» verwendet eine einfachere Himmelsspiegelung.
 
 ![Blick über den Brienzersee](docs/Brienzersee.jpg)
 
@@ -116,7 +122,7 @@ Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Üb
 
 **Über Interlaken** auf «Flug starten» klicken. Die Daher TBM 960 befindet sich bereits im Reiseflug. Mit kurzen Eingaben auf den Pfeiltasten eine Kurve fliegen. Die Flughelfer stabilisieren die Maschine nach dem Loslassen. Den Wolkenstand, die Tageszeit und den Westwind kannst du auch während der Pause anpassen.
 
-**Ab Zürich** im Fluggebiet Zürich und unter Startposition «Auf der Piste» auswählen. Bei der Daher TBM 960 mit W auf volle Leistung gehen. Ab ungefähr 75 kt die Nase mit ↓ sanft heben und die Taste nach dem Abheben loslassen. Mit G das Fahrwerk einziehen. Mit F die Klappenstufen bis 0 durchschalten. Bei einem Anflug vor der Landung das Fahrwerk wieder ausfahren. Nach dem Aufsetzen Schub reduzieren und B gedrückt halten.
+**Ab Zürich** unter «Flugplätze» Zürich auswählen und die Startposition «Auf der Piste» verwenden. Bei der Daher TBM 960 mit W auf volle Leistung gehen. Ab ungefähr 75 kt die Nase mit ↓ sanft heben und die Taste nach dem Abheben loslassen. Mit G das Fahrwerk einziehen. Mit F die Klappenstufen bis 0 durchschalten. Bei einem Anflug vor der Landung das Fahrwerk wieder ausfahren. Nach dem Aufsetzen Schub reduzieren und B gedrückt halten.
 
 **Im Helikopter** steuert W/S die Rotorleistung. Für den Schwebeflug liegt der neutrale Bereich im vereinfachten Modell bei ungefähr 54 Prozent. Zum Vorwärtsflug die Nase mit ↑ senken. **Im Segler** beginnt der Flug in der Luft. Die Simulation enthält vereinfachte Aufwindfelder.
 
@@ -132,7 +138,11 @@ Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Üb
 
 **Absprung** in der Luft mit **X**. **Leertaste** öffnet den Schirm. **A/D** steuern die Richtung, **W/S** verändern die Fahrt und **C** wechselt die Sicht. Sind die Flughelfer aktiv, wird die Öffnung in Bodennähe automatisch eingeleitet. Nach einer gelungenen Landung kannst du zu Fuss weitergehen. Die Spielfigur lässt sich über das Pilotensymbol oder das Pausenmenü bedienen. Die Rückkehr zum Flugzeug nach einem Sprung erfolgt über einen Neustart.
 
-![Fallschirm über dem Berner Oberland](docs/Fallschirm.jpg)
+Im freien Fall folgt die Aussenkamera der Körperhaltung. Sie fährt bei der Öffnung zurück und zeigt den Hilfsschirm, die neun Zellen und die Leinen. **S** bremst den offenen Schirm und verringert beim Anziehen kurzzeitig die Sinkrate.
+
+| Freier Fall | Geöffneter Schirm |
+| --- | --- |
+| ![Springer mit Gurtzeug](docs/Freifall-Test.jpg) | ![Neunzellenschirm](docs/Schirm-Test.jpg) |
 
 **Aufprall** kann abhängig von Fluglage, Geschwindigkeit und Geländeneigung zum Bruch der Maschine führen. Die Simulation zerlegt das Aussenmodell, bewegt die Teile einzeln und zeigt Staub und Funken. Ein schwerer Aufprall mit Treibstoff löst einen Feuerball und Rauch aus. Mit Esc lässt sich die kurze Aufprallszene überspringen. Das Schadensmodell ist ein Spieleffekt.
 
@@ -203,7 +213,7 @@ Geschwindigkeit und Höhen werden in Knoten und Fuss angezeigt. AGL ist die Höh
 - `src/city.js`, `city.worker.js` und `forest.js` verarbeiten 3D-Tiles, die enthaltenen glTF-Daten und Bauminstanzen. Die externe Draco-Bibliothek dient der Mesh-Dekompression. Das Rendering verwendet weder CesiumJS noch Three.js.
 - `src/flight.js` simuliert Bewegung in Schritten von 1/120 Sekunde. `data.js` enthält die Leistungsprofile und Startorte. `main.js` verbindet Eingaben, Physik und Kameras. `hud.js`, `ui.js` und `audio.js` übernehmen Instrumente, Menüs und synthetische Geräusche.
 - `src/cockpit.js` erzeugt die 3D-Kabine und berechnet die Maustreffer im Raum. `display.js` zeichnet die Instrumente als dynamische Textur. `systems.js` simuliert Schalter, Motor, Verbrauch und Federung. `circuit.js` verwaltet Flugabschnitte und Auswertung. `walk.js` bewegt die Kamera in einem an die Spannweite angepassten Radius um die abgestellte Maschine.
-- `src/aerobatics.js`, `people.js`, `interior.js` und `showcase.js` steuern Fluglage, Kabine, Fallschirm und die Vorschau. `impact.js` und `plume.js` simulieren Aufprall, Bruchstücke und Partikel. `weather.js` und `optics.js` berechnen Wolken, Licht und Reflexionen.
+- `src/aerobatics.js`, `people.js`, `interior.js` und `showcase.js` steuern Fluglage, Kabine, Sprung und Filmkamera. Die Figur und den Schirm zeichnen `skydiver.js` und `parachute.js`. `impact.js` und `plume.js` simulieren Aufprall, Bruchstücke und Partikel. `weather.js` und `optics.js` berechnen Wolken, Licht und Reflexionen.
 
 «Leistung» verringert Auflösung und Sichtweite und deaktiviert Bäume. «Ultra» erhöht die Detailstufe und die Anzahl sichtbarer Kacheln. «Flugdaten» blendet Bildrate, Geländestufe und Kachelzahlen ein. Der Klangmischer regelt die Lautstärke im Spiel. Grafik-, Ton- und Helfereinstellungen werden lokal gespeichert.
 
@@ -240,7 +250,7 @@ Weitere Prüfungen lassen sich einzeln starten.
 | --- | --- |
 | `npm.cmd run livery-test` | 3D-Aufnahmen der neun Modelle von beiden Seiten, der Tragflächen und der TBM-Verglasung ohne externe Verbindungen |
 | `npm.cmd run cache-test` | Zwei Browserstarts mit gleichem Profil, Kachelabrufe, Speichergrenzen und Löschen mit synthetischen Daten |
-| `npm.cmd run startup-test` | Zweistufiger Start, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
+| `npm.cmd run startup-test` | Statisches Menü, Startortsuche, Flugstart und Abbruch, Sprung mit Schirm, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
 | `npm.cmd run plan-test` | Streckeneditor, Tank und Zuladung, Kartenwechsel, Umleitung im Flug |
 | `npm.cmd run journey-test` | Längerer Browserflug mit gestreamten Daten und automatischer Steuerung |
 | `npm.cmd run walkthrough-test` | Einsteigen und Instrumente in Skyhawk und TBM |

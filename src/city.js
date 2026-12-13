@@ -347,9 +347,10 @@ void main(){if(p.y+eye.y<clipLevel||smoothstep(0.,.77,reveal)*(1.-smoothstep(.65
     if (trees.length) {
       this.forest.use(uniforms)
       this.forest.set('urbanRange', range * 0.69)
+      const detailRange = q === 2 ? 710 : 365
+      this.forest.set('detailRange', detailRange)
       for (const tile of trees) {
-        const far = Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > (q === 2 ? 710 : 365)
-        this.forest.set('reduced', +far)
+        const far = Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > detailRange
         this.forest.set('reveal', tile.reveal)
         tile.draw(far)
       }

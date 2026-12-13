@@ -6,39 +6,15 @@
     <meta name="theme-color" content="#121b28" />
     <title>Trapanotto Flight Simulator · Schweiz</title>
     <link rel="icon" href="/trapanotto.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/startup.css" />
+    <link rel="stylesheet" href="/src/departures.css" />
   </head>
   <body>
-    <section id="startup" aria-label="Trapanotto Flight Simulator wird geladen">
-      <img src="/alpine-dawn.jpg" fetchpriority="high" alt="" />
-      <div class="startup-title">
-        <svg viewBox="0 0 84 48" aria-hidden="true">
-          <path fill="white" d="M2 5h80L69 16H51L40 44H27l11-28H15zm16 15h13l-3 7z" />
-          <path fill="#ff3345" d="M54 20h12L51 32z" />
-        </svg>
-        <strong>Trapanotto Flight Simulator</strong>
-        <div class="startup-region">Schweiz</div>
-      </div>
-      <div class="startup-footer">
-        <span role="status">Simulator wird gestartet</span>
-        <span class="startup-percent" aria-hidden="true">0 %</span>
-        <div class="startup-track" role="progressbar" aria-label="Startfortschritt" aria-valuenow="0">
-          <div>
-            <svg viewBox="0 0 32 32" aria-hidden="true">
-              <path
-                fill="white"
-                d="M2 9.8h2.4l4.4 4 6.3-.2-4-11.1h3l7.2 11 5.6.2q4 .5 4 2.3t-4 2.3l-5.6.2-7.2 11h-3l4-11.1-6.3-.2-4.4 4H2L3.5 16z"
-              />
-            </svg>
-          </div>
-        </div>
-        <button type="button" hidden>Mit unvollständiger Landschaft fortfahren</button>
-        <a href="" hidden>Erneut laden</a>
-      </div>
-    </section>
-    <canvas id="scene" aria-label="3D-Flugsimulator"></canvas>
+    <canvas hidden id="scene" aria-label="3D-Flugsimulator"></canvas>
     <canvas id="instruments" hidden></canvas>
     <main id="hangar" inert>
+      <img class="backdrop" src="/alpine-valley.jpg" fetchpriority="high" alt="" />
       <header>
         <div class="brand">
           <svg viewBox="0 0 84 48" aria-hidden="true">
@@ -50,13 +26,6 @@
           <button id="planner" aria-label="Flugplanung">
             <i data-icon="route"></i><span>Flugplanung</span>
           </button>
-          <button
-            class="round"
-            id="motion"
-            data-icon="pause"
-            aria-label="Vorschau anhalten"
-            title="Vorschau anhalten"
-          ></button>
           <button
             class="round"
             id="sound"
@@ -80,44 +49,88 @@
           ></button>
         </div>
       </header>
-      <section id="selection">
+      <section class="departures" aria-labelledby="departure-title">
+        <div class="departure-head">
+          <h2 id="departure-title">Startort wählen</h2>
+          <span class="departure-count" role="status"></span>
+        </div>
+        <div class="departure-find">
+          <i data-icon="search"></i>
+          <input
+            id="departure-query"
+            type="search"
+            placeholder="Ort, Region oder ICAO-Code"
+            aria-label="Startort suchen"
+            maxlength="70"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="departure-modes" role="group" aria-label="Startorte">
+          <button id="map" data-kind="area" aria-pressed="true">Fluggebiete</button>
+          <button data-kind="port" aria-pressed="false">Flugplätze</button>
+          <button data-kind="tour" aria-pressed="false">Szenen</button>
+        </div>
+        <div class="departure-body">
+          <div class="departure-list"></div>
+          <button class="departure-search" hidden></button>
+          <div class="stack departure-results"></div>
+          <div class="tour-grid" hidden></div>
+        </div>
+      </section>
+      <section id="selection" aria-label="Gewählter Startort">
         <div class="place">
-          <button id="location" title="Fluggebiet wählen">
+          <button id="location" title="Startort suchen">
             <div class="region"><span class="flag"></span><span id="region">Berner Oberland</span></div>
             <h1 id="place">Interlaken</h1>
+            <span id="departure-detail"></span>
           </button>
           <div class="arrows">
             <button
               class="round"
               id="previous"
               data-icon="left"
-              aria-label="Vorheriges Fluggebiet"
+              aria-label="Vorheriger Startort"
             ></button>
-            <button class="round" id="next" data-icon="right" aria-label="Nächstes Fluggebiet"></button>
+            <button class="round" id="next" data-icon="right" aria-label="Nächster Startort"></button>
           </div>
         </div>
-        <div class="launchbar">
-          <button class="field" id="map">
-            <i data-icon="map"></i><span><small>Fluggebiet</small>Schweiz</span><i data-icon="down"></i>
-          </button>
-          <button class="field" id="fleet">
-            <i data-icon="plane"></i
-            ><span><small>Flugzeug</small><b id="aircraftName">Daher TBM 960</b></span
-            ><i data-icon="down"></i>
-          </button>
-          <button class="field" id="start">
-            <i data-icon="takeoff"></i
-            ><span><small>Startposition</small><b id="position">In der Luft</b></span
-            ><i data-icon="down"></i>
-          </button>
-          <button class="field" id="weather">
-            <i id="wicon" data-icon="cloud"></i
-            ><span><small>Wetter &amp; Zeit</small><b id="conditions">Heiter · 18:45</b></span
-            ><i data-icon="down"></i>
-          </button>
-          <button class="primary" id="fly">Flug starten <i data-icon="arrow"></i></button>
-        </div>
       </section>
+      <div class="launchbar" role="group" aria-label="Flugeinstellungen">
+        <button class="field" id="fleet">
+          <i data-icon="plane"></i
+          ><span><small>Flugzeug</small><b id="aircraftName">Daher TBM 960</b></span
+          ><i data-icon="down"></i>
+        </button>
+        <button class="field" id="start">
+          <i data-icon="takeoff"></i
+          ><span><small>Startposition</small><b id="position">In der Luft</b></span
+          ><i data-icon="down"></i>
+        </button>
+        <button class="field" id="weather">
+          <i id="wicon" data-icon="cloud"></i
+          ><span><small>Wetter</small><b id="conditions">Heiter</b></span
+          ><i data-icon="down"></i>
+        </button>
+        <label class="field" id="daytime">
+          <i data-icon="clock"></i>
+          <span><small>Tageszeit</small><b id="hour-display">18:45</b></span>
+          <input
+            id="menu-hour"
+            type="range"
+            min="0"
+            max="23.75"
+            step="0.25"
+            value="18.75"
+            aria-label="Tageszeit"
+          />
+        </label>
+        <button class="primary" id="fly"><span>Flug starten</span> <i data-icon="arrow"></i></button>
+      </div>
+      <div id="startup">
+        <progress max="100" value="0" aria-label="Startgebiet laden"></progress>
+        <span role="status">Simulator wird vorbereitet</span>
+      </div>
     </main>
     <div id="flightbar" hidden class="toolbar">
       <button
@@ -149,7 +162,7 @@
         aria-label="Pause"
       ></button>
     </div>
-    <div id="load" role="status">
+    <div id="load" role="status" hidden>
       <div class="spinner"></div>
       <span>Landschaft wird geladen</span>
     </div>
@@ -157,7 +170,7 @@
     <aside id="checklist" aria-label="Checkliste für das aktuelle Flugzeug" hidden></aside>
     <aside id="course" aria-label="Übungsrunde Zürich" hidden><strong></strong><span></span></aside>
     <div id="controlHint" role="tooltip" hidden></div>
-    <div id="error" hidden></div>
+    <div id="error" hidden role="alert"></div>
     <dialog id="panel"></dialog>
     <a class="credit" href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener"
       >© Daten: swisstopo, BAFU, BFE</a

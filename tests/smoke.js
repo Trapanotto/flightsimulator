@@ -66,7 +66,7 @@ try {
   await key('Escape')
   await page.getByText('Zur Flugauswahl').click()
   await click('#map')
-  await click('dialog .option:nth-child(3)')
+  await click('.departure-list .option:nth-child(3)')
   await click('#start')
   await click('dialog .option:nth-child(2)')
   await click('#fly')

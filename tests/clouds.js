@@ -55,7 +55,7 @@ try {
     assert.equal(await p.locator('#slider-baseShift').inputValue(), '300')
     await p.locator('#slider-baseShift').fill('0')
     await p.locator('#slider-cloudDepth').fill('1')
-    await click('dialog .primary')
+    await p.keyboard.press('Escape')
   }
   const snap = async (n) => {
     await p.waitForTimeout(1520)
@@ -90,7 +90,7 @@ try {
   await click('#weather')
   await p.getByRole('button', { name: 'Nacht', exact: true }).click()
   assert.equal(await p.locator('#slider-hour').inputValue(), '22.5')
-  await click('dialog .primary')
+  await p.keyboard.press('Escape')
   await click('#settings')
   const flashes = p.getByRole('checkbox', { name: /Blitze/ })
   const before = await flashes.isChecked()

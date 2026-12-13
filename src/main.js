@@ -1,8 +1,7 @@
 import { LiveWeather } from './live-weather.js'
 import { startPrograms, finishPrograms } from './gl.js'
-import { prepare, previewFrame, previewLoading, startupError } from './startup.js'
+import { prepare, menuProgress, selectRegion, startupError } from './startup.js'
 import '@fontsource/barlow-condensed/latin-600.css'
-import './style.css'
 import { clamp, sub, add, mul, basis, orient, localGrid, damp } from './math.js'
 import { cj4Hints } from './cj4-systems.js'
 import { tbmHints } from './tbm.js'
@@ -44,7 +43,7 @@ import { keyCommands, switches } from './systems.js'
 
 const $ = (id) => document.getElementById(id)
 const canvas = $('scene')
-await prepare(6, 'Grafik wird gestartet')
+await prepare(0)
 const gl = canvas.getContext('webgl2', {
   antialias: true,
   alpha: false,
@@ -63,10 +62,10 @@ if (!gl) {
 }
 canvas.addEventListener('webglcontextlost', () => {
   const message = 'Grafikverbindung verloren. Lade die Seite neu.'
-  if ($('startup')) startupError(message)
+  if (!$('hangar').hidden) startupError(message)
   else fault(message)
 })
-await prepare(12, 'Flugzeug wird vorbereitet')
+
 const settings = {
   weather: 1,
   frontOffset: 3,
@@ -98,40 +97,11 @@ try {
 } catch {}
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
-// Start the same tile tree used by the menu before compiling the scene.
-// Keep a single world and one request budget through the whole handover.
-const initialPlace = places[0]
-world.reset(localGrid(initialPlace.lon, initialPlace.lat))
-const initialFlight = new Flight(fleet[0], initialPlace)
-const initialView = new Showcase(initialFlight, 0)
-initialView.update(initialFlight, 0, world)
-function warmTerrain() {
-  const { cam } = initialView.camera(initialFlight, innerWidth / Math.max(1, innerHeight), 1, 0, 0)
-  world.select(cam, settings.quality, initialFlight.ground, null, true)
-}
-warmTerrain()
-startPrograms(gl)
-const aircraft = new Aircraft(gl)
-await prepare(20, 'Licht und Wolken werden vorbereitet')
-warmTerrain()
-const sky = new Atmosphere(gl)
-await prepare(30, 'Gebäude und Cockpit werden vorbereitet')
-warmTerrain()
-const buildings = new Buildings(gl)
-const cockpit = new Cockpit(gl)
-const interior = new Interior(gl)
-await prepare(38, 'Flugplätze und Verkehr werden vorbereitet')
-warmTerrain()
-const lights = new FieldLights(gl)
-const flightObstacles = new ObstacleScene(),
-  footObstacles = new ObstacleScene()
-const taxiGuide = new TaxiGuide(gl)
+let aircraft, cockpit, buildings
 const storm = new Storm()
-const street = new SurfaceTraffic(gl)
-const traffic = new Traffic(),
-  airspace = new Airspace(gl)
-const plume = new Plume(gl)
-const groundEffects = new GroundEffects(gl)
+const traffic = new Traffic()
+let graphicsReady = false
+let startAreaReady = false
 const heightAt = (p) => world.elevation(p)?.h
 const instruments = new Instruments($('instruments')),
   sound = new EngineAudio()
@@ -156,9 +126,13 @@ const app = {
     storm.reset()
   },
   traffic,
-  network: street.network,
+  get network() {
+    return street.network
+  },
   world,
-  buildings,
+  get buildings() {
+    return buildings
+  },
   place: places[0],
   spec: fleet[0],
   start: 0,
@@ -171,7 +145,6 @@ const app = {
   showMap: false,
   checklist: false,
   practice: false,
-  waitForPan: true,
   still: matchMedia('(prefers-reduced-motion: reduce)').matches,
   walk: null,
   circuit: null,
@@ -196,14 +169,6 @@ const app = {
   audio,
 }
 const ui = interfaceUI(app)
-await finishPrograms(gl, (ready, total) => {
-  warmTerrain()
-  return prepare(
-    39 + Math.floor((7 * ready) / total),
-    'Grafikprogramme werden vorbereitet · ' + ready + ' / ' + total,
-  )
-})
-await prepare(46, 'Flugansicht wird aufgebaut')
 let now = 0,
   last = 0,
   accumulator = 0,
@@ -272,13 +237,13 @@ function reset() {
   settings.frontEpoch = settings.weather === 6 ? now : 0
   const spot = (app.spot = launch(app.place, app.start))
   if (spot.lat !== world.grid?.lat || spot.lon !== world.grid?.lon) {
-    buildings.clear()
+    buildings?.clear()
     world.reset(localGrid(spot.lon, spot.lat))
     loadTime = performance.now()
     $('error').hidden = true
   }
   storm.reset()
-  aircraft.resetDamage()
+  aircraft?.resetDamage()
   app.flight = new Flight(app.spec, spot, app.start)
   world.runway = runway(world.grid, app.place.airport)
   app.circuit = app.plan
@@ -299,14 +264,16 @@ function reset() {
   }
   traffic.reset(app.flight, now)
   app.showcase = new Showcase(app.flight, app.start)
-  app.waitForPan = app.state === 'home'
-  world.surroundingsReady = false
+  startAreaReady = false
+  nextMenuUpdate = 0
+  selectRegion()
+  world.time = 0
 
   app.lod = 0
-  cockpit.reset()
+  cockpit?.reset()
   app.walk = null
   app.follow = null
-  app.view = app.state === 'home' ? 0 : app.start === 3 ? 1 : spot.scene ? 2 : 0
+  app.view = app.start === 3 ? 1 : spot.scene ? 2 : 0
   app.checklist = app.start === 3
   app.hud = true
   app.showMap = false
@@ -321,8 +288,11 @@ function release() {
   setHover(null)
 }
 function begin() {
+  const fromMenu = app.state === 'home'
   app.state = 'loading'
-  reset()
+  nextMenuUpdate = 0
+  if (!fromMenu) reset()
+  $('error').hidden = true
   audio()
   notify('')
   launchTime = performance.now()
@@ -338,6 +308,7 @@ function resume() {
   audio()
 }
 function home() {
+  sound.mute()
   app.state = 'home'
   reset()
   notify('')
@@ -462,6 +433,7 @@ function operate(id) {
   notify(message, 1450)
 }
 function setHover(id, x, y) {
+  if (!cockpit) return
   const hint = $('controlHint')
   if (cockpit.hover !== id) cockpit.next = 0
   cockpit.hover = id
@@ -482,6 +454,7 @@ function pick(e) {
     : null
 }
 function keyDown(e) {
+  if (app.state === 'loading' && e.code === 'Escape') return home()
   if (app.state === 'impact' && e.code === 'Escape') {
     finishImpact()
     return
@@ -536,7 +509,7 @@ function keyDown(e) {
     if (app.walk?.kind === 'jump') {
       if (code === 'Space' && !app.walk.landed) {
         app.walk.open()
-        notify('Fallschirm öffnet sich')
+        if (app.hud) notify('Fallschirm öffnet sich', 1000)
         return
       }
     } else {
@@ -622,6 +595,7 @@ function keyDown(e) {
       break
     case 'KeyH':
       app.hud = !app.hud
+      if (!app.hud) notify('')
       ui.refresh()
       break
   }
@@ -635,7 +609,7 @@ window.addEventListener('blur', () => {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 canvas.addEventListener('pointerdown', (e) => {
   if ((e.button !== 0 && e.button !== 2) || app.drag) return
-  if (app.state !== 'flight' && app.state !== 'home') return
+  if (app.state !== 'flight') return
   const id = pick(e)
   if (id === 'powerLever' && e.button === 0) {
     app.circuit?.taxi?.disengage(true)
@@ -697,8 +671,7 @@ canvas.addEventListener(
       cockpit.head[2] = clamp(cockpit.head[2] + e.deltaY * 0.00032, -0.17, 0.18)
       return
     }
-    if (app.state === 'flight' || app.state === 'home')
-      zoom = clamp(zoom * Math.exp(e.deltaY * 0.00063), 0.61, 1.77)
+    if (app.state === 'flight') zoom = clamp(zoom * Math.exp(e.deltaY * 0.00063), 0.61, 1.77)
   },
   { passive: true },
 )
@@ -773,8 +746,10 @@ function simulate(dt, ts) {
     }
     if (
       app.state === 'loading' &&
+      graphicsReady &&
       world.ready &&
       ground &&
+      (startAreaReady || ts - launchTime > 4000) &&
       ((f.onGround ? (world.visibleSurface(f.pos)?.z ?? 0) : ground.z) >= (app.start ? 13 : 10) ||
         ts - launchTime > 5500)
     ) {
@@ -793,17 +768,6 @@ function simulate(dt, ts) {
                   ? 'W  Schub erhöhen     ·     ↓  Abheben     ·     Esc  Menü'
                   : 'Pfeiltasten  Steuern   ·   W / S  Schub   ·   C  Kamera   ·   I  Kabine   ·   X  Absprung   ·   Esc  Menü'
       notify(hint, 5200)
-    }
-    if (app.state === 'home' && (previewLoading || (world.ready && ground))) {
-      const elapsed = previewLoading || app.waitForPan || app.drag || app.still ? 0 : dt
-      app.showcase.update(f, elapsed, world)
-      f.spin +=
-        elapsed *
-        (f.systems.tbm
-          ? (f.systems.tbm.rpm * Math.PI) / 30
-          : f.systems.c172
-            ? (f.systems.c172.rpm * Math.PI) / 30
-            : (f.spec.id === 'heli' ? 29 : 98) * f.systems.spool)
     }
     return
   }
@@ -911,8 +875,7 @@ function simulate(dt, ts) {
 }
 function cameras(aspect, dt) {
   const f = app.flight,
-    a = f.spec,
-    home = app.state === 'home'
+    a = f.spec
   const size = Math.max(a.length, a.span * 0.82)
   const dir = f.attitude ?? basis(f.heading, f.pitch, f.roll)
   if (f.wreck && !app.walk) return { dir, cam: f.wreck.camera(aspect) }
@@ -966,12 +929,11 @@ function cameras(aspect, dt) {
     yaw = damp(yaw, 0, 4, dt)
     tilt = damp(tilt, 0, 4, dt)
   }
-  if (home) return app.showcase.camera(f, aspect, zoom, yaw, tilt)
   camPitch = damp(camPitch, f.pitch, 5, dt)
   camBank = damp(camBank, f.roll, 5, dt)
   if (app.view === 1) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt), dir }
   if (app.view === 6) {
-    // Reuse the framing of the menu, never its scripted aircraft pose.
+    // The film camera follows the aircraft's real pose.
     const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
     const { cam } = app.showcase.camera(f, aspect, zoom, yaw, tilt, elapsed)
     cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 0.68)
@@ -1028,16 +990,17 @@ function cameras(aspect, dt) {
   cam.pos[1] = Math.max(f.ground + 1, cam.pos[1])
   return { cam, dir }
 }
-let nextPreviewRender = 0
+let nextMenuUpdate = 0
 function render(ts) {
   const dt = clamp((ts - last) * 0.001, 0.001, 0.1)
   last = ts
-  if (
-    app.state !== 'paused' &&
-    app.state !== 'ended' &&
-    !(app.state === 'home' && (app.still || previewLoading))
-  )
-    now += dt
+  const menu = app.state === 'home' || app.state === 'loading'
+  if (!menu && app.state !== 'paused' && app.state !== 'ended') now += dt
+  if (menu && (ts < nextMenuUpdate || (app.view === 1 && !cockpit))) {
+    requestAnimationFrame(render)
+    return
+  }
+  nextMenuUpdate = ts + (app.state === 'home' && startAreaReady && world.surroundingsReady ? 450 : 65)
   frames++
   if (ts - frameStart > 660) {
     app.fps = Math.round((frames * 1000) / (ts - frameStart))
@@ -1061,28 +1024,31 @@ function render(ts) {
   const f = app.flight
   const jumped = app.walk?.kind === 'jump'
   const ground = jumped ? app.walk.ground : f.ground
-  const surrounding = app.state === 'home' && app.waitForPan && !previewLoading
+  const inMenu = app.state === 'home' || app.state === 'loading'
   world.select(
     cam,
     settings.quality,
     ground,
     app.plan ? app.circuit.path.dest : null,
-    previewLoading,
-    surrounding,
+    inMenu && !startAreaReady,
+    inMenu && startAreaReady,
   )
-  if (surrounding && world.surroundingsReady) app.waitForPan = false
-  // Keep selecting tiles and processing worker messages at full speed. The
-  // expensive sky, mirror and shadow passes need only warm behind the opaque
-  // splash. Always render the complete scene for the handover and crossfade.
-  if (previewLoading && $('startup')?.classList.contains('leaving') === false) {
-    if (
-      ts < nextPreviewRender &&
-      (world.queue.length || world.photos.length || world.active || world.activePhotos)
-    ) {
-      requestAnimationFrame(render)
-      return
-    }
-    nextPreviewRender = ts + 485
+  if (inMenu) {
+    // No scene draw, scripted aircraft motion or engine sound behind the static menu.
+    // Keep the flight's tile tree and GPU resources for the first visible frame.
+    if (!startAreaReady) startAreaReady = menuProgress(world, app.lod, ts)
+    if (graphicsReady && startAreaReady)
+      buildings.prepare(world, cam, settings, cam.pos[1] - ground, [dir.f[0], dir.f[2], f.speed])
+    if (app.state === 'loading' && graphicsReady && ts - launchTime > 14000) {
+      home()
+      fault(
+        world.blocked
+          ? 'Geodienst hat den Zugriff verweigert. Für dieses Gebiet fehlen Höhendaten.'
+          : 'Gelände nicht erreichbar. Prüfe die Verbindung oder wähle ein anderes Fluggebiet.',
+      )
+    } else if (world.ready && app.lod) $('error').hidden = true
+    requestAnimationFrame(render)
+    return
   }
   if (cam.pos[1] - ground < 65) {
     const surface = world.visibleSurface(cam.pos)
@@ -1128,7 +1094,7 @@ function render(ts) {
   sky.overlay(uniforms, inside, f.speed, cockpit)
   if (app.walk) interior.draw(app, cam, uniforms, dir, cockpit, ts)
   if (inside) cockpit.draw(app, uniforms, dir, ts)
-  if (app.state !== 'home') instruments.draw(app, cam)
+  instruments.draw(app, cam)
   ui.checklist()
   if (
     app.state === 'flight' &&
@@ -1181,21 +1147,41 @@ function render(ts) {
     )
     audioTick = ts + 58
   }
-  $('load').hidden = world.ready && app.state !== 'loading' && (app.lod > 0 || app.state === 'home')
-  if (
-    (!world.ready && ts - loadTime > 9500 && ts - missingSince > 9500) ||
-    world.blocked ||
-    (app.state === 'loading' && ts - launchTime > 14000)
-  ) {
-    if (app.state === 'loading') home()
+  $('load').hidden = world.ready && app.lod > 0
+  if ((!world.ready && ts - loadTime > 9500 && ts - missingSince > 9500) || world.blocked) {
     fault(
       world.blocked
         ? 'Der Geodienst hat den Zugriff verweigert. Weitere Anfragen sind gestoppt.'
         : 'Gelände nicht erreichbar. Prüfe die Internetverbindung oder wähle ein anderes Fluggebiet.',
     )
   } else if (world.ready) $('error').hidden = true
-  previewFrame(world, app.lod)
   requestAnimationFrame(render)
 }
 reset()
 requestAnimationFrame(render)
+$('hangar').inert = false
+
+// The interactive menu and the terrain workers are running before the first
+// batch of scene shaders. All batches yield to input and to the tile queue.
+await prepare(0.05)
+startPrograms(gl)
+aircraft = new Aircraft(gl)
+await prepare(0.18)
+const sky = new Atmosphere(gl)
+await prepare(0.33)
+buildings = new Buildings(gl)
+cockpit = new Cockpit(gl)
+const interior = new Interior(gl)
+await prepare(0.54)
+const lights = new FieldLights(gl)
+const flightObstacles = new ObstacleScene(),
+  footObstacles = new ObstacleScene()
+const taxiGuide = new TaxiGuide(gl)
+const street = new SurfaceTraffic(gl)
+const airspace = new Airspace(gl)
+const plume = new Plume(gl)
+const groundEffects = new GroundEffects(gl)
+await finishPrograms(gl, (ready, total) => prepare(0.68 + (0.31 * ready) / total))
+await prepare(1, 'Startgebiet wird geladen')
+if (app.state === 'loading') launchTime = performance.now()
+graphicsReady = true

@@ -1,91 +1,56 @@
 import { previewCoverage } from './preview-coverage.js'
 
-let screen = document.getElementById('startup')
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-let firstFrame,
-  stableFrame,
-  progress = 0
+const indicator = document.getElementById('startup')
+const progress = indicator.querySelector('progress')
+const status = indicator.querySelector('[role=status]')
+const menu = document.getElementById('hangar')
+let failed = false
+let graphics = 0
+let coverage = 0
 
-function stage(value, label) {
-  if (!screen || screen.classList.contains('failed')) return
-  value = Math.max(value, progress)
-  if (value === progress && screen.querySelector('[role="status"]').textContent === label) return
-  progress = value
-  screen.style.setProperty('--loaded', value + '%')
-  screen.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', value)
-  screen.querySelector('.startup-percent').textContent = value + ' %'
-  const status = screen.querySelector('[role="status"]')
+function report(label, state = 'loading') {
+  if (failed) return
+  const value = Math.round(100 * (0.28 * graphics + 0.72 * coverage))
+  if (progress.value !== value) progress.value = value
   if (status.textContent !== label) status.textContent = label
+  if (indicator.dataset.state !== state) indicator.dataset.state = state
 }
 
-// Shader setup can block the main thread on a cold driver cache. Give the
-// browser a chance to paint each completed phase before starting the next.
-export function prepare(value, label) {
-  stage(value, label)
+export function prepare(fraction, label = 'Grafik wird vorbereitet') {
+  graphics = fraction
+  report(label)
+  // Keep the selection usable between shader batches.
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 }
 
-export function startupError(message) {
-  if (!screen) return
-  screen.classList.add('failed')
-  screen.querySelector('button').hidden = true
-  screen.querySelector('[role="status"]').textContent = message
-  screen.querySelector('a').hidden = false
+export function selectRegion() {
+  coverage = 0
+  report('Startgebiet wird geladen')
 }
 
+export function menuProgress(world, lod, now) {
+  const current = previewCoverage(world, lod, now)
+  coverage = current.ready ? 1 : Math.min(0.97, Math.max(coverage, current.fraction))
+  if (world.blocked) report('Geodaten eingeschränkt', 'warning')
+  else if (graphics < 1) report('Grafik wird vorbereitet')
+  else if (current.ready) report('Startgebiet bereit', 'ready')
+  else if (world.stream.cooldown) report('Geodienst pausiert', 'warning')
+  else report(current.ground ? 'Luftbilder werden geladen' : 'Gelände wird geladen')
+  return graphics === 1 && current.ready
+}
+
+export function startupError(message) {
+  failed = true
+  menu.inert = true
+  indicator.hidden = true
+  const error = document.getElementById('error')
+  const link = document.createElement('a')
+  link.href = ''
+  link.textContent = 'Erneut laden'
+  error.replaceChildren(message, link)
+  error.hidden = false
+}
 export function moduleError(error) {
   console.error(error)
-  if (!screen || screen.classList.contains('failed')) return
-  startupError('Der Simulator konnte nicht gestartet werden.')
-}
-
-function renderError(event) {
-  moduleError(event.error)
-}
-window.addEventListener('error', renderError)
-
-// Keep the preview camera fixed until the last frame of the crossfade.
-export let previewLoading = true
-export function previewFrame(world, lod) {
-  if (!screen || screen.classList.contains('failed')) return
-  const now = performance.now()
-  firstFrame ??= now
-  const coverage = previewCoverage(world, lod, now)
-  if (!coverage.ready) stableFrame = null
-  else {
-    stableFrame ??= world.frame
-    if (world.frame > stableFrame && (reduced || now > 1600)) return revealMenu()
-  }
-
-  const skip = screen.querySelector('button')
-  if ((world.blocked || now - firstFrame > 4000) && skip.hidden) {
-    skip.hidden = false
-    skip.onclick = revealMenu
-  }
-  const { terrain, required, images, textured } = coverage
-  const label = world.blocked
-    ? 'Geodienst gesperrt. Die Landschaft ist unvollständig.'
-    : coverage.ready || (coverage.ground && images === textured)
-      ? 'Flugansicht wird fertiggestellt'
-      : coverage.ground
-        ? 'Luftbilder werden geladen · ' + textured + ' / ' + images
-        : 'Gelände wird geladen · ' + terrain + ' / ' + required
-  stage(50 + Math.floor(48 * coverage.fraction), label)
-}
-
-function revealMenu() {
-  if (!screen) return
-  screen.querySelector('button').hidden = true
-  stage(100, 'Flugauswahl wird geöffnet')
-  window.removeEventListener('error', renderError)
-  const overlay = screen
-  screen = null
-  function reveal() {
-    previewLoading = false
-    document.getElementById('hangar').inert = false
-    overlay.remove()
-  }
-  if (reduced) return reveal()
-  overlay.classList.add('leaving')
-  Promise.allSettled(overlay.getAnimations().map((animation) => animation.finished)).then(reveal)
+  if (!failed) startupError('Der Simulator konnte nicht gestartet werden.')
 }

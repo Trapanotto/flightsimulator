@@ -1,4 +1,5 @@
-import { add, orient, basis, mul, damp, clamp, norm } from './math.js'
+import { jumpPose } from './skydiver-pose.js'
+import { add, orient, basis, mul, damp, clamp, norm, mix } from './math.js'
 
 // Interior dimensions are game geometry in local metres. Positive z is aft.
 export const cabins = {
@@ -85,6 +86,7 @@ export class Jumper {
     this.time = this.inflation = this.bank = 0
     this.deployed = this.landed = this.failed = false
     this.external = true
+    this.brake = this.surge = 0
   }
   open() {
     if (!this.landed) this.deployed = true
@@ -99,11 +101,19 @@ export class Jumper {
     const [forward, steer] = axes(keys)
     const control = steer || Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
     if (settings.assist && this.agl < Math.max(290, Math.abs(this.velocity[1]) * 5)) this.open()
-    if (this.deployed) this.inflation = clamp(this.inflation + dt * 0.64)
-    const k = this.inflation * this.inflation
+    // Lines extend first. Drag and steering build as the cells pressurise.
+    if (this.deployed) this.inflation = clamp(this.inflation + dt * 0.44)
+    const fraction = clamp((this.inflation - 0.24) / 0.76)
+    const k = fraction * fraction * (3 - 2 * fraction)
+    const previous = this.brake
+    this.brake = damp(this.brake, k * Math.max(0, -forward), 3.6, dt)
+    this.surge = Math.min(
+      1,
+      this.surge * Math.exp(-dt * 1.14) + Math.max(0, this.brake - previous) * 1.6,
+    )
     this.bank = damp(this.bank, control * 0.49, 3.4, dt)
     this.heading += dt * this.bank * (1.9 - 0.51 * k)
-    const speed = (1 - k) * (9 + 8 * forward) + k * (11 + 3 * forward)
+    const speed = (1 - k) * (9 + 8 * forward) + k * (11 + 3 * Math.max(0, forward) - 5.8 * this.brake)
     const wind = settings.wind || 0
     this.velocity[0] = damp(
       this.velocity[0],
@@ -122,7 +132,8 @@ export class Jumper {
     this.velocity[1] +=
       dt *
       ((1 - k) * (-9.81 - (9.81 * v * Math.abs(v)) / terminal ** 2) +
-        k * (-4.45 - forward * 0.94 - v) * 3.56)
+        k *
+          clamp((-4.45 - forward * 0.94 + this.surge * 2.8 - 4.7 * this.bank ** 2 - v) * 3.56, -16, 40))
     this.pos = add(this.pos, mul(this.velocity, dt))
     if (this.pos[1] <= ground + 0.96) {
       this.impact = Math.abs(this.velocity[1])
@@ -155,16 +166,30 @@ export class Jumper {
         pos: add(this.pos, [0, 0.7, 0]),
       }
     }
+    // Pull back as the lines extend, before the inflated wing fills the frame.
+    const t = clamp(this.inflation / 0.46)
+    const opening = t * t * (3 - 2 * t)
+    const banked = basis(this.heading, 0, this.bank)
+    if (!this.external) {
+      const head = jumpPose(this).helmet
+      const eye = orient(banked, add(head.pos, mul(head.f, 0.102)))
+      const view = basis(
+        this.heading + yaw,
+        clamp(tilt - mix(0.55, 0.13, opening), -1.51, 1.51),
+        this.bank * 0.52,
+      )
+      return { ...view, pos: add(this.pos, eye), aspect, tan: 0.66 * zoom }
+    }
     const b = basis(
-      this.heading + yaw,
-      tilt - (this.external ? 0.25 : 0.48),
-      this.external ? 0 : this.bank * 0.41,
+      this.heading + yaw + (0.27 - this.bank * 0.28) * (1 - opening),
+      clamp(tilt - mix(0.68, 0.14, opening), -1.5, 1.5),
+      this.bank * 0.11,
     )
-    const focus = add(this.pos, [0, this.inflation * 2.15, 0])
-    const pos = this.external
-      ? add(focus, mul(b.f, -(5.3 + this.inflation * 6) * zoom))
-      : add(this.pos, [0, 0.68, 0])
+    const stretch = Math.sin(Math.PI * clamp((this.inflation - 0.2) / 0.51))
+    const focus = add(this.pos, mul(banked.u, mix(0.12, 2.44, opening) + 0.72 * stretch))
+    const distance = ((mix(3.22, 9.36, opening) + 1.22 * stretch) * zoom) / Math.min(1, aspect / 1.07)
+    const pos = add(focus, mul(b.f, -distance))
     pos[1] = Math.max((world.elevation(pos)?.h ?? this.ground) + 0.58, pos[1])
-    return { ...b, pos, aspect, tan: this.external ? 0.608 : 0.66 * zoom }
+    return { ...b, pos, aspect, tan: 0.49 }
   }
 }
