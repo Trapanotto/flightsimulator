@@ -1,3 +1,5 @@
+import { fleetPanel, pickFleet, fleetLens } from './fleet-panel.js'
+import { fleetMesh } from './fleet-cockpit.js'
 import { dash960, controls960 } from './tbm-controls.js'
 import { tbmControl, leverPoint, leverAngle, leverPivot } from './tbm.js'
 import { Shape } from './aircraft.js'
@@ -24,6 +26,7 @@ function checklistGuide(canvas, app, head) {
   if (!app.checklist || !app.hud || app.walk || app.state !== 'flight') return
   const f = app.flight,
     s = f.systems
+  if (s.fleet) return
   const checklist = app.circuit?.checklist(f) ?? s.checklist(f, app.start === 2)
   let id = checklist.items.find((row) => !row[2])?.[1]
   if (!id || id === '…' || (id === 'engine' && s.engine === 'starting')) return
@@ -118,7 +121,26 @@ void main(){
   float spec=max(.0,dot(reflect(dir,n),sunlight));
   float rim=pow(1.-abs(dot(n,dir)),3.);
   vec3 col=material.rgb;
-  if(material.a>8.5){
+  if(material.a>10.5){
+    vec3 base=texture(display,uv).rgb;
+    float ink=smoothstep(.29,.8,max(base.g,base.r));
+    float sky=smoothstep(-.26,.38,reflect(dir,n).y+.26*dir.x);
+    float ann=step(13.5,material.a)*smoothstep(.13,.48,max(base.g,base.r)-min(base.r,base.b));
+    float cover=1.-.38*exp(-uv.y*12.)-.12*smoothstep(.76,1.,uv.y);
+    float grazing=smoothstep(-.1,1.,dot(n,sunlight));
+    float pool=.5+.5*cos(uv.x*31.416);
+    vec3 day=vec3(.98,1.,1.035)*(.116+(.80+.145*grazing)*brightness*cover);
+    vec3 instrument=vec3(.98,.71,.43)*lamps*(.17+.66*ink+.14*pool)*(1.-.76*brightness);
+    col=base*(day+instrument);
+    if(material.a>12.5&&material.a<13.5)col=base*(.875+.12*brightness);
+    else col=mix(col,base,.9*ann);
+    if(material.a>11.5&&material.a<13.5){
+      col+=vec3(.064,.087,.122)*sky*brightness*(.28+rim)+brightness*.24*pow(spec,190.);
+    }else{
+      float grain=fract(uv.x*2947.2+fract(uv.y*1743.)*172.3);
+      col+=brightness*(.012*(grain-.5)+.022*pow(spec,42.));
+    }
+  }else if(material.a>8.5){
     vec3 base=texture(display,uv).rgb;
     float sky=smoothstep(-.24,.55,reflect(dir,n).y+.17*dir.x);
     if(material.a>9.5){
@@ -185,7 +207,7 @@ void main(){
     col*=brightness*diffuse*(.94+.085*grain);
     col+=(mix(.04,.43,metal)*pow(spec,64.)+mix(.068,.23,metal)*rim)*mix(1.,brightness,max(skyhawk,step(.01,citation)));
     col+=lamps*vec3(.061,.029,.009)*max(0.,-dir.y);
-    if(skyhawk>.5||citation>.01){
+    if(skyhawk>.5||citation>.01||tbm<.5){
       col*=1.-metal*.14;float upper=clamp(.52+.49*reflect(dir,n).y,0.,1.);
       col+=brightness*mix(.042,.175,metal)*vec3(.87,.92,1.)*pow(upper,3.);
       col+=lamps*vec3(.36,.19,.077)*diffuse*(.42*metal+material.r);
@@ -207,13 +229,11 @@ function plinth(shape, o, w, h, d, r, color) {
   shape.surface(48, 1, (u, v) => pos(u, 1 - v * 0.012, -0.004 + v * 0.004), color)
   shape.surface(48, 1, (u, v) => pos(u, 0.988 * v, 0), color)
 }
-function cockpitMesh(gl, systems) {
+function cockpitMesh(gl, f) {
+  const systems = f.systems
+  if (systems.fleet) return fleetMesh(gl, f, plinth)
   if (systems.c172) return skyhawkMesh(gl, plinth)
   if (systems.cj4) return citationMesh(gl, plinth)
-  const id = systems.spec.id
-  const wide = ['liner', 'jet', 'twin'].includes(id)
-  const open = id === 'sail' || id === 'bi'
-  const rotor = id === 'heli'
   const dash = new Shape()
   const cylinder = (front, r, d, mat) => {
     const [x, y, z] = front
@@ -246,23 +266,6 @@ function cockpitMesh(gl, systems) {
     }
   }
   for (const side of [-1, 1]) {
-    if (wide || rotor) {
-      const x = wide ? 0.53 : 0.61
-      dash.tube([side * x, -0.197, -0.917], [side * (x - 0.092), 0.378, -0.56], 0.044, charcoal, 0.06)
-      dash.tube([side * (x - 0.039), -0.197, -0.91], [side * (x - 0.144), 0.378, -0.55], 0.009, alloy)
-      dash.tube([side * x, 0.296, -0.612], [0, 0.322, -0.617], 0.06, charcoal)
-      dash.tube([side * x, 0.24, -0.612], [0, 0.261, -0.617], 0.008, graphite)
-      if (wide) {
-        plinth(dash, [side * 0.39, -0.163, -0.86], 0.305, 0.047, 0.148, 0.012, charcoal)
-        for (let k = 0; k < 7; k++)
-          dash.tube(
-            [side * (0.29 + 0.032 * k), -0.164, -0.865],
-            [side * (0.29 + 0.032 * k), -0.164, -0.842],
-            0.009,
-            alloy,
-          )
-      }
-    }
     const x = side * 0.679
     dash.tube([0, -0.185, -0.753], [x, -0.185, -0.753], 0.012, graphite)
     dash.tube([0, -0.209, -0.753], [x, -0.209, -0.753], 0.004, rubber)
@@ -276,7 +279,7 @@ function cockpitMesh(gl, systems) {
       -0.257 + 0.71 * t,
       -0.835 + 0.497 * t + dz,
     ]
-    for (let i = 0; i < 22 && !open && !wide && !rotor; i++) {
+    for (let i = 0; i < 22; i++) {
       const t = i / 22,
         next = (i + 1) / 22
       dash.tube(point(t), point(next), 0.029, charcoal, 0.029, 18)
@@ -284,7 +287,7 @@ function cockpitMesh(gl, systems) {
       dash.tube(point(t, 0.032, -0.016), point(next, 0.032, -0.016), 0.008, rubber)
       if (i % 5 === 1) dash.oval(point(t, -0.012, 0.032), [0.004, 0.004, 0.003], alloy, 12)
     }
-    if (!open && !wide && !rotor) dash.tube(point(1), [0, 0.51, -0.31], 0.027, charcoal)
+    dash.tube(point(1), [0, 0.51, -0.31], 0.027, charcoal)
     for (const i of [-0.64, -0.54, -0.44, -0.34, -0.24, -0.14])
       dash.oval([side * 0.662, -0.267, i], [0.006, 0.006, 0.006], alloy, 10)
   }
@@ -295,51 +298,7 @@ function cockpitMesh(gl, systems) {
     [1, 1, 1, 2],
     (u, v) => [u * 2048, v * 2048],
   )
-  if (systems.tbm) dash960(dash, panelPoint, plinth)
-  else {
-    for (const x of [449.5, 990.5]) {
-      for (const side of [-1, 1]) {
-        plinth(dash, panelPoint(x + side * 234, 198, 0.013), 0.026, 0.275, 0.021, 0.006, charcoal)
-        plinth(dash, panelPoint(x, 198 + side * 137, 0.012), 0.392, 0.009, 0.02, 0.003, charcoal)
-        dash.tube(
-          panelPoint(x + side * 224, 65, 0.014),
-          panelPoint(x + side * 224, 332, 0.014),
-          0.0018,
-          alloy,
-        )
-        for (const y of [65, 326]) cylinder(panelPoint(x + side * 236, y, 0.016), 0.004, 0.0045, alloy)
-        for (let y = 118; y < 289; y += 13) {
-          plinth(dash, panelPoint(x + side * 236, y, 0.015), 0.012, 0.003, 0.004, 0.001, rubber)
-        }
-      }
-    }
-    for (const x of [94, 1346]) {
-      for (const y of [110, 277]) {
-        const p = panelPoint(x, y)
-        dash.surface(
-          64,
-          12,
-          (u, v) => {
-            const a = u * 2 * PI,
-              b = v * 2 * PI,
-              r = 0.0685 + 0.004 * Math.cos(b)
-            return add(p, [Math.cos(a) * r, Math.sin(a) * r, 0.007 + 0.007 * Math.sin(b)])
-          },
-          rubber,
-        )
-        for (const dx of [-73, 73])
-          for (const dy of [-72, 72]) {
-            cylinder(panelPoint(x + dx, y + dy, 0.003), 0.004, 0.006, alloy)
-            dash.tube(
-              panelPoint(x + dx - 2, y + dy - 2, 0.004),
-              panelPoint(x + dx + 2, y + dy + 2, 0.004),
-              0.0008,
-              rubber,
-            )
-          }
-      }
-    }
-  }
+  dash960(dash, panelPoint, plinth)
   for (let i = 0; i < switches.length; i++) {
     if (!systems.has(switches[i][0])) continue
     const origin = panelPoint(switchX(i), buttonY, 0.004)
@@ -357,16 +316,7 @@ function cockpitMesh(gl, systems) {
   }
   dash.tube(add(range, [0, 0.009, 0.003]), add(range, [0, 0.02, 0.003]), 0.0015, chrome)
   // Central pedestal and control column.
-  plinth(dash, [0, -0.93, -0.3], 0.38, systems.tbm ? 0.343 : 0.506, 0.54, 0.042, charcoal)
-  if (!systems.tbm) plinth(dash, [0, -0.737, -0.29], 0.342, 0.084, 0.46, 0.028, graphite)
-  if (!systems.tbm)
-    for (const x of [-0.09, 0.09]) plinth(dash, [x, -0.696, -0.355], 0.016, 0.013, 0.29, 0.004, rubber)
-  const stick = new Shape()
-  stick.tube([0, 0, 0], [0, 0.28, -0.03], 0.021, alloy, 0.018)
-  stick.tube([0, 0.244, -0.028], [0, 0.373, -0.01], 0.029, rubber, 0.03)
-  for (let i = 0; i < 7; i++)
-    stick.oval([0, 0.254 + 0.012 * i, -0.026 + 0.0017 * i], [0.031, 0.008, 0.031], charcoal, 12)
-  stick.oval([0, 0.38, -0.015], [0.044, 0.046, 0.044], charcoal)
+  plinth(dash, [0, -0.93, -0.3], 0.38, 0.343, 0.54, 0.042, charcoal)
   const switchesGL = [alloy, red, blue].map((mat) => {
     const shape = new Shape()
     shape.tube([0, 0, 0], [0, 0, 0.024], 0.0045, chrome, 0.0055)
@@ -376,7 +326,7 @@ function cockpitMesh(gl, systems) {
   return {
     shell: dash.build(gl),
     switchesGL,
-    ...(systems.tbm ? controls960(gl, plinth) : { stick: stick.build(gl) }),
+    ...controls960(gl, plinth),
   }
 }
 
@@ -387,6 +337,7 @@ export class Cockpit {
     this.display = new CockpitDisplay()
     this.tex = texture(gl, this.display.canvas)
     this.texWidth = panelWidth
+    this.texHeight = panelHeight
     this.model = null
     this.reset()
   }
@@ -416,16 +367,27 @@ export class Cockpit {
     this.down = damp(this.down, +this.pedestal, 9, dt)
     const skyhawk = !!f.systems.c172,
       citation = !!f.systems.cj4
+    const panel = fleetPanel(f.spec.id)
+    const lens = panel && fleetLens(panel, aspect, this.focus)
     const pitch =
-      (citation
-        ? -0.195 - 0.2 * this.focus
-        : skyhawk
-          ? -0.175 - this.focus * 0.263
-          : -0.153 - this.focus * 0.265) +
+      (lens
+        ? lens.pitch
+        : citation
+          ? -0.195 - 0.2 * this.focus
+          : skyhawk
+            ? -0.175 - this.focus * 0.263
+            : -0.153 - this.focus * 0.265) +
       tilt -
       0.515 * this.down
     const local = basis(
-      yaw + (citation ? 0.277 * this.focus + 0.337 * this.down : skyhawk ? 0.113 * this.focus : 0),
+      yaw +
+        (lens
+          ? lens.yaw
+          : citation
+            ? 0.277 * this.focus + 0.337 * this.down
+            : skyhawk
+              ? 0.113 * this.focus
+              : 0),
       pitch,
     )
     const positions = {
@@ -439,14 +401,19 @@ export class Cockpit {
       bi: [0, 0.91, -0.63],
     }
     const eye = add(this.head, positions[f.spec.id] || [0, 0.982, -0.89])
+    this.flight = f
     this.systems = f.systems
     this.lever = f.throttle
     this.gear = f.gear
     const tan =
-      (citation
-        ? Math.max(0.605 - 0.24 * this.focus, 0.727 / aspect)
-        : Math.max(0.596 - this.focus * (skyhawk ? 0.182 : 0.202), (skyhawk ? 0.57 : 0.74) / aspect)) *
-      zoom
+      (lens
+        ? lens.tan
+        : citation
+          ? Math.max(0.605 - 0.24 * this.focus, 0.727 / aspect)
+          : Math.max(
+              0.596 - this.focus * (skyhawk ? 0.182 : 0.202),
+              (skyhawk ? 0.57 : 0.74) / aspect,
+            )) * zoom
     this.cam = { ...local, tan, aspect }
     return {
       f: orient(dir, local.f),
@@ -464,6 +431,7 @@ export class Cockpit {
     if (!cam) return null
     const ray = orient(cam, [x * cam.tan * cam.aspect, y * cam.tan, -1])
     if (ray[2] >= -0.001) return null
+    if (this.systems.fleet) return pickFleet(this.head, ray, this.flight)
     if (this.systems.c172) return pick172(this.head, ray, this.systems, this.lever)
     if (this.systems.cj4) return pickCJ4(this.head, ray, this.systems, this.lever, this.gear)
     if (this.systems.tbm) {
@@ -501,12 +469,13 @@ export class Cockpit {
     if (ts >= this.next) {
       const canvas = this.display.update(app, this.hover)
       checklistGuide(canvas, app, this.head)
-      if (this.texWidth !== canvas.width) {
+      if (this.texWidth !== canvas.width || this.texHeight !== canvas.height) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
         this.texWidth = canvas.width
+        this.texHeight = canvas.height
       } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
       gl.generateMipmap(gl.TEXTURE_2D)
-      this.next = ts + 1000 / (app.flight.systems.c172 || app.flight.systems.cj4 ? 18 : 25)
+      this.next = ts + 1000 / (app.flight.systems.tbm ? 25 : 18)
     }
   }
   draw(app, uniforms, dir, ts, visitor = null) {
@@ -519,7 +488,7 @@ export class Cockpit {
         if (this.model.labels) this.gl.deleteTexture(this.model.labels)
         this.model.switchesGL.forEach((m) => m.dispose())
       }
-      this.model = cockpitMesh(this.gl, app.flight.systems)
+      this.model = cockpitMesh(this.gl, app.flight)
       this.profile = app.spec.id
       this.next = 0
     }
@@ -562,6 +531,7 @@ export class Cockpit {
       radio: +s.screens,
     })
     model.shell.draw()
+    if (model.drawFleet) return model.drawFleet(shader, f, this.display.fleet.buttons)
     if (model.draw172) return model.draw172(shader, f)
     if (model.drawCitation) return model.drawCitation(shader, f)
     switches.forEach(([id], i) => {
@@ -588,9 +558,5 @@ export class Cockpit {
       model.lever.draw()
       return
     }
-    const b = basis(0, -s.pitch * 0.21, s.roll * 0.25)
-    shader.set('rotation', [...b.r, ...b.u, ...mul(b.f, -1)])
-    shader.set('offset', [0, -0.846, -0.416])
-    model.stick.draw()
   }
 }

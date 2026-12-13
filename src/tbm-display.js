@@ -1,4 +1,4 @@
-import { tbmModes, tbmScreens } from './tbm.js'
+import { tbmModes, tbmKeys, tbmScreens } from './tbm.js'
 import { taxiMap } from './taxi-map.js'
 import { clamp } from './math.js'
 const white = '#e6f3fa',
@@ -87,6 +87,53 @@ function systemsPage(c, app, hover, { rect, text, line, arc, disk }) {
     read(218, 186, 'FLOW', Math.round(t.rate) + ' L/H')
     read(15, 219, 'LEVER', Math.round(f.throttle * 100) + ' %', cyan)
     read(218, 219, 'ENDUR', t.rate > 1 ? (s.tank / t.rate).toFixed(1) + ' H' : '––', green)
+  } else if (t.page === 'air') {
+    const warning = t.cabin > 10000
+    const status = warning ? 'CABIN HIGH' : !t.supply ? 'NO AIR' : t.ground ? 'GROUND' : 'AUTO'
+    head('CABIN   /   PRESSURE', status, warning ? '#ff5c51' : t.supply ? green : gold)
+    const vs = Math.round(t.cabinVS / 10) * 10
+    const gauge = (x, name, value, limit, label, hue) => {
+      const y = 97,
+        start = Math.PI * 0.8,
+        span = Math.PI * 1.4
+      const end = start + span * clamp(value / limit)
+      arc(x, y, 49, start, start + span, '#284051', 6)
+      arc(x, y, 49, start, end, hue, 6)
+      for (let tick = 0; tick <= 10; tick++) {
+        const a = start + (span * tick) / 10
+        const dx = Math.cos(a),
+          dy = Math.sin(a)
+        line(x + dx * 44, y + dy * 44, x + dx * 50, y + dy * 50, white, tick % 5 ? 1 : 2)
+      }
+      disk(x + Math.cos(end) * 49, y + Math.sin(end) * 49, 4, white)
+      text(name, x, 79, 13, gray)
+      text(label, x, 103, 21, hue, 'center', 720)
+    }
+    gauge(70, 'CAB  FT', t.cabin, 12000, Math.round(t.cabin), warning ? '#ff5c51' : green)
+    gauge(205, 'ΔP  PSI', t.delta, 6.2, t.delta.toFixed(2), t.delta > 6.15 ? gold : green)
+    gauge(
+      340,
+      'TEMP  °C',
+      t.temp,
+      32,
+      t.temp.toFixed(1),
+      Math.abs(t.temp - t.setTemp) > 5 ? gold : green,
+    )
+    text((vs > 0 ? '+' : '') + vs + ' FPM', 70, 151, 14, white)
+    text(t.supply ? 'BLEED ON' : 'BLEED OFF', 205, 151, 14, t.supply ? green : gold)
+    text('OAT ' + Math.round(t.oat) + ' °C', 340, 151, 14, white)
+    line(12, 168, 398, 168, '#415260')
+    for (const [x, y, w, h, id] of tbmKeys) {
+      rect(x, y, w, h, 4, hover === id ? '#245470' : '#122b3b', hover === id ? white : '#447088')
+      if (id === 'tbm-bleed') {
+        text('BLEED', x + w * 0.5, y + 14, 13, gray)
+        text(t.bleed ? 'AUTO' : 'OFF', x + w * 0.5, y + 35, 17, t.bleed ? cyan : gold)
+      } else text(id.endsWith('plus') ? '+' : '−', x + w / 2, y + h / 2, 26, cyan)
+    }
+    text('LDG FT', 178, 192, 12, gray)
+    text(t.field, 178, 214, 16, cyan)
+    text('SET °C', 330, 192, 12, gray)
+    text(t.setTemp, 330, 214, 17, cyan)
   } else if (t.page === 'electric') {
     const live = t.generation
     head('ELECTRICAL', live ? 'GEN ONLINE' : 'ON BATTERY', live ? green : gold)
@@ -176,12 +223,19 @@ export function tbmDisplay(c, app, hover, tools, flightDisplay, engine, map) {
     line(596, 180, 596 + 248 * s.spool, 180, cyan, 6)
     text(t.volts.toFixed(1) + ' V     /     ' + Math.round(t.rpm) + ' RPM', 720, 224, 16, cyan)
   }
+  if (s.screens && t.cabin > 10000) {
+    for (const x of [253, 1187]) {
+      rect(x - 98, 312, 196, 30, 3, '#982b29')
+      text('CABIN ALTITUDE', x, 327, 15, white)
+    }
+  }
+  const width = 410 / tbmModes.length
   tbmModes.forEach((page, i) => {
-    const x = 515 + i * 102.5,
+    const x = 515 + i * width,
       on = s.screens && page === t.page
     const over = hover === 'tbm-' + page
-    rect(x + 1, 309, 100, 36, 4, on ? '#17394d' : '#191f24', over ? cyan : '#454c53')
-    if (on) line(x + 6, 343, x + 96, 343, cyan, 2)
-    text(['MAP', 'ENGINE', 'ELEC', 'CHECK'][i], x + 51, 327, 14, on ? cyan : white)
+    rect(x + 1, 309, width - 2, 36, 4, on ? '#17394d' : '#191f24', over ? cyan : '#454c53')
+    if (on) line(x + 6, 343, x + width - 6, 343, cyan, 2)
+    text(['MAP', 'ENGINE', 'AIR', 'ELEC', 'CHECK'][i], x + width / 2, 327, 14, on ? cyan : white)
   })
 }

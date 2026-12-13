@@ -98,7 +98,7 @@ try {
   await wait(1350)
   await shot('day')
   const r = await state()
-  assert.equal(Object.keys(r.points).length, 47)
+  assert.equal(Object.keys(r.points).length, 50)
   assert.equal(r.panelWidth, 2200)
   assert.ok(
     r.screens &&
@@ -126,6 +126,14 @@ try {
     'c172-trim-minus',
   ])
     await click(id)
+  for (const [feed, key] of [
+    [-1, 'left'],
+    [1, 'right'],
+    [0, 'both'],
+  ]) {
+    await click('c172-feed-' + key)
+    assert.equal((await state()).sky.feed, feed)
+  }
   const g = (await state()).sky
   assert.equal(g.baro, 1014)
   assert.equal(g.hdg, 355)

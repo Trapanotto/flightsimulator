@@ -10,6 +10,12 @@ Ein Schweizer Flugsimulator für Desktopbrowser mit einer eigenen WebGL2-Engine.
 
 Das [Menübild](docs/Startbild.md) ist eine Illustration. Die Flugaufnahmen über Schweizer Gelände zeigen zuvor geladene Höhenkacheln und Luftbilder. Für die aktuellen Aufnahmen des Springers wurde vereinfachtes Testgelände verwendet.
 
+## Cockpits und Landschaft
+
+[Alle neun Cockpits mit Bildern](docs/Flugdecks.md) · [Bordsysteme und Checklisten](docs/Bordsysteme.md) · [Cessna 172, Citation CJ4 und TBM 960](docs/Detailflotte.md) · [Fünf Landschaftsvergleiche](docs/Landschaft.md)
+
+Im Flug bringt **V** die Instrumente näher, **K** öffnet die Checkliste. Im A320 kannst du beide Triebwerke einzeln starten. Im H125 zeigt eine eigene Anzeige den seitlichen Versatz. Bei der ASK 21 B unterstützen Variometer, Gleitrechner und Haubenfaden den Segelflug. Die Aussenmodelle zeigen unter anderem bewegliche Bremsklappen, Spoiler und getrennte Propellerbewegungen.
+
 ## Start unter Windows
 
 Mit einem Doppelklick auf **Trapanotto Flight Simulator.cmd** starten. Das Fenster des lokalen Servers während des Flugs offen lassen. Alternativ im Projektordner in PowerShell bei der ersten Installation `npm.cmd ci` ausführen und danach `npm.cmd start`. Den Link öffnen, den Vite im Terminal anzeigt. Der Port kann sich ändern, wenn bereits ein anderer Server läuft.
@@ -218,7 +224,7 @@ Unter **Flugzeug → Daher TBM 960** und **Startposition → Übungsrunde Züric
 | 5 / 6 / 7 / 8 | Positionslichter / Landescheinwerfer / Instrumentenlicht / Parkbremse |
 | RANGE anklicken | Massstab der Cockpitkarte wechseln |
 
-Geschwindigkeit und Höhen werden in Knoten und Fuss angezeigt. AGL ist die Höhe des Flugzeugbezugspunkts über dem Gelände. Die magentafarbene Kartenlinie zeigt im freien Flug zum zugeordneten Flugplatz, auf der Cockpitkarte der Übungsrunde zum nächsten Wegpunkt. Die Auswertung einer Landung bezieht sich auf die ausgewählte Piste.
+Das HUD zeigt Geschwindigkeit und Höhe in Knoten und Fuss. Im Cockpit der ASK 21 B stehen die metrischen Einheiten an den Instrumenten. AGL ist die Höhe des Flugzeugbezugspunkts über dem Gelände. Die magentafarbene Kartenlinie zeigt im freien Flug zum zugeordneten Flugplatz, auf der Cockpitkarte der Übungsrunde zum nächsten Wegpunkt. Die Auswertung einer Landung bezieht sich auf die ausgewählte Piste.
 
 ![Glascockpit mit Karte und künstlichem Horizont](docs/Cockpit.jpg)
 

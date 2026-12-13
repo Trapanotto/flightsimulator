@@ -1,6 +1,8 @@
 import { Turboprop, tbmAction } from './tbm.js'
 import { SkyhawkSystems } from './c172-systems.js'
 import { CitationSystems } from './cj4-systems.js'
+import { createSystems } from './fleet-systems.js'
+import { fleetChecklist } from './fleet-checklist.js'
 import { clamp, damp } from './math.js'
 
 // Shared game systems with per-aircraft equipment and engine profiles. Switches and keyboard actions pass
@@ -63,6 +65,7 @@ export class AircraftSystems {
       this.cj4.sync(this)
     }
     if (!this.has('flaps')) this.flapPosition = 0
+    this.fleet = createSystems(this, start)
   }
   has(id) {
     if (id === 'gear') return this.spec.retract
@@ -74,6 +77,7 @@ export class AircraftSystems {
     return (
       this.master &&
       this.avionics &&
+      (!this.fleet || this.fleet.powered) &&
       (!this.tbm || this.tbm.instruments) &&
       (!this.cj4 || this.cj4.instruments) &&
       (!this.c172 || (this.c172.volts > 21 && this.engine !== 'starting'))
@@ -89,11 +93,19 @@ export class AircraftSystems {
     return this[id] === true
   }
   wheelAction(id, delta) {
+    if (this.fleet && id === 'range' && delta) return delta < 0 ? 'range-plus' : 'range-minus'
+    if (delta && this.fleet && id?.startsWith('fleet-')) return this.fleet.wheelAction(id, delta)
     if (!id || !delta || !/-(plus|minus)$/.test(id)) return null
-    if (!((this.c172 && id.startsWith('c172-')) || (this.cj4 && id.startsWith('cj4-')))) return null
+    if (!(
+      (this.c172 && id.startsWith('c172-')) ||
+      (this.cj4 && id.startsWith('cj4-')) ||
+      (this.tbm && id.startsWith('tbm-'))
+    ))
+      return null
     return id.slice(0, id.lastIndexOf('-') + 1) + (delta < 0 ? 'plus' : 'minus')
   }
   operate(id, f) {
+    if (id.startsWith('fleet-')) return this.fleet?.command(id, this, f) ?? ''
     if (this.cj4 && (id.startsWith('cj4-') || id === 'engine' || id === 'fuel'))
       return this.cj4.operate(id, this, f)
     if (id.startsWith('tbm-')) return tbmAction(id, this)
@@ -104,10 +116,13 @@ export class AircraftSystems {
         : id === 'flaps'
           ? 'Keine Landeklappen'
           : 'Segelflugzeug ohne Motor'
+    const override = this.fleet?.interlock(id, this, f)
+    if (override != null) return override
     const label = switches.find(([name]) => name === id)?.[2]
     if (id === 'master') {
       if (this.master && this.engine !== 'off') return 'Zuerst das Triebwerk abstellen'
       this.master = !this.master
+      if (this.fleet) this.fleet.updateBus(0, this, false)
       if (this.c172) {
         this.c172.alt = this.master
         if (!this.master) this.c172.pitot = false
@@ -144,8 +159,13 @@ export class AircraftSystems {
     } else if (id === 'flaps') {
       f.flaps = (f.flaps + 1) % 4
       return 'Landeklappen · ' + f.flaps
-    } else if (id === 'range') {
-      this.mapZoom = this.mapZoom === 13 ? 9 : this.mapZoom + 1
+    } else if (id === 'range' || (this.fleet && (id === 'range-plus' || id === 'range-minus'))) {
+      this.mapZoom =
+        id === 'range'
+          ? this.mapZoom === 13
+            ? 9
+            : this.mapZoom + 1
+          : clamp(this.mapZoom + (id === 'range-plus' ? 1 : -1), 9, 13)
       return 'Kartenmassstab · ' + this.mapZoom
     } else if (['panel', 'avionics', 'landing', 'nav'].includes(id)) this[id] = !this[id]
     else return ''
@@ -153,8 +173,10 @@ export class AircraftSystems {
   }
   step(dt, f, input, settings) {
     if (this.cj4) this.cj4.step(dt, this, f)
+    else if (this.fleet) this.fleet.step(dt, this, f, input, settings)
     else this.stepEngine(dt, f)
     if (this.c172) input = this.c172.pilot.step(dt, f, input, settings)
+    if (this.cj4) input = this.cj4.pilot.step(dt, f, input, settings)
     this.roll = damp(this.roll, input.roll, 14, dt)
     this.pitch = damp(this.pitch, input.pitch, 13, dt)
     this.yaw = damp(this.yaw, input.yaw, 12, dt)
@@ -180,7 +202,9 @@ export class AircraftSystems {
   }
   checklist(f, approach = false) {
     const { title, items } = this.procedure(f, approach)
-    return { title, items: items.filter(([, id]) => this.has(id)) }
+    const checks = items.filter(([, id]) => this.has(id))
+    if (this.fleet) return fleetChecklist(this, f, approach, title, checks)
+    return { title, items: checks }
   }
   procedure(f, approach) {
     if (this.cj4 && f.onGround && !this.wentFlying) return this.cj4.departure(this, f)

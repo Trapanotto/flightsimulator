@@ -10,10 +10,14 @@ assert.ok(
 mkdirSync('.playwright', { recursive: true })
 const observe = `
 import {targets as jetTargets} from './cj4-layout.js'
+import {tbmKeys} from './tbm.js'
 window.jetState=()=>{
  const f=app.flight,s=f.systems,c=cockpit.cam,j=s.cj4
  const points={}
- if(c && j)for(const [center,id] of jetTargets(s,f.throttle,f.gear)){
+ const airKeys = [...tbmKeys,[164,249,82,36,'tbm-air']].map(([x,y,w,h,id])=>[
+  [(x+w/2-205)*0.00086,-0.214-(y+h/2+60)*0.00086,-0.812], id
+ ])
+ if(c && (j||s.tbm))for(const [center,id] of j ? jetTargets(s,f.throttle,f.gear) : airKeys){
   const p=center.map((v,i)=>v-cockpit.head[i])
   const dp=b=>p.reduce((t,v,i)=>t+v*b[i],0)
   const k=innerHeight*.5/(c.tan*dp(c.f))
@@ -21,7 +25,7 @@ window.jetState=()=>{
  }
  return {mode:app.state,ready:app.view===1&&!!c,points,focus:cockpit.focus,down:cockpit.down,hover:cockpit.hover,
  engine:s.engine,screens:s.screens,landing:s.landing,nav:s.nav,park:s.parking,flaps:f.flaps,gear:f.gear,lights:s.panel,power:f.throttle,j,
- roll:f.roll,gl:gl.getError(),panelWidth:cockpit.texWidth}
+ roll:f.roll,gl:gl.getError(),panelWidth:cockpit.texWidth,tbm:s.tbm}
 }
 `
 const port = 4661
@@ -126,7 +130,7 @@ try {
   await wait(1500)
   await shot('ready')
   const r = await state()
-  assert.equal(Object.keys(r.points).length, 31)
+  assert.equal(Object.keys(r.points).length, 38)
   assert.equal(r.panelWidth, 2960)
   assert.ok(r.screens && r.landing && r.nav && r.lights && r.flaps === 1 && !r.park && r.j.volts > 27)
   console.log('targets', Object.keys(r.points).length)
@@ -202,8 +206,23 @@ try {
   await shot('flight')
   await key('v')
   await wait(1400)
+  for (const id of [
+    'cj4-sync',
+    'cj4-fd',
+    'cj4-ap',
+    'cj4-track',
+    'cj4-hdg-plus',
+    'cj4-alt-plus',
+    'cj4-arm',
+    'cj4-rate-plus',
+  ])
+    await click(id)
+  const pilot = (await state()).j.pilot
+  assert.ok(pilot.enabled && pilot.director && pilot.heading && pilot.armed && pilot.vs === 1500)
+  await shot('director')
   await p.keyboard.down('ArrowRight')
   await p.waitForFunction(() => window.jetState().roll > 0.26)
+  assert.ok(!(await state()).j.pilot.enabled)
   await shot('bank')
   await p.keyboard.up('ArrowRight')
   await key('Escape')
@@ -213,6 +232,13 @@ try {
   await p.waitForFunction(() => window.jetState().mode === 'flight')
   await key('c')
   await p.waitForFunction(() => window.jetState().ready && window.jetState().panelWidth === 1440)
+  await key('v')
+  await wait(1400)
+  for (const id of ['tbm-air', 'tbm-field-plus', 'tbm-temp-plus', 'tbm-bleed']) await click(id)
+  const air = (await state()).tbm
+  assert.ok(!air.bleed && air.field === 1600 && air.setTemp === 22)
+  for (const id of ['tbm-field-minus', 'tbm-temp-minus', 'tbm-bleed']) await click(id)
+  await shot('tbm-air')
   assert.equal((await state()).gl, 0)
   assert.deepEqual(errors, [])
   assert.deepEqual(outside, [])

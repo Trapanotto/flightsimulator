@@ -94,6 +94,18 @@ function attitude(c, t, app) {
   const slip = clamp((f.beta || 0) * 60, -18, 18)
   rect(-7 + slip, -56, 14, 3, 0, white)
   c.restore()
+  const p = j.pilot
+  if (p.director) {
+    const dx = p.rollBar * 80,
+      dy = -p.pitchBar * 49
+    for (const [tint, thickness] of [
+      ['#280636', 5.5],
+      [rose, 3],
+    ]) {
+      line(dx, -43, dx, 43, tint, thickness)
+      line(-60, dy, 60, dy, tint, thickness)
+    }
+  }
   for (const [col, w] of [
     ['#161516', 6],
     [amber, 3],
@@ -159,9 +171,37 @@ function attitude(c, t, app) {
   line(425, y, 394, y - clamp(vs * 0.021, -73, 73), lime, 2.6)
   rect(0, 0, 430, 23, 0, band)
   text('IAS', 32, 12, 13, aqua)
-  text(app.settings.assist ? 'STAB' : 'MAN', 100, 12, 14, lime)
-  text('HDG  ' + pad(j.hdg) + '°', 201, 12, 14, aqua)
-  text('ALT  ' + j.alt + ' FT', 349, 12, 14, aqua)
+  text(
+    p.enabled
+      ? 'AP'
+      : p.flash > 0
+        ? 'AP OFF'
+        : p.director
+          ? 'FD'
+          : app.settings.assist
+            ? 'STAB'
+            : 'MAN',
+    94,
+    12,
+    14,
+    !p.enabled && p.flash > 0 ? amber : lime,
+  )
+  if (p.director) {
+    line(128, 4, 128, 19, silver)
+    text(p.heading ? 'HDG' : 'ROL', 153, 12, 13, lime)
+    line(181, 4, 181, 19, silver)
+    text(
+      p.mode === 'ALT' ? 'ALT ' + Math.round(p.altitude) : 'VS ' + (p.vs >= 0 ? '+' : '') + p.vs,
+      231,
+      12,
+      13,
+      lime,
+    )
+    if (p.armed) text('ALTS', 293, 12, 11.5, white)
+    rect(68, 24, 88, 17, 1, '#071324b3')
+    text('HDG  ' + pad(j.hdg) + '°', 112, 33, 13, aqua)
+  } else text('HDG  ' + pad(j.hdg) + '°', 201, 12, 14, aqua)
+  text('ALT  ' + j.alt + ' FT', 368, 12, 14, aqua)
   // Heading arc beneath the attitude ball. The blue and magenta course
   // marks are independent of any autopilot.
   rect(0, 189, 430, 63, 0, '#06101de8')
@@ -534,15 +574,14 @@ function plate(c, t) {
     [207, 49],
     [336, 40],
     [475, 45],
-    [754, 199],
-    [981, 131],
+    [1076, 43],
     [1142, 250],
   ])
     rect(x, 18, w, 29, 3, '#070d13', '#3c424b')
-  for (const [x, y, , label] of knobs.slice(0, 3)) {
+  for (const [x, y, , label] of knobs.slice(0, 4)) {
     text(label, x + 45, y + 18, 10.5, white)
   }
-  text('A L P I N E    A V I O N I C S', 1267, 33, 13, silver)
+  text('F L I G H T     G U I D A N C E', 852, 12, 9, silver)
 }
 function controls(t, app, hover) {
   const f = app.flight,
@@ -562,8 +601,17 @@ function controls(t, app, hover) {
     text(i ? 'R' : 'L', x, 402, 12, col)
     line(x - 8, 431, x + 8, 431, state !== 'off' ? col : '#111419', 4)
   }
+  const p = j.pilot
+  const mode = {
+    timer: j.timer === 'running',
+    ap: p.enabled,
+    fd: p.director,
+    track: p.director && p.heading,
+    hold: p.director && p.mode === 'ALT',
+    arm: p.director && p.armed,
+  }
   for (const [x, y, id, label, w] of buttons) {
-    const on = id === 'cj4-timer' ? j.timer === 'running' : j.page === id.slice(4)
+    const on = mode[id.slice(4)] ?? j.page === id.slice(4)
     rect(
       x - w / 2,
       y - 13,
@@ -573,6 +621,7 @@ function controls(t, app, hover) {
       hover === id ? '#135784' : on && s.screens ? '#144654' : '#343b42',
     )
     text(label, x, y, 12, on && s.screens ? aqua : white)
+    if (on && s.screens) line(x - w * 0.26, y + 9, x + w * 0.26, y + 9, lime, 2)
   }
   for (const [x, y, k] of knobs) {
     const sign = hover === 'cj4-' + k + '-minus' ? -1 : hover === 'cj4-' + k + '-plus' ? 1 : 0
@@ -593,15 +642,15 @@ function controls(t, app, hover) {
   text(j.baro, 232, 33, 13, aqua)
   text(pad(j.hdg), 354, 35, 13, aqua)
   text(j.alt, 502, 35, 12, aqua)
-  text('LT   ' + clock(app.settings.hour), 801, 33, 14, aqua)
+  text(p.director && p.mode === 'VS' ? (p.vs > 0 ? '+' : '') + p.vs : '—', 1097, 33, 11.5, aqua)
+  text('LT   ' + clock(app.settings.hour), 1205, 33, 14, aqua)
   text(
     'T   ' + two(j.clock / 60) + ':' + two(j.clock),
-    899,
+    1331,
     33,
     14,
     j.timer === 'running' ? lime : aqua,
   )
-  text(app.settings.assist ? 'STABILIZED' : 'MANUAL', 1046, 33, 14, lime)
   rect(1244, 378, 58, 41, 2, dark)
   text(frequency(j.com[0]), 1274, 390, 12.5, lime)
   text(frequency(j.com[1]), 1274, 408, 12.5, aqua)

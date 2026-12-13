@@ -4,7 +4,8 @@ import { SunMaps, landscapeGLSL } from './landlight.js'
 import { LakeMirror } from './mirror.js'
 import { CloudPass } from './cloud-history.js'
 import { CloudBudget } from './cloud-budget.js'
-import { gradientVolume, materialGLSL } from './terrain-material.js'
+import { fractureTexture, gradientVolume, materialGLSL } from './terrain-material.js'
+import { GroundCover } from './ground-cover.js'
 import { Optics } from './optics.js'
 import { program } from './gl.js'
 import { runwayShader, numberTexture } from './runway.js'
@@ -103,6 +104,23 @@ void main(){
   // Fracture planes and bedding follow local relief, independent of the
   // orthophoto orientation. Fade small details before they shimmer.
   float stone=outcrop(materialPos,pixelScale,rough*near,raw,n);
+  float runnel=0.;
+  float massif=smoothstep(930.,2130.,materialPos.y)*(1.-smoothstep(.54,.98,surfaceNormal.y))*
+    (1.-smoothstep(12.,65.,pixelScale));
+  if(massif>.002){
+    // Eroded chutes run downhill through broad bands of uplifted rock.
+    // These structures are tens of metres apart, still visible from cruise.
+    vec3 cut=materialPos;
+    cut.y+=.28*cut.x-.116*cut.z;
+    vec4 bend=reliefTap(cut*vec3(.0057,.0082,.0047),pixelScale*.0082);
+    vec4 gully=reliefTap(cut*vec3(.027,.006,.036)+.84*bend.yzw,pixelScale*.037);
+    vec4 seam=reliefTap(cut*vec3(.009,.058,.013)+bend.xzw+.61*gully.yzw,pixelScale*.067);
+    float fluting=1.-smoothstep(.021,.145,abs(gully.x+.19*seam.x));
+    float bedrock=1.-smoothstep(.026,.124,abs(seam.x-.09));
+    runnel=massif*(.49*gully.x+.34*seam.x+.21*bend.x-.23*fluting-.19*bedrock+.102);
+    n=displacedNormal(n,massif*(gully.yzw*vec3(1.93,.57,1.84)+seam.yzw*vec3(.69,1.85,.64)));
+    stone=clamp(stone+runnel,-.69,.64);
+  }
   float grey=dot(raw,vec3(.235,.664,.101));
   vec3 color=mix(vec3(grey),raw,1.16);
   color=max(vec3(.0),(color-.25)*1.11+.252);
@@ -123,6 +141,20 @@ void main(){
   if(frontMotion.w>0.)diffuse*=1.-.29*precip.x-.094*precip.y;
   color*=diffuse*light*(1.+stone)*(.926+.083*smoothstep(-.09,.05,exposure))*(1.-shadow*.114);
   color+=vec3(.015,.027,.048)*(1.-grey)*light;
+  if(water<.94&&pixelScale<4.&&(shore.g>.005||p.y>1090.)){
+    float metres=21.*(1.-shore.g);
+    float tilt=smoothstep(.61,.95,surfaceNormal.y);
+    float edge=0.;
+    if(metres<8.){
+      float mottling=noise3(p*.47)-.5;
+      float reach=metres+1.67*mottling;
+      edge=(1.-smoothstep(.87,5.23,reach))*tilt*(1.-smoothstep(1.7,4.,pixelScale));
+      float wet=1.-smoothstep(.12,1.97,reach+.27*sin(1.58*time+2.9*mottling));
+      vec3 shingle=mix(vec3(.466,.441,.374),vec3(.24,.227,.208),wet)*diffuse*light;
+      color=mix(color,shingle,.73*edge*(1.-.63*water));
+    }
+    color*=1.+rubble(materialPos,surfaceNormal,pixelScale,raw,1.-shadow,edge);
+  }
 
   // Broken snow fields collect on benches and gullies. Sample in metres
   // across tile boundaries, with detail limited by the pixel footprint.
@@ -142,14 +174,14 @@ void main(){
     float strata=noise3(fissure*vec3(.27,2.8,.32))-.5;
     float comb=noise3(fissure*vec3(2.6,.62,1.75))-.5;
     float reliefNoise=(strata+.76*comb)*fine;
-    float coverIce=smoothstep(.53,.845,pack*slope+.24*grey+ridge*.42+rock*.31+crag*.26+reliefNoise*.53);
-    float cavities=.82+.24*n.y+.14*ridge+.12*rock;
+    float coverIce=smoothstep(.561,.812,pack*slope+.24*grey+ridge*.42+rock*.31+crag*.26+reliefNoise*.53+runnel*.99);
+    float cavities=.816+.206*n.y+.14*ridge+.12*rock+.38*runnel;
     float sunlit=smoothstep(-.02,.52,exposure+rock*.19+reliefNoise*.31)*(1.-.88*shadow);
     sunlit*=mix(.49,1.,smoothstep(2490.,3500.,p.y+ridge*197.));
-    vec3 cold=mix(vec3(.526,.682,.87),vec3(.40,.526,.729),alpenglow);
-    vec3 warm=mix(vec3(1.11,1.115,1.14),vec3(1.69,.97,.604),alpenglow);
+    vec3 cold=mix(vec3(.526,.682,.87),vec3(.388,.464,.584),alpenglow);
+    vec3 warm=mix(vec3(1.11,1.115,1.14),vec3(1.49,.899,.618),alpenglow);
     vec3 snow=mix(cold,warm,sunlit)*cavities*light;
-    float relief=.71+.41*grey+.16*rock+.14*crag+.23*reliefNoise;
+    float relief=.71+.41*grey+.16*rock+.14*crag+.23*reliefNoise+.31*runnel;
     color*=1.+.33*reliefNoise*pack;
     color=mix(color,snow*relief,coverIce*.88);
     float ice=max(coverIce,smoothstep(.48,.85,grey)*pack*slope);
@@ -159,11 +191,14 @@ void main(){
     float peak=max(color.r,max(color.g,color.b));
     float bright=max(0.,peak-.72);
     color*=mix(1.,min(1.,(.72+.28*bright/(.28+bright))/max(.001,peak)),smoothstep(1920.,2200.,p.y));
-    if(ice>.002)color+=ice*snowRelief(materialPos,n,rd,pixelScale,sunlit,color);
+    if(ice>.002){
+      color+=ice*snowRelief(materialPos,n,rd,pixelScale,sunlit,color);
+      color=mix(color,iceFractures(materialPos,surfaceNormal,pixelScale,sunlit,color),ice);
+    }
   }
   if(water<.05){
     float shade=1.-smoothstep(.03,.59,exposure)*(1.-shadow);
-    color*=mix(vec3(1.),vec3(.61,.798,1.073),alpenglow*shade*.84);
+    color*=mix(vec3(1.),vec3(.664,.816,1.018),alpenglow*shade*.84);
     color+=vec3(.016,.041,.089)*alpenglow*shade;
   }
   if(water>.002){
@@ -177,7 +212,17 @@ void main(){
       float shallow=1.-smoothstep(.26,19.7,edge);
       vec3 shoal=mix(vec3(.097,.456,.425),vec3(.311,.49,.384),exp(-edge*.437));
       basin=mix(basin,shoal*light*(1.-.33*shadow),.58*shallow);
+      if(pixelScale<.72){
+        vec2 bottom=p.xz+.24*vec2(runup,wash);
+        vec4 ripple=reliefTap(p*4.69+vec3(.0,.32*time,.0),pixelScale*5.1);
+        vec4 sand=facet(bottom*6.82+ripple.xy*.5,pixelScale*7.);
+        float caustic=noise3(vec3(bottom*.86,time*.29))-.5;
+        float pools=exp(-edge*.16)*(1.-smoothstep(.18,.72,pixelScale));
+        basin*=1.+pools*(.27*sand.y+.36*caustic+.19*ripple.x-.16*(1.-smoothstep(.02,.27,sand.r)));
+      }
       float lace=(1.-smoothstep(.08,1.14,edge))*smoothstep(-.36,.22,runup);
+      float train=1.-smoothstep(.0,.42,abs(sin(edge*1.41+time*1.32+runup*2.43)));
+      lace+=.42*train*exp(-edge*.41)*(1.-smoothstep(.14,.75,pixelScale));
       basin+=vec3(.26,.35,.326)*light*lace*(.28+.31*precip.x+.019*windSpeed);
     }
     color=mix(color,basin,water);
@@ -254,6 +299,8 @@ export class Atmosphere {
     this.cloudBudget = new CloudBudget(gl)
     this.mirror = new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
     this.ground = program(gl, groundVert, groundFrag)
+    fractureTexture(gl)
+    this.groundCover = new GroundCover(gl, viewGLSL)
     this.drops = program(gl, full, rainFrag)
     const data = new Uint8Array(64 ** 3)
     let seed = 723
@@ -359,6 +406,7 @@ export class Atmosphere {
       cloudTex: 9,
       rangeMap: 10,
       lakeMask: 11,
+      fractures: 23,
       parentMap: 4,
       viewport: [width, height],
       ...shade,
@@ -417,6 +465,7 @@ export class Atmosphere {
       uniforms.windSpeed = local.wind + 3
     }
     world.draw(this.ground, { ...uniforms, noiseTex: 6 })
+    this.groundCover.draw(world, uniforms, settings.quality)
     if (local) uniforms.rain = local.rain
     // The terrain already composes the sky and water masks. Draw later
     // objects through the same extinction field as the ground behind them.

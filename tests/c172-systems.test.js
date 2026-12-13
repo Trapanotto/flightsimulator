@@ -130,11 +130,11 @@ test('C172 · Wendezeiger folgt einem Drei-Grad-Kreis über die ±180°-Grenze',
     assert.ok(Math.abs(a.turnRate / RAD - 3) < 0.001)
   }
 })
-test('C172 · Alle 47 Ziele bleiben beim Sitzversatz und verschiedener Hebelstellung treffbar', () => {
+test('C172 · Alle 50 Ziele bleiben beim Sitzversatz und verschiedener Hebelstellung treffbar', () => {
   for (const start of [0, 1, 3]) {
     const { f, s } = panel(start)
     const hit = targets(s, f.throttle)
-    assert.equal(new Set(hit.map((t) => t[3])).size, 47)
+    assert.equal(new Set(hit.map((t) => t[3])).size, 50)
     for (const head of [
       [0, 0, 0],
       [0.075, -0.047, -0.075],
@@ -146,6 +146,41 @@ test('C172 · Alle 47 Ziele bleiben beim Sitzversatz und verschiedener Hebelstel
         if (id.startsWith('c172-')) assert.ok(c172Hints[id])
       }
   }
+})
+test('C172 · Tankwahl erhält die Bilanz und stoppt bei leerem Einzeltank', () => {
+  const s = new AircraftSystems(
+    1,
+    fleet.find((a) => a.id === 'sport'),
+  )
+  const a = s.c172
+  const f = {
+    systems: s,
+    throttle: 1,
+    speed: 0,
+    flaps: 0,
+    pitch: 0,
+    roll: 0,
+    heading: 0,
+    vs: 0,
+    rollRate: 0,
+    onGround: true,
+    load: 0,
+  }
+  const run = (frames) => {
+    for (let k = 0; k < frames; k++) s.step(1 / 60, f, { roll: 0, yaw: 0, pitch: 0 })
+  }
+  s.tank = 0.1
+  s.operate('c172-feed-left', f)
+  run(60)
+  assert.ok(a.quantity(s, -1) < 0.04 && Math.abs(a.quantity(s, 1) - 0.05) < 1e-10)
+  s.operate('c172-feed-both', f)
+  run(60)
+  const remaining = a.quantity(s, -1)
+  assert.ok(Math.abs(a.quantity(s) - (0.1 - s.flow / 1800)) < 1e-9)
+  s.operate('c172-feed-right', f)
+  run(600)
+  assert.ok(!s.running && s.power === 0 && a.flow === 0)
+  assert.ok(Math.abs(remaining - s.tank) < 1e-8 && a.quantity(s) < 1e-8)
 })
 test('C172 · Bedienelemente greifen ausschliesslich auf die Skyhawk zu', () => {
   for (const a of fleet.filter((a) => a.id !== 'sport')) {

@@ -8,6 +8,7 @@ import {
   radios,
   pilotKeys,
   xpdrKeys,
+  feedKeys,
   pulls,
   targets,
 } from './c172-layout.js'
@@ -242,7 +243,7 @@ function plate(c, s) {
   }
   for (const [x, label] of [
     [128, 'FLIGHT CONTROLS  —  FREE & CORRECT'],
-    [415, 'FUEL    /    BOTH TANKS     •     CHECK QUANTITY'],
+    [415, 'FUEL    /    CHECK SELECTOR  &  QUANTITY'],
     [926, 'TRAPANOTTO FLIGHT SIMULATOR'],
   ]) {
     box(x - 92, 379, 184, 19, 2, ink, '#777876')
@@ -446,7 +447,7 @@ function instrument(c, kind, f, settings, nav) {
       const isFuel = kind === 'fuel'
       const value = isFuel
         ? live
-          ? s.tank / s.capacity
+          ? (2 * a.quantity(s, k ? 1 : -1)) / s.capacity
           : 0
         : k
           ? a.oilPressure / 105
@@ -537,11 +538,11 @@ function pilotDisplay(c, f, p) {
   )
   metric('BUS  /  V', a.volts.toFixed(1), 940, 208, a.volts < 26 ? yellow : activeGreen)
   metric(
-    'ENDUR  /  H:M',
-    a.flow > 1 ? duration((f.systems.tank / a.flow) * 60) : '--:--',
+    (a.feed < 0 ? 'L' : a.feed > 0 ? 'R' : 'L+R') + ' ENDUR  H:M',
+    a.flow > 1 ? duration((a.quantity(f.systems) / a.flow) * 60) : '--:--',
     1023,
     208,
-    f.systems.tank < 17 ? yellow : ivory,
+    a.quantity(f.systems) < (a.feed ? 8.5 : 17) ? yellow : ivory,
   )
   c.shadowBlur = 0
 }
@@ -599,8 +600,31 @@ export class SkyhawkDisplay {
       disk(0, 0, 101, glass)
       c.restore()
     }
+    for (const [x, y, id, legend, side] of feedKeys) {
+      const selected = a.feed === side
+      box(x - 26, y - 9, 52, 18, 2, selected ? '#dad1ad' : '#20242b', hover === id ? white : '#777977')
+      text(legend, x, y, 9.5, selected ? ink : ivory)
+    }
+    for (const side of [-1, 1]) {
+      const x = 930 + 120 * side
+      const amount = a.quantity(s, side)
+      box(x - 31, 253, 62, 18, 2, ink, '#36383c')
+      if (s.master && a.volts > 17) {
+        const tint = amount < 8.5 ? yellow : green
+        text((side < 0 ? 'L ' : 'R ') + amount.toFixed(1) + ' L', x, 260, 9.2, tint, 'monospace')
+        line(x - 27, 268, x + 27, 268, '#3d4750', 1.8)
+        line(x - 27, 268, x - 27 + (amount / s.capacity) * 108, 268, tint, 1.8)
+      }
+    }
     if (s.master && a.volts > 17) {
-      const alarm = [a.volts < 26, a.oilPressure < 18, a.vacuum < 0.65, f.stall, a.pitot, s.tank < 17]
+      const alarm = [
+        a.volts < 26,
+        a.oilPressure < 18,
+        a.vacuum < 0.65,
+        f.stall,
+        a.pitot,
+        a.quantity(s) < (a.feed ? 8.5 : 17),
+      ]
       for (const [i, str] of [
         'LOW VOLTS',
         'OIL PRESS',

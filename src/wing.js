@@ -108,16 +108,18 @@ export function mainWing(
     },
   )
   if (distant) return
+  wingHardware(body, spec.id, side, profile, scale)
   // Hinge fairings and static dischargers follow the local airfoil.
-  for (const u of [0.21, 0.316, 0.422, 0.576]) {
-    const [x, y, z] = profile(u, 0.664)
-    body.oval(
-      [x, y - 0.005, z + 0.029 * chord],
-      [0.021 * chord, 0.019 * chord, 0.092 * chord],
-      [0.76, 0.796, 0.823],
-      16,
-    )
-  }
+  if (!['liner', 'sail'].includes(spec.id))
+    for (const u of [0.21, 0.316, 0.422, 0.576]) {
+      const [x, y, z] = profile(u, 0.664)
+      body.oval(
+        [x, y - 0.005, z + 0.029 * chord],
+        [0.021 * chord, 0.019 * chord, 0.092 * chord],
+        [0.76, 0.796, 0.823],
+        16,
+      )
+    }
   if (!['sail', 'bi', 'extra'].includes(spec.id)) {
     for (const u of [0.595, 0.663, 0.721]) {
       const [x, y, z] = profile(u, 0.5)
@@ -132,6 +134,133 @@ export function mainWing(
         0.0017 * scale,
       )
     }
+  }
+}
+
+// Fit hardware against the same airfoil as the skin. All positions are
+// measured on the straight portion of the wing, before the tip bends.
+function wingHardware(body, id, side, profile, scale) {
+  const upper = (u, fraction, lift = 0) => {
+    const p = profile(0.75 * u, Math.acos(1 - 2 * fraction) / (2 * PI))
+    p[1] += lift
+    return p
+  }
+  const dark = [0.115, 0.14, 0.164]
+  const silver = [0.52, 0.57, 0.62, 3]
+  if (id === 'liner') {
+    // Five split ground spoiler panels per wing. Vertex data carries the
+    // local lever relative to each swept hinge for both render passes.
+    for (let i = 0; i < 5; i++) {
+      const start = 0.221 + i * 0.106
+      const hinge = 0.547 + i * 0.008
+      const point = (u, v) => upper(start + u * 0.103, hinge + v * 0.161, 0.013)
+      const lever = (u, v, p) => {
+        const a = point(u, 0)
+        return [(p[1] - a[1]) * 2048, (p[2] - a[2]) * 2048]
+      }
+      body.surface(7, 5, point, [0.775, 0.797, 0.834, 15], lever)
+      for (const edge of [0, 1])
+        body.surface(
+          1,
+          5,
+          (u, v) => {
+            const p = point(edge, v)
+            p[1] -= u * 0.032
+            return p
+          },
+          [0.22, 0.25, 0.29, 15],
+          (_, v, p) => lever(edge, v, p),
+        )
+      body.surface(
+        7,
+        1,
+        (u, v) => {
+          const p = point(u, 1)
+          p[1] -= v * 0.032
+          return p
+        },
+        [0.33, 0.35, 0.37, 15],
+        lever,
+      )
+    }
+    for (const u of [0.24, 0.41, 0.62, 0.79]) {
+      const [x, y, z] = profile(0.75 * u, 0.654)
+      body.oval([x, y - 0.14, z + 0.28], [0.135, 0.164, 1.25 - 0.43 * u], [0.83, 0.851, 0.885], 20)
+      body.oval([x, y - 0.149, z + 1.24 - 0.43 * u], [0.089, 0.102, 0.42], [0.54, 0.57, 0.611], 16)
+    }
+    return
+  }
+  if (id === 'sail') {
+    // Telescopic blade with two lift arms, recessed slot and flush cover.
+    const slot = (u, v, h) => upper(0.278 + u * 0.235, 0.548 + v * 0.046, h)
+    body.surface(16, 2, (u, v) => slot(u, v, 0.0022), dark)
+    const stroke = (_, v) => [2048 * (1 - v), 0]
+    body.surface(16, 1, (u, v) => slot(u, 0.47, 0.005 - 0.004 * v), [0.86, 0.126, 0.048, 16], stroke)
+    for (const anchor of [0.092, 0.89])
+      body.surface(
+        1,
+        1,
+        (u, v) => slot(anchor + 0.019 * u, 0.51, 0.006 - 0.004 * v),
+        [0.31, 0.338, 0.36, 16],
+        stroke,
+      )
+    body.surface(
+      16,
+      2,
+      (u, v) => slot(u, 0.06 + 0.88 * v, 0.006),
+      [0.87, 0.896, 0.918, 16],
+      () => [2048, 0],
+    )
+    return
+  }
+  // Separate filler surround, recessed lock and fasteners. Keep the upper
+  // surface clear of the registration and outside the wing root fairing.
+  if (id !== 'bi') {
+    const u = id === 'twin' ? 0.55 : id === 'jet' ? 0.38 : 0.318
+    const [x, y, z] = upper(u, 0.625)
+    const radius = (id === 'extra' ? 0.049 : 0.067) * scale
+    const disk = (a, b, h, colour) => {
+      body.surface(
+        32,
+        1,
+        (t, v) => {
+          const r = radius * mix(a, b, v)
+          const d = r * Math.cos(t * 2 * PI)
+          const dz = r * Math.sin(t * 2 * PI)
+          return [x + d, y + h - 0.106 * dz + side * d * 0.08, z + dz]
+        },
+        colour,
+      )
+    }
+    disk(0.82, 1.12, 0.009, dark)
+    disk(0.55, 0.88, 0.011, silver)
+    disk(0, 0.56, 0.01, panel)
+    body.tube(
+      [x - radius * 0.35, y + 0.013, z],
+      [x + radius * 0.35, y + 0.013, z],
+      0.007,
+      reflector,
+      0.007,
+      8,
+    )
+    for (let i = 0; i < 6; i++) {
+      const d = Math.cos((i * PI) / 3) * radius * 0.72
+      const dz = Math.sin((i * PI) / 3) * radius * 0.72
+      body.oval(
+        [x + d, y + 0.0115 - 0.106 * dz + side * d * 0.08, z + dz],
+        [0.004, 0.002, 0.004],
+        dark,
+        8,
+      )
+    }
+  }
+  // Underwing probe with streamlined mount, polished tube and hollow tip.
+  if (side < 0 && id !== 'jet' && id !== 'bi') {
+    const [x, y, z] = profile(0.485, 0.916)
+    body.oval([x, y - 0.006, z], [0.039, 0.022, 0.085], dark, 16)
+    body.tube([x, y, z], [x, y - 0.164, z - 0.037], 0.031, panel, 0.016, 10)
+    body.tube([x, y - 0.16, z - 0.021], [x, y - 0.16, z - 0.348], 0.019, silver, 0.01, 12)
+    body.tube([x, y - 0.16, z - 0.35], [x, y - 0.16, z - 0.351], 0.008, dark, 0, 12)
   }
 }
 

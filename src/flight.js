@@ -50,9 +50,10 @@ export class Flight {
     this.time += dt
     const { time: t } = this
     if (terrain !== null) this.ground = terrain
-    const gust = settings.airMass
-      ? settings.airMass.gust * 0.124
-      : [0, 0.014, 0.042, 0.107, 0.033, 0.124, 0.06][settings.weather]
+    const gust =
+      settings.airMass?.gust != null
+        ? settings.airMass.gust * 0.124
+        : [0, 0.014, 0.042, 0.107, 0.033, 0.124, 0.06][settings.weather]
     const wet = settings.airMass?.wet ?? +[3, 5].includes(settings.weather)
     const verticalWind = this.onGround
       ? 0
@@ -66,9 +67,12 @@ export class Flight {
         ...input,
         roll: sys.roll,
         pitch: sys.pitch,
-        // An unbalanced pair of aft engines pulls towards the weaker side.
-        yaw: sys.yaw + (sys.cj4?.yaw ?? 0),
-        brake: sys.parking ? 1 : input.brake,
+        yaw: sys.yaw + (sys.cj4?.yaw ?? sys.fleet?.yaw ?? 0),
+        brake: sys.parking
+          ? 1
+          : sail && !this.onGround
+            ? sys.fleet.brake
+            : Math.max(input.brake, sys.fleet?.brake ?? 0),
       }
     }
     this.trim = clamp(this.trim + input.trim * dt * 0.06, -0.15, 0.15)
@@ -86,7 +90,9 @@ export class Flight {
         ? (sys.tbm.rpm * Math.PI) / 30
         : sys?.c172
           ? (sys.c172.rpm * Math.PI) / 30
-          : (heli ? 29 : 35 + this.throttle * 146) * (sys?.spool ?? 1))
+          : sys?.fleet
+            ? (sys.fleet.rpm * Math.PI) / 30
+            : (35 + this.throttle * 146) * (sys?.spool ?? 1))
     const s = Math.max(0.1, this.speed),
       agl = p[1] - this.ground - a.clearance
     const auth = heli ? 1 : clamp(s / (a.stall * 1.1), 0.12, 1)
@@ -96,10 +102,11 @@ export class Flight {
       !heli &&
       (!assist || !!this.path || Math.abs(this.roll) > 1.04 || Math.abs(this.pitch) > 1.04)
     if (!free) {
-      const bankDemand = this.onGround ? 0 : input.roll * a.agility * auth + turbulence
+      const cyclic = heli ? sys.fleet.nr * (sys.fleet.hyd ? 1 : 0.48) : 1
+      const bankDemand = this.onGround ? 0 : input.roll * a.agility * auth * cyclic + turbulence
       this.rollRate = damp(this.rollRate, bankDemand, 4.6, dt)
       this.roll += this.rollRate * dt
-      if (this.onGround || (assist && Math.abs(input.roll) < 0.03))
+      if (this.onGround || (assist && (!heli || sys.fleet.sas) && Math.abs(input.roll) < 0.03))
         this.roll = damp(this.roll, 0, this.onGround ? 8 : heli ? 1.75 : 0.92, dt)
       this.roll = clamp(this.roll, -(assist ? 1.14 : 1.54), assist ? 1.14 : 1.54)
     }
@@ -115,21 +122,7 @@ export class Flight {
       if (this.speed < 0.2) this.wheelSlip = 0
     } else this.wheelSlip = 0
     if (heli) {
-      this.pitch = damp(this.pitch, -this.speed / 260 + input.pitch * 0.33 + this.trim, 2.2, dt)
-      this.speed = clamp(
-        this.speed + (-Math.sin(this.pitch) * 15 - s * s * 0.0014 - input.brake * 6) * dt,
-        0,
-        78,
-      )
-      if (sys.parking || (!sys.running && this.onGround)) this.speed = 0
-      this.vs +=
-        ((sys.power * forceScale - 0.54) * 23 -
-          0.55 * (this.vs - verticalWind) +
-          turbulence * 5 -
-          2.4 * Math.abs(this.roll)) *
-        dt
-      turn += this.roll * 0.67
-      this.gamma = Math.atan2(this.vs, this.speed)
+      turn += sys.fleet.integrate(dt, this, input, settings, verticalWind, turbulence, forceScale, agl)
     } else if (free) {
       aerobatics(this, dt, input, assist, turbulence)
       turn = 0
@@ -184,7 +177,9 @@ export class Flight {
         const slip = clamp(Math.abs(this.wheelSlip) / 5)
         traction = (0.22 + 0.78 * contact) * (1 - 0.27 * clamp(lift)) * (1 - 0.38 * slip ** 2)
       }
-      const friction = this.onGround ? 0.155 + input.brake * (4.8 - 1.25 * wet) * traction : 0
+      const friction = this.onGround
+        ? 0.155 + input.brake * (4.8 - 1.25 * wet) * traction + (sys?.fleet?.reverseForce ?? 0)
+        : 0
       this.speed = clamp(
         this.speed + dt * (drive - drag - g * Math.sin(this.gamma) - friction),
         0,
@@ -212,11 +207,10 @@ export class Flight {
         this.pitch = clamp(this.pitch, 0, 0.2 * clamp((s / a.stall - 0.68) * 3))
         this.gamma = 0
       }
-      const thermal = sail
-        ? Math.max(0, Math.sin(p[0] * 0.0013 + 0.7) * Math.cos(p[2] * 0.00097)) * 2.8
-        : 0
-      this.vs = this.speed * Math.sin(this.gamma) + (thermal + turbulence * 3) * clamp(agl / 6)
+      this.vs = this.speed * Math.sin(this.gamma) + turbulence * 3 * clamp(agl / 6)
     }
+    // Both the assisted model and rigid-body model use the same moving thermals.
+    if (sail) this.vs += sys.fleet.thermal
     this.heading = angle(this.heading + turn * dt)
     const airspeed = this.speed * (heli ? 1 : Math.cos(this.gamma))
     const wind = this.onGround ? 0 : settings.wind
@@ -225,15 +219,15 @@ export class Flight {
       p[0] += dt * this.wheelSlip * Math.cos(this.heading)
       p[2] += dt * this.wheelSlip * Math.sin(this.heading)
     }
+    const vx =
+      (heli ? sys.fleet.vx : free ? this.path.f[0] * this.speed : airspeed * Math.sin(this.heading)) +
+      wind * (windAxis?.[0] ?? 1)
+    const vz =
+      (heli ? sys.fleet.vz : free ? this.path.f[2] * this.speed : -airspeed * Math.cos(this.heading)) +
+      wind * (windAxis?.[1] ?? 0.17)
     this.distance += dt * airspeed
-    p[0] +=
-      dt *
-      ((free ? this.path.f[0] * this.speed : airspeed * Math.sin(this.heading)) +
-        wind * (windAxis?.[0] ?? 1))
-    p[2] +=
-      dt *
-      ((free ? this.path.f[2] * this.speed : -airspeed * Math.cos(this.heading)) +
-        wind * (windAxis?.[1] ?? 0.17))
+    p[0] += dt * vx
+    p[2] += dt * vz
     if (!heli) this.vs += verticalWind
     p[1] += dt * this.vs
     if (heli && this.onGround && this.vs > 0 && sys.power > 0.57 && !sys.parking) this.onGround = false
@@ -262,10 +256,6 @@ export class Flight {
         }
         const forwardX = Math.sin(this.heading),
           forwardZ = -Math.cos(this.heading)
-        const vx =
-          (free ? this.path.f[0] * this.speed : airspeed * forwardX) + wind * (windAxis?.[0] ?? 1)
-        const vz =
-          (free ? this.path.f[2] * this.speed : airspeed * forwardZ) + wind * (windAxis?.[1] ?? 0.17)
         const drift = vz * forwardX - vx * forwardZ
         this.touchdown = {
           vs: this.vs,

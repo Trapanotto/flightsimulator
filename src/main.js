@@ -1,3 +1,4 @@
+import { instruments as fleetInstruments } from './fleet-systems.js'
 import { LandingRecorder } from './career.js'
 import { LiveWeather } from './live-weather.js'
 import { startPrograms, finishPrograms } from './gl.js'
@@ -444,11 +445,15 @@ function setHover(id, x, y) {
   hint.hidden = !id
   if (id) {
     const entry = switches.find((s) => s[0] === id)
+    const fleetHint = id.startsWith('fleet-')
+      ? fleetInstruments(app.flight).controls.find((b) => b.id === id)?.hint
+      : null
     hint.textContent = entry
       ? entry[2] + '   ·   ' + entry[3]
-      : (tbmHints[id] ?? c172Hints[id] ?? cj4Hints[id] ?? 'Kartenmassstab ändern')
-    hint.style.left = clamp(x, 110, innerWidth - 110) + 'px'
-    hint.style.top = Math.max(42, y - 49) + 'px'
+      : (fleetHint ?? tbmHints[id] ?? c172Hints[id] ?? cj4Hints[id] ?? 'Kartenmassstab ändern')
+    const half = Math.min(206, innerWidth / 2 - 8)
+    hint.style.left = clamp(x, half, innerWidth - half) + 'px'
+    hint.style.top = (y < 92 ? y + 18 : y - 65) + 'px'
   }
 }
 function pick(e) {
@@ -876,7 +881,7 @@ function simulate(dt, ts) {
     app.landing.update(f, wasAirborne)
     if (wasAirborne && f.onGround) notify(landingReport(f, world.runway), 5500)
   }
-  const disconnect = f.systems?.c172?.pilot?.takeAlert?.()
+  const disconnect = f.systems?.c172?.pilot?.takeAlert?.() || f.systems?.cj4?.pilot?.takeAlert?.()
   if (disconnect) notify(disconnect, 3200)
   const [lng, lat] = world.grid.geo(jumper?.pos ?? f.pos)
   if (lng < 5.42 || lng > 11.11 || lat < 45.64 || lat > 47.98) {

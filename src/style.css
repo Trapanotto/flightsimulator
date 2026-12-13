@@ -930,6 +930,9 @@ kbd {
   font-size: 13px;
 }
 #controlHint {
+  max-width: min(410px, calc(100vw - 16px));
+  width: max-content;
+  text-align: center;
   padding: 8px 14px;
   border-radius: 7px;
   pointer-events: none;

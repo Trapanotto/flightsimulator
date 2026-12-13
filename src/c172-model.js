@@ -12,6 +12,7 @@ import {
   radios,
   pilotKeys,
   xpdrKeys,
+  feedKeys,
   encoderKeys,
   pulls,
   travel,
@@ -182,7 +183,7 @@ function panel(m, plinth) {
   for (const [x, y, r] of dials) dial(m, x, y, r)
   for (const x of [11, 111, 560, 768, 1090])
     for (const y of [11, 248, 367, 411]) screw(m, at(x, y, 1.5))
-  m.tube(at(0, 258, 1), at(1100, 258, 1), 0.0014, metal)
+  m.tube(at(0, 258, 1), at(766, 258, 1), 0.0014, metal)
   m.tube(at(0, 363, 1), at(1100, 363, 1), 0.0014, black)
   for (const [x, y, id] of pairs) {
     knurl(m, at(x, y, 21), 0.0069, 0.022, graphite, 16)
@@ -202,10 +203,10 @@ function panel(m, plinth) {
   }
   // Thin bronze trim around the elastomer switches. Rubber keys and lenses
   // use the same atlas as the numerals so the backlight travels with them.
-  for (const [x, y] of [...pilotKeys, ...xpdrKeys]) {
+  for (const [x, y] of [...pilotKeys, ...xpdrKeys, ...feedKeys]) {
     const big = y < 100,
-      w = big ? 19 : 14,
-      h = big ? 15 : 11
+      w = y === 262 ? 52 : big ? 19 : 14,
+      h = y === 262 ? 18 : big ? 15 : 11
     plinth(m, at(x, y, 1), w * 0.001, h * 0.001, 0.003, 0.0015, black)
     m.surface(
       4,

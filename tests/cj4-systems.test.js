@@ -133,7 +133,7 @@ test('CJ4 · Starterabbruch, leerer Tank, Bordnetz und Batterie schützen Schalt
   run(1)
   assert.ok(!l.generating && !r.generating && !s.power && !s.tank && s.engine === 'off')
 })
-test('CJ4 · 31 physische Klickziele, bewegte Griffe, Sitzversatz und Instrumenteneinstellungen', () => {
+test('CJ4 · 38 physische Klickziele, bewegte Griffe, Sitzversatz und Instrumenteneinstellungen', () => {
   const { s, f, j, press, run } = jet(0)
   for (const head of [
     [0, 0, 0],
@@ -141,7 +141,7 @@ test('CJ4 · 31 physische Klickziele, bewegte Griffe, Sitzversatz und Instrument
     [0.12, -0.05, -0.11],
   ]) {
     const all = targets(s, f.throttle, f.gear)
-    assert.equal(new Set(all.map((t) => t[1])).size, 31)
+    assert.equal(new Set(all.map((t) => t[1])).size, 38)
     for (const [p, id] of all) assert.equal(pickCJ4(head, sub(p, head), s, f.throttle, f.gear), id)
   }
   press('cj4-hdg-minus')

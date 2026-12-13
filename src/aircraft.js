@@ -83,16 +83,23 @@ function hullWindows(body, profile, scale, id) {
           }
         }
         const edge = border ? (big ? 0.006 : 0.021) : 0
-        const curve = (x) => Math.sign(x) * Math.abs(x) ** (door ? 0.16 : big ? 0.71 : 0.47)
+        // Project evenly spaced rays onto a superellipse. Raising each
+        // axis separately to fractional powers skipped the middle of the
+        // door jambs, causing the frame to disappear into curved skins.
+        const power = door ? 12.5 : big ? 2.82 : 4.26
         body.surface(
-          door ? 72 : big ? 24 : 40,
+          door ? 100 : big ? 24 : 40,
           door ? 2 : 6,
           (u, v) => {
             const t = 2 * PI * u
-            const k = door ? 0.967 + 0.033 * v : v
-            const yoff = k * curve(Math.sin(t))
+            const x = Math.cos(t),
+              b = Math.sin(t)
+            const k =
+              (door ? 0.967 + 0.033 * v : v) /
+              (Math.abs(x) ** power + Math.abs(b) ** power) ** (1 / power)
+            const yoff = k * b
             return outer(
-              z + (w + edge) * k * curve(Math.cos(t)) + rake * yoff,
+              z + (w + edge) * k * x + rake * yoff,
               y + (h + edge) * yoff,
               door ? 0.009 : border ? 0.006 : 0.013,
             )
@@ -434,6 +441,16 @@ export function createPlane(gl, a, distant = false) {
           tube([b * 4.56, h, z], [b * 0.47, 1.45, z - 0.31], 0.013, steel)
           tube([b * 4.56, 1.45, z - 0.31], [b * 0.48, h, z], 0.013, steel)
           tube([b * 0.46, 0.18, z - 0.17], [b * 1, 1.45, z - 0.53], 0.041, navy)
+          if (!distant) {
+            // Turnbuckles on the crossed wires and interplane strut shoes.
+            for (const t of [0.065, 0.935]) {
+              const wire = (k) => [b * (4.56 - 4.09 * k), mix(h, 1.45, k), z - k * 0.31]
+              tube(wire(t - 0.029), wire(t + 0.029), 0.024, chrome)
+              tube(wire(t - 0.018), wire(t + 0.018), 0.032, steel)
+            }
+            oval([b * 4.56, h + 0.081, z - 0.014], [0.086, 0.075, 0.163], accent, 14)
+            oval([b * 4.56, 1.405, z - 0.31], [0.086, 0.085, 0.162], accent, 14)
+          }
         }
       }
       if (id === 'falcon') {
@@ -462,7 +479,7 @@ export function createPlane(gl, a, distant = false) {
           r = big ? 0.309 : jet ? 0.315 : 0.385
         if (big) oval([x, -0.41, -0.196], [0.058, 0.239, 0.558], steel)
         if (jet) oval([b * 0.654, 0.394, z + 0.31], [0.412, 0.083, 0.41], steel)
-        if (big || jet) turbofan(body, s, [x, y, z], r, distant, jet && !distant, lacquer, accent)
+        if (big || jet) turbofan(body, s, [x, y, z], r, distant, !distant, lacquer, accent)
         else {
           tube([x, y, z - 0.66], [x, y, z + 0.58], r, ivory, r * 0.88)
           tube([x, y, z - 0.652], [x, y, z - 0.497], r * 1.006, lacquer, r * 0.99)
@@ -489,6 +506,19 @@ export function createPlane(gl, a, distant = false) {
       for (const z of [-2.95, -0.76]) tube([b * 0.486, -0.438, z], [b * 0.91, -1.39, z], 0.048, steel)
       tube([b * 0.91, -1.39, -3.74], [b * 0.91, -1.39, 0.006], 0.064, navy)
       tube([b * 0.91, -1.39, -3.74], [b * 0.91, -1.23, -4.14], 0.064, navy)
+      if (!distant) {
+        // Boarding step, anti-slip ribs and skid attachment cuffs.
+        for (const z of [-2.95, -0.76]) {
+          tube([b * 0.816, -1.18, z], [b * 1.084, -1.15, z], 0.023, chrome)
+          tube([b * 0.91, -1.39, z - 0.089], [b * 0.91, -1.39, z + 0.089], 0.072, steel)
+        }
+        oval([b * 1.08, -1.148, -1.856], [0.087, 0.036, 1.208], navy, 18)
+        for (let i = 0; i < 18; i++) {
+          const z = -2.78 + i * 0.11
+          tube([b * 1.034, -1.116, z], [b * 1.123, -1.116, z], 0.0056, steel)
+        }
+        tube([b * 0.71, -0.58, -2.38], [b * 0.896, -0.777, -2.3], 0.023, steel)
+      }
     }
   }
   if (!heli) {
@@ -540,6 +570,16 @@ export function createPlane(gl, a, distant = false) {
     oval([0, 1.16, 0.062], [0.128, 0.13, 0.025], rubber)
     tube([0, 1.402, -1.83], [0, 1.588, -1.83], 0.173, navy, 0.148)
     oval([0, 1.664, -1.83], [0.297, 0.082, 0.297], steel)
+    if (!distant) {
+      oval([0, 1.516, -1.83], [0.246, 0.039, 0.246], chrome, 22)
+      for (let i = 0; i < 3; i++) {
+        const a = (2 * i * PI) / 3
+        const anchor = (r, y, t) => [r * Math.cos(a + t), y, -1.83 + r * Math.sin(a + t)]
+        tube(anchor(0.195, 1.382, 0), anchor(0.206, 1.53, 0.33), 0.016, chrome)
+        tube(anchor(0.206, 1.53, 0.33), anchor(0.245, 1.666, 0.46), 0.019, steel)
+        oval(anchor(0.206, 1.53, 0.33), [0.034, 0.034, 0.034], navy, 12)
+      }
+    }
     for (const side of [-1, 1]) {
       oval([side * 0.398, 1.166, -2.036], [0.093, 0.117, 0.184], navy)
       for (let i = 0; i < 6; i++) {
@@ -555,9 +595,23 @@ export function createPlane(gl, a, distant = false) {
     pivots.push(point(0, 1.68, -1.83))
     for (const k of [-1, 1]) {
       const tip = (t) => [0.16, 0.86 + k * 0.795 * t, 4.53 + k * 0.491 * t]
-      tube(tip(0), tip(0.83), 0.064, navy)
-      tube(tip(0.83), tip(0.92), 0.064, ivory)
-      tube(tip(0.92), tip(1), 0.064, accent)
+      for (const [lo, hi, tint] of [
+        [0, 0.79, navy],
+        [0.79, 0.86, ivory],
+        [0.86, 0.92, navy],
+        [0.92, 1, accent],
+      ]) {
+        body.surface(
+          4,
+          10,
+          (u, v) => {
+            const [x, y, z] = tip(mix(lo, hi, u))
+            const c = 0.075 * Math.cos(v * 2 * PI)
+            return point(x + 0.012 * Math.sin(v * 2 * PI), y + 0.525 * c, z - 0.852 * c)
+          },
+          [...tint.slice(0, 3), 14],
+        )
+      }
     }
   }
   if (pivots.length) {
@@ -592,16 +646,30 @@ export function createPlane(gl, a, distant = false) {
         continue
       }
       if (heli) {
-        rotor.surface(
-          21,
-          12,
-          (t, v) => [
-            dir[0] * r * t - dir[1] * 0.159 * Math.cos(2 * PI * v),
-            dir[1] * r * t + dir[0] * 0.159 * Math.cos(2 * PI * v),
-            0.029 * Math.sin(2 * PI * v) + t * t * 0.073,
-          ],
-          navy,
-        )
+        const root = (r) => [dir[0] * r, dir[1] * r, 0]
+        rotor.tube(root(0.19), root(0.56), 0.058, steel, 0.043, 14)
+        rotor.oval(root(0.39), [0.088, 0.088, 0.065], chrome, 12)
+        for (const [a, b, col] of [
+          [0.093, 0.84, navy],
+          [0.84, 0.864, ivory],
+          [0.864, 0.952, navy],
+          [0.952, 1, yellow],
+        ])
+          rotor.surface(
+            a < 0.2 ? 20 : 5,
+            12,
+            (u, v) => {
+              const t = mix(a, b, u)
+              const sweep = 0.127 * t ** 14
+              const chord = (0.161 - 0.034 * t ** 7) * Math.cos(2 * PI * v)
+              return [
+                dir[0] * r * t - dir[1] * (chord + sweep),
+                dir[1] * r * t + dir[0] * (chord + sweep),
+                0.024 * Math.sin(2 * PI * v) + t * t * 0.073 + chord * (0.16 - 0.093 * t),
+              ]
+            },
+            col,
+          )
         continue
       }
     }
@@ -625,12 +693,33 @@ uniform float compression, gearPart, falcon,wheelAngle;
 layout(location=2) in vec4 material;
 uniform float pilotDoor;
 uniform vec4 jetFans;
+uniform vec4 wingMotion;
+uniform vec2 tailMotion;
 layout(location=3) in vec2 coords;
 vec3 articulated(vec3 p, inout vec3 normal){
+  if(material.a==14. && tailMotion.y>0.){
+    float a=tailMotion.x;
+    vec2 center=vec2(.86,4.53)*tailMotion.y;
+    mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+    p.yz=center+turn*(p.yz-center);
+    normal.yz=turn*normal.yz;
+    return p;
+  }
   if(falcon<.01)return p;
+  if(material.a==15.){
+    float a=-.823*wingMotion.z;
+    mat2 rotate=mat2(cos(a),sin(a),-sin(a),cos(a));
+    p.yz+=rotate*coords-coords;
+    normal.yz=rotate*normal.yz;
+    return p;
+  }
+  if(material.a==16.){
+    p.y+=.163*wingMotion.w*coords.x;
+    return p;
+  }
   if(material.a==13.){
     vec2 shaft=p.x<0.?jetFans.xy:jetFans.zw;
-    vec2 center=vec2(sign(p.x)*1.025,.452)*falcon;
+    vec2 center=(falcon>3.?vec2(sign(p.x)*1.54,-.718):vec2(sign(p.x)*1.025,.452))*falcon;
     // Close the angular gaps between 22 blades as the exposure time
     // exceeds the blade-passage period, preventing a harsh strobe.
     float angle=shaft.x+(.5-coords.y)*.067*smoothstep(1.,9.,shaft.y);
@@ -664,7 +753,7 @@ vec3 articulated(vec3 p, inout vec3 normal){
   float f=fin?(coords.x*2048.-4.)/1015.:(coords.y*2048.-516.)/504.;
   float hinge=fin?.81:.775;
   if(f<=hinge)return p;
-  float chord=fin?mix(2.194,.801,u):rear?mix(1.57,.768,u):mix(2.06,1.09,u);
+  float chord=fin?mix(2.194,.801,u):rear?mix(1.57,.768,u):mix(wingMotion.x,wingMotion.y,min(1.,u/.931));
   float lever=chord*falcon*(f-hinge)*1.02*(1.-.12*pow(clamp(u,0.,1.),32.));
   float angle=fin?controls.z*.47:rear?-controls.y*.42:
     mix(controls.w*.214,-sign(p.x)*controls.x*.39,smoothstep(.48,.54,u));
@@ -681,10 +770,28 @@ vec3 articulated(vec3 p, inout vec3 normal){
   return p;
 }
 `
+const controlChords = {
+  falcon: [2.06, 1.09],
+  jet: [1.78, 0.942],
+  sport: [2.06, 1.646],
+  liner: [1.86, 0.446],
+  twin: [2.06, 1.09],
+  sail: [1.17, 0.386],
+  bi: [1.8, 1.62],
+  extra: [2.06, 1.09],
+  heli: [0, 0],
+}
 function rigState(flight) {
   const sys = flight.systems
-  const fans = sys?.cj4?.engines
+  const id = flight.spec.id
+  const fans = sys?.cj4?.engines ?? (id === 'liner' ? sys?.fleet?.engines : null)
   return {
+    wingMotion: [
+      ...(controlChords[id] ?? controlChords.falcon),
+      sys?.fleet?.deployment ?? 0,
+      sys?.fleet?.extension ?? 0,
+    ],
+    tailMotion: id === 'heli' && !flight.wreck ? [flight.spin * 4.63, flight.spec.length / 10] : [0, 0],
     jetFans: fans ? [fans[0].phase, fans[0].n1, fans[1].phase, fans[1].n1] : [0, 0, 0, 0],
     controls: sys ? [sys.roll, sys.pitch, sys.yaw, sys.flapPosition] : [0, 0, 0, 0],
     falcon: flight.spec.id === 'heli' ? 0 : flight.spec.length / 10,
@@ -1042,23 +1149,24 @@ export class Aircraft {
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(false)
-      const spool = flight.systems?.spool ?? 1
-      const count = spool < 0.08 ? 1 : a.id === 'heli' ? 5 : Math.ceil(13 * spool)
-      shader.set(
-        'alpha',
-        count === 1
-          ? 1
-          : a.id === 'heli'
-            ? 0.28
-            : inside
-              ? 0.017
-              : (a.id === 'falcon' ? 0.47 : 1.17) / count,
-      )
-      for (const pivot of pivots) {
+      for (const [index, pivot] of pivots.entries()) {
+        const unit = a.id === 'twin' && flight.systems?.fleet?.engines?.[index]
+        const spool = unit ? clamp(unit.rpm / 1500) : (flight.systems?.spool ?? 1)
+        const count = spool < 0.08 ? 1 : a.id === 'heli' ? 5 : Math.ceil(13 * spool)
+        shader.set(
+          'alpha',
+          count === 1
+            ? 1
+            : a.id === 'heli'
+              ? 0.28
+              : inside
+                ? 0.017
+                : (a.id === 'falcon' ? 0.47 : 1.17) / count,
+        )
         shader.set('pivot', pivot)
         for (let i = 0; i < count; i++) {
           const t =
-              flight.spin +
+              (unit ? unit.phase : flight.spin) +
               i * (a.id === 'heli' ? 0.069 : a.id === 'falcon' ? (2 * PI) / (5 * count) : 0.094),
             c = Math.cos(t),
             s = Math.sin(t)

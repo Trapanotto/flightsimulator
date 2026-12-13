@@ -4,6 +4,9 @@ import { SkyhawkPilot } from './c172-pilot.js'
 // Original simulator tuning. The receivers use a fictional beacon at the
 // selected runway threshold. Frequencies are internal, never real navaids.
 export const c172Hints = {
+  'c172-feed-left': 'Tankwahl · Nur links',
+  'c172-feed-both': 'Tankwahl · Beide Tanks',
+  'c172-feed-right': 'Tankwahl · Nur rechts',
   'c172-alt': 'Generator · ALT',
   'c172-pitot': 'Staurohrheizung · PITOT',
   'c172-baro-minus': 'Höhenmesser · −1 hPa',
@@ -74,9 +77,34 @@ export class SkyhawkSystems {
     this.timing = false
     this.lampTest = 0
     this.flow = 0
+    this.feed = 0
+    this.balance = 0
     this.key = cold ? 0 : 1
   }
+  // The parent system owns total fuel. Store half the difference between
+  // wing tanks so refuelling or loading a flight cannot duplicate fuel.
+  quantity(s, side = this.feed) {
+    return side ? s.tank * 0.5 + side * this.balance : s.tank
+  }
+  distribute(s, burn) {
+    const selectedBefore = (s.tank + burn) * 0.5 + this.feed * this.balance
+    if (this.feed && burn > selectedBefore) {
+      // Return any part of this frame's aggregate draw that the selected
+      // tank could not deliver. Fuel in the other wing remains untouched.
+      const surplus = burn - Math.max(0, selectedBefore)
+      s.tank += surplus
+      burn -= surplus
+    }
+    const limit = Math.max(0, Math.min(s.tank, s.capacity - s.tank) * 0.5)
+    this.balance = clamp(this.balance - this.feed * burn * 0.5, -limit, limit)
+    if (!this.feed || this.quantity(s) > 1e-8 || s.engine === 'off') return
+    // A starved engine stops even if the opposite tank still has fuel.
+    s.engine = 'off'
+    this.flow = s.power = 0
+  }
   step(dt, s, f) {
+    this.flow = s.running ? s.flow * (0.132 + 0.868 * f.throttle) : 0
+    this.distribute(s, (this.flow * dt) / 3600)
     const starting = s.engine === 'starting'
     const target = s.running ? targetRPM(f.throttle, f.speed) : starting ? 220 + 275 * s.spool : 0
     this.rpm = damp(this.rpm, target, s.running ? 3.8 : starting ? 6 : 2.55, dt)
@@ -86,7 +114,6 @@ export class SkyhawkSystems {
     this.lampTest = Math.max(0, this.lampTest - dt)
     this.entryTime = Math.max(0, this.entryTime - dt)
     if (!s.screens || !this.entryTime) this.entry = ''
-    this.flow = s.running ? s.flow * (0.132 + 0.868 * f.throttle) : 0
     this.key = damp(this.key, starting ? 1.34 : s.running ? 1 : 0, 24, dt)
     this.oilPressure = damp(this.oilPressure, clamp(this.rpm / 850) * (71 + 4 * f.throttle), 2.3, dt)
     this.oilTemp = damp(
@@ -148,6 +175,10 @@ export class SkyhawkSystems {
     if (!Object.hasOwn(c172Hints, id)) return ''
     const [, name, action] = id.split('-'),
       step = action === 'minus' ? -1 : 1
+    if (name === 'feed') {
+      this.feed = action === 'left' ? -1 : action === 'right' ? 1 : 0
+      return c172Hints[id] + ' · ' + this.quantity(s).toFixed(1) + ' l'
+    }
     if (name === 'baro') {
       this.baro = clamp(this.baro + step, 950, 1050)
       return 'Höhenmesser · ' + this.baro + ' hPa'

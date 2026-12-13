@@ -62,6 +62,11 @@ export const xpdrKeys = Array.from({ length: 8 }, (_, n) => [
   'c172-code-' + n,
   '' + n,
 ])
+export const feedKeys = [
+  [872, 262, 'c172-feed-left', 'LEFT', -1],
+  [930, 262, 'c172-feed-both', 'BOTH', 0],
+  [988, 262, 'c172-feed-right', 'RIGHT', 1],
+]
 export const travel = {
   parking: (s) => (s.parking ? 64 : 31),
   powerLever: (_, throttle) => 88 - throttle * 47,
@@ -88,6 +93,7 @@ export function targets(s, throttle) {
     ...pilotKeys.map(([x, y, id]) => [x, y, 4, id, 10.9, 11]),
     ...encoderKeys.map(([x, y, id]) => [x, y, 14, id, 13, 19]),
     ...xpdrKeys.map(([x, y, id]) => [x, y, 4, id, 7.95, 7]),
+    ...feedKeys.map(([x, y, id]) => [x, y, 5, id, 28, 12]),
     [659, 247, 4, 'c172-xpdr', 81, 14],
     [797, 196, 17, 'c172-timer', 20, 23],
     [160, 14, 1, 'c172-test', 35, 9],

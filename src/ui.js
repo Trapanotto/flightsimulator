@@ -1,3 +1,4 @@
+import { instruments } from './fleet-systems.js'
 import { careerControls } from './career-ui.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices, keyMap } from './flight-menu.js'
 import { icon } from './icons.js'
@@ -991,13 +992,15 @@ export function interfaceUI(app) {
       app.checklist = false
     }
     const next = items.findIndex((row) => !row[2])
+    const panelControls = instruments(f).controls
     for (const [i, [text, id, done]] of items.entries()) {
       const row = el('div', done ? 'checked' : i === next ? 'current' : '', box)
       el('span', '', row, text)
-      const key = switches.find((s) => s[0] === id)?.[3] || id
+      const control = panelControls.find((b) => b.id === id)
+      const key = control?.label || switches.find((s) => s[0] === id)?.[3] || id
       if (
         i === next &&
-        switches.some((sw) => sw[0] === id) &&
+        (control || switches.some((sw) => sw[0] === id)) &&
         !(id === 'engine' && f.systems.engine === 'starting')
       ) {
         const trigger = el('button', 'check-switch', row)

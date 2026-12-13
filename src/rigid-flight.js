@@ -305,6 +305,4 @@ export function rigidFlight(f, dt, input, turbulence) {
   f.alpha = Math.atan2(-dot(direction, u), dot(direction, nose))
   f.beta = Math.asin(signed(dot(direction, r)))
   f.vs = f.speed * direction[1] + turbulence * 3
-  if (a.id === 'sail')
-    f.vs += Math.max(0, Math.sin(f.pos[0] * 0.0013 + 0.7) * Math.cos(f.pos[2] * 0.00097)) * 2.8
 }

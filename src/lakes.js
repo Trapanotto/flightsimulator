@@ -147,6 +147,15 @@ export function rasterLakes(lakes, t, x, y, z, w, h) {
     const input = (Math.floor(i / size) + pad) * stride + pad + (i % size)
     foam[i * 2 + 1] = Math.round(255 * clamp(1 - (distance[input] - half) / shoalWidth))
   }
+  // R already distinguishes land from water. Reuse G for the dry half of
+  // the shoreline at close range without expanding the texture or transfer.
+  if (coast && z >= 14 && shoreField(distance, pixels, stride, dx, dz, true)) {
+    for (let i = 0; i < coverage.length; i++) {
+      if (coverage[i]) continue
+      const input = (Math.floor(i / size) + pad) * stride + pad + (i % size)
+      foam[i * 2 + 1] = Math.round(255 * clamp(1 - (distance[input] - half) / shoalWidth))
+    }
+  }
   return {
     size,
     pixels: foam,

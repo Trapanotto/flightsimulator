@@ -1,4 +1,5 @@
 import { clamp, damp } from './math.js'
+import { CitationPilot } from './cj4-pilot.js'
 
 export const cj4Hints = {
   'cj4-l-start': 'Linkes Triebwerk · Start / Stop',
@@ -18,6 +19,13 @@ export const cj4Hints = {
   'cj4-alt-plus': 'Höhenmarke · +500 ft',
   'cj4-timer': 'Stoppuhr · Start / Stop / Null',
   'cj4-sync': 'Kurs und Höhe als Marken übernehmen',
+  'cj4-fd': 'FD · Flugführungsbalken ein / aus',
+  'cj4-ap': 'AP · Autopilot ein / aus',
+  'cj4-track': 'HDG · Kursmarke folgen / Flügel waagrecht',
+  'cj4-hold': 'ALT · Aktuelle Höhe halten',
+  'cj4-arm': 'ARM · Zielhöhe anfliegen und halten',
+  'cj4-rate-plus': 'VS · +100 ft/min · Mausrad',
+  'cj4-rate-minus': 'VS · −100 ft/min · Mausrad',
   'cj4-dim': 'Helligkeit der Anzeigen',
   'cj4-com-swap': 'COM 1 · Frequenzen tauschen',
   'cj4-com-plus': 'Standby · +25 kHz',
@@ -101,6 +109,7 @@ export class CitationSystems {
     this.baro = 1013
     this.brightness = 1
     this.com = [118700, 121500]
+    this.pilot = new CitationPilot()
   }
   get instruments() {
     return this.volts > 17
@@ -132,7 +141,13 @@ export class CitationSystems {
     }
     const generation = list.some((e) => e.generating)
     this.load = s.master
-      ? 10 + 21 * s.avionics + 7 * s.nav + 18 * s.landing + 3 * s.panel + 149 * list.some(starting)
+      ? 10 +
+        21 * s.avionics +
+        7 * s.nav +
+        18 * s.landing +
+        3 * s.panel +
+        149 * list.some(starting) +
+        5 * this.pilot.enabled
       : 0
     this.amps = generation ? Math.min((1 - this.charge) * 110, 47) : -this.load
     this.charge = clamp(this.charge + (dt * this.amps) / (36 * 3600))
@@ -194,6 +209,13 @@ export class CitationSystems {
     if (!s.screens) return 'Zuerst Avionik einschalten'
     const delta = command === 'plus' ? 1 : -1
     switch (channel) {
+      case 'fd':
+      case 'ap':
+      case 'hold':
+      case 'arm':
+      case 'rate':
+      case 'track':
+        return this.pilot.operate(id, f)
       case 'bus':
       case 'nav':
       case 'check':
@@ -207,6 +229,7 @@ export class CitationSystems {
         break
       case 'alt':
         this.alt = clamp(this.alt + delta * 500, 0, 45000)
+        if (this.pilot.armed) this.pilot.arm(f)
         break
       case 'dim':
         this.brightness = this.brightness === 1 ? 0.7 : this.brightness === 0.7 ? 0.44 : 1
@@ -214,6 +237,7 @@ export class CitationSystems {
       case 'sync':
         this.hdg = (Math.round((f.heading * 180) / Math.PI) + 360) % 360
         this.alt = Math.round((f.pos[1] * 3.28084 + (this.baro - 1013) * 27) / 100) * 100
+        if (this.pilot.armed) this.pilot.arm(f)
         break
       case 'timer':
         this.timer = this.timer === 'reset' ? 'running' : this.timer === 'running' ? 'stop' : 'reset'

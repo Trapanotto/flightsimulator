@@ -5,12 +5,12 @@ export const shoalWidth = 21
 export function shoreMargin(size, width, height) {
   return 2 + 4 * Math.ceil((shoalWidth * size) / (4 * Math.min(width, height)))
 }
-export function shoreField(distance, rgba, side, dx, dz) {
+export function shoreField(distance, rgba, side, dx, dz, inland = false) {
   const diag = Math.hypot(dx, dz)
   const cap = shoalWidth + Math.max(dx, dz)
   let hasLand = false
   for (let i = 0; i < side * side; i++) {
-    const a = rgba[4 * i + 3]
+    const a = inland ? 255 - rgba[4 * i + 3] : rgba[4 * i + 3]
     if (a === 255) distance[i] = cap
     else {
       distance[i] = (a / 255) * Math.min(dx, dz)

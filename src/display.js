@@ -1,3 +1,4 @@
+import { FleetDisplay } from './fleet-display.js'
 import { tbmPlate, tbmDisplay } from './tbm-display.js'
 import { SkyhawkDisplay } from './c172-display.js'
 import { CitationDisplay } from './cj4-display.js'
@@ -122,9 +123,12 @@ function flightDisplay(c, f, settings, route) {
   disk(0, 0, 6, night)
   disk(0, 0, 3.9, amber)
   c.restore()
+  // Match the simulated indicated speed used by the airliner's autothrust.
+  const airliner = f.spec.id === 'liner' ? f.systems.fleet : null
+  const speed = f.speed * 1.94384 * (airliner ? Math.exp(-Math.max(0, f.pos[1]) / 18400) : 1)
   for (const left of [true, false]) {
     const x = left ? 0 : width - 93
-    const n = left ? f.speed * 1.94384 : f.pos[1] * 3.28084
+    const n = left ? speed : f.pos[1] * 3.28084
     const delta = left ? 10 : 100
     rect(x, 0, 93, h, 0, '#111f32c9')
     for (let i = Math.floor(n / delta) - 5; i < Math.floor(n / delta) + 7; i++) {
@@ -138,11 +142,17 @@ function flightDisplay(c, f, settings, route) {
     text(Math.round(n), x + 46, cy, 26, W, 'center', 720)
   }
   rect(0, 0, width, 26, 0, night)
-  text('KT', 46, 13, 16, sky)
+  text(airliner ? 'IAS KT' : 'KT', 46, 13, 16, sky)
+  if (airliner) {
+    const y = clamp(cy + (speed - airliner.speed) * 3.2, 34, 191)
+    const selected = airliner.autothrust ? mint : sky
+    line(93, y, 103, y - 7, selected, 3)
+    line(93, y, 103, y + 7, selected, 3)
+  }
   text('FT', width - 46, 13, 16, sky)
   text(settings.assist ? 'STAB' : 'MAN', 125, 13, 16, mint)
   text('HDG  ' + pad(f.heading * DEG) + '°', cx, 13, 17, W)
-  text('VFR', 313, 13, 16, mint)
+  text(airliner ? (airliner.autothrust ? 'A/THR' : 'MAN') : 'VFR', 313, 13, 16, mint)
   rect(0, 201, width, 61, 0, '#081525ef')
   const heading = f.heading * DEG
   for (let i = Math.floor(heading / 5) * 5 - 50; i <= heading + 50; i += 5) {
@@ -181,36 +191,18 @@ function flightDisplay(c, f, settings, route) {
   c.restore()
 }
 
-function indication(f) {
-  const { gauge, spool } = f.systems,
-    t = f.throttle
-  if (f.systems.tbm) return ['RPM', f.systems.tbm.rpm, 1925, '']
-  if (gauge === 'N1') return ['N1', spool * (24 + 75 * t), 110, '%']
-  if (gauge === 'ROTOR') return ['RPM', spool * (367 + 22 * t), 480, '']
-  const piston = ['sport', 'bi', 'extra'].includes(f.spec.id)
-  return ['RPM', spool * (720 + (piston ? 1960 : 1350) * t), piston ? 3000 : 2400, '']
-}
 function engine(c, app) {
   const { flight: f, settings } = app
   const s = f.systems
   const { rect, text, line } = tools(c)
   rect(0, 0, 119, 261, 4, '#0b1621')
   text(clock(settings.hour) + ' LT', 59, 14, 16, sky)
-  const [, value, max, unit] = indication(f)
-  const entries =
-    s.capacity === 0
-      ? [
-          ['VARIO', Math.round(f.vs * 196.85), '', clamp(0.5 + f.vs / 16)],
-          ['LOAD', f.load.toFixed(2), ' G', clamp(f.load / 3)],
-          ['TRIM', Math.round(f.trim * 666), '%', clamp(0.5 + f.trim * 3.33)],
-          ['WIND', Math.round(settings.wind * 1.944), ' KT', settings.wind / 18],
-        ]
-      : [
-          ['PWR', Math.round(s.power * 100), '%', s.power],
-          [s.gauge, Math.round(value), unit, value / max],
-          ['ITT', Math.round(s.temperature), '°C', s.temperature / 850],
-          ['FUEL', Math.round(s.tank), ' L', s.tank / s.capacity],
-        ]
+  const entries = [
+    ['PWR', Math.round(s.power * 100), '%', s.power],
+    ['RPM', Math.round(s.tbm.rpm), '', s.tbm.rpm / 1925],
+    ['ITT', Math.round(s.temperature), '°C', s.temperature / 850],
+    ['FUEL', Math.round(s.tank), ' L', s.tank / s.capacity],
+  ]
   for (let i = 0; i < entries.length; i++) {
     const [name, n, unit, t] = entries[i],
       y = 41 + i * 56
@@ -220,36 +212,6 @@ function engine(c, app) {
     line(12, y + 33, 12 + 94 * t, y + 33, mint, 6)
     line(12 + 94 * t, y + 25, 12 + 94 * t, y + 39, W, 2)
   }
-}
-function dial(c, x, y, title, n, max, unit, illuminated, alarm = false) {
-  const { text, arc, line, disk } = tools(c)
-  const tint = illuminated ? '#ffda99' : W
-  disk(x, y, 82, '#05090e')
-  arc(x, y, 78, 0, PI * 2, '#414950', 3)
-  disk(x, y, 74, '#0e1419')
-  const base = PI * 0.69,
-    span = PI * 1.62
-  arc(x, y, 64, base, base + span, '#cedae3', 1.6)
-  arc(x, y, 65, base + span * 0.36, base + span * 0.84, '#3cc484', 4)
-  arc(x, y, 65, base + span * 0.94, base + span, '#df513f', 4)
-  c.save()
-  c.translate(x, y)
-  for (let i = 0; i <= 30; i++) {
-    const a = base + (span * i) / 30,
-      r = i % 5 ? 58 : 52
-    line(r * Math.cos(a), r * Math.sin(a), 64 * Math.cos(a), 64 * Math.sin(a), tint, i % 5 ? 1.3 : 2.7)
-    const label =
-      max >= 10000 && i ? Math.round(((i / 30) * max) / 1000) + 'k' : Math.round((i / 30) * max)
-    if (!(i % 5)) text(label, 40 * Math.cos(a), 40 * Math.sin(a), max === 2400 ? 10 : 12, tint)
-  }
-  text(title, 0, -19, 12, silver)
-  text(Math.round(n) + unit, 0, 46, 15, alarm ? '#ff806b' : tint)
-  c.rotate(base + span * clamp(n / max))
-  line(-13, 0, 57, 0, '#000', 6)
-  line(-11, 0, 57, 0, tint, 3.6)
-  disk(0, 0, 8, '#222830')
-  disk(0, 0, 4, '#767e87')
-  c.restore()
 }
 function substrate(c, sys) {
   const spec = sys.spec
@@ -272,17 +234,7 @@ function substrate(c, sys) {
     c.fillStyle = i % 2 ? '#ffffff0b' : '#00000013'
     c.fillRect(random() * panelWidth, random() * panelHeight, 1.3, 0.9)
   }
-  if (sys.tbm) tbmPlate(c, tools(c))
-  else {
-    for (const x of [189, 730]) {
-      rect(x, 34, 521, 323, 22, '#090c10', '#5c6266')
-      rect(x + 5, 40, 511, 312, 18, '#1b2026', '#010305')
-      rect(x + 34, 60, 453, 277, 9, '#030608', '#454b52')
-    }
-    for (const x of [94, 1346]) {
-      for (const y of [110, 277]) rect(x - 82, y - 82, 164, 164, 21, '#0e1217', '#62666b')
-    }
-  }
+  tbmPlate(c, tools(c))
   rect(18, 368, 1404, 141, 13, '#14181d', '#4c5257')
   rect(142, 378, 1150, 120, 6, '#272c31', '#050606')
   for (let i = 1; i < 10; i++) {
@@ -290,48 +242,10 @@ function substrate(c, sys) {
     line(x, 384, x, 492, '#0b0e11', 2)
     line(x + 1, 384, x + 1, 492, '#464c52', 0.9)
   }
-  if (!sys.tbm) text(spec.name.toUpperCase().split('').join(' '), 449, 48, 14, silver)
-  if (!sys.tbm) text('A L P I N E    A V I O N I C S', 991, 48, 13, silver)
   rect(33, 391, 95, 85, 6, '#080b0e', '#818688')
   text(spec.reg, 80, 414, 18, W)
-  text(
-    {
-      falcon: 'TBM',
-      extra: 'EXTRA',
-      sport: 'SPORT',
-      jet: 'JET',
-      heli: 'ROTOR',
-      liner: 'LINE',
-      sail: 'GLIDER',
-      bi: 'BIPLANE',
-      twin: 'TWIN',
-    }[spec.id],
-    80,
-    439,
-    13,
-    silver,
-  )
-  text(
-    spec.id === 'falcon'
-      ? '960'
-      : spec.id === 'extra'
-        ? '330 LX'
-        : spec.id === 'twin'
-          ? 'PROP'
-          : spec.id === 'sail'
-            ? '17 M'
-            : spec.id === 'heli'
-              ? 'H125'
-              : spec.id === 'liner'
-                ? '320'
-                : spec.id === 'jet'
-                  ? 'CJ4'
-                  : 'PISTON',
-    80,
-    456,
-    12,
-    silver,
-  )
+  text('TBM', 80, 439, 13, silver)
+  text('960', 80, 456, 12, silver)
   rect(1308, 385, 99, 106, 7, '#0c0f14', '#595e64')
   text('RANGE', 1357, 402, 15, silver)
   text('−           +', 1357, 461, 17, W)
@@ -484,6 +398,10 @@ export class CockpitDisplay {
     const c = this.ctx,
       f = app.flight,
       s = f.systems
+    if (s.fleet) {
+      this.fleet ??= new FleetDisplay(tools, flightDisplay, (ctx, sim) => this.map(ctx, sim))
+      return this.fleet.update(app, hover)
+    }
     if (s.cj4) {
       this.citation ??= new CitationDisplay(tools)
       return this.citation.update(app, hover)
@@ -499,30 +417,7 @@ export class CockpitDisplay {
     }
     c.drawImage(this.plate, 0, 0)
     if (s.panel) rect(0, 0, panelWidth, panelHeight, 0, '#ed852521')
-    if (s.tbm) tbmDisplay(c, app, hover, tools(c), flightDisplay, engine, () => this.map(c, app))
-    else {
-      if (s.screens) {
-        c.save()
-        c.translate(230, 67)
-        flightDisplay(c, f, app.settings, app.circuit)
-        c.restore()
-        c.save()
-        c.translate(771, 67)
-        engine(c, app)
-        c.translate(126, 0)
-        this.map(c, app)
-        c.restore()
-      }
-      dial(c, 94, 110, 'KT', f.speed * 1.94384, s.scale, '', s.panel, f.stall)
-      dial(c, 94, 277, 'FT', f.pos[1] * 3.28084, s.gauge === 'N1' ? 48000 : 18000, '', s.panel)
-      if (s.capacity) {
-        dial(c, 1346, 110, ...indication(f), s.panel)
-        dial(c, 1346, 277, 'FUEL', s.tank, s.capacity, ' L', s.panel)
-      } else {
-        dial(c, 1346, 110, 'AGL', (f.pos[1] - f.ground) * 3.28084, 12000, '', s.panel)
-        dial(c, 1346, 277, 'LOAD', f.load * 100, 360, '%', s.panel)
-      }
-    }
+    tbmDisplay(c, app, hover, tools(c), flightDisplay, engine, () => this.map(c, app))
     for (let i = 0; i < 10; i++) {
       const [id] = switches[i]
       if (!s.has(id)) continue

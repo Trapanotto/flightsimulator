@@ -82,8 +82,6 @@ export function aerobatics(f, dt, input, assist, turbulence) {
       ((a.id === 'sail' ? 0.027 : 0.062) * f.load ** 2) / Math.max(0.16, q))
   f.speed = clamp(f.speed + dt * (drive - drag - g * direction[1]), 3, a.cruise * 1.62)
   f.vs = f.speed * direction[1] + turbulence * 3
-  if (a.id === 'sail')
-    f.vs += Math.max(0, Math.sin(f.pos[0] * 0.0013 + 0.7) * Math.cos(f.pos[2] * 0.00097)) * 2.8
 }
 
 // A horizon-seeking chase camera. Project the previous right axis onto

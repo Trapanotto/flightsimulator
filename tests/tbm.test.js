@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AircraftSystems } from '../src/systems.js'
-import { tbmControl, leverPoint } from '../src/tbm.js'
+import { tbmControl, tbmKeys, leverPoint } from '../src/tbm.js'
 import { fleet } from '../src/data.js'
 
 function simulator(cold) {
@@ -69,6 +69,33 @@ test('TBM · Schnittstelle des Zentraldisplays und Ausfall der Versorgung', () =
   run(1)
   assert.ok(t.essential && !s.screens)
   assert.equal(tbmControl(540, 329, s), null)
+})
+test('TBM · Druckbegrenzung, Ausfall und Rückkehr der Klimaregelung', () => {
+  const { s, f, t, run, act } = simulator(false)
+  f.pos = [0, 8000, 0]
+  f.onGround = false
+  run(1)
+  act(tbmControl(720, 326, s))
+  assert.equal(t.page, 'air')
+  for (const [x, y, w, h, id] of tbmKeys)
+    assert.equal(tbmControl(515 + x + w / 2, 60 + y + h / 2, s), id)
+  assert.ok(t.supply && t.cabin < 10000 && t.delta <= 6.20001 && t.delta > 5)
+  const load = t.load
+  act(s.wheelAction('tbm-temp-minus', -1))
+  act('tbm-temp-plus')
+  act('tbm-field-minus')
+  run(0.1)
+  assert.ok(t.load > load && t.setTemp === 23 && t.field === 1400)
+  act('tbm-bleed')
+  run(120)
+  assert.ok(!t.supply && t.cabin > 10000 && t.cabinVS > 0 && t.temp < 15 && t.load < load)
+  act('tbm-bleed')
+  run(60)
+  assert.ok(t.cabinVS < 0 && t.temp > 22.8)
+  f.pos[1] = 400
+  f.onGround = true
+  run(1)
+  assert.ok(t.delta < 0.01 && t.cabin <= 400 * 3.28084)
 })
 test('TBM · Entladene Batterie sperrt den Anlasser, andere Muster bleiben unabhängig', () => {
   const { t, act, run, s } = simulator(true)

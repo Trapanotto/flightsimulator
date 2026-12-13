@@ -8,6 +8,7 @@ import { offline } from './offline.js'
 assert.ok(offline.proxy)
 mkdirSync('.playwright', { recursive: true })
 const server = await createServer({
+  cacheDir: 'node_modules/.vite-landscape',
   server: { host: '127.0.0.1', port: 4817, hmr: false, strictPort: true },
 })
 let browser
@@ -33,6 +34,7 @@ try {
     const { program, mesh, texture } = await import('/src/gl.js')
     const { basis, cameraMatrix } = await import('/src/math.js')
     const { lighting } = await import('/src/weather.js')
+    const { massif } = await import('/tests/alpine-profile.js')
     const gl = document
       .querySelector('canvas')
       .getContext('webgl2', { alpha: false, preserveDrawingBuffer: true })
@@ -44,6 +46,12 @@ try {
       rock = pixel(112, 107, 109),
       snow = pixel(226, 238, 242),
       mask = pixel(0, 0, 0)
+    const beach = new Uint8ClampedArray(512 * 4)
+    for (let i = 0; i < 512; i++) {
+      const inland = (i + 0.5 - 256) / 8
+      beach.set([inland > 0 ? 0 : 255, 255 * (1 - Math.abs(inland) / 21), 0, 255], i * 4)
+    }
+    const lake = texture(gl, new ImageData(beach, 512, 1))
     const points = []
     for (let i = 0; i < 2200; i++) {
       const x = 313 * Math.sin(i * 76.17),
@@ -53,26 +61,63 @@ try {
     const trees = vegetation(gl, new Float32Array(points))
     const env = { quality: 1, weather: 1, hour: 16, wind: 4 }
     window.plot = (mode) => {
-      const ground = mode === 2 ? 3650 : 500
-      const slope = mode === 1 ? 2.4 : mode === 2 ? 0.43 : 0
+      const ground = [500, 540, 3650, 1280, 2080, 540, 3570, 1740, 3010][mode]
+      const slope = [0, 2.4, 0.43, 0, 0.48, 0, 0.52, 0, 0][mode]
       const norm = Math.hypot(slope, 1)
-      const cam = { pos: [0, ground + 24, 10], tan: 0.49, aspect: 960 / 540, ...basis(0, -0.15) }
-      const geometry = [-1500, 20, 1500, 20, -1500, -2100, 1500, -2100]
+      const cam = {
+        pos: [mode === 5 ? 1 : 0, ground + [24, 24, 24, 1.8, 4, 4, 248, 24, 24][mode], 10],
+        tan: 0.49,
+        aspect: 960 / 540,
+        ...basis(0, mode === 8 ? -0.046 : mode === 6 ? -0.52 : mode === 5 ? -0.45 : -0.15),
+      }
+      const half = mode === 8 ? 6000 : mode === 5 ? 32 : 1500
+      const geometry = [0, 80, 2 * half, 80, 0, 0, 2 * half, 0]
+      if (mode !== 5) geometry[1] = geometry[3] = mode === 8 ? 12000 : 2180
+      const depth = geometry[1]
       const v = []
       for (let i = 0; i < geometry.length; i += 2)
         v.push(
           geometry[i],
-          ground - geometry[i + 1] * slope,
+          ground - (geometry[i + 1] + 44 - depth) * slope,
           geometry[i + 1],
           0,
           1 / norm,
           slope / norm,
         )
-      const plane = mesh(gl, new Float32Array(v), new Uint16Array([0, 1, 2, 2, 1, 3]), [3, 3])
-      const day = lighting(env, ground)
+      const terrain =
+        mode === 8
+          ? massif()
+          : {
+              v: new Float32Array(v),
+              indices: new Uint16Array([0, 1, 2, 2, 1, 3]),
+              count: 6,
+              high: ground + depth * slope,
+              low: ground - 44 * slope,
+            }
+      const plane = mesh(gl, terrain.v, terrain.indices, [3, 3])
+      const scene = mode === 8 ? { ...env, hour: 18.5 } : env
+      const day = lighting(scene, ground)
+      const tile = {
+        terrain,
+        gpu: plane,
+        x0: -half,
+        z0: 44 - depth,
+        z: mode === 8 ? 12 : 16,
+        w: 2 * half,
+        h: depth,
+        waterTex: mode === 5 ? lake : mask,
+        tex: [grass, rock, snow, grass, rock, rock, snow, grass, rock][mode],
+      }
       const u = {
         ...day,
-        ...sky.sunMaps.update({ casters: [], grid: {} }, null, cam, env, day.sun, ground),
+        ...sky.sunMaps.update(
+          { casters: mode === 8 ? [tile] : [], grid: {} },
+          null,
+          cam,
+          scene,
+          day.sun,
+          ground,
+        ),
         eye: cam.pos,
         time: 3,
         view: cameraMatrix(cam),
@@ -85,11 +130,12 @@ try {
         waterLine: -12000,
         frontMap: 21,
         frontMotion: sky.weatherMap.state(env, 3, cam.pos),
-        tile: [0, 0, 0.001, 0.001],
+        tile: [-half, 44 - depth, 1 / (2 * half), 1 / depth],
         ortho: 0,
         parentMap: 0,
         detailMix: 1,
         lakeMask: 11,
+        fractures: 23,
         strip: [-10000, 0, 1, 0],
         dimensions: [2000, 35],
       }
@@ -101,30 +147,65 @@ try {
       sky.backdrop.use(u)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.enable(gl.DEPTH_TEST)
-      gl.activeTexture(gl.TEXTURE11)
-      gl.bindTexture(gl.TEXTURE_2D, mask)
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, [grass, rock, snow][mode])
-      sky.ground.use({ ...u, noiseTex: 6 })
-      plane.draw()
-      if (mode === 0) {
+      function draw() {
+        gl.activeTexture(gl.TEXTURE11)
+        gl.bindTexture(gl.TEXTURE_2D, tile.waterTex)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, tile.tex)
+        sky.ground.use({ ...u, noiseTex: 6 })
+        plane.draw()
+        sky.groundCover?.draw({ drawList: [tile], dry: mask }, u, 2)
+      }
+      draw()
+      if (mode === 0 || mode === 7) {
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
         forest.use({ ...u, detailRange: 365, urbanRange: 1700, reveal: 1 })
-        trees.draw(false, cam, 1700, 365)
+        const grove =
+          mode === 7
+            ? vegetation(
+                gl,
+                Float32Array.from(points, (x, i) => (i % 4 === 1 ? ground : x)),
+              )
+            : trees
+        grove.draw(false, cam, 1700, 365)
         gl.disable(gl.BLEND)
         gl.colorMask(false, false, false, false)
         sky.sunMaps.trees.use({ opacity: 1 })
-        trees.cast()
+        grove.cast()
+        if (grove !== trees) grove.dispose()
         gl.colorMask(true, true, true, true)
       }
       const row = new Uint8Array(960 * 4)
       gl.readPixels(0, 104, 960, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+      const times = []
+      if ([3, 4, 8].includes(mode))
+        for (let i = 0; i < 7; i++) {
+          const t = performance.now()
+          gl.clear(gl.DEPTH_BUFFER_BIT)
+          draw()
+          gl.readPixels(0, 104, 960, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+          times.push(performance.now() - t)
+        }
       plane.dispose()
-      return { error: gl.getError(), values: new Set(row.filter((_, i) => i % 4 === 1)).size }
+      return {
+        error: gl.getError(),
+        values: new Set(row.filter((_, i) => i % 4 === 1)).size,
+        medianMs: times.sort((a, b) => a - b)[3],
+      }
     }
   })
-  for (const [i, label] of ['forest', 'rock', 'snow'].entries()) {
+  for (const [i, label] of [
+    'forest',
+    'rock',
+    'snow',
+    'alpine',
+    'talus',
+    'lake',
+    'ice',
+    'timber',
+    'massif',
+  ].entries()) {
     const state = await page.evaluate((i) => window.plot(i), i)
     console.log(label, state)
     await page.screenshot({ path: '.playwright/plot-' + label + '.jpg', quality: 92 })
