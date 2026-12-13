@@ -176,7 +176,6 @@ try {
     () => window.ready?.() || !!document.querySelector('#error:not([hidden])')?.innerText,
   )
   assert.ok(await page.evaluate(() => window.ready?.()), await page.locator('#error').innerText())
-  await page.click('#fleet')
   const menu = await page.locator('.aircraft-option').allTextContents()
   assert.ok(menu.some((text) => text.includes('King Air 360')))
   await page.keyboard.press('Escape')

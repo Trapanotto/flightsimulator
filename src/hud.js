@@ -25,10 +25,12 @@ export class Instruments {
       h = innerHeight,
       scale = Math.min(2, devicePixelRatio)
     const ratio = clamp(Math.min(w / 1330, h / 790), 0.64, 1.65)
-    if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
-      canvas.width = w * scale
-      canvas.height = h * scale
-    }
+    // Assign the same integers we compare. The canvas setters truncate
+    // fractional sizes, resetting the drawing buffer on every frame at 125%.
+    const pixelsWide = Math.round(w * scale)
+    const pixelsHigh = Math.round(h * scale)
+    if (canvas.width !== pixelsWide) canvas.width = pixelsWide
+    if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh
     c.setTransform(scale, 0, 0, scale, 0, 0)
     c.clearRect(0, 0, w, h)
     if (!app.hud) return

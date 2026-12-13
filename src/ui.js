@@ -1,13 +1,12 @@
-import { fleetMenu, navigateChoices, keyMap } from './flight-menu.js'
+import { fleetMenu, skyMenu, conditions, hours, navigateChoices, keyMap } from './flight-menu.js'
 import { icon } from './icons.js'
-import { departureSpot, port } from './voyage.js'
+import { departureSpot, port, standAt } from './voyage.js'
 import { switches } from './systems.js'
 import { places, airports, weatherNames, clock } from './data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from './departures.js'
 const $ = (id) => document.getElementById(id)
 const panel = $('panel')
-const conditions = ['sun', 'cloud', 'overcast', 'rain', 'tower', 'storm', 'front']
 function el(tag, cls, parent, text) {
   const child = document.createElement(tag)
   child.className = cls
@@ -45,7 +44,7 @@ export function interfaceUI(app) {
   let anchor = null
   function close() {
     panel.close()
-    if (anchor === $('fleet') || panel.classList.contains('key-guide')) panel.replaceChildren()
+    if (panel.classList.contains('key-guide')) panel.replaceChildren()
     anchor?.setAttribute('aria-expanded', 'false')
     anchor = null
     panel.style.removeProperty('top')
@@ -57,13 +56,6 @@ export function interfaceUI(app) {
   function placeMenu() {
     if (!anchor) return
     const region = anchor.getBoundingClientRect()
-    if (anchor === $('fleet')) {
-      const area = document.querySelector('.departures').getBoundingClientRect()
-      panel.style.top = Math.max(8, area.top) + 'px'
-      panel.style.bottom = Math.max(8, innerHeight - area.bottom) + 'px'
-      panel.style.left = area.left + 'px'
-      return
-    }
     const bottom = Math.max(
       12,
       innerHeight - document.querySelector('.launchbar').getBoundingClientRect().top + 10,
@@ -170,6 +162,9 @@ export function interfaceUI(app) {
   function refresh() {
     const { spec, start } = app
     refreshDepartures()
+    refreshFleet(spec)
+    refreshSky()
+    $('departure-name').textContent = app.plan ? app.place.name : (app.spot?.name ?? app.place.name)
     $('planner').classList.toggle('active', !!app.plan)
     $('planner').querySelector('span').textContent = app.plan ? 'Flugplan bearbeiten' : 'Flugplanung'
     $('position').textContent = app.practice
@@ -195,7 +190,6 @@ export function interfaceUI(app) {
     $('menu-hour').value = s.hour
     $('hour-display').textContent = clock(s.hour)
     $('menu-hour').setAttribute('aria-valuetext', clock(s.hour))
-    $('menu-hour').style.setProperty('--time', (s.hour / 23.75) * 100 + '%')
     const report = panel.querySelector('.live-report')
     if (report)
       report.textContent = app.liveWeather.active
@@ -210,7 +204,7 @@ export function interfaceUI(app) {
     const menu = app.state === 'home' || launching
     $('hangar').hidden = !menu
     $('hangar').toggleAttribute('data-launching', launching)
-    for (const section of document.querySelectorAll('#hangar header,.departures,.launchbar .field'))
+    for (const section of document.querySelectorAll('#hangar header,.flight-setup,.launchbar .field'))
       section.inert = launching
     $('fly').title = launching ? 'Abbrechen (Esc)' : 'Flug starten (Strg + Eingabe)'
     $('fly').querySelector('span').textContent = launching ? 'Abbrechen' : 'Flug starten'
@@ -227,7 +221,7 @@ export function interfaceUI(app) {
   }
   const choose = (place, start = 0, practice = false, apron = false) => {
     close()
-    if (app.plan && place === app.place) place = places.find((p) => p.airport === place.airport)
+    if (app.plan) notify('Freiflug gewählt · Flugplan deaktiviert')
     app.plan = null
     app.apron = apron
     app.practice = practice
@@ -237,25 +231,23 @@ export function interfaceUI(app) {
     refresh()
   }
   const refreshDepartures = departurePicker(app, choose, option)
-  function hangar() {
-    open('Flugzeug wählen', 'fleet-menu', close, $('fleet'))
-    fleetMenu(panel, app.spec, (a) => {
-      if (app.spec === a) return close()
-      app.spec = a
-      if (app.plan) {
-        if (a.id === 'sail') app.plan.start = 0
-        if (a.id !== 'falcon') app.plan.apron = false
-        applyPlan(app.plan)
-        return
-      }
-      if (a.id === 'sail' && app.start === 3) app.start = 1
-      if (a.id === 'sail' && app.start === 1) {
-        app.start = 0
-        notify('Der Segler startet in der Luft.')
-      }
-      choose(app.place, app.start, app.practice && a.id === 'falcon', app.apron && a.id === 'falcon')
-    })
-  }
+  const refreshSky = skyMenu(document.querySelector('.sky-menu'), app, refresh)
+  const refreshFleet = fleetMenu($('fleet'), (a) => {
+    if (app.spec === a) return close()
+    app.spec = a
+    if (app.plan) {
+      if (a.id === 'sail') app.plan.start = 0
+      if (a.id !== 'falcon') app.plan.apron = false
+      applyPlan(app.plan)
+      return
+    }
+    if (a.id === 'sail' && app.start === 3) app.start = 1
+    if (a.id === 'sail' && app.start === 1) {
+      app.start = 0
+      notify('Der Segler startet in der Luft.')
+    }
+    choose(app.place, app.start, app.practice && a.id === 'falcon', app.apron && a.id === 'falcon')
+  })
   function position() {
     open('Startposition', '', close, $('start'))
     const grid = el('div', 'stack', panel)
@@ -268,6 +260,7 @@ export function interfaceUI(app) {
       runway + ' · Triebwerk aus, mit Checkliste',
     ]
     starts.forEach((name, i) => {
+      if (app.plan && i === 2) return
       if (i === 1 && app.spec.id === 'sail') return
       if (i === 3 && app.spec.id === 'sail') return
       option(
@@ -275,10 +268,29 @@ export function interfaceUI(app) {
         name,
         text[i],
         app.start === i && !app.practice && !app.apron,
-        () => choose(app.place, i),
+        () => (app.plan ? applyPlan({ ...app.plan, start: i, apron: false }) : choose(app.place, i)),
         icon(i === 1 ? 'takeoff' : 'plane'),
       ).dataset.mode = i
     })
+    if (app.plan) {
+      const stand = standAt(app.plan.from)
+      if (stand && app.spec.id === 'falcon')
+        option(
+          grid,
+          'Vorfeld ' + port[0],
+          'Kaltstart am Stand ' + stand,
+          !!app.apron,
+          () => applyPlan({ ...app.plan, start: 3, apron: true }),
+          icon('pin'),
+        )
+      el(
+        'div',
+        'note',
+        panel,
+        'Der Flugplan bleibt aktiv. Für einen freien Anflug oder eine Übungsrunde kannst du in der Flugplanung zum Freiflug wechseln.',
+      )
+      return
+    }
     if (app.spec.id === 'falcon') {
       for (const [airport, stand, details] of [
         ['LSZH', 'E5', 'Zürich · Piste 16 und zurück zum Empfang'],
@@ -357,8 +369,8 @@ export function interfaceUI(app) {
     const last = panel.querySelector('.weather-list') && panel.contains(document.activeElement)
     const scroll = last ? panel.scrollTop : 0
     const focused = last ? [...panel.querySelectorAll('button')].indexOf(document.activeElement) : -1
-    const done = app.state === 'home' ? close : pause
-    open('Wetter & Zeit', 'preview', done, app.state === 'home' ? $('weather') : null)
+    const done = pause
+    open('Wetter & Zeit', 'preview', done)
     const grid = el('div', 'choices weather-list', panel)
     weatherNames.forEach((w, i) =>
       option(
@@ -392,12 +404,7 @@ export function interfaceUI(app) {
     meteo.innerHTML =
       'Gerundete Flugposition an <a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo</a> · Modellwetter für die Simulation'
     const times = el('div', 'times', panel)
-    for (const [label, h] of [
-      ['Morgen', 6.75],
-      ['Mittag', 13],
-      ['Abend', 19.5],
-      ['Nacht', 22.5],
-    ]) {
+    for (const [label, h] of hours) {
       const b = el('button', s.hour === h ? 'active' : '', times, label)
       b.onclick = () => {
         s.hour = h
@@ -406,14 +413,26 @@ export function interfaceUI(app) {
       }
     }
     slider('Tageszeit', 0, 23.75, 0.25, 'hour', clock)
-    if (live.active) {
+    weatherOptions()
+    action(panel, 'Fertig', done, true)
+    if (focused >= 0) {
+      panel.scrollTop = scroll
+      panel.querySelectorAll('button')[focused]?.focus()
+    }
+  }
+  function weatherDetails() {
+    open('Wetterdetails', '', close)
+    weatherOptions()
+    action(panel, 'Fertig', close, true)
+  }
+  function weatherOptions() {
+    if (app.liveWeather.active) {
       el(
         'p',
         'note',
         panel,
         'Bewölkung, Sicht, Niederschlag und Bodenwind werden alle 15 Minuten und bei grösseren Ortswechseln aktualisiert. Die Tageszeit bleibt frei wählbar.',
       )
-      if (!anchor) action(panel, 'Fertig', done, true)
       return
     }
     if (s.weather === 6)
@@ -447,11 +466,6 @@ export function interfaceUI(app) {
             : 'Gewitter ohne Blitze und Donner.'
           : 'Simulierte Bedingungen. Die Turbulenz nimmt bei dichter Bewölkung und Regen zu.',
     )
-    if (!anchor) action(panel, 'Fertig', done, true)
-    if (focused >= 0) {
-      panel.scrollTop = scroll
-      panel.querySelectorAll('button')[focused]?.focus()
-    }
   }
   function quickHelp() {
     if (app.state === 'flight') {
@@ -846,28 +860,23 @@ export function interfaceUI(app) {
   const chart = () => showPlanner(true)
   $('planner').onclick = () => showPlanner(false)
   $('settings').onclick = settings
-  for (const [id, show] of [
-    ['fleet', hangar],
-    ['start', position],
-    ['weather', weather],
-  ]) {
-    const field = $(id)
-    field.setAttribute('aria-expanded', 'false')
-    field.setAttribute('aria-controls', 'panel')
-    field.setAttribute('aria-haspopup', 'dialog')
-    field.onkeydown = (event) => {
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-      event.preventDefault()
-      if (anchor !== field) field.click()
-      else (panel.querySelector('.chosen') || panel.querySelector('.option'))?.focus()
-    }
-    field.onclick = () => {
-      if (anchor === field) return close()
-      show()
-      const current = panel.querySelector('.chosen') || panel.querySelector('.option')
-      current?.focus({ preventScroll: true })
-      current?.scrollIntoView({ block: 'nearest' })
-    }
+  $('weather').onclick = weatherDetails
+  const field = $('start')
+  field.setAttribute('aria-expanded', 'false')
+  field.setAttribute('aria-controls', 'panel')
+  field.setAttribute('aria-haspopup', 'dialog')
+  field.onkeydown = (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    if (anchor !== field) field.click()
+    else (panel.querySelector('.chosen') || panel.querySelector('.option'))?.focus()
+  }
+  field.onclick = () => {
+    if (anchor === field) return close()
+    position()
+    const current = panel.querySelector('.chosen') || panel.querySelector('.option')
+    current?.focus({ preventScroll: true })
+    current?.scrollIntoView({ block: 'nearest' })
   }
   $('menu-hour').oninput = (e) => {
     if (anchor) close()

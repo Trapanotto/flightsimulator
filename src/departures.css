@@ -1,7 +1,8 @@
-/* One departure screen. Only the catalogue scrolls. */
+/* The three choices share the same space between the toolbar and launch bar. */
 #hangar {
   --deck-gap: clamp(16px, 3.3vh, 52px);
-  --sidebar: clamp(410px, 34vw, 700px);
+  --gap: clamp(20px, 3.8vw, 110px);
+  --inset: clamp(14px, 1.24vw, 30px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -14,7 +15,13 @@
     linear-gradient(180deg, #08182c70, transparent 23%, transparent 60%, #05102145 78%, #030b18ee),
     linear-gradient(90deg, #06152788, transparent 62%);
 }
-.departures,
+.flight-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 0.94fr);
+  gap: clamp(12px, 1.35vw, 34px);
+  min-height: 0;
+}
+.setup-panel,
 .launchbar {
   background: linear-gradient(135deg, #15283ce6, #091524e8);
   border: 1px solid #ffffff30;
@@ -24,14 +31,12 @@
   backdrop-filter: blur(22px) saturate(1.24);
   border-radius: clamp(16px, 1.35vw, 28px);
 }
-.departures {
-  width: var(--sidebar);
-  --inset: clamp(18px, 1.65vw, 34px);
-  --item: clamp(41px, 5.2vh, 78px);
+.setup-panel {
+  --item: clamp(40px, 5.4vh, 90px);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: var(--inset) 0 10px;
+  padding: var(--inset) 0;
   color: #f3f7fd;
   overflow: hidden;
 }
@@ -47,11 +52,12 @@
   justify-content: space-between;
   gap: 6px;
 }
-.departure-head h1 {
-  font-size: clamp(23px, 1.9vw, 39px);
+.departure-head :is(h1, h2) {
+  font-size: clamp(21px, min(1.75vw, 3.25vh), 38px);
   line-height: 1.08;
 }
-.departure-count {
+.departure-count,
+.fleet-count {
   color: #bccddd;
   font-size: clamp(11px, 0.82vw, 16px);
   font-variant-numeric: tabular-nums;
@@ -72,7 +78,7 @@
   width: 19px;
   height: auto;
 }
-#departure-query {
+.departure-find input {
   width: 100%;
   height: clamp(40px, 5vh, 60px);
   background: #07131f9c;
@@ -82,17 +88,17 @@
   font-size: clamp(13px, 0.95vw, 18px);
   text-overflow: ellipsis;
 }
-#departure-query::placeholder {
+.departure-find input::placeholder {
   color: #b5c7d8;
   opacity: 1;
 }
-#departure-query:focus {
+.departure-find input:focus {
   outline: 2px solid #cae7ffaf;
   outline-offset: 0;
 }
 .departure-modes {
   display: flex;
-  gap: clamp(16px, 1.8vw, 32px);
+  gap: clamp(12px, 1.5vw, 32px);
   border-bottom: 1px solid #cbdffc26;
   margin-bottom: 9px;
 }
@@ -119,6 +125,8 @@
   border-radius: 3px;
 }
 .departure-body {
+  position: relative;
+  flex: 1 1 auto;
   padding: 2px calc(var(--inset) - 10px) 3px;
   overflow: auto;
   scrollbar-width: thin;
@@ -130,9 +138,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px 5px;
 }
+@media (min-width: 991px) {
+  .departure-list:has(> :nth-child(15):last-child) {
+    height: 100%;
+    grid-auto-rows: minmax(var(--item), 1fr);
+  }
+}
 .departures .option {
   min-width: 0;
-  padding: 3px 11px;
+  padding: 3px 9px;
   gap: 7px;
   min-height: var(--item);
   border-radius: 9px;
@@ -150,13 +164,13 @@
   white-space: nowrap;
 }
 .departures .option strong {
-  font-size: clamp(14px, min(1.02vw, 1.8vh), 20px);
+  font-size: clamp(14px, min(1.08vw, 1.8vh), 20px);
   letter-spacing: -0.025em;
 }
 .departures .option small {
   color: #a6bacd;
   font-size: clamp(11px, min(0.79vw, 1.42vh), 16px);
-  margin-top: 3px;
+  margin-top: 2px;
   line-height: 1.3;
 }
 .departures .option:hover {
@@ -206,60 +220,54 @@
   padding: 0 8px;
 }
 .departures .tour {
-  height: clamp(85px, 14vh, 175px);
+  height: clamp(78px, 13vh, 205px);
   aspect-ratio: auto;
 }
 .departures .tour.chosen {
   outline: 2px solid #ff4a5f;
   outline-offset: -2px;
 }
-.launchbar .field {
-  flex: 1 1 0;
+
+.launchbar #start {
   display: flex;
+  flex: 0 1 clamp(214px, 22vw, 520px);
+  height: clamp(58px, 7.6vh, 90px);
+  background: #ffffff0c;
 }
-.launchbar #fleet {
-  flex-grow: 1.36;
+.launchbar #start:hover,
+.launchbar #start[aria-expanded='true'] {
+  background: #ffffff1c;
 }
-.launchbar #weather {
-  flex-grow: 1.13;
-}
-.launchbar #daytime {
-  flex-grow: 1.08;
-  gap: 14px;
-}
-.launchbar .field[aria-expanded='true'] {
-  background: #ffffff17;
-}
-.launchbar .field[aria-expanded='true'] i:last-child {
+.launchbar #start[aria-expanded='true'] i:last-child {
   transform: rotate(180deg);
 }
-#menu-hour {
-  min-width: 36px;
-  width: 100%;
-  height: 26px;
-  flex: 1 1 0;
-  cursor: pointer;
-  appearance: none;
-  background: transparent;
-  margin: 0;
-  accent-color: white;
+.flight-summary {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: clamp(12px, 2.4vw, 52px);
+  padding: 0 1.5vw;
+  min-width: 0;
+  font-size: clamp(13px, 1.03vw, 20px);
 }
-#menu-hour::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #cddbec var(--time), #ffffff45 var(--time));
+.flight-summary span {
+  display: flex;
+  align-items: center;
+  gap: 0.62em;
+  min-width: 0;
 }
-#menu-hour::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  margin-top: -5px;
-  box-shadow: 0 1px 5px #08122399;
+.flight-summary b {
+  font-weight: 540;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#hour-display {
-  font-variant-numeric: tabular-nums;
+.flight-summary i {
+  color: #bdd2e8;
+}
+.flight-summary svg {
+  width: 1.3em;
+  height: 1.3em;
 }
 dialog.launch-options {
   position: fixed;
@@ -271,12 +279,6 @@ dialog.launch-options {
   box-shadow: 0 14px 58px #020b1d66;
   border-radius: 16px;
   background: #0d1c2bfa;
-}
-dialog.launch-options.preview:has(.weather-list) {
-  width: min(440px, calc(100vw - 24px));
-}
-dialog.launch-options.wide {
-  width: min(680px, calc(100vw - 24px));
 }
 dialog.launch-options .dialogtitle {
   margin-bottom: 12px;
@@ -290,146 +292,168 @@ dialog.launch-options .option {
 #hangar[data-launching] [inert] {
   opacity: 0.68;
 }
-@media (max-width: 1100px) {
-  #hangar {
-    --gap: 3vw;
-    --sidebar: 39vw;
-  }
-  .departures {
-    --inset: 17px;
-  }
-  .departures .option {
-    padding-inline: 8px;
-  }
-  .departure-list {
-    column-gap: 0;
-  }
-  .launchbar #daytime {
-    gap: 9px;
-  }
-}
-@media (max-height: 828px) {
+
+@media (max-height: 840px) {
   #hangar {
     --deck-gap: 14px;
     padding-top: 16px;
+    --inset: clamp(12px, 1.1vw, 17px);
   }
-  .departures {
-    --inset: 16px;
-    --item: clamp(40px, 5.7vh, 47px);
+  .departure-find {
+    margin-top: 12px;
   }
   .departure-modes button {
     padding-block: 11px;
   }
-  .departure-find {
-    margin-top: 12px;
+  .departure-modes {
+    margin-bottom: 6px;
   }
   .departures .option {
     padding-block: 2px;
   }
 }
-@media (max-width: 900px) and (min-width: 761px) {
+@media (max-width: 1180px) {
   #hangar {
-    --sidebar: 42vw;
+    --gap: 2vw;
+    --inset: 12px;
+  }
+  .flight-setup {
+    gap: 10px;
+  }
+  .departure-modes {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .departures .option {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .departure-list {
+    column-gap: 0;
+  }
+  .departure-find input {
+    font-size: 12px;
+    padding-left: 36px;
+  }
+  .departure-find i {
+    left: 10px;
+  }
+  .departures .option strong {
+    font-size: 13px;
+  }
+  .flight-summary {
+    gap: 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 990px) {
+  .departure-modes button {
+    font-size: 11px;
   }
   .departure-list {
     grid-template-columns: 1fr;
   }
-  .launchbar .field {
-    padding-inline: 9px;
+  .departure-count,
+  .fleet-count {
+    font-size: 10px;
   }
-  .launchbar #daytime {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0;
+  .flight-summary span:last-child {
+    display: none;
   }
-  #menu-hour {
-    height: 16px;
+  .launchbar #start {
+    flex-basis: 180px;
   }
 }
 @media (max-width: 760px) {
   #hangar {
-    --gap: 18px;
-    --deck-gap: 12px;
-    --sidebar: 100%;
-    padding: 17px 18px 32px;
+    --gap: 14px;
+    --deck-gap: 11px;
+    padding: 14px var(--gap) 31px;
+    --inset: 16px;
   }
-  .departures {
-    --inset: 15px;
+  .flight-setup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    align-content: start;
+    scroll-padding-block: 8px;
+  }
+  .setup-panel {
     --item: 48px;
-    background: linear-gradient(150deg, #15283cd9, #091524ed);
+    min-height: auto;
+    backdrop-filter: none;
+    background: #0d1f33eb;
   }
-  .departure-modes {
-    margin-bottom: 6px;
-  }
-  .departure-modes button {
-    padding-block: 11px;
-  }
-  .departure-head h1 {
+  .departure-head :is(h1, h2) {
     font-size: 22px;
   }
-  .departure-find {
-    margin-top: 10px;
+  .departure-modes {
+    justify-content: start;
+    gap: 18px;
+  }
+  .departure-body {
+    overflow: visible;
   }
   .departures .option {
-    padding: 7px;
+    padding-inline: 9px;
   }
-  .departure-list {
-    gap: 2px;
+  .departures .option strong {
+    font-size: 14px;
+  }
+  .departure-find input {
+    font-size: 16px;
   }
   .launchbar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .launchbar .field {
-    padding: 0 9px;
-    height: 48px;
+    display: flex;
+    padding: 6px;
     gap: 6px;
   }
-  .launchbar .field span {
+  .flight-summary {
+    display: none;
+  }
+  .launchbar #start,
+  .launchbar #fly {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 10px;
+    height: 50px;
+    gap: 6px;
+  }
+  .launchbar #start span {
     font-size: 13px;
-    gap: 4px;
+    gap: 3px;
   }
-  .launchbar #daytime {
-    gap: 9px;
+  .launchbar #fly {
+    font-size: 15px;
   }
-  .launchbar .field i:last-child svg {
-    width: 12px;
-  }
-  .launchbar .primary {
-    height: 45px;
+  .launchbar #fly svg {
+    width: 16px;
   }
 }
-@media (max-width: 760px) and (max-height: 610px) {
+@media (max-height: 520px) {
   #hangar {
-    overflow: auto;
-    grid-template-rows: auto 310px auto;
-  }
-}
-@media (max-height: 520px) and (min-width: 761px) {
-  #hangar {
-    padding: 9px 20px 21px;
-    --deck-gap: 8px;
+    padding-top: 7px;
+    --deck-gap: 7px;
+    padding-bottom: 24px;
   }
   #hangar header .round,
   #hangar #planner {
-    height: 34px;
+    height: 32px;
   }
-  .departure-head {
-    display: none;
+  .launchbar #start,
+  .launchbar #fly {
+    height: 43px;
   }
-  .departures {
-    padding-top: 8px;
+  .launchbar {
+    padding: 4px;
   }
-  .departure-find {
-    margin-top: 0;
+}
+@media (min-width: 761px) and (max-height: 640px) {
+  .flight-setup {
+    overflow: auto;
+    align-content: start;
   }
-  #departure-query {
-    height: 31px;
-  }
-  .departure-modes button {
-    padding-block: 8px;
-  }
-  .launchbar .field {
-    height: 44px;
+  .setup-panel {
+    min-height: 465px;
   }
 }

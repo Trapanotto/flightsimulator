@@ -1,6 +1,6 @@
 # Trapanotto Flight Simulator
 
-[Im Browser spielen](https://trapanotto.github.io/flightsimulator/)
+[Im Browser spielen](https://trapanotto.github.io/flightsimulator/) · [Standanalyse und nächste Entwicklungsschritte](docs/Standanalyse.md)
 
 Ein Schweizer Flugsimulator für Desktopbrowser mit einer eigenen WebGL2-Engine. Im statischen Hauptmenü kannst du den Flug vorbereiten, während das Startgebiet im Hintergrund lädt.
 
@@ -106,13 +106,15 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 ## Flugauswahl
 
-Beim Öffnen siehst du direkt die Startortauswahl. Wähle unter **Fluggebiete** einen Überflug, unter **Flugplätze** einen der neun Flugplätze oder unter **Szenen** eine Kombination aus Ort, Wetter und Uhrzeit. Die Auswahl ist direkt in der Liste rot markiert. Über die Leiste unten kannst du Flugzeug, Startposition, Wetter und Tageszeit ändern. Alles wird sofort übernommen. Mit **Flug starten** geht es direkt ins Spiel.
+Auf dem PC stehen **Startort**, **Flugzeug** und **Wetter & Zeit** nebeneinander. Du kannst in jeder Spalte anfangen. Auf schmalen Bildschirmen scrollst du durch die drei Bereiche. **Startposition** und **Flug starten** bleiben unten erreichbar.
+
+Wähle unter **Fluggebiete** einen Überflug, unter **Flugplätze** einen der neun Flugplätze oder unter **Szenen** eine Kombination aus Ort, Wetter und Uhrzeit. Eine Szene setzt die Wetter- und Zeitwahl neu. Danach kannst du beides ändern. Unter **Details** findest du je nach Wetterlage zusätzliche Regler für Wind und Wolken. Bei Livewetter bleibt die Uhrzeit frei wählbar.
 
 Die lokale Suche findet 15 Fluggebiete und neun Flugplätze nach Name, Region oder ICAO-Code. Wer **LSZH** eingibt und **Enter** drückt, startet standardmässig auf der Zürcher Piste. Unter **Startposition** stehen auch Landeanflug, Kaltstart und je nach Flugzeug Übungsrunden zur Wahl. Für den Segler stehen Luftstart und Anflug zur Verfügung. Für weitere Orte kannst du die Online-Suche von swisstopo verwenden.
 
 **Enter** übernimmt den ersten Treffer. Mit **Pfeil abwärts** gelangst du zu den Suchergebnissen und kannst mit den Pfeiltasten navigieren.
 
-Mit **/** springst du zur Ortssuche. Unter **Flugzeug** siehst du alle neun Modelle in ihrer aktuellen Lackierung. Die Galerie lädt ihre Vorschaubilder beim ersten Öffnen. Suche zum Beispiel nach **CJ4**, **Segelflugzeug** oder **HB-MER**. Mit den Pfeiltasten wechselst du die Vorschau, mit **Enter** wählst du die Maschine und mit **Esc** schliesst du die Auswahl ohne Wechsel. **Strg + Enter** startet mit den bereits übernommenen Einstellungen.
+Mit **/** springst du zur Ortssuche. Unter **Flugzeug** siehst du alle neun Modelle mit Vorschaubild. Suche zum Beispiel nach **CJ4**, **Segelflugzeug** oder **HB-MER**. Mit den Pfeiltasten bewegst du den Fokus und mit **Enter** übernimmst du das Modell. **Strg + Enter** startet den Flug.
 
 ![Flugzeugauswahl mit den neun Modellen](docs/Trapanotto-Auswahl.jpg)
 
@@ -190,7 +192,7 @@ Unter **Flugzeug → Daher TBM 960** und **Startposition → Übungsrunde Züric
 | O | Ton ein- oder ausschalten |
 | H / M | Anzeigen ausblenden / Navigationskarte |
 | P oder Esc | Pause, Hilfe, Wetter, Einstellungen und Flugauswahl |
-| Linke Maustaste ziehen | Beim Rollen das Bugrad lenken, im Flug steuern, in der Auswahl das Modell ansehen |
+| Linke Maustaste ziehen | Beim Rollen das Bugrad lenken, im Flug steuern |
 | Rechte Maustaste ziehen | Kamera schwenken |
 | Mausrad | Zoomen |
 | V / R | Instrumentenansicht umschalten / Cockpitblick zurücksetzen |
@@ -259,7 +261,8 @@ Weitere Prüfungen lassen sich einzeln starten.
 | `node tests/cloud-render.js` | Elf Himmelsansichten mit drei Qualitätsstufen, Messung der Wolkendeckung und Bildstabilität |
 | `node tests/impact-scenes.js --profile` | Fünf Zeitpunkte vom Einschlag bis zum abziehenden Rauch auf lokalem Testgelände |
 | `npm.cmd run cache-test` | Zwei Browserstarts mit gleichem Profil, Kachelabrufe, Speichergrenzen und Löschen mit synthetischen Daten |
-| `npm.cmd run startup-test` | Statisches Menü, Startortsuche, Flugstart und Abbruch, Sprung mit Schirm, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
+| `node tests/menu-performance.js --profile` | Vergleich von Grafikstufen, Wolkenflug und Cockpit in Edge mit lokalem Testgelände. Misst Bildabstände und prüft die HUD-Grösse bei 125 % Skalierung |
+| `npm.cmd run startup-test` | Drei parallele Auswahlen, statisches Menü, Startortsuche, Flugstart und Abbruch, Sprung mit Schirm, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
 | `npm.cmd run plan-test` | Streckeneditor, Tank und Zuladung, Kartenwechsel, Umleitung im Flug |
 | `npm.cmd run journey-test` | Längerer Browserflug mit gestreamten Daten und automatischer Steuerung |
 | `npm.cmd run walkthrough-test` | Einsteigen und Instrumente in Skyhawk und TBM |

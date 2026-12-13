@@ -109,6 +109,12 @@ try {
   await p.locator('input[aria-label="Zuladung"]').press('ArrowRight')
   await p.locator('input[aria-label="Tank"]').press('ArrowLeft')
   await p.click('#usePlan')
+  const original = (await read()).plan
+  for (const mode of [1, 3, 0]) {
+    await p.click('#start')
+    await p.click('[data-mode="' + mode + '"]')
+    assert.deepEqual((await read()).plan, { ...original, start: mode, apron: false })
+  }
   await wait(800)
   await shot('home')
   await p.click('#fly')

@@ -47,7 +47,6 @@ try {
     await p.getByRole('button', { name }).click()
   }
   await place(/Gotthard/)
-  await click('#fleet')
   await p.getByRole('button', { name: /A320/ }).click()
   await p.waitForTimeout(3000)
   await shot('traffic-home')

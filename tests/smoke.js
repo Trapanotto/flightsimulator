@@ -42,7 +42,6 @@ try {
   await page.waitForTimeout(3100)
   console.log('Start', requests)
   await shot('menu')
-  await click('#fleet')
   await shot('fleet')
   await click('.aircraft-option')
   await click('#settings')

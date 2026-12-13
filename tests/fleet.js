@@ -29,8 +29,7 @@ try {
   await p.goto(process.env.URL || 'http://127.0.0.1:4198/')
   await p.waitForSelector('#load', { state: 'hidden' })
   for (let i = 0; i < 9; i++) {
-    await click('#fleet')
-    await p.locator('dialog .aircraft-option').nth(i).click()
+    await p.locator('.aircraft-option').nth(i).click()
     await click('#start')
     assert.equal(await p.getByRole('button', { name: /Kaltstart/ }).count(), i === 4 ? 0 : 1)
     await p

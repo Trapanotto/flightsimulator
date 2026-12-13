@@ -47,9 +47,9 @@ try {
     await p.getByRole('button', { name }).click()
   }
   const light = async (i, time) => {
+    await p.locator('.sky-grid .option').nth(i).click()
+    await p.locator('#menu-hour').fill(time)
     await click('#weather')
-    await p.locator('dialog .option').nth(i).click()
-    await p.locator('#slider-hour').fill(time)
     await p.locator('#slider-baseShift').fill('300')
     await p.locator('#slider-cloudDepth').fill('1.15')
     assert.equal(await p.locator('#slider-baseShift').inputValue(), '300')
@@ -87,9 +87,8 @@ try {
   await back()
   await light(5, '16')
   await snap('storm')
-  await click('#weather')
   await p.getByRole('button', { name: 'Nacht', exact: true }).click()
-  assert.equal(await p.locator('#slider-hour').inputValue(), '22.5')
+  assert.equal(await p.locator('#menu-hour').inputValue(), '22.5')
   await p.keyboard.press('Escape')
   await click('#settings')
   const flashes = p.getByRole('checkbox', { name: /Blitze/ })

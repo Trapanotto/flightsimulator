@@ -58,66 +58,107 @@
           ></button>
         </div>
       </header>
-      <section class="departures" aria-labelledby="departure-title">
-        <div class="departure-head">
-          <h1 id="departure-title">Startort wählen</h1>
-          <span class="departure-count" role="status"></span>
-        </div>
-        <div class="departure-find">
-          <i data-icon="search"></i>
-          <input
-            id="departure-query"
-            title="Startort suchen (/)"
-            aria-keyshortcuts="/"
-            type="search"
-            placeholder="Ort, Region oder ICAO-Code"
-            aria-label="Startort suchen"
-            maxlength="70"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </div>
-        <div class="departure-modes" role="group" aria-label="Startorte">
-          <button id="map" data-kind="area" aria-pressed="true">Fluggebiete</button>
-          <button data-kind="port" aria-pressed="false">Flugplätze</button>
-          <button data-kind="tour" aria-pressed="false">Szenen</button>
-        </div>
-        <div class="departure-body">
-          <div class="departure-list"></div>
-          <button class="departure-search" hidden></button>
-          <div class="stack departure-results"></div>
-          <div class="tour-grid" hidden></div>
-        </div>
-      </section>
+      <div class="flight-setup">
+        <section class="departures setup-panel" aria-labelledby="departure-title">
+          <div class="departure-head">
+            <h1 id="departure-title">Startort</h1>
+            <span class="departure-count" role="status"></span>
+          </div>
+          <div class="departure-find">
+            <i data-icon="search"></i>
+            <input
+              id="departure-query"
+              title="Startort suchen (/)"
+              aria-keyshortcuts="/"
+              type="search"
+              placeholder="Ort, Region oder ICAO-Code"
+              aria-label="Startort suchen"
+              maxlength="70"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div class="departure-modes" role="group" aria-label="Startorte">
+            <button id="map" data-kind="area" aria-pressed="true">Fluggebiete</button>
+            <button data-kind="port" aria-pressed="false">Flugplätze</button>
+            <button data-kind="tour" aria-pressed="false">Szenen</button>
+          </div>
+          <div class="departure-body">
+            <div class="departure-list"></div>
+            <button class="departure-search" hidden></button>
+            <div class="stack departure-results"></div>
+            <div class="tour-grid" hidden></div>
+          </div>
+        </section>
+        <section class="fleet-menu setup-panel" id="fleet" aria-labelledby="fleet-title">
+          <div class="departure-head">
+            <h2 id="fleet-title">Flugzeug</h2>
+            <span class="fleet-count" role="status"></span>
+          </div>
+          <div class="departure-find fleet-find">
+            <i data-icon="search"></i>
+            <input
+              type="search"
+              placeholder="Modell, Typ oder Kennzeichen"
+              aria-label="Flugzeug suchen"
+              maxlength="70"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div class="fleet-grid"></div>
+        </section>
+        <section class="sky-menu setup-panel" aria-labelledby="weather-title">
+          <div class="departure-head">
+            <h2 id="weather-title">Wetter &amp; Zeit</h2>
+            <button
+              id="weather"
+              title="Wind und Wolken einstellen"
+              aria-label="Wetterdetails"
+              aria-haspopup="dialog"
+            >
+              <i data-icon="sliders"></i>Details
+            </button>
+          </div>
+          <div class="sky-grid" role="group" aria-label="Wetter wählen"></div>
+          <div class="sky-source">
+            <span class="live-report" role="status"></span>
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Livewetter übermittelt die gerundete Flugposition an Open-Meteo"
+              >Open-Meteo</a
+            >
+          </div>
+          <div id="daytime">
+            <label for="menu-hour"
+              >Tageszeit <output id="hour-display" for="menu-hour">18:45</output></label
+            >
+            <input
+              id="menu-hour"
+              type="range"
+              min="0"
+              max="23.75"
+              step="0.25"
+              value="18.75"
+              aria-label="Tageszeit"
+            />
+            <div class="hour-presets"></div>
+          </div>
+        </section>
+      </div>
       <div class="launchbar" role="group" aria-label="Flugeinstellungen">
-        <button class="field" id="fleet">
-          <i data-icon="plane"></i
-          ><span><small>Flugzeug</small><b id="aircraftName">Daher TBM 960</b></span
-          ><i data-icon="down"></i>
-        </button>
         <button class="field" id="start">
           <i data-icon="takeoff"></i
           ><span><small>Startposition</small><b id="position">In der Luft</b></span
           ><i data-icon="down"></i>
         </button>
-        <button class="field" id="weather">
-          <i id="wicon" data-icon="cloud"></i
-          ><span><small>Wetter</small><b id="conditions">Heiter</b></span
-          ><i data-icon="down"></i>
-        </button>
-        <label class="field" id="daytime">
-          <i data-icon="clock"></i>
-          <span><small>Tageszeit</small><b id="hour-display">18:45</b></span>
-          <input
-            id="menu-hour"
-            type="range"
-            min="0"
-            max="23.75"
-            step="0.25"
-            value="18.75"
-            aria-label="Tageszeit"
-          />
-        </label>
+        <div class="flight-summary" role="status">
+          <span><i data-icon="pin"></i><b id="departure-name"></b></span>
+          <span><i data-icon="plane"></i><b id="aircraftName"></b></span>
+          <span><i id="wicon" data-icon="cloud"></i><b id="conditions"></b></span>
+        </div>
         <button class="primary" id="fly" aria-keyshortcuts="Control+Enter Meta+Enter">
           <span>Flug starten</span> <i data-icon="arrow"></i>
         </button>

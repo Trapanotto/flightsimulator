@@ -1,82 +1,47 @@
-/* Align the catalogue with the available space between header and launch bar. */
-dialog.launch-options.fleet-menu {
-  width: min(1100px, calc(100vw - 2 * var(--gap)), max(830px, 112vh));
-  max-width: none;
-  height: auto;
-  max-height: none;
-  padding: clamp(13px, 1.8vh, 26px);
-  background: linear-gradient(130deg, #152c42, #0b192a 65%);
-  border-radius: clamp(16px, 1.35vw, 28px);
-  overflow: hidden;
-}
-.fleet-menu[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-.fleet-menu .dialogtitle h2 {
-  font-size: clamp(21px, 1.7vw, 34px);
-}
-.fleet-find {
-  position: relative;
-  margin-left: auto;
-  width: min(37%, 324px);
-}
-.fleet-find svg {
-  color: #abc1d7;
-  position: absolute;
-  width: 17px;
-  left: 12px;
-  top: calc(50% - 10px);
-  pointer-events: none;
-}
-.fleet-find input[type='search'] {
-  padding: 9px 9px 9px 38px;
-  font-size: 13px;
-}
-.fleet-find input::placeholder,
-.key-guide input::placeholder {
-  color: #b1c3d5;
-}
-.fleet-menu p[role='status'] {
-  place-self: center;
+.fleet-menu p {
   color: #bcd0e4;
+  text-align: center;
+  margin: auto var(--inset);
 }
 .fleet-grid {
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(126px, 1fr));
-  gap: clamp(8px, 1.3vh, 17px);
-  overflow: auto;
-  scrollbar-width: thin;
-  padding: 2px;
-  margin: -2px;
-  scroll-padding: 2px;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  margin: clamp(12px, 1.8vh, 28px) var(--inset) 0;
+  gap: clamp(7px, 0.74vw, 16px);
+  min-height: 0;
 }
-.fleet-menu.launch-options .aircraft-option {
+.fleet-menu .aircraft-option,
+.sky-grid .sky-option {
   position: relative;
   display: grid;
+  align-items: stretch;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
   overflow: hidden;
-  padding: 0;
-  border: 1px solid #afcceb35;
-  border-radius: 12px;
+  min-height: 0;
   gap: 0;
+  padding: 0;
+  border: 1px solid #c6ddf536;
+  border-radius: clamp(10px, 0.85vw, 18px);
   background: #1a3045;
   transition:
     border-color 0.16s,
-    background 0.16s;
+    background-color 0.16s;
 }
-.fleet-menu .aircraft-option:hover {
-  border-color: #c0d6eead;
-  background: #26435e;
+.fleet-menu .aircraft-option:hover,
+.sky-grid .sky-option:hover {
+  border-color: #d2e7ffc4;
+  background-color: #26435e;
 }
-.fleet-menu .aircraft-option.chosen {
+.fleet-menu .aircraft-option.chosen,
+.sky-grid .sky-option.chosen {
   border-color: #ff6676;
   box-shadow: 0 0 0 1px #ff6676;
 }
-.fleet-menu .aircraft-option:focus-visible {
+.fleet-menu .aircraft-option:focus-visible,
+.sky-grid .sky-option:focus-visible {
   outline: 2px solid white;
   outline-offset: -3px;
 }
@@ -86,9 +51,9 @@ dialog.launch-options.fleet-menu {
 }
 .fleet-view img {
   position: absolute;
-  left: 6%;
+  left: 4%;
   top: 9%;
-  width: 88%;
+  width: 92%;
   height: 86%;
   object-fit: contain;
   filter: drop-shadow(0 7px 6px #0006);
@@ -101,45 +66,209 @@ dialog.launch-options.fleet-menu {
     transform: scale(1.065);
   }
 }
-.fleet-caption .registration {
-  color: #acc3d8;
-  font-size: 10px;
-  letter-spacing: 0.085em;
-  font-weight: 600;
+
+.setup-panel :is(.sky-option, .aircraft-option):not(.chosen) .tick {
+  display: none;
 }
-.fleet-menu .aircraft-option > .tick {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  margin: 0;
-  background: #ec3044;
-  color: white;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
+.setup-panel :is(.sky-option, .aircraft-option) .tick {
   display: grid;
   place-items: center;
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  margin: 0;
+  width: clamp(16px, 1.25vw, 23px);
+  aspect-ratio: 1;
+  background: #ed2f42;
+  color: white;
+  border-radius: 50%;
 }
-.fleet-menu .aircraft-option > .tick > svg {
-  width: 14px;
-  height: 14px;
+.setup-panel .option .tick svg {
+  width: 70%;
+  height: 70%;
   stroke-width: 2.6;
 }
 .fleet-caption {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding: 5px 13px clamp(8px, 1vh, 16px);
+  padding: 3px 3px clamp(9px, 1.32vh, 25px);
+  text-align: center;
 }
 .fleet-caption strong {
-  letter-spacing: -0.025em;
-  font-size: clamp(14px, 1.06vw, 18px);
+  font-size: clamp(12px, 0.95vw, 20px);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
 }
-.aircraft-option .fleet-caption small {
-  grid-column: 1 / -1;
-  margin-top: 2px;
-  color: #bfd1e2;
-  font-size: clamp(11px, 0.82vw, 14px);
+.fleet-caption small {
+  font-size: clamp(10px, 0.75vw, 15px);
+  line-height: 1.25;
+  margin-top: 4px;
+  color: #b9cada;
+}
+#weather {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #cce0f4;
+  font-size: clamp(12px, 0.86vw, 16px);
+  padding: 3px 5px;
+  border-radius: 5px;
+}
+#weather svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.sky-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(7px, 0.65vw, 15px);
+  margin: clamp(14px, 1.9vh, 24px) var(--inset) 0;
+  min-height: 0;
+}
+.sky-grid .sky-option {
+  align-items: end;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  gap: 0.5em;
+  padding: clamp(8px, 0.74vw, 18px);
+  background-position: center;
+  background-size: cover;
+  background-color: #214461;
+  font-size: clamp(12px, 0.94vw, 19px);
+  text-shadow: 0 1px 5px #031123;
+  isolation: isolate;
+}
+.sky-option::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #0015310a 15%, #0a162765 50%, #031224ed 100%);
+}
+.sky-option:hover::before {
+  opacity: 0.75;
+}
+.sky-grid .sky-option > svg:first-child {
+  width: 1.22em;
+  height: 1.22em;
+}
+.sky-option strong {
+  line-height: 1.22;
+  letter-spacing: -0.016em;
+}
+.sky-grid .live-choice {
+  background-image:
+    repeating-radial-gradient(circle at 81% 17%, #75e4de36 0 1px, transparent 2px 19px),
+    linear-gradient(135deg, #214263, #168681);
+}
+.sky-grid .live-choice > svg {
+  color: #6fffda;
+}
+.sky-source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #aabed3;
+  font-size: clamp(10px, 0.73vw, 14px);
+  gap: 5px;
+  margin: clamp(7px, 1.34vh, 21px) var(--inset);
+  line-height: 1.4;
+}
+.sky-source a {
+  color: #c3daef;
+  white-space: nowrap;
+  text-underline-offset: 2px;
+}
+#daytime {
+  margin: 0 var(--inset);
+  border-top: 1px solid #cbdffc29;
+  padding-top: clamp(10px, 1.52vh, 22px);
+}
+#daytime label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(16px, 1.23vw, 26px);
+  font-weight: 600;
+  letter-spacing: -0.034em;
+}
+#hour-display {
+  font-size: 1.12em;
+  color: white;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+#menu-hour {
+  width: 100%;
+  height: clamp(24px, 3.8vh, 56px);
+  cursor: pointer;
+  appearance: none;
+  background: none;
+  margin: 4px 0 6px;
+}
+#menu-hour::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    #3c5182,
+    #ed946f 24%,
+    #f6d186 32%,
+    #a6dcff 47%,
+    #76cfff 61%,
+    #ffc283 75%,
+    #d47269 83%,
+    #3b4b7e
+  );
+}
+#menu-hour::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  margin-top: -5px;
+  box-shadow:
+    0 0 0 3px #09142570,
+    0 1px 8px #051129;
+}
+#menu-hour::-moz-range-track {
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    #3c5182,
+    #ed946f 24%,
+    #f6d186 32%,
+    #a6dcff 47%,
+    #76cfff 61%,
+    #ffc283 75%,
+    #d47269 83%,
+    #3b4b7e
+  );
+}
+.hour-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(3px, 0.36vw, 9px);
+}
+.hour-presets button {
+  background: #ffffff0d;
+  border: 1px solid #accbf52b;
+  border-radius: 8px;
+  color: #d9e6f6;
+  font-size: clamp(11px, 0.83vw, 17px);
+  font-weight: 540;
+  padding: clamp(8px, 1vh, 18px) 0;
+}
+.hour-presets button:hover {
+  background: #ffffff20;
+}
+.hour-presets button.chosen {
+  background: #df253e30;
+  border-color: #ff6474ca;
+  color: white;
 }
 .key-guide[open] {
   width: min(920px, 94vw);
@@ -174,69 +303,79 @@ dialog.launch-options.fleet-menu {
 .key-groups .keys span:nth-child(odd) {
   white-space: nowrap;
 }
-@media (max-width: 1100px), (max-height: 804px) {
-  .fleet-caption .registration {
-    display: none;
+
+@media (max-height: 840px) {
+  .sky-grid {
+    margin-top: 12px;
+  }
+  .sky-source {
+    margin-block: 7px;
+  }
+  .fleet-caption {
+    padding-bottom: 8px;
   }
 }
-@media (max-width: 1100px) {
-  dialog.launch-options.fleet-menu {
-    width: min(94vw, 910px);
+@media (max-width: 1180px) {
+  .fleet-caption strong {
+    font-size: 11px;
+  }
+  .sky-grid .sky-option {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .sky-source {
+    font-size: 10px;
+  }
+}
+@media (min-width: 761px) and (max-width: 990px) {
+  .sky-grid .sky-option > svg:first-child {
+    display: none;
+  }
+  .sky-grid .sky-option {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .fleet-caption strong {
+    font-size: 10px;
+  }
+  .fleet-caption small {
+    display: none;
+  }
+  .sky-menu h2#weather-title {
+    font-size: 17px;
+  }
+  #weather i {
+    display: none;
+  }
+  .hour-presets button {
+    font-size: 10px;
+  }
+  .sky-source {
+    align-items: start;
+    flex-direction: column;
   }
 }
 @media (max-width: 760px) {
-  dialog.launch-options.fleet-menu {
-    width: calc(100vw - 36px);
-    padding: 12px;
+  .sky-grid {
+    flex: auto;
+    grid-template-rows: repeat(4, 80px);
+  }
+  .sky-grid .sky-option {
+    font-size: 13px;
+    padding: 10px;
   }
   .fleet-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 144px;
-    grid-template-rows: none;
+    flex: auto;
+    grid-template-rows: repeat(3, 119px);
   }
-  .fleet-menu .dialogtitle {
-    gap: 9px;
-    flex-wrap: wrap;
+  .fleet-caption strong {
+    font-size: clamp(10px, 2.85vw, 15px);
   }
-  .fleet-find {
-    order: 1;
-    width: 100%;
-  }
-  .fleet-caption {
-    padding: 4px 9px 8px;
-  }
-  .aircraft-option .fleet-caption small {
-    display: none;
+  .fleet-caption small {
+    font-size: 10px;
   }
   .key-groups {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 490px) {
-  .fleet-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 90px;
-  }
-  .fleet-menu.launch-options .aircraft-option {
-    grid-template-rows: 100%;
-    grid-template-columns: 44% minmax(0, 1fr);
-  }
-  .fleet-view {
-    padding: 7px;
-  }
-  .fleet-caption {
-    align-self: center;
-    padding: 5px 10px;
-  }
-  .fleet-menu .aircraft-option > .tick {
-    left: 3px;
-    top: 3px;
-    width: 16px;
-    height: 16px;
-  }
-  .aircraft-option .fleet-caption small {
-    display: block;
-    line-height: 1.28;
   }
 }
 @media (max-width: 390px) {

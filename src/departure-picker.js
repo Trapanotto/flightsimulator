@@ -186,8 +186,13 @@ export function departurePicker(app, choose, option) {
       selected = null
       return
     }
-    if (selected?.place === app.place && selected.mode === app.start && selected.spec === app.spec)
+    if (selected?.place === app.place && selected.mode === app.start) {
+      // An aircraft change must not discard the active search, category or
+      // remote results. Only the launch mode of a runway row can change.
+      if (selected.spec !== app.spec && kind === 'port') render()
+      selected.spec = app.spec
       return
+    }
     const keyboard =
       root.contains(document.activeElement) && document.activeElement.matches('button:focus-visible')
     selected = { place: app.place, mode: app.start, spec: app.spec }
@@ -196,7 +201,8 @@ export function departurePicker(app, choose, option) {
     render()
     const active = body.querySelector('.chosen')
     if (active) {
-      active.scrollIntoView({ block: 'nearest' })
+      if (active.offsetTop + active.offsetHeight > body.clientHeight || body.scrollTop > 0)
+        body.scrollTop = Math.max(0, active.offsetTop - body.clientHeight + active.offsetHeight)
       if (keyboard) active.focus({ preventScroll: true })
     }
   }

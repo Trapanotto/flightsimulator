@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 // Test both GPU cloud decks and their temporal reconstruction without fetching terrain.
 const server = await createServer({
@@ -150,6 +150,24 @@ try {
     assert.ok(result.flicker < 3, 'Temporal instability: ' + n)
     if (n === 'clear') assert.equal(result.coverage, 0)
     else assert.ok(result.coverage > 0.003, 'Missing clouds: ' + n)
+    // Static preset thumbnails use the simulator's own sky, including its
+    // temporal resolve. The start screen doesn't have to run a WebGL scene.
+    if (
+      process.argv.includes('--previews') &&
+      ['clear', 'alps', 'low', 'rain', 'tower', 'storm', 'front'].includes(n)
+    ) {
+      const pixels = await page.evaluate(() => {
+        const surface = document.createElement('canvas')
+        surface.width = 400
+        surface.height = 196
+        const ctx = surface.getContext('2d')
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(document.querySelector('canvas'), 0, 0, surface.width, surface.height)
+        return surface.toDataURL('image/webp', 0.88).split(',')[1]
+      })
+      mkdirSync('public/weather', { recursive: true })
+      writeFileSync('public/weather/' + n + '.webp', Buffer.from(pixels, 'base64'))
+    }
     await page.screenshot({
       path: '.playwright/sky-' + (process.env.PREFIX || '') + n + '.jpg',
       quality: 97,

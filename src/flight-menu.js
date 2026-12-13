@@ -1,4 +1,4 @@
-import { fleet } from './data.js'
+import { fleet, weatherNames } from './data.js'
 import { normal } from './departures.js'
 import { icon } from './icons.js'
 
@@ -88,58 +88,74 @@ export function navigateChoices(event) {
   } else buttons[target]?.focus()
 }
 
-export function fleetMenu(panel, current, select) {
-  const header = panel.querySelector('.dialogtitle')
-  const find = document.createElement('label')
-  find.className = 'fleet-find'
-  find.innerHTML = icon('search')
-  const query = document.createElement('input')
-  query.type = 'search'
-  query.autocomplete = 'off'
-  query.spellcheck = false
-  query.placeholder = 'Modell, Typ oder Kennzeichen'
-  query.setAttribute('aria-label', 'Flugzeug suchen')
-  find.append(query)
-  header.insertBefore(find, header.lastElementChild)
-  const grid = document.createElement('div')
-  grid.className = 'fleet-grid'
+// Short names fit in the permanent gallery. Keep the full model and dimensions
+// in the accessible name, tooltip and search index.
+const shortNames = {
+  sport: 'Cessna 172',
+  jet: 'Citation CJ4',
+  sail: 'ASK 21 B',
+  liner: 'Airbus A320',
+  twin: 'King Air 360',
+  bi: 'Pitts S-2C',
+}
+
+function markCard(card, chosen) {
+  card.classList.toggle('chosen', chosen)
+  card.setAttribute('aria-pressed', String(chosen))
+}
+
+export function fleetMenu(root, select) {
+  const query = root.querySelector('input')
+  const grid = root.querySelector('.fleet-grid')
+  const count = root.querySelector('.fleet-count')
   const empty = document.createElement('p')
   empty.hidden = true
-  empty.setAttribute('role', 'status')
   empty.textContent = 'Kein passendes Flugzeug gefunden.'
-  panel.append(grid, empty)
+  root.append(empty)
+  grid.onkeydown = navigateChoices
   const items = fleet.map((a) => {
-    const chosen = a === current
     const card = document.createElement('button')
-    card.className = 'option aircraft-option' + (chosen ? ' chosen' : '')
-    card.setAttribute('aria-pressed', String(chosen))
+    card.className = 'option aircraft-option'
     card.innerHTML =
-      '<span class="fleet-view"><img alt="" draggable="false"></span><span class="fleet-caption"><strong></strong><span class="registration"></span><small></small></span>'
+      '<span class="fleet-view"><img alt="" draggable="false"></span><span class="fleet-caption"><strong></strong><small></small></span><i class="tick">' +
+      icon('check') +
+      '</i>'
     const img = card.querySelector('img')
     img.src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
-    card.querySelector('.registration').textContent = a.reg
-    card.querySelector('strong').textContent = a.name
+    img.decoding = 'async'
+    const short = shortNames[a.id] || a.name
+    card.querySelector('strong').textContent = short
+    card.querySelector('small').textContent = a.id === 'twin' ? 'Turboprop' : a.type
     const dimension = a.id === 'heli' ? 'Rotor' : 'Spannweite'
     const span = a.span.toLocaleString('de-CH', { maximumFractionDigits: 2 })
-    card.querySelector('small').textContent = a.type + ' · ' + span + ' m ' + dimension
-    card.setAttribute('aria-label', [a.name, a.type, a.reg, dimension + ' ' + span + ' m'].join(', '))
-    if (chosen) {
-      const mark = document.createElement('i')
-      mark.className = 'tick'
-      mark.innerHTML = icon('check')
-      card.append(mark)
+    card.title = [a.name, a.type, a.reg, dimension + ' ' + span + ' m'].join(' · ')
+    card.setAttribute('aria-label', card.title)
+    card.onclick = () => {
+      if (query.value) {
+        query.value = ''
+        filter()
+        card.scrollIntoView({ block: 'nearest' })
+      }
+      select(a)
     }
-    card.onclick = () => select(a)
     grid.append(card)
-    return { card, text: normal([a.name, a.type, a.reg].join(' ')).replace(/[- ]/g, '') }
+    return {
+      card,
+      model: a,
+      text: normal([a.name, a.type, a.reg, short].join(' ')).replace(/[- ]/g, ''),
+    }
   })
-  query.oninput = () => {
+  function filter() {
     const words = normal(query.value).replaceAll('-', '').split(/\s+/)
     for (const { card, text } of items) card.hidden = !words.every((word) => text.includes(word))
-    empty.hidden = items.some(({ card }) => !card.hidden)
-    grid.hidden = !empty.hidden
+    const n = items.filter(({ card }) => !card.hidden).length
+    count.textContent = n ? n + (n === 1 ? ' Modell' : ' Modelle') : 'Keine Treffer'
+    empty.hidden = !!n
+    grid.hidden = !n
     grid.scrollTop = 0
   }
+  query.oninput = filter
+  filter()
   query.onkeydown = (e) => {
     if (e.isComposing || e.ctrlKey || e.metaKey) return
     const first = grid.querySelector('button:not([hidden])')
@@ -151,4 +167,65 @@ export function fleetMenu(panel, current, select) {
       first.focus()
     }
   }
+  return (current) => {
+    for (const { card, model } of items) markCard(card, model === current)
+  }
 }
+
+export const hours = [
+  ['Morgen', 6.75],
+  ['Mittag', 13],
+  ['Abend', 19.5],
+  ['Nacht', 22.5],
+]
+
+export function skyMenu(root, app, refresh) {
+  const { settings: s, liveWeather: live } = app
+  const grid = root.querySelector('.sky-grid')
+  const times = root.querySelector('.hour-presets')
+  const report = root.querySelector('.live-report')
+  grid.onkeydown = navigateChoices
+  const sky = ['clear', 'alps', 'low', 'rain', 'tower', 'storm', 'front', 'live']
+  const options = sky.map((name, i) => {
+    const button = document.createElement('button')
+    const automatic = name === 'live'
+    const title = automatic ? 'Livewetter' : weatherNames[i]
+    button.className = 'option sky-option' + (automatic ? ' live-choice' : '')
+    button.innerHTML =
+      icon(automatic ? 'live' : conditions[i]) +
+      '<strong></strong><i class="tick">' +
+      icon('check') +
+      '</i>'
+    button.querySelector('strong').textContent = i === 1 ? 'Heiter' : title
+    button.setAttribute('aria-label', title)
+    if (automatic) button.title = 'Livewetter mit gerundeter Flugposition von Open-Meteo abrufen'
+    else
+      button.style.backgroundImage = 'url("' + import.meta.env.BASE_URL + 'weather/' + name + '.webp")'
+    button.onclick = () => {
+      if (automatic) {
+        if (live.active) live.disable()
+        else live.enable()
+      } else app.setWeather(i)
+      refresh()
+    }
+    grid.append(button)
+    return button
+  })
+  for (const [label, h] of hours) {
+    const b = document.createElement('button')
+    b.textContent = label
+    b.onclick = () => {
+      s.hour = h
+      refresh()
+    }
+    times.append(b)
+  }
+  return () => {
+    options.forEach((b, i) => markCard(b, live.active ? i === options.length - 1 : i === s.weather))
+    hours.forEach(([, h], i) => markCard(times.children[i], s.hour === h))
+    report.textContent = live.active ? live.status : 'Livewetter mit gerundeter Position'
+    root.classList.toggle('using-live', live.active)
+  }
+}
+
+export const conditions = ['sun', 'cloud', 'overcast', 'rain', 'tower', 'storm', 'front']

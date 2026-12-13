@@ -67,15 +67,13 @@ async function check(i) {
     await p.screenshot({ path: '.playwright/' + tag + '-boarding-' + name + '.jpg', quality: 96 })
   }
   if (sport) {
-    await p.click('#fleet')
-    await p.locator('dialog .aircraft-option').nth(i).click()
+    await p.locator('.aircraft-option').nth(i).click()
     await p.click('#start')
     await p.getByRole('button', { name: /Kaltstart/ }).click()
   } else {
     await key('Escape')
     await p.getByRole('button', { name: 'Zur Flugauswahl' }).click()
-    await p.click('#fleet')
-    await p.locator('dialog .aircraft-option').first().click()
+    await p.locator('.aircraft-option').first().click()
   }
   await p.click('#fly')
   await here('seat')

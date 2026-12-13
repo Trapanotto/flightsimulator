@@ -41,8 +41,7 @@ const back = async () => {
 try {
   await p.goto(process.env.URL || 'http://127.0.0.1:4199/')
   await p.waitForSelector('#load', { state: 'hidden' })
-  await click('#fleet')
-  await p.locator('dialog .aircraft-option').nth(8).click()
+  await p.locator('.aircraft-option').nth(8).click()
   await click('#fly')
   await mode('In der Luft')
   await key('c')
@@ -65,8 +64,7 @@ try {
   await p.waitForTimeout(900)
   await shot('parachute')
   await back()
-  await click('#fleet')
-  await p.locator('dialog .aircraft-option').nth(5).click()
+  await p.locator('.aircraft-option').nth(5).click()
   await click('#start')
   await p
     .locator('dialog')
