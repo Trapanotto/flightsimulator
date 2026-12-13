@@ -370,15 +370,22 @@ export class Instruments {
           ['V/S', Math.round(vs) + ' ft/m'],
           ['GEAR', f.gear ? 'DOWN' : 'UP'],
           ['FLAPS', String(f.flaps)],
+          [
+            'BANK',
+            Math.round(Math.abs(f.roll) * DEG) +
+              '°' +
+              (Math.abs(f.roll) * DEG < 0.5 ? '' : f.roll < 0 ? ' L' : ' R'),
+          ],
           ['MODUS', s.assist ? 'STAB' : 'MAN'],
         ]
-        const dx = Math.min(99, (W - 448) / 5)
-        box(W * 0.5 - 2.5 * dx, H - 95, 5 * dx, 61, 13, dark, '#ffffff40')
+        const dx = Math.min(99, (W - 448) / display.length)
+        const size = dx * display.length
+        box((W - size) * 0.5, H - 95, size, 61, 13, dark, '#ffffff40')
         display.forEach(([k, v], i) => {
-          const x = W * 0.5 + (i - 2) * dx
+          const x = (W - size) * 0.5 + (i + 0.5) * dx
           if (i) line(x - dx / 2, H - 80, x - dx / 2, H - 47, '#ffffff36')
           txt(k, x, H - 76, 10, dim)
-          txt(v, x, H - 55, 14, i === 4 ? cyan : white)
+          txt(v, x, H - 55, 14, k === 'MODUS' ? cyan : white)
         })
       }
       if (app.view === 2) {

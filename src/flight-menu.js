@@ -6,13 +6,13 @@ export const keyMap = {
   'Fliegen & Rollen': [
     ['W S', 'Schub oder Kollektiv erhöhen / senken'],
     ['↑ ↓', 'Nase senken / heben'],
-    ['← →', 'Links / rechts rollen'],
+    ['← →', 'Links / rechts rollen · im manuellen Flug zum Ausleiten gegensteuern'],
     ['A D', 'Seitenruder oder am Boden lenken'],
     ['Q E', 'Trimmung senken / heben'],
     ['B', 'Bremsen halten'],
     ['Shift B', 'Mit gelöster Parkbremse zurückschieben'],
     ['G F', 'Fahrwerk / Klappenstufe'],
-    ['L', 'Flughelfer umschalten'],
+    ['L', 'Flughelfer umschalten · MAN manuell / STAB automatische Stabilisierung'],
     ['Ziehen', 'Mit linker Maustaste fliegen oder lenken'],
   ],
   'Kamera & Anzeigen': [

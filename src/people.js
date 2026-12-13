@@ -100,7 +100,11 @@ export class Jumper {
     this.time += dt
     const [forward, steer] = axes(keys)
     const control = steer || Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
-    if (settings.assist && this.agl < Math.max(290, Math.abs(this.velocity[1]) * 5)) this.open()
+    if (
+      (settings.autoChute ?? settings.assist) &&
+      this.agl < Math.max(290, Math.abs(this.velocity[1]) * 5)
+    )
+      this.open()
     // Lines extend first. Drag and steering build as the cells pressurise.
     if (this.deployed) this.inflation = clamp(this.inflation + dt * 0.44)
     const fraction = clamp((this.inflation - 0.24) / 0.76)

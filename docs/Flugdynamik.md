@@ -1,6 +1,10 @@
 # Flugdynamik in Trapanotto Flight Simulator 0.7
 
-**Mit L schaltest du die Flughelfer um.** In der EXTRA 330LX zeigt das Instrumentenbrett im manuellen Modus „MAN“. Hier rollt das Flugzeug nach dem Loslassen noch kurz weiter. Bei langsamer Fahrt und gleichzeitigem Ziehen und Gieren kann ein Flügel früher als der andere an Auftrieb verlieren. Die Rollbewegung kann dann trotz neutraler Querruder weitergehen.
+**Die acht Flächenflugzeuge starten standardmässig im manuellen Modus.** Mit **L** wechselst du zwischen **MAN** und **STAB**. Dein Browser speichert die Wahl für die Flächenflugzeuge und den H125 getrennt. In der EXTRA 330LX zeigt das Instrumentenbrett im manuellen Modus „MAN“. Hier rollt das Flugzeug nach dem Loslassen noch kurz weiter. Bei langsamer Fahrt und gleichzeitigem Ziehen und Gieren kann ein Flügel früher als der andere an Auftrieb verlieren. Die Rollbewegung kann dann trotz neutraler Querruder weitergehen.
+
+In der Aussenansicht zeigt **BANK** die aktuelle Schräglage mit L für links und R für rechts. Beim Loslassen kehren die Steuerflächen in ihre Neutralstellung zurück. Die Rollrate klingt ab. Die Schräglage ändert sich weiter mit Luftströmung und Fluglage. Eine Kurve beendest du mit einer dosierten Eingabe in Gegenrichtung. In **STAB** richtet die Rollhilfe die Maschine bei neutralen Eingaben wieder auf.
+
+Für kleine Korrekturen tippe im manuellen Flug die Pfeiltaste kurz an. Mit längerem Tastendruck steigt der Ausschlag für das Querruder innerhalb von 0,22 Sekunden auf den vollen Wert. Bei der Maus reagieren kleine Bewegungen um die Mitte feiner. Bei vollem Ausschlag bleibt der gesamte Steuerbereich verfügbar.
 
 Die folgenden Werte beschreiben ausschliesslich das Spiel. Die Parameter sind für ein glaubwürdiges Fluggefühl abgestimmt. Sie eignen sich weder für reale Flugplanung noch für Flugausbildung.
 
@@ -14,7 +18,7 @@ Jede Tragfläche besteht für die Kraftberechnung aus zwei Abschnitten. Für jed
 
 Die Wirkung der Leitwerke hängt von Anstell- und Schiebewinkel, Hebelarmen und Geschwindigkeit ab. Der Bodeneffekt erhöht in geringer Höhe leicht den Auftrieb und reduziert den induzierten Widerstand. Beim manuellen Rollen teilen sich Bremsen und Lenken die verfügbare Bodenhaftung, die auf nasser Piste und bei sinkender Radlast nachlässt.
 
-Der bisherige Einstieg mit Flughelfern und die TBM-Übungsrunde behalten ihr vereinfachtes Bewegungsmodell. Wer die Hilfe mitten im Schiebeflug einschaltet, bleibt zunächst im Modell mit drei Drehachsen, bis sich die Flugrichtung wieder an die Längsachse angenähert hat. Der H125 behält sein eigenes vereinfachtes Hubschraubermodell.
+Mit aktivierten Flughelfern nutzt der Simulator ein vereinfachtes Bewegungsmodell. Wer die Hilfe mitten im Schiebeflug einschaltet, bleibt zunächst im Modell mit drei Drehachsen, bis sich die Flugrichtung wieder an die Längsachse angenähert hat. Der H125 behält sein eigenes vereinfachtes Hubschraubermodell.
 
 ## Messverfahren
 

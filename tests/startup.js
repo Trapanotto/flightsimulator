@@ -22,6 +22,26 @@ const server = await createServer({
             window.jumpState=()=>app.walk && ({time:app.walk.time,inflation:app.walk.inflation,external:app.walk.external});
             window.warming=()=>({ready:startAreaReady,drawn:world.drawList.length,missing:world.missingImages,lod:app.lod,gl:gl.getError(),time:app.showcase.time})
             window.mapState=()=>({ready:!!instruments.minimap?.chart,mini:settings.minimap,full:app.showMap})
+            window.steering=()=>({assist:settings.assist,roll:app.flight.roll,rate:app.flight.rollRate,
+              physics:!!app.flight.dynamics,hour:settings.hour,time:app.flight.time,autoChute:settings.autoChute})
+            window.captureTurn=()=>{
+              const select=world.select.bind(world)
+              let previous
+              world.select=(cam,...args)=>{
+                const f=app.flight
+                if(app.state==='flight' && app.view===0){
+                  const offset=sub(cam.pos,f.pos)
+                  if(previous && !previous.free && f.attitude){
+                    const cosine=previous.r.reduce((sum,v,i)=>sum+v*cam.r[i],0)
+                    window.turn={hour:settings.hour, roll:f.roll,
+                      rotation:Math.acos(clamp(cosine,-1,1))*180/Math.PI,
+                      movement:Math.hypot(...sub(offset,previous.offset))}
+                  }
+                  previous={r:cam.r,offset,free:!!f.attitude}
+                }
+                return select(cam,...args)
+              }
+            }
           `,
           )
         if (!id.endsWith('/src/world.js')) return
@@ -102,6 +122,8 @@ try {
   }
   await page.goto(origin + '/?hold')
   await menu()
+  assert.equal(await page.innerText('#hour-display'), '14:30')
+  assert.equal(await page.inputValue('#menu-hour'), '14.5')
   await page.waitForFunction(() => window.held)
   assert.ok(!(await page.evaluate(() => window.warming().ready)))
   assert.match(await page.title(), /Trapanotto Flight Simulator/)
@@ -130,6 +152,7 @@ try {
   await page.locator('.hour-presets button').last().click()
   assert.equal(await page.innerText('#hour-display'), '22:30')
   await page.locator('#menu-hour').fill('18.75')
+  assert.equal(await page.innerText('#hour-display'), '18:45')
   assert.equal(await page.locator('dialog[open]').count(), 0)
   assert.ok((await page.locator('.backdrop').getAttribute('src')).endsWith('/alpine-valley.jpg'))
   await page.locator('.backdrop').evaluate((img) => img.decode())
@@ -357,8 +380,43 @@ try {
   await page.waitForSelector('#error a')
   assert.match(await page.innerText('#error'), /WebGL 2/)
   await shot('unavailable')
+  // Earlier versions also saved assist:true when only sound was adjusted.
+  await page.evaluate(() => {
+    localStorage.setItem('alpine-flight-v1', JSON.stringify({ quality: 1, assist: true, sound: false }))
+  })
   await page.goto(origin + '/')
   await menu()
+  await page.click('#fly')
+  await page.waitForSelector('#flightbar')
+  await page.waitForFunction(() => window.steering().physics)
+  const manual = await page.evaluate(() => window.steering())
+  assert.ok(!manual.assist && manual.autoChute && manual.hour === 14.5)
+  await page.keyboard.down('ArrowLeft')
+  await page.waitForFunction(() => window.steering().roll < -0.1)
+  await page.keyboard.up('ArrowLeft')
+  const release = await page.evaluate(() => window.steering().time)
+  await page.waitForFunction((t) => window.steering().time > t + 2.6, release)
+  const bank = await page.evaluate(() => window.steering())
+  assert.ok(bank.roll < -0.25 && Math.abs(bank.rate) < 0.09)
+  await shot('manual-bank')
+  await page.keyboard.press('l')
+  await page.waitForFunction(() => window.steering().assist && Math.abs(window.steering().roll) < 0.08)
+  await page.reload()
+  await menu()
+  assert.ok(await page.evaluate(() => window.steering().assist))
+  // First hard left from a fresh launch used to bank the camera by 47°
+  // in a single frame when the aircraft switched to the aerobatic model.
+  await page.evaluate(() => window.captureTurn())
+  await page.click('#fly')
+  await page.waitForSelector('#flightbar')
+  await page.keyboard.down('ArrowLeft')
+  await page.waitForFunction(() => window.turn)
+  await page.keyboard.up('ArrowLeft')
+  const turn = await page.evaluate(() => window.turn)
+  console.log('Erste Linkskurve', turn)
+  assert.equal(turn.hour, 14.5)
+  assert.ok(turn.roll < -1 && turn.rotation < 6 && turn.movement < 1)
+  await shot('left-turn')
   assert.deepEqual(errors, [])
   assert.deepEqual(external, [])
   console.log(

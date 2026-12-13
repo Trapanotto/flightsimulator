@@ -23,6 +23,7 @@ import { Airspace } from './airspace.js'
 import { Storm } from './storm.js'
 import { weatherAt } from './weather.js'
 import { Flight } from './flight.js'
+import { pilotInput, restoreControls } from './flight-controls.js'
 import { interfaceUI, notify } from './ui.js'
 import { Impact, strike } from './impact.js'
 import { Plume } from './plume.js'
@@ -76,7 +77,7 @@ const settings = {
   baseShift: 0,
   cloudDepth: 1,
   lightning: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  hour: 18.75,
+  hour: 14.5,
   quality: 1,
   buildings: true,
   traffic: true,
@@ -84,7 +85,14 @@ const settings = {
   minimap: true,
   roadTraffic: true,
   ships: true,
-  assist: true,
+  ...restoreControls(),
+  get assist() {
+    return app.spec.id === 'heli' ? this.rotorAssist : this.wingAssist
+  },
+  set assist(active) {
+    if (app.spec.id === 'heli') this.rotorAssist = active
+    else this.wingAssist = active
+  },
   wind: 0,
   sound: true,
   volume: 0.75,
@@ -96,7 +104,10 @@ const settings = {
 const saved = 'alpine-flight-v1'
 try {
   const prefs = JSON.parse(localStorage.getItem(saved))
-  if ([0, 1, 2].includes(prefs?.quality)) Object.assign(settings, prefs)
+  if ([0, 1, 2].includes(prefs?.quality)) {
+    const { assist, ...current } = prefs
+    Object.assign(settings, current, restoreControls(prefs))
+  }
 } catch {}
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
@@ -111,7 +122,7 @@ const instruments = new Instruments($('instruments')),
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sound.mute()
 })
-const keys = new Set()
+const keys = new Map()
 const app = {
   settings,
   get elapsed() {
@@ -183,7 +194,6 @@ let now = 0,
   yaw = 0,
   tilt = 0,
   camPitch = 0,
-  camBank = 0,
   launchTime = 0,
   loadTime = 0
 let frames = 0,
@@ -194,7 +204,9 @@ function save() {
   const {
     quality,
     economy,
-    assist,
+    wingAssist,
+    rotorAssist,
+    autoChute,
     debug,
     sound,
     buildings,
@@ -214,7 +226,9 @@ function save() {
       JSON.stringify({
         quality,
         economy,
-        assist,
+        wingAssist,
+        rotorAssist,
+        autoChute,
         debug,
         sound,
         buildings,
@@ -284,7 +298,7 @@ function reset() {
   app.checklist = app.start === 3
   app.hud = true
   app.showMap = false
-  accumulator = camPitch = camBank = tilt = yaw = missingSince = 0
+  accumulator = camPitch = tilt = yaw = missingSince = 0
   zoom = 1
   release()
   ui.refresh()
@@ -520,7 +534,7 @@ function keyDown(e) {
   )
     e.preventDefault()
   if (e.repeat) return
-  keys.add(code)
+  keys.set(code, app.flight.time)
   const f = app.flight
   if (f.systems) {
     if (app.walk?.kind === 'jump') {
@@ -606,7 +620,13 @@ function keyDown(e) {
     case 'KeyL':
       settings.assist = !settings.assist
       save()
-      notify('Flughelfer ' + (settings.assist ? 'ein' : 'aus'))
+      notify(
+        f.spec.id === 'heli'
+          ? 'Flughelfer H125 ' + (settings.assist ? 'ein' : 'aus')
+          : settings.assist
+            ? 'STAB · Automatisch aufrichten und trimmen'
+            : 'MAN · Schräglage selbst ausgleichen',
+      )
       break
     case 'KeyM':
       if (e.shiftKey) {
@@ -708,19 +728,7 @@ canvas.addEventListener(
   { passive: true },
 )
 function input() {
-  const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b)),
-    d = app.drag,
-    f = app.flight,
-    lateral = d?.steer ? d.dx / 70 : 0,
-    steer = f.onGround && f.spec.id !== 'heli' ? clamp((32 - f.speed) / 17, 0, 1) : 0
-  return {
-    roll: clamp(axis('ArrowRight', 'ArrowLeft') + lateral, -1, 1),
-    pitch: clamp(axis('ArrowDown', 'ArrowUp') + (d?.steer ? d.dy / 70 : 0), -1, 1),
-    power: axis('KeyW', 'KeyS'),
-    yaw: clamp(axis('KeyD', 'KeyA') + lateral * steer, -1, 1),
-    trim: axis('KeyE', 'KeyQ'),
-    brake: Number(keys.has('KeyB') || keys.has('Space')),
-  }
+  return pilotInput(app.flight, keys, app.drag, settings.assist)
 }
 function finishImpact() {
   app.state = 'ended'
@@ -798,7 +806,9 @@ function simulate(dt, ts) {
                 ? 'Pfeiltasten  Steuern    ·    B  Bremsen    ·    C  Kamera    ·    Esc  Menü'
                 : app.start === 1
                   ? 'W  Schub erhöhen     ·     ↓  Abheben     ·     Esc  Menü'
-                  : 'Pfeiltasten  Steuern   ·   W / S  Schub   ·   C  Kamera   ·   I  Kabine   ·   X  Absprung   ·   Esc  Menü'
+                  : settings.assist
+                    ? 'STAB  Flughelfer ein   ·   L  Manuell   ·   C  Kamera   ·   Esc  Menü'
+                    : 'MAN  Mit ← / → gegensteuern   ·   L  Flughelfer   ·   C  Kamera   ·   F1  Steuerung'
       notify(app.assignment ? app.assignment.title + '  ·  ' + app.assignment.task : hint, 5200)
     }
     return
@@ -819,9 +829,7 @@ function simulate(dt, ts) {
     }
     return
   }
-  const manual = app.walk
-    ? { roll: 0, pitch: 0, power: 0, yaw: 0, trim: 0, brake: +f.onGround }
-    : input()
+  const idle = app.walk ? { roll: 0, pitch: 0, power: 0, yaw: 0, trim: 0, brake: +f.onGround } : null
   const planeGround = jumper ? world.elevation(f.pos) : ground
   flightObstacles.prepare(world, buildings, lights, f.pos, f.spec, settings.buildings)
   if (jumper) footObstacles.prepare(world, buildings, lights, jumper.pos, null, settings.buildings)
@@ -833,6 +841,7 @@ function simulate(dt, ts) {
   const h = 1 / 120
   while (accumulator >= h) {
     const wasAirborne = !f.onGround
+    const manual = idle ?? input()
     const control = app.circuit?.taxi?.control(f, manual) ?? manual
     const previous = flightObstacles.faces.length ? f.pos.slice() : null
     if (jumper) {
@@ -967,7 +976,9 @@ function cameras(aspect, dt) {
     tilt = damp(tilt, 0, 4, dt)
   }
   camPitch = damp(camPitch, f.pitch, 5, dt)
-  camBank = damp(camBank, f.roll, 5, dt)
+  // Keep the same chase frame through the first steep turn, touchdown and
+  // other views. Mouse look is relative to that frame and never feeds back.
+  app.follow = follow(app.follow, dir, dt)
   if (app.view === 1) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt), dir }
   if (app.view === 6) {
     // The film camera follows the aircraft's real pose.
@@ -1004,21 +1015,11 @@ function cameras(aspect, dt) {
     cam.pos = add(f.pos, add(mul(dir.u, a.length * 0.083), mul(dir.f, a.length * 0.149)))
     return { cam, dir }
   }
-  let chase
-  if (f.attitude) {
-    app.follow = follow(app.follow, dir, dt)
-    const look = basis(yaw, tilt - 0.17)
-    chase = {
-      r: orient(app.follow, look.r),
-      u: orient(app.follow, look.u),
-      f: orient(app.follow, look.f),
-    }
-  } else {
-    app.follow = null
-    chase = basis(f.heading + yaw, clamp(camPitch * 0.72 - 0.171 + tilt, -1.35, 1.28), camBank * 0.31)
-  }
+  const look = basis(yaw, tilt - 0.17)
   const cam = {
-    ...chase,
+    r: orient(app.follow, look.r),
+    u: orient(app.follow, look.u),
+    f: orient(app.follow, look.f),
     aspect,
     tan: 0.483,
   }

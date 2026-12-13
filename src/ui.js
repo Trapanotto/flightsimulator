@@ -563,7 +563,10 @@ export function interfaceUI(app) {
       app.save()
     }
     for (const [name, info, key] of [
-      ['Flughelfer', 'Automatisch stabilisieren und trimmen', 'assist'],
+      app.spec.id === 'heli'
+        ? ['Flughelfer H125', 'Stabilisierung mit aktivem SAS · L', 'assist']
+        : ['Flughelfer', 'Automatisch aufrichten und trimmen · L', 'assist'],
+      ['Fallschirmautomatik', 'Schirm in Bodennähe automatisch öffnen', 'autoChute'],
       ['Gebäude und Bäume', '3D-Gebäude im Tiefflug, Bäume ab Stufe Hoch', 'buildings'],
       ['Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound'],
       ['Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning'],
@@ -609,7 +612,10 @@ export function interfaceUI(app) {
           'p',
           'note',
           panel,
-          'Mit A und D lenken, mit W und S die Fahrt verändern. Die Flughelfer öffnen den Schirm in Bodennähe automatisch.',
+          'Mit A und D lenken, mit W und S die Fahrt verändern. ' +
+            (s.autoChute
+              ? 'Der Schirm öffnet sich in Bodennähe automatisch.'
+              : 'Schirm mit Leertaste öffnen.'),
         )
       } else el('p', 'note', panel, 'Du bist gelandet. Mit WASD gehen und mit der Maus umsehen.')
     } else {

@@ -28,7 +28,7 @@ Für die Entwicklung wurden Node.js 26 und Microsoft Edge mit aktivierter Hardwa
 
 ## Erster Blick über die Alpen
 
-Das Hauptmenü zeigt ein festes Alpenbild, unabhängig von Startort, Flugzeug und Wetter. Die Vorauswahl ist ein Abendflug mit der TBM 960 über Interlaken. Unten links siehst du den Ladefortschritt. Zuerst lädt der Simulator die Landschaft für die gewählte Startansicht, danach feinere Details und angrenzende Gebiete. Wenn du einen anderen Startort auswählst, wechselt auch das Ladegebiet.
+Das Hauptmenü zeigt ein festes Alpenbild, unabhängig von Startort, Flugzeug und Wetter. Der erste Flug startet standardmässig um 14:30 Uhr mit der TBM 960 über Interlaken. Unten links siehst du den Ladefortschritt. Zuerst lädt der Simulator die Landschaft für die gewählte Startansicht, danach feinere Details und angrenzende Gebiete. Wenn du einen anderen Startort auswählst, wechselt auch das Ladegebiet.
 
 Der Browser bereitet die Grafikprogramme und die Geodaten gleichzeitig vor. Je nach Zahl der CPU-Kerne verarbeiten bis zu drei Web Worker die Höhenmodelle und Uferlinien. Das Abruflimit des Geodienstes bleibt unverändert.
 
@@ -88,7 +88,7 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 **[Limmat · Altstadt & Turmuhren](docs/Altstadt.md)** im Fluggebiet wählen. Die erste Brücke trägt Strassenverkehr. Hinter der Münsterbrücke zeigt die Uhr von St. Peter die eingestellte Tageszeit. Vergleiche die [Ufer, Wolken und Spiegelungen](docs/Spiegelungen.md) auf Hoch und Ultra. Für gleichmässigere Bildabstände empfiehlt sich zunächst Hoch.
 
-**[Manueller Flug](docs/Flugdynamik.md)** mit der EXTRA 330LX über Interlaken. **L** schaltet die Flughelfer ab. Die acht Flächenflugzeuge reagieren jetzt auf ihre Massenträgheit, die Anströmung einzelner Flügelabschnitte und einseitigen Auftriebsverlust.
+**[Manueller Flug](docs/Flugdynamik.md)** mit der EXTRA 330LX über Interlaken. Alle acht Flächenflugzeuge starten standardmässig in **MAN**. Mit **L** schaltest du die Stabilisierung **STAB** ein oder aus. Im manuellen Flug reagieren die Flugzeuge auf ihre Massenträgheit, die Anströmung einzelner Flügelabschnitte und einseitigen Auftriebsverlust.
 
 **[Rangieren](docs/Hindernisse.md)** nach einem Halt vor einem Hindernis. Im Stand Schub auf Leerlauf stellen und Parkbremse lösen. **Umschalt + B** halten und mit **A/D** lenken.
 
@@ -146,7 +146,7 @@ Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Üb
 
 ## Erster Flug
 
-**Über Interlaken** auf «Flug starten» klicken. Die Daher TBM 960 befindet sich bereits im Reiseflug. Mit kurzen Eingaben auf den Pfeiltasten eine Kurve fliegen. Die Flughelfer stabilisieren die Maschine nach dem Loslassen. Den Wolkenstand, die Tageszeit und den Westwind kannst du auch während der Pause anpassen.
+**Über Interlaken** auf «Flug starten» klicken. Die Daher TBM 960 befindet sich bereits im Reiseflug. Halte **←** kurz gedrückt und lasse die Taste los. Die TBM rollt noch etwas weiter und bleibt dann in der Kurve. **BANK** zeigt die Schräglage in Grad und die Richtung. Mit **→** steuerst du zurück. Die Einstellung für **MAN** oder **STAB** bleibt im Browser gespeichert. Der H125 hat eine eigene Einstellung. Den Wolkenstand, die Tageszeit und den Westwind kannst du auch während der Pause anpassen.
 
 **Ab Zürich** unter «Flugplätze» Zürich auswählen und die Startposition «Auf der Piste» verwenden. Bei der Daher TBM 960 mit W auf volle Leistung gehen. Ab ungefähr 75 kt die Nase mit ↓ sanft heben und die Taste nach dem Abheben loslassen. Mit G das Fahrwerk einziehen. Mit F die Klappenstufen bis 0 durchschalten. Bei einem Anflug vor der Landung das Fahrwerk wieder ausfahren. Nach dem Aufsetzen Schub reduzieren und B gedrückt halten.
 
@@ -154,7 +154,7 @@ Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Üb
 
 ## Kunstflug, Kabine und Fallschirm
 
-**Kunstflug** gelingt im Spiel am einfachsten mit der EXTRA 330LX beim Luftstart über Interlaken. Mit **←** oder **→** eine ganze Rolle fliegen. **W** für Leistung und **↓** zum Ziehen für einen Looping halten. Mit **L** die Stabilisierung ausschalten, um im Rückenflug die Lage selbst zu halten. Das Flugmodell berücksichtigt Schwerkraft, Geschwindigkeit, Richtung des Auftriebs und Strömungsabriss. Der Helikopter hat eine eigene Steuerung.
+**Kunstflug** gelingt im Spiel am einfachsten mit der EXTRA 330LX beim Luftstart über Interlaken. Mit **←** oder **→** eine ganze Rolle fliegen. **W** für Leistung und **↓** zum Ziehen für einen Looping halten. Im Modus **MAN** musst du die Maschine nach der halben Rolle selbst aus der Rückenlage bringen. Das Flugmodell berücksichtigt Schwerkraft, Geschwindigkeit, Richtung des Auftriebs und Strömungsabriss. Der Helikopter hat eine eigene Steuerung.
 
 **Rundgang** im A320-200 mit **I** beginnen und mit WASD durch die Kabine gehen. Mit der Maus oder den Pfeiltasten umsehen, mit Umschalt schneller gehen. Noch einmal I bringt dich auf den Pilotensitz zurück. In der Luft läuft der Flug mit einfacher Stabilisierung weiter. Hindernissen und Gelände weicht das Flugzeug dabei nicht selbstständig aus. Bei kleinen Flugzeugen ist der Weg entsprechend kurz.
 
@@ -162,7 +162,7 @@ Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Üb
 
 **Am Boden** vollständig anhalten, dann mit **Umschalt + U** das Flugzeug automatisch abstellen und aussteigen. **U** funktioniert bei manuell abgestelltem Triebwerk und gesetzter Parkbremse. U bringt dich auch wieder auf den Pilotensitz. Bei der TBM und der Skyhawk folgt die Kamera dem Weg durch die Tür. Bei den übrigen Mustern wechselt sie direkt.
 
-**Absprung** in der Luft mit **X**. **Leertaste** öffnet den Schirm. **A/D** steuern die Richtung, **W/S** verändern die Fahrt und **C** wechselt die Sicht. Sind die Flughelfer aktiv, wird die Öffnung in Bodennähe automatisch eingeleitet. Nach einer gelungenen Landung kannst du zu Fuss weitergehen. Die Spielfigur lässt sich über das Pilotensymbol oder das Pausenmenü bedienen. Die Rückkehr zum Flugzeug nach einem Sprung erfolgt über einen Neustart.
+**Absprung** in der Luft mit **X**. **Leertaste** öffnet den Schirm. **A/D** steuern die Richtung, **W/S** verändern die Fahrt und **C** wechselt die Sicht. Die separate **Fallschirmautomatik** öffnet den Schirm in Bodennähe. Sie lässt sich in den Einstellungen abschalten. Nach einer gelungenen Landung kannst du zu Fuss weitergehen. Die Spielfigur lässt sich über das Pilotensymbol oder das Pausenmenü bedienen. Die Rückkehr zum Flugzeug nach einem Sprung erfolgt über einen Neustart.
 
 Im freien Fall folgt die Aussenkamera der Körperhaltung. Sie fährt bei der Öffnung zurück und zeigt den Hilfsschirm, die neun Zellen und die Leinen. **S** bremst den offenen Schirm und verringert beim Anziehen kurzzeitig die Sinkrate.
 
@@ -200,7 +200,7 @@ Unter **Flugzeug → Daher TBM 960** und **Startposition → Übungsrunde Züric
 | F / G | Klappenstufe wechseln / Einziehfahrwerk betätigen |
 | B oder Leertaste | Bremsen |
 | Umschalt + B | Im Stand bei Leerlauf und gelöster Parkbremse zurückschieben, ausser beim H125 |
-| L | Flughelfer umschalten |
+| L | Zwischen manuellem Flug (MAN) und Flughelfern (STAB) wechseln |
 | C | Aussenansicht, Cockpit, freie Sicht |
 | F7 | Filmkamera umschalten |
 | F8 | Geodaten und Ladezustand |
