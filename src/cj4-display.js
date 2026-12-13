@@ -219,7 +219,7 @@ function attitude(c, t, app) {
   }
   for (const [direction, col] of [
     [j.hdg * RAD, aqua],
-    [guide?.direction, rose],
+    [f.systems.fms?.direct ? f.systems.fms.brg * RAD : guide?.direction, rose],
   ]) {
     if (direction === undefined) continue
     const a = clamp(angle(direction - f.heading), -0.49, 0.49)
@@ -332,16 +332,19 @@ function map(c, t, app) {
   const { rect, line, text, disk, arc } = t
   const d = 24 * 2 ** (11 - f.systems.mapZoom),
     scale = 103 / d / 1000
-  const target = route?.visible && !route.result && !route.taxi ? route : null
+  const direct = f.systems.fms?.direct
+  const target = !direct && route?.visible && !route.result && !route.taxi ? route : null
   const airport = route?.plan?.to ?? app.place.airport,
     origin = airports[airport]
   const [px, , pz] = grid.pos(origin[2], origin[3])
-  const g = target
-    ? target.guidance(f)
-    : {
-        direction: Math.atan2(px - f.pos[0], f.pos[2] - pz),
-        distance: Math.hypot(px - f.pos[0], pz - f.pos[2]),
-      }
+  const g = direct
+    ? { direction: f.systems.fms.brg * RAD, distance: f.systems.fms.distance }
+    : target
+      ? target.guidance(f)
+      : {
+          direction: Math.atan2(px - f.pos[0], f.pos[2] - pz),
+          distance: Math.hypot(px - f.pos[0], pz - f.pos[2]),
+        }
   const project = (x, z) => [215 + (x - f.pos[0]) * scale, 125 + (z - f.pos[2]) * scale]
   rect(0, 0, 430, 252, 0, '#08131c')
   clip(c, 0, 23, 430, 205)
@@ -434,7 +437,12 @@ function map(c, t, app) {
   c.restore()
   rect(0, 0, 430, 23, 0, band)
   text(
-    'FMS  ' + (target ? String(target.target.label).slice(0, 21) : airport + '  RWY ' + origin[1]),
+    'FMS  ' +
+      (direct
+        ? 'D → ' + direct.label.slice(0, 16)
+        : target
+          ? String(target.target.label).slice(0, 21)
+          : airport + '  RWY ' + origin[1]),
     10,
     12,
     14,

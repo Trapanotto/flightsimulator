@@ -3,6 +3,7 @@ import { SkyhawkSystems } from './c172-systems.js'
 import { CitationSystems } from './cj4-systems.js'
 import { createSystems } from './fleet-systems.js'
 import { fleetChecklist } from './fleet-checklist.js'
+import { Navigator } from './fms.js'
 import { clamp, damp } from './math.js'
 
 // Shared game systems with per-aircraft equipment and engine profiles. Switches and keyboard actions pass
@@ -37,6 +38,7 @@ export const profiles = {
 export class AircraftSystems {
   constructor(start, spec) {
     this.spec = spec
+    this.fms = new Navigator()
     const [capacity, flow, startTime, scale, gauge] = profiles[spec.id]
     Object.assign(this, { capacity, flow, startTime, scale, gauge })
     const cold = start === 3
@@ -93,6 +95,12 @@ export class AircraftSystems {
     return this[id] === true
   }
   wheelAction(id, delta) {
+    if (delta && id?.startsWith('fms-')) {
+      if (id === 'fms-next' || id === 'fms-prev' || id.startsWith('fms-row'))
+        return delta < 0 ? 'fms-prev' : 'fms-next'
+      if (id === 'fms-plus' || id === 'fms-minus' || id === 'fms-north' || id === 'fms-map')
+        return delta < 0 ? 'fms-plus' : 'fms-minus'
+    }
     if (this.fleet && id === 'range' && delta) return delta < 0 ? 'range-plus' : 'range-minus'
     if (delta && this.fleet && id?.startsWith('fleet-')) return this.fleet.wheelAction(id, delta)
     if (!id || !delta || !/-(plus|minus)$/.test(id)) return null
@@ -105,6 +113,7 @@ export class AircraftSystems {
     return id.slice(0, id.lastIndexOf('-') + 1) + (delta < 0 ? 'plus' : 'minus')
   }
   operate(id, f) {
+    if (id.startsWith('fms-')) return this.fms.operate(id, this, f)
     if (id.startsWith('fleet-')) return this.fleet?.command(id, this, f) ?? ''
     if (this.cj4 && (id.startsWith('cj4-') || id === 'engine' || id === 'fuel'))
       return this.cj4.operate(id, this, f)
@@ -172,6 +181,7 @@ export class AircraftSystems {
     return label + (this[id] ? ' ein' : ' aus')
   }
   step(dt, f, input, settings) {
+    this.fms.sample(dt, f)
     if (this.cj4) this.cj4.step(dt, this, f)
     else if (this.fleet) this.fleet.step(dt, this, f, input, settings)
     else this.stepEngine(dt, f)

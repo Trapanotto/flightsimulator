@@ -320,9 +320,11 @@ export class CockpitDisplay {
     rect(0, 0, w, h, 0, '#02163329')
     const code = app.circuit?.plan?.to ?? app.place.airport,
       [, num, lng, lt] = airports[code]
-    const tx = cx + ((lng - lon) / d) * sx,
-      ty = cy + ((lat - lt) / d) * sy
-    const route = app.circuit?.visible && !app.circuit.result ? app.circuit : null
+    const direct = f.systems?.fms?.direct
+    const [toLon, toLat] = direct ? world.grid.geo([direct.x, 0, direct.z]) : [lng, lt]
+    const tx = cx + ((toLon - lon) / d) * sx,
+      ty = cy + ((lat - toLat) / d) * sy
+    const route = !direct && app.circuit?.visible && !app.circuit.result ? app.circuit : null
     if (route) {
       const points = route.points.map((p) => {
         const [x, y] = world.grid.geo([p.x, 0, p.z])
@@ -380,14 +382,22 @@ export class CockpitDisplay {
     c.restore()
     rect(0, 0, w, 27, 0, '#061721ef')
     text(
-      route ? route.index + 1 + '  ' + route.target.label : code + '  /  RWY ' + num,
+      direct
+        ? 'D → ' + direct.label.slice(0, 18)
+        : route
+          ? route.index + 1 + '  ' + route.target.label
+          : code + '  /  RWY ' + num,
       9,
       13,
       16,
       W,
       'left',
     )
-    const dist = route ? route.guidance(f).distance : (Math.hypot(tx - cx, ty - cy) / sy) * d * 111.15
+    const dist = direct
+      ? f.systems.fms.distance / 1000
+      : route
+        ? route.guidance(f).distance
+        : (Math.hypot(tx - cx, ty - cy) / sy) * d * 111.15
     text(dist.toFixed(1) + ' km', w - 9, 13, 16, sky, 'right')
     rect(0, h - 26, w, 26, 0, '#071420f5')
     text('N ↑', 10, h - 13, 16, W, 'left')

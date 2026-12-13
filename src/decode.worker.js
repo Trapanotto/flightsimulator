@@ -1,4 +1,5 @@
 import { decodeTerrain } from './quantized.js'
+import { cliffMesh } from './cliff-mesh.js'
 import { readLakes, rasterLakes } from './lakes.js'
 import { limmatChannel } from './limmat.js'
 // Reflection coverage is wider than the network available to lake ferries.
@@ -24,6 +25,8 @@ self.onmessage = async ({ data: { id, buffer, w, h, x, y, z } }) => {
     } catch (e) {
       console.warn('Ufermaske', e)
     }
+    t.cliffs = cliffMesh(t, w, h, z)
+    if (t.cliffs) transfers.push(t.cliffs.v.buffer, t.cliffs.indices.buffer)
     self.postMessage({ id, t }, transfers)
   } catch (e) {
     self.postMessage({ id, error: e.message })

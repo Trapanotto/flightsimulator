@@ -1,5 +1,6 @@
 import { fleetPanel, pickFleet, fleetLens } from './fleet-panel.js'
 import { fleetMesh } from './fleet-cockpit.js'
+import { FmsDisplay, navPick } from './fms-display.js'
 import { dash960, controls960 } from './tbm-controls.js'
 import { tbmControl, leverPoint, leverAngle, leverPivot } from './tbm.js'
 import { Shape } from './aircraft.js'
@@ -90,6 +91,7 @@ layout(location=2) in vec4 paint;
 layout(location=3) in vec2 coord;
 uniform vec3 offset;
 uniform mat3 rotation,view;
+uniform vec4 shaftA,shaftB,shaftC;
 uniform vec2 lens;
 uniform vec3 head;
 uniform float visiting;
@@ -97,12 +99,21 @@ out vec2 uv;
 out vec3 N,ray,localPoint;
 out vec4 material;
 void main(){
-  ray=rotation*point+offset-head;
+  vec3 position=point;
+  vec3 face=normal;
+  if(paint.a>=20.){
+    int i=int(paint.a)-20;
+    float a=-(i<4?shaftA[i]:i<8?shaftB[i-4]:shaftC[i-8]);
+    mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+    position.xy+=turn*coord-coord;
+    face.xy=turn*normal.xy;
+  }
+  ray=rotation*position+offset-head;
   localPoint=ray+head;
   vec3 v=view*ray;
   gl_Position=vec4(v.xy/lens,1.003*v.z-.024,v.z);
   if(visiting>.5)gl_Position=vec4(v.xy/lens,((400.+.035)*v.z-2.*.035*400.)/(400.-.035),v.z);
-  N=rotation*normal;
+  N=rotation*face;
   material=paint;uv=coord;
 }`
 const fragment = `
@@ -113,6 +124,11 @@ in vec2 uv;
 in vec3 N,ray,localPoint;
 in vec4 material;
 out vec4 frag;
+float grainAt(vec3 p){
+  p=fract(floor(p)*vec3(.1031,.103,.0973));
+  p+=dot(p,p.yzx+33.33);
+  return fract((p.x+p.y)*p.z);
+}
 void main(){
   if(visiting>.5&&tbm>.5&&(localPoint.z>-.038||localPoint.y>.211))discard;
   vec3 dir=normalize(ray),n=normalize(N);
@@ -120,8 +136,38 @@ void main(){
   float diffuse=.62+.26*n.y+.28*max(0.,dot(n,sunlight));
   float spec=max(.0,dot(reflect(dir,n),sunlight));
   float rim=pow(1.-abs(dot(n,dir)),3.);
+  float grain=grainAt(localPoint*1260.);
+  vec3 mirror=reflect(dir,n);
+  // A broad skylight broken by the windscreen posts. Ambient specular
+  // response moves with the eye, while abrasions remain on the instrument.
+  float window=smoothstep(-.08,.22,mirror.y)*(1.-smoothstep(.49,.9,mirror.y));
+  window*=.27+.73*smoothstep(.009,.076,abs(mirror.x+.17*mirror.y-.27));
+  float shade=.65+.35*smoothstep(-.9,-.18,localPoint.y);
+  vec3 skyLight=vec3(.617,.794,1.)*window*brightness;
   vec3 col=material.rgb;
-  if(material.a>10.5){
+  if(material.a>15.5 && material.a<16.5){
+    // Laminate: light grazing the windscreen picks up the dashboard,
+    // dust and faint swept cleaning marks in different focal planes.
+    vec2 p=localPoint.xy;
+    float edge=smoothstep(.12,.76,abs(p.x));
+    float fade=(1.-smoothstep(.38,.56,p.y))*smoothstep(-.35,-.15,p.y);
+    float halo=pow(max(0.,dot(dir,sunlight)),14.);
+    float dust=smoothstep(.984,1.,grainAt(localPoint*518.));
+    vec2 sampleUV=vec2(.5-.61*p.x-.12*dir.x,.63+1.47*p.y-.29*dir.y);
+    vec3 panel=textureLod(display,sampleUV,3.8).rgb;
+    float pool=1.-smoothstep(.37,.52,abs(sampleUV.y-.5));
+    float radius=length(p+vec2(.3,.49));
+    float sweep=(.5+.5*sin(538.*radius))*(1.-smoothstep(.1,.53,abs(radius-.61)));
+    float opacity=.018+.049*edge+halo*.061+dust*(.035+.117*halo)+sweep*.013*halo;
+    col=vec3(.42,.57,.68)*brightness+vec3(.71,.54,.32)*halo;
+    col+=panel*(1.5+.41*lamps)*pool;
+    frag=vec4(col,opacity*fade);return;
+  }else if(material.a>=19.5){
+    col=material.rgb*(.12+.86*brightness+lamps*vec3(.78,.54,.29)*(1.-brightness));
+  }else if(material.a>14.5){
+    col=texture(display,uv).rgb*(.84+.15*brightness);
+    col+=vec3(.052,.083,.113)*pow(1.-abs(dot(n,dir)),3.)*brightness;
+  }else if(material.a>10.5){
     vec3 base=texture(display,uv).rgb;
     float ink=smoothstep(.29,.8,max(base.g,base.r));
     float sky=smoothstep(-.26,.38,reflect(dir,n).y+.26*dir.x);
@@ -203,7 +249,6 @@ void main(){
     col+=vec3(.024,.027,.039)*max(0.,.7-ray.y);
   }else{
     float metal=step(2.6,material.a);
-    float grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*41395.18);
     col*=brightness*diffuse*(.94+.085*grain);
     col+=(mix(.04,.43,metal)*pow(spec,64.)+mix(.068,.23,metal)*rim)*mix(1.,brightness,max(skyhawk,step(.01,citation)));
     col+=lamps*vec3(.061,.029,.009)*max(0.,-dir.y);
@@ -212,6 +257,26 @@ void main(){
       col+=brightness*mix(.042,.175,metal)*vec3(.87,.92,1.)*pow(upper,3.);
       col+=lamps*vec3(.36,.19,.077)*diffuse*(.42*metal+material.r);
     }
+    float exposed=smoothstep(.19,.77,abs(n.y));
+    float scuff=max(0.,grainAt(localPoint*vec3(107.,1295.,510.))-.85);
+    float buff=(.08+.48*metal)*exposed*scuff;
+    col=col*shade+skyLight*(.063+.206*metal+rim*.11);
+    col+=brightness*(buff+grain*.012+.026*exposed);
+    // Low warm lights under the panel and a cool fill from the canopy.
+    float foot=exp(-11.*abs(localPoint.y+.81)-6.*abs(abs(localPoint.x)-.19));
+    col+=foot*(vec3(.11,.061,.023)*lamps+vec3(.047,.053,.065)*brightness);
+  }
+  bool lens=(material.a>5.5&&material.a<6.5)||(material.a>9.5&&material.a<10.5)||(material.a>11.5&&material.a<13.5);
+  if(lens){
+    float mask=1.-smoothstep(.23,.77,max(col.r,max(col.g,col.b)));
+    float edge=smoothstep(.033,.23,1.-abs(dot(n,dir)));
+    float band=exp(-133.*pow(abs(mirror.x-.47*mirror.y+.41),2.));
+    col+=mask*(skyLight*(.09+.085*edge)+brightness*(vec3(.039,.043,.052)*band+.024*grain));
+  }else if(abs(material.a-11.)<.5 || abs(material.a-9.)<.5 || abs(material.a-5.)<.5){
+    float stripe=exp(-9.*abs(localPoint.x-.51*localPoint.y-.14));
+    float wear=grainAt(localPoint*vec3(73.,1082.,115.));
+    col*=.9+.11*grain+.095*stripe;
+    col+=brightness*(.015*grain+.036*stripe*vec3(1.,.816,.617)+.024*smoothstep(.955,1.,wear));
   }
   frag=vec4(col,1.);
 }`
@@ -339,6 +404,17 @@ export class Cockpit {
     this.texWidth = panelWidth
     this.texHeight = panelHeight
     this.model = null
+    const pane = new Shape()
+    pane.surface(
+      22,
+      3,
+      (u, v) => {
+        const x = (u - 0.5) * 1.9
+        return [x, v * 0.91 - 0.35, -1.03 + v * 0.44 + x * x * 0.33]
+      },
+      [1, 1, 1, 16],
+    )
+    this.glass = pane.build(gl)
     this.reset()
   }
   reset() {
@@ -430,6 +506,17 @@ export class Cockpit {
     const cam = this.cam
     if (!cam) return null
     const ray = orient(cam, [x * cam.tan * cam.aspect, y * cam.tan, -1])
+    const nav = navPick(
+      this.systems.fms,
+      this.navigator?.keys ?? [],
+      cam,
+      this.head,
+      ray,
+      this.flight.spec,
+      x,
+      y,
+    )
+    if (nav) return nav
     if (ray[2] >= -0.001) return null
     if (this.systems.fleet) return pickFleet(this.head, ray, this.flight)
     if (this.systems.c172) return pick172(this.head, ray, this.systems, this.lever)
@@ -507,13 +594,19 @@ export class Cockpit {
       : this.head
     if (!visitor && !s.c172) gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
+    if (!visitor && (s.fms?.open || s.fms?.direct)) s.fms.bind(app)
     this.refresh(app, ts)
     if (model.labels) {
       gl.activeTexture(gl.TEXTURE0 + 19)
       gl.bindTexture(gl.TEXTURE_2D, model.labels)
       gl.activeTexture(gl.TEXTURE0)
     }
+    const drives = (s.c172 ? this.display.skyhawk : this.display.fleet)?.drives ?? []
+    const shaft = (i) => [drives[i] ?? 0, drives[i + 1] ?? 0, drives[i + 2] ?? 0, drives[i + 3] ?? 0]
     shader.use({
+      shaftA: shaft(0),
+      shaftB: shaft(4),
+      shaftC: shaft(8),
       pedestal: model.labels ? 19 : 0,
       display: 0,
       offset: [0, 0, 0],
@@ -530,6 +623,21 @@ export class Cockpit {
       citation: s.cj4?.brightness ?? 0,
       radio: +s.screens,
     })
+    if (!visitor) {
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      gl.depthMask(false)
+      this.glass.draw()
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+    }
+    if (!visitor && s.fms) {
+      this.navigator ??= new FmsDisplay(gl, plinth)
+      this.navigator.draw(app, shader, cam, head, this.hover, ts)
+      gl.bindTexture(gl.TEXTURE_2D, this.tex)
+      shader.set('rotation', identity)
+      shader.set('offset', [0, 0, 0])
+    }
     model.shell.draw()
     if (model.drawFleet) return model.drawFleet(shader, f, this.display.fleet.buttons)
     if (model.draw172) return model.draw172(shader, f)

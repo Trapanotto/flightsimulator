@@ -71,7 +71,7 @@ vec4 lowDeck(vec3 ray,out float moment,out float first){
  }
  return low;
 }
-uniform sampler2D skyMap,rangeMap,lastSky;
+uniform highp sampler2D skyMap,rangeMap,lastSky;
 uniform mat3 view,priorView;
 uniform vec2 lens,priorLens;
 uniform vec3 travel,lowShift;
@@ -138,26 +138,36 @@ export class CloudHistory {
     this.index = 0
     this.range = gl.createTexture()
   }
-  allocate(tex, w, h) {
+  allocate(tex, w, h, hdr = false) {
     const size = this.sizes.get(tex)
-    if (size?.w === w && size.h === h) return
+    if (size?.w === w && size.h === h && size.hdr === hdr) return
     const gl = this.gl
     gl.bindTexture(gl.TEXTURE_2D, tex)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      hdr ? gl.RGBA16F : gl.RGBA8,
+      w,
+      h,
+      0,
+      gl.RGBA,
+      hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+      null,
+    )
     if (!size) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     }
-    this.sizes.set(tex, { w, h })
+    this.sizes.set(tex, { w, h, hdr })
   }
   accumulate(u, w, h, revision) {
     const gl = this.gl
     // Reproject the old colour at its native size for one more frame.
     // Resizing both buffers at once would erase all accumulated detail.
     gl.activeTexture(gl.TEXTURE12)
-    if (!this.previous) this.allocate(this.textures[this.index], w, h)
-    this.allocate(this.textures[this.index ^ 1], w, h)
+    if (!this.previous) this.allocate(this.textures[this.index], w, h, !!u.hdrSky)
+    this.allocate(this.textures[this.index ^ 1], w, h, !!u.hdrSky)
     this.allocate(this.range, w, h)
     const prior = this.previous ?? u
     const delta = u.time - prior.time
@@ -237,13 +247,25 @@ export class CloudPass {
     gl.disable(gl.DEPTH_TEST)
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
-    if (width !== this.w || height !== this.h) {
+    if (width !== this.w || height !== this.h || this.hdr !== !!u.hdrSky) {
+      this.hdr = !!u.hdrSky
       this.w = width
       this.h = height
       gl.activeTexture(gl.TEXTURE0)
       for (const tex of this.raw) {
         gl.bindTexture(gl.TEXTURE_2D, tex)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+        const hdr = this.hdr && tex === this.raw[0]
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          hdr ? gl.RGBA16F : gl.RGBA8,
+          width,
+          height,
+          0,
+          gl.RGBA,
+          hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+          null,
+        )
       }
       gl.bindTexture(gl.TEXTURE_2D, null)
     }

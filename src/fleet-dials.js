@@ -84,24 +84,14 @@ function compass(c, { line, text, disk }, f) {
   line(0, -99, 0, -86, '#ff7545', 5)
   text(pad(f.heading * DEG) + '°', 0, 44, 15, paper)
 }
-function pointer(c, { line, disk }, angle, length, width, color) {
+function pointer(c, { line }, angle, length, width, drives) {
   c.save()
   c.rotate(angle)
   line(-16, 3, length, 3, '#000a', width + 1)
-  line(-19, 0, length * 0.62, 0, '#999b91', width)
-  c.fillStyle = color
-  c.beginPath()
-  c.moveTo(8, -width * 0.56)
-  c.lineTo(length, -1.1)
-  c.lineTo(length, 1.1)
-  c.lineTo(8, width * 0.56)
-  c.fill()
-  disk(0, 0, 10, '#0a1017')
-  disk(0, -1, 7, '#676b6d')
-  disk(0, 0, 4, '#14191e')
+  drives.push(angle)
   c.restore()
 }
-export function dialFace(c, t, f, [key, x, y, r], gauges) {
+export function dialFace(c, t, f, [key, x, y, r], gauges, drives) {
   const { line, arc, text, rect, disk } = t
   c.save()
   c.translate(x, y)
@@ -148,8 +138,8 @@ export function dialFace(c, t, f, [key, x, y, r], gauges) {
     rect(-37, 37, 74, 22, 2, '#06090b', '#3f474f')
     const precision = max <= 45 ? 1 : 0
     text(value.toFixed(precision), 0, 49, 17, warn ? '#ff6348' : paper)
-    if (alt) pointer(c, t, -PI / 2 + tau * (value / 10000), 52, 12, paper)
-    pointer(c, t, alt ? -PI / 2 + tau * (value / 1000) : pos(value), 87, 7, warn ? '#ff7447' : paper)
+    if (alt) pointer(c, t, -PI / 2 + tau * (value / 10000), 52, 12, drives)
+    pointer(c, t, alt ? -PI / 2 + tau * (value / 1000) : pos(value), 87, 7, drives)
   }
   const shade = c.createRadialGradient(0, 3, 43, 0, 3, 104)
   shade.addColorStop(0, '#03050900')

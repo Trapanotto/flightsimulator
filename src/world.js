@@ -4,6 +4,7 @@ import { approachLOD, priorityTile, airportTiles } from './approach.js'
 import { step, clamp } from './math.js'
 import { mesh, texture } from './gl.js'
 import { sampleTerrain } from './quantized.js'
+import { splitTerrainTile } from './cliff-mesh.js'
 
 const base = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/'
 export const photoURL = (z, x, y, layer = 'swissimage') =>
@@ -129,7 +130,10 @@ export class World {
       if (signal.aborted) return
       const terrain = await this.decode(buf, t)
       if (signal.aborted) return
-      t.gpu = mesh(gl, terrain.v, terrain.indices, [3, 3])
+      if (terrain.cliffs) {
+        t.gpu = mesh(gl, terrain.cliffs.v, terrain.cliffs.indices, [3, 3, 1])
+        delete terrain.cliffs
+      } else t.gpu = mesh(gl, terrain.v, terrain.indices, [3, 3])
       if (terrain.water) {
         t.water = terrain.water
         t.waterTex = shoreTexture(gl, t.water)
@@ -264,17 +268,21 @@ export class World {
         (!preview || !shadowOnly || (parent && !parent.shadowOnly))
       )
         list.push(t)
+      const divided = !!t.children?.length
       t.children = null
       const behind = along < 0 && dist > radius
       if (
         (t.gpu || (preview && !shadowOnly && (z <= 11 || (z <= 13 && parent?.gpu)))) &&
         ((arrival && z < approachLOD) ||
           (z < (shadowOnly ? 11 : maxZ) &&
-            h >
-              distance *
-                threshold *
-                (behind ? 2.8 : 1) *
-                (stream.mode === 'eco' && near > 3500 ? 1.48 : 1))) &&
+            splitTerrainTile({
+              height: h,
+              distance,
+              threshold,
+              behind,
+              divided,
+              eco: stream.mode === 'eco' && near > 3500,
+            }))) &&
         near < horizon * 0.87
       ) {
         t.children = []
@@ -401,6 +409,7 @@ export class World {
           : clamp((now - Math.max(t.drawn, t.photoTime)) / 460)
         : 0
       shader.set('detailMix', mix)
+      shader.set('cliffReveal', clamp((now - t.drawn) / 630))
       shader.set(
         'parentUV',
         ancestor ? [t.x * scale - ancestor.x, t.y * scale - ancestor.y, scale] : [0, 0, 1],

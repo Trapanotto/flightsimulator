@@ -18,7 +18,7 @@ export const keyMap = {
   'Kamera & Anzeigen': [
     ['C H', 'Kamera / Anzeigen wechseln'],
     ['Rechts', 'Mit rechter Maustaste umsehen'],
-    ['Mausrad', 'Kamera zoomen · über Drehknöpfen der Cessna 172 und CJ4 den Wert ändern'],
+    ['Mausrad', 'Kamera zoomen · über Drehknöpfen den Wert ändern'],
     ['Shift Ziehen', 'Sitz verschieben · R zentriert'],
     ['F7', 'Filmkamera ein- und ausschalten'],
     ['N', 'Detailkameras an der Maschine · C zurück'],
@@ -30,6 +30,7 @@ export const keyMap = {
   'Cockpit & Navigation': [
     ['1 2 3 4', 'Batterie, Kraftstoff, Motor, Avionik'],
     ['5 6 7 8', 'Position, Landelicht, Panellicht, Parkbremse'],
+    ['0', 'Bordnavigation öffnen / schliessen'],
     ['V K', 'Instrumentenansicht / Checkliste'],
     ['Shift V', 'TBM und Citation · Mittelkonsole und Leistungshebel'],
     ['F9', 'Scheibenwischer · A320, King Air und H125'],

@@ -547,7 +547,14 @@ export function interfaceUI(app) {
       if (info) el('small', '', t, info)
       return r
     }
-    const select = el('select', '', row('Grafikqualität', 'Sichtweite, Auflösung und Wolken'))
+    const select = el(
+      'select',
+      '',
+      row(
+        'Grafikqualität',
+        'Ab Hoch mit zeitlicher Kantenglättung, Lichtstrahlen und automatischer Belichtung',
+      ),
+    )
     for (const name of ['Leistung', 'Hoch', 'Ultra']) el('option', '', select, name)
     select.selectedIndex = s.quality
     select.onchange = () => {
@@ -560,7 +567,7 @@ export function interfaceUI(app) {
       ['Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound'],
       ['Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning'],
       ['Flugverkehr', 'Simulierte Flüge in der Umgebung und auf der Karte', 'traffic'],
-      ['Strassenverkehr', 'Autos, Lieferwagen und Zürcher Trams', 'roadTraffic'],
+      ['Strassenverkehr', 'Autos, Busse, Lastwagen, Züge und Trams', 'roadTraffic'],
       ['Schiffsverkehr', 'Passagierschiffe und Boote an der Limmat', 'ships'],
       ['Kondensstreifen', 'In kalter Höhenluft · am Gotthard direkt sichtbar', 'trails'],
       ['Minimap', 'Kleine Navigationskarte im Flug · Umschalt + M', 'minimap'],

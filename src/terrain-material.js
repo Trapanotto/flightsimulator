@@ -1,3 +1,5 @@
+import { snowGLSL } from './snow-cover.js'
+
 // The shared 64³ volume already supplies the weather and foliage noise.
 // Keep its red channel byte-exact. Central differences in GBA give a
 // coherent normal at each mip without six extra shader reads per layer.
@@ -83,6 +85,7 @@ export function fractureTexture(gl) {
 }
 
 export const materialGLSL = `
+${snowGLSL}
 uniform sampler2D fractures;
 vec4 facet(vec2 p,float px){
   vec4 f=textureLod(fractures,p/16.,log2(max(1.,px*16.)));
@@ -178,10 +181,20 @@ float rubble(vec3 p,vec3 n,float px,vec3 raw,float lit,float strand){
 vec3 pasture(vec3 p,vec3 n,float px,float dist,vec3 raw,vec3 color,float lit){
   float green=smoothstep(.009,.062,raw.g-raw.r)*smoothstep(.007,.071,raw.g-raw.b);
   float grass=green*smoothstep(.42,.90,n.y)*(1.-smoothstep(2170.,2680.,p.y));
+  grass*=1.-smoothstep(.26,.79,settledSnow(p,rain));
   if(grass<.008||px>9.)return color;
   // Preserve the field boundaries in the source image. A dark woodland
   // pixel gets crowns and interlocking shadows instead of short grass.
   float woods=1.-smoothstep(.147,.325,raw.g);
+  if(woods>.035&&px<.43){
+    float fine=1.-smoothstep(.122,.43,px);
+    vec4 litter=reliefTap(p*vec3(1.76,.77,1.53),px*1.84);
+    vec4 moss=reliefTap(p*.42,px*.55);
+    vec4 flakes=facet(p.xz*vec2(5.7,9.1)+litter.xy*.71,px*9.7);
+    vec3 soil=mix(vec3(.158,.103,.063),vec3(.239,.305,.127),smoothstep(-.22,.27,moss.x+.89*litter.x));
+    soil*=light*(.72+.46*lit)*(.89+.66*flakes.y+.31*litter.x);
+    color=mix(color,soil,.76*grass*woods*fine);
+  }
   float canopy=woods*smoothstep(92.,487.,dist)*(1.-smoothstep(2.,9.,px));
   vec4 patches=reliefTap(p*vec3(.133,.047,.133),px*.17);
   vec4 meadow=reliefTap(p*vec3(.026,.014,.026),px*.031);
@@ -248,8 +261,12 @@ vec3 snowRelief(vec3 p,vec3 n,vec3 rd,float px,float sunlit,vec3 color){
   vec3 tilt=drifts.yzw*vec3(.09,.19,.258)+grain.yzw*.16;
   vec3 micro=displacedNormal(n,tilt);
   float sheen=pow(max(0.,dot(reflect(rd,micro),sun)),42.);
-  float glitter=(.067+.22*max(0.,grain.x))*sheen;
-  float shade=.104*drifts.x+.078*grain.x+.45*(dot(micro,sun)-dot(n,sun))*sunlit;
+  float glitter=(.067+.22*max(0.,grain.x))*sheen*(1.+.29*snowState.z);
+  float shade=.128*drifts.x+.094*grain.x+.45*(dot(micro,sun)-dot(n,sun))*sunlit;
+  if(px<.23){
+    vec4 powder=reliefTap(p*7.74,px*8.12);
+    shade+=powder.x*.083*(1.-smoothstep(.03,.23,px));
+  }
   return (color*shade+vec3(.94,.971,1.)*glitter*sunlit*light)*(1.-smoothstep(.61,3.,px));
 }
 `

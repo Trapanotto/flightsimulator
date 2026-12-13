@@ -162,7 +162,8 @@ export class FleetDisplay {
     const { c, t } = this
     c.drawImage(this.plate, 0, 0, p.width, p.height)
     for (const win of p.windows) screen(c, t, app, info, win, this.pfd, this.map)
-    for (const dial of p.dials) dialFace(c, t, f, dial, info.gauges)
+    this.drives = []
+    for (const dial of p.dials) dialFace(c, t, f, dial, info.gauges, this.drives)
     const next =
       app.checklist && app.hud && !app.walk && app.state === 'flight'
         ? (app.circuit?.checklist(f) ?? s.checklist(f, app.start === 2)).items.find(

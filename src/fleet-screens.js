@@ -54,7 +54,13 @@ function navigation(c, t, app, w, h) {
     arc(px, py, 6, 0, 2 * PI, cyan, 2)
     text(code, px, py - 15, 15, cyan)
   }
-  if (circuit?.visible && !circuit.result) {
+  const destination = f.systems?.fms?.direct
+  if (destination) {
+    const goal = point(destination.x, destination.z)
+    line(cx, cy, ...goal, '#f390ed', 3)
+    disk(...goal, 5, '#f390ed')
+    text(destination.label.slice(0, 14), goal[0], goal[1] - 15, 16, '#f390ed')
+  } else if (circuit?.visible && !circuit.result) {
     let last = [cx, cy]
     for (const p of circuit.points.slice(circuit.index)) {
       const current = point(p.x, p.z)

@@ -1,5 +1,6 @@
 import { program } from './gl.js'
 import { landscapeGLSL } from './landlight.js'
+import { snowGLSL } from './snow-cover.js'
 
 // Scatter on a jittered world grid. A triangle may be hundreds of metres
 // across, so rasterise only the square around the observer. Exclude the
@@ -31,6 +32,11 @@ export function groundSeeds(t, strip, x0, z0, radius) {
     if (xMin >= xMax || zMin >= zMax) continue
     const area = bx * cz - bz * cx
     if (Math.abs(area) < 1e-7) continue
+    // Half-open shared edges. A jittered point can fall exactly on the
+    // diagonal of a square, especially in a flat tile with few triangles.
+    const ownU = (-cz || -cx) > 0 === area > 0
+    const ownW = (bz || bx) > 0 === area > 0
+    const ownA = (cz - bz || cx - bx) > 0 === area > 0
     const by = v[b + 1] - v[a + 1],
       cy = v[c + 1] - v[a + 1]
     const dx = (by * cz - bz * cy) / area,
@@ -48,6 +54,7 @@ export function groundSeeds(t, strip, x0, z0, radius) {
           const u = ((x - ax) * cz - (z - az) * cx) / area,
             w = ((z - az) * bx - (x - ax) * bz) / area
           if (u < 0 || w < 0 || u + w > 1) continue
+          if ((!ownU && u === 0) || (!ownW && w === 0) || (!ownA && u + w === 1)) continue
           if (strip) {
             const along = (x - strip[0]) * strip[2] + (z - strip[1]) * strip[3]
             const side = (z - strip[1]) * strip[2] - (x - strip[0]) * strip[3]
@@ -64,13 +71,17 @@ export function groundSeeds(t, strip, x0, z0, radius) {
   return new Float32Array(result)
 }
 
-const vertex = `
+const vertex =
+  snowGLSL +
+  `
 layout(location=0) in vec4 root;
 layout(location=1) in vec2 slope;
 uniform vec4 tile;
 uniform float reach;
+uniform float arrival;
 uniform sampler2D ortho,lakeMask;
 out vec3 p,col;
+out vec2 frond;
 flat out float stone;
 void main(){
   float r=length(root.xyz-eye);
@@ -86,15 +97,22 @@ void main(){
   float seed=fract(root.w);
   float green=smoothstep(.013,.065,raw.g-raw.r)*smoothstep(.032,.098,raw.g-raw.b);
   float meadow=green*smoothstep(.13,.32,raw.g)*(1.-smoothstep(2170.,2600.,root.y));
+  float wood=smoothstep(.034,.108,raw.g)*green*(1.-smoothstep(.156,.307,raw.g))*
+    (1.-smoothstep(1950.,2360.,root.y));
+  float blanket=settledSnow(root.xyz,rain);
+  meadow*=1.-smoothstep(.17,.82,blanket);
+  wood*=1.-smoothstep(.35,.93,blanket);
   float s=length(slope);
   float grey=max(raw.r,max(raw.g,raw.b))-min(raw.g,min(raw.r,raw.b));
   float rock=max(.45*smoothstep(.81,.954,shore.g),smoothstep(.21,.51,s)*smoothstep(1120.,1880.,root.y))*
      (1.-smoothstep(.41,.75,raw.b))*(1.-smoothstep(.04,.156,grey));
   float patchiness=noise3(root.xyz*.18);
   float fade=1.-smoothstep(.61*limit,limit,r);
+  fade*=(1.-smoothstep(.86,.99,night))*smoothstep(0.,1.,arrival);
+  frond=vec2(0.);
   vec3 delta;
   int face=gl_VertexID/3, i=gl_VertexID%3;
-  stone=step(meadow,rock);
+  stone=step(max(wood,meadow),rock);
   float radius;
   if(stone>.5){
     // Irregular six-sided chunks, wide bases set into the actual slope.
@@ -113,6 +131,28 @@ void main(){
     }
     delta=size*vec3(radial.x,height+.74*dot(radial,slope),radial.y*(.54+.37*corner));
     col=mix(raw,vec3(.48,.45,.427),.35)*(.81+.53*fract(seed*13.1))*(face<6?1.:.77);
+    if(face<6)col=mix(col,vec3(.817,.844,.893),blanket*.88);
+  }else if(wood>meadow&&wood>.045){
+    if(seed>patchiness+.26)return;
+    // Four curved, serrated fern fronds per root. The central rib and
+    // paired pinnae are sampled in leaf space as the stems sway.
+    int blade=face/3;
+    const int corners[9]=int[9](0,1,2,1,3,2,2,3,4);
+    int k=corners[gl_VertexID%9];
+    float angle=seed*6.283185+float(blade)*1.571;
+    vec2 outward=vec2(cos(angle),sin(angle));
+    vec2 side=vec2(-outward.y,outward.x);
+    float leaf=fract(seed*12.7+.375*float(blade));
+    float h=k<2?.0:k<4?.53:1.;
+    float s=k==4?.0:float(k%2)*2.-1.;
+    float size=wood*fade*(.29+patchiness*.65)*(.67+leaf*.52);
+    radius=size*.925;
+    float wave=.57+.37*sin(1.7*time+root.x*.72-root.z*.41+leaf);
+    vec2 span=outward*(h*h*.46+.22*h)+s*side*mix(.028,.21,step(.12,h));
+    span+=windAxis*wave*min(.19,.006*windSpeed)*h;
+    delta=size*vec3(span.x,-.059+h*(1.39-.76*h-.17*leaf),span.y);
+    col=mix(vec3(.124,.248,.062),vec3(.397,.499,.154),leaf)*(.42+.67*h);
+    frond=vec2(s*(k<2?.13:1.),h);
   }else{
     if(meadow<.03||patchiness<.156)return;
     float blade=float(face);
@@ -158,6 +198,7 @@ void main(){
 
 const fragment = `
 in vec3 p,col;
+in vec2 frond;
 flat in float stone;
 out vec4 frag;
 void main(){
@@ -166,12 +207,20 @@ void main(){
     frag=vec4(.024,.039,.055,col.z*(1.-smoothstep(.05,1.,dot(col.xy,col.xy))));
     return;
   }
+  float serration=1.;
+  if(frond.y>.0){
+    float side=abs(frond.x);
+    float vein=fract(frond.y*10.53-.35*side);
+    float cut=1.-smoothstep(4.,13.,length(p));
+    if(cut*side>.16&&vein<cut*(.18+.49*side))discard;
+    serration+=cut*(.21*(1.-smoothstep(.01,.067,side))+.133*sin(vein*6.283));
+  }
   if(n.y<0.)n=-n;
   vec3 normal=normalize(mix(vec3(.0,1.,.0),n,.32+.68*stone));
   float lit=(1.-landShadow(p+eye,normal))*(1.-cloudShade(p+eye));
   float direct=mix(.65+.27*dot(normal,sun),max(.13,dot(normal,sun)),stone);
   vec3 diffuse=vec3(.55,.635,.747)+sunTint()*vec3(.71,.61,.5)*lit*direct*(1.-.76*rain);
-  vec3 color=(diffuse*col+vec3(.014,.022,.037))*light;
+  vec3 color=(diffuse*col*serration+vec3(.014,.022,.037))*light;
   if(stone>.5)color*=.87+.26*noise3((p+eye)*12.4);
   frag=vec4(atmosphere(color,p),1.);
 }
@@ -190,6 +239,7 @@ export class GroundCover {
     const cx = Math.round(x / 8) * 8,
       cz = Math.round(z / 8) * 8
     const radius = reach + 7
+    const now = performance.now()
     let started = false
     for (const b of this.batches.values()) b.active = false
     if (quality && u.night < 0.99 && world.drawList)
@@ -236,6 +286,7 @@ export class GroundCover {
           started = true
         }
         this.program.set('tile', [t.x0, t.z0, 1 / t.w, 1 / t.h])
+        this.program.set('arrival', t.drawn ? (now - Math.max(t.drawn, t.photoTime ?? 0)) / 730 : 1)
         gl.activeTexture(gl.TEXTURE11)
         gl.bindTexture(gl.TEXTURE_2D, t.waterTex ?? world.dry)
         gl.activeTexture(gl.TEXTURE0)

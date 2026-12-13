@@ -3,6 +3,10 @@ import { Shape } from './aircraft.js'
 import { landscapeGLSL } from './landlight.js'
 import { viewGLSL } from './sky.js'
 import { Mobility } from './routes.js'
+import { LocalLife } from './living-motion.js'
+import { lifeModels } from './living-models.js'
+import { landmarkModels } from './living-landmarks.js'
+import { Quays } from './quays.js'
 import { dot, sub } from './math.js'
 
 const glass = [0.075, 0.119, 0.162, 1],
@@ -169,9 +173,14 @@ layout(location=2) in vec4 material;
 uniform vec3 origin;
 uniform vec2 forward;
 uniform float scale;
+uniform vec2 attitude;
 flat out vec4 paint;
 out vec3 local,vpos,n;
-vec3 rotateVehicle(vec3 p){return vec3(-forward.y*p.x-forward.x*p.z,p.y,forward.x*p.x-forward.y*p.z);}
+vec3 rotateVehicle(vec3 p){
+ p.xy=mat2(cos(attitude.y),sin(attitude.y),-sin(attitude.y),cos(attitude.y))*p.xy;
+ p.yz=mat2(cos(attitude.x),sin(attitude.x),-sin(attitude.x),cos(attitude.x))*p.yz;
+ return vec3(-forward.y*p.x-forward.x*p.z,p.y,forward.x*p.x-forward.y*p.z);
+}
 void main(){
  local=pos;
  n=rotateVehicle(normal);
@@ -233,8 +242,10 @@ void main(){
  float t=st.y;
  float wave=noise3(vec3(st.x*12.,st.y*63.+time*1.8,time*.16));
  float trail=abs(abs(st.x)-(.79+.12*sin(t*21.)+wave*.079));
- float alpha=exp(-trail*(10.+t*20.))+.74*exp(-abs(st.x)*5.);
- vec3 color=vec3(.799,.964,1.)*light;
+ float chop=.5+.5*cos(117.*t-6.8*time-22.*abs(st.x)+wave*4.);
+ float wash=exp(-abs(abs(st.x)-.23)*8.)*exp(-6.*t);
+ float alpha=exp(-trail*(10.+t*20.))*(.64+.36*chop)+.62*exp(-abs(st.x)*5.)+.7*wash;
+ vec3 color=vec3(.799,.964,1.)*light+vec3(.29,.36,.43)*night;
  frag=vec4(color,alpha*(.34+.66*wave)*(1.-smoothstep(.14,1.,t))*smoothstep(.0,.067,t));
 }`
 const glowVertex =
@@ -247,6 +258,7 @@ void main(){
  gl_Position=project(p,1.,99000.);
  gl_PointSize=clamp(4.+2875./max(1.,length(p)),3.,37.);
  tint=a.w<0.?vec3(1.,.083,.036):a.w>1.?vec3(1.,.711,.394):vec3(.944,.926,.841);
+ if(a.w>2.5)tint=vec3(1.,.431,.037)*(.21+1.77*pow(max(0.,cos(time*9.1+a.w*12.)),6.));
  tint*=max(night,dusk*.6)*(1.-smoothstep(2100.,4600.,length(p)));
 }`
 const glowFrag = `
@@ -268,6 +280,9 @@ export class SurfaceTraffic {
   constructor(gl) {
     this.gl = gl
     this.network = new Mobility()
+    this.local = new LocalLife()
+    this.batches = new Quays(gl)
+    this.catalog = { ...lifeModels, ...landmarkModels }
     this.objects = [automobile(gl, false), automobile(gl, true), ferry(gl)]
     this.model = program(gl, vertex, fragment)
     this.wake = program(gl, waveVertex, waveFragment)
@@ -284,6 +299,7 @@ export class SurfaceTraffic {
     const gl = this.gl
     this.network.update(world, cam, s, u.time)
     const items = this.network.vehicles
+    const actors = this.local.update(world, cam, s, u, this.network)
     const lights = [],
       waves = []
     this.cars = this.boats = 0
@@ -302,7 +318,26 @@ export class SurfaceTraffic {
         waves.push(place)
         this.boats++
       } else this.cars++
-      if (ship || distance < 1740) {
+      const large = !ship && v.kind > 0 && seed > 0.77 && !v.bridge
+      if (large && distance < 1740) {
+        actors.push({
+          model: v.kind === 1 && seed > 0.87 ? 'bus' : 'lorry',
+          x,
+          y,
+          z,
+          cos: dx,
+          sin: dz,
+          tilt: v.tilt,
+          seed,
+          alpha: visibility,
+        })
+      } else if (ship || distance < 1740) {
+        const phase = u.time * 1.17 + seed * 22
+        if (ship) pos[1] += 0.097 * Math.sin(phase)
+        this.model.set(
+          'attitude',
+          ship ? [0.009 * Math.cos(phase), 0.016 * Math.sin(phase * 0.71)] : [v.tilt ?? 0, 0],
+        )
         this.model.set('origin', pos)
         this.model.set('forward', place.forward)
         this.model.set('scale', scale)
@@ -315,7 +350,9 @@ export class SurfaceTraffic {
       }
       if (Math.max(u.night, u.dusk) > 0.05) {
         const front = dx * delta[0] + dz * delta[2] < 0
-        const along = ship ? 0 : front ? 2.42 : -2.42
+        const along = ship ? 0 : (front ? 1 : -1) * (large ? 4.68 : 2.42)
+        if (!ship && !large && distance < 430)
+          actors.push({ model: 'lampBeam', x, y, z, cos: dx, sin: dz, tilt: v.tilt, alpha: visibility })
         for (const b of [-1, 1]) {
           const sx = ship ? 4.21 : 0.739
           const loc = [
@@ -327,9 +364,37 @@ export class SurfaceTraffic {
         }
       }
     }
+    const groups = {}
+    this.stats = {}
+    for (const a of actors) {
+      const { model, x, y, z, scale = 1, cos, sin, tilt = 0, phase = 0, seed = 0, alpha = 1 } = a
+      this.stats[model] = (this.stats[model] ?? 0) + 1
+      ;(groups[model] ??= []).push(
+        x,
+        y,
+        z,
+        scale,
+        cos,
+        sin,
+        tilt,
+        phase,
+        seed,
+        alpha,
+        +(model === 'walk'),
+        a.wind ?? 0,
+      )
+      if (model === 'follow' || model === 'tanker')
+        lights.push(x, y + (model === 'follow' ? 2.44 : 3.39), z, Math.PI + seed)
+      if (model === 'express' && seed === 0) lights.push(x + cos * 8.7, y + 1.7, z + sin * 8.7, 1)
+      if (model === 'tower') lights.push(x, y + 129.7, z, -1)
+    }
     gl.enable(gl.BLEND)
-    gl.depthMask(false)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    const mist = groups.jet
+    delete groups.jet
+    if (actors.length) this.batches.drawBatches(groups, u, false, this.catalog)
+    gl.depthMask(false)
+    if (mist) this.batches.drawBatches({ jet: mist }, u, false, this.catalog)
     gl.bindVertexArray(null)
     this.wake.use(u)
     for (const place of waves) {

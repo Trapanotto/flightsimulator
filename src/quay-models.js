@@ -13,7 +13,7 @@ const glass = [0.044, 0.105, 0.174, 1],
 const shadow = [0, 0, 0, 6],
   rubber = [0.144, 0.163, 0.187]
 
-class Kit extends Shape {
+export class Kit extends Shape {
   box(x, y, z, w, h, d, mat) {
     const o = [x, y, z],
       size = [w, h, d]

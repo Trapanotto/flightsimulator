@@ -2,6 +2,7 @@ import { landscapeGLSL } from './landlight.js'
 import { program } from './gl.js'
 import { viewGLSL } from './sky.js'
 import { partitionForest, drawStands } from './forest-batches.js'
+import { snowGLSL } from './snow-cover.js'
 
 // Both LODs share exactly the same closed crown. Top-down views see the
 // whorls near its tip as well as the sides. Branches and trunks can recede
@@ -10,6 +11,7 @@ const sides = 5
 const tip = 5 * sides
 const sprays = 26
 const saplings = 5
+const rootStart = tip + 1 + (sprays + saplings) * 6
 const indices = []
 function quad(a, b, c, d) {
   indices.push(a, b, c, b, d, c)
@@ -31,6 +33,10 @@ for (let j = 0; j < sprays + saplings; j++) {
   const a = tip + 1 + j * 6
   quad(a, a + 1, a + 3, a + 4)
   quad(a + 1, a + 2, a + 4, a + 5)
+}
+for (let j = 0; j < 5; j++) {
+  const a = rootStart + j * 5
+  indices.push(a, a + 1, a + 3, a + 3, a + 1, a + 4, a, a + 3, a + 2, a + 2, a + 3, a + 4)
 }
 const elements = new Uint8Array(indices)
 const meshes = new WeakMap()
@@ -82,7 +88,25 @@ void main(){
   int id=gl_VertexID;
   spray=step(float(${tip + 1}),float(id));
   shrub=step(float(${tip + 1 + 6 * sprays}),float(id));
-  if(id<=${tip}){
+  bool root=id>=${rootStart};
+  if(root){
+    // Taper the buttress below the terrain. No freestanding horizontal
+    // root cards are visible when a trunk is rooted on a steep slope.
+    shrub=0.;
+    spray=0.;
+    int part=(id-${rootStart})%5;
+    float j=float((id-${rootStart})/5);
+    float seed=fract(j*.381966+key.z);
+    float emerge=1.-smoothstep(39.,108.,distanceToTree);
+    angle=spin+j*1.256637+seed*.51;
+    vec2 outward=vec2(cos(angle),sin(angle));
+    vec2 side=vec2(outward.y,-outward.x);
+    float along=part==0?.009:part==3?.042:part==4?.109:.014;
+    float widthAt=part==1?-.018:part==2?.018:.002;
+    layer=(part==0?.147:part==3?.017:part==4?-.073:-.024)*emerge;
+    xz=emerge*(outward*along*(.76+.45*seed)+side*widthAt);
+    facing=part==3?1.23:.18;
+  }else if(id<=${tip}){
     int k=id/${sides};
     float i=float(id%${sides});
     float v=fract(key.y*12.7+float(k)*.382+i*.618+key.z*i)-.5;
@@ -112,9 +136,9 @@ void main(){
       // Low whortleberry and young growth at sheltered roots. Shrink
       // the entire fan below its own silhouette before the LOD change.
       float bush=detail*step(.39,key.y)*(.73+.52*key.x);
-      radius=bush*(.101+.08*seed+.059*uv.y);
-      layer=bush*(.173*uv.y*(.48+.55*seed)-.046*fold-.011);
-      span=.153*bush;
+      radius=bush*(.069+.051*seed+.029*uv.y);
+      layer=bush*(.117*uv.y*(.48+.55*seed)-.035*fold-.014);
+      span=.123*bush;
       facing=.08+.89*uv.y;
     }else if(pine>.5){
       radius=reach*(.41+uv.y*.95)*detail;
@@ -145,10 +169,11 @@ void main(){
   vec3 leaves=mix(hardwood,needle,pine)*(.86+.26*key.y);
   leaves=mix(leaves,vec3(.194,.254,.101)*(.74+.46*grove),shrub);
   leaves*=mix(.938,1.11,fract(key.x*13.68+floor(float(id-${tip + 1})/6.)*.62)*spray);
-  tint=mix(vec3(.186,.142,.104),leaves,step(float(2*${sides}),float(id)));
+  tint=mix(vec3(.241,.191,.151),leaves,root?0.:step(float(2*${sides}),float(id)));
 }`
 const frag =
   viewGLSL +
+  snowGLSL +
   landscapeGLSL +
   `
 in vec3 p,localPos,tint,normal;
@@ -187,7 +212,12 @@ void main(){
       float side=1.-smoothstep(.19,.78,abs(dot(normalize(p.xz+vec2(.001)),normalize(n.xz+vec2(.001)))));
       edge=max(edge,side*(1.-smoothstep(.24,.75,abs(p.y)/dist)));
       float threshold=.19+.122*fine+.356*fringe+mix(.249,.169,spray)*edge;
-      threshold+=.046*larch-.032*shrub;
+      threshold+=.046*larch+.056*shrub;
+      if(shrub>.5){
+        float fruit=noise3(q*vec3(3.9,4.8,3.9));
+        threshold+=.23*(.473-fruit);
+        n=normalize(n+.34*vec3(twigs-.5,fruit-.5,leaf-.5));
+      }
       alpha*=mix(1.,smoothstep(threshold-.067,threshold+.052,density),visible);
       if(alpha<.012)discard;
       occlusion*=1.+visible*((density-.46)*1.63-.19*tier+.127*spray);
@@ -196,6 +226,12 @@ void main(){
   }else{
     float bark=detail>.01?noise3(localPos*vec3(22.,1.86,22.)):.5;
     occlusion*=.65+.7*bark;
+    if(dist<86.){
+      float groove=noise3(localPos*vec3(42.,3.1,42.)+.57*bark);
+      float barkScale=1.-smoothstep(34.,86.,dist);
+      occlusion*=1.+barkScale*((groove-.5)*.72-.28*(1.-smoothstep(.064,.149,abs(bark-.36))));
+      n=normalize(n+barkScale*vec3(.3*(bark-.5),.144,.34*(groove-.5)));
+    }
   }
   // Match the orthophoto's mountain shadow, blue skylight and warm sun.
   // Diffuse transmission through leaves is small below a shaded ridge.
@@ -206,6 +242,13 @@ void main(){
   vec3 sky=mix(vec3(.57,.67,.796),vec3(.534,.601,.77),warmth);
   vec3 diffuse=sky*(.80+.20*n.y)+sunTint()*vec3(.69,.60,.44)*(exposure+rim)*sunlight*(1.-.74*rain);
   vec3 col=(tint*diffuse*occlusion+vec3(.012,.024,.044))*light;
+  float settling=settledSnow(point,rain);
+  if(settling>.035&&(layer>.26||spray>.5)){
+    float patches=noise3(localPos*.83);
+    float upward=smoothstep(-.1,.72,n.y+.28*patches+.17*layer);
+    float frosted=smoothstep(.29,.82,settling*(upward+.29*patches));
+    col=mix(col,vec3(.754,.801,.864)*diffuse*light*occlusion,frosted*.82);
+  }
   float duskShade=warmth*(1.-rain)*smoothstep(.025,.18,sun.y)*(1.-sunlight*smoothstep(.03,.58,exposure));
   col*=mix(vec3(1.),vec3(.67,.825,1.06),duskShade);
   col+=vec3(.016,.041,.089)*duskShade;

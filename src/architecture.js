@@ -3,6 +3,7 @@
 import { add, sub, mul, norm, cross } from './math.js'
 import { districtStyle } from './street-windows.js'
 import { towerAnchor } from './old-town.js'
+import { considerWall, veranda } from './chalet.js'
 export function buildingSeed(key) {
   let h = 2166136261
   for (const c of String(key)) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
@@ -69,9 +70,10 @@ export function architecture(points, indices, table, source, grid) {
       c = indices[i + 2]
     const group = buildings.get(points[a * 4 + 3])
     if (group.kind > 0) continue
-    if (group.info[3] < 7 || group.info[0] < 0.18 || group.hi[1] - group.info[1] < 4) continue
+    if (group.info[3] < 7 || group.hi[1] - group.info[1] < 4) continue
     const y = (points[a * 4 + 1] + points[b * 4 + 1] + points[c * 4 + 1]) / 3
-    if (y < group.hi[1] - 6 || y < group.info[2] - 0.6) continue
+    const nearRoof = y >= group.hi[1] - 6 && y >= group.info[2] - 0.6
+    if (!nearRoof && (group.kind || group.hi[1] - group.info[2] < 0.63)) continue
     const A = point(a),
       B = point(b),
       C = point(c)
@@ -79,6 +81,8 @@ export function architecture(points, indices, table, source, grid) {
       v = sub(C, A),
       n = cross(u, v)
     const area = Math.abs(n[1])
+    if (area < 0.021 * Math.hypot(n[0], n[2])) considerWall(group, A, B, C)
+    if (!nearRoof || group.info[0] < 0.18) continue
     if (area <= Math.max(group.area, 19) || area < 0.69 * Math.hypot(...n)) continue
     const la = Math.hypot(...sub(B, C)),
       lb = Math.hypot(...v),
@@ -90,9 +94,9 @@ export function architecture(points, indices, table, source, grid) {
     group.area = area
     group.roof = { center, radius, normal: norm(mul(n, Math.sign(n[1]))), axis: norm(lc > lb ? u : v) }
   }
-  for (const { info, roof } of buildings.values()) {
-    if (!roof) continue
-    const { center, radius, normal, axis } = roof
+  let verandas = 0
+  for (const { info, roof, wall } of buildings.values()) {
+    if (!roof && !wall) continue
     function block(origin, x, z, y, kind) {
       const base = vertices.length / 10
       for (let k = 0; k < 8; k++) {
@@ -110,7 +114,14 @@ export function architecture(points, indices, table, source, grid) {
         [2, 0, 6, 4],
       ])
         indices.push(base + a, base + b, base + c, base + b, base + d, base + c)
+      if (kind >= 16) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3)
     }
+    if (wall && verandas < 30) {
+      veranda(info, wall, block)
+      verandas++
+    }
+    if (!roof) continue
+    const { center, radius, normal, axis } = roof
     if (normal[1] > 0.997 || info[0] > 0.81) {
       const w = Math.min(2.95, radius * 0.68),
         rooflight = info[0] > 0.58
@@ -127,6 +138,13 @@ export function architecture(points, indices, table, source, grid) {
       const h = 1.08 + info[0] * 0.91
       block(sub(center, [0, 0.65, 0]), x, z, [0, h + 0.65, 0], 1)
       block(add(center, [0, h, 0]), mul(x, 1.24), mul(z, 1.31), [0, 0.14, 0], 3)
+      if (info[0] > 0.35) {
+        for (const side of [-1, 1]) {
+          const p = add(add(center, [0, h + 0.14, 0]), mul(x, 0.505 * side))
+          block(p, mul(x, 0.286), mul(z, 0.41), [0, 0.294, 0], 1)
+          block(add(p, [0, 0.284, 0]), mul(x, 0.35), mul(z, 0.474), [0, 0.07, 0], 3)
+        }
+      }
     }
   }
   return {

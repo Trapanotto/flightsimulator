@@ -12,6 +12,10 @@ Das [Menübild](docs/Startbild.md) ist eine Illustration. Die Flugaufnahmen übe
 
 ## Cockpits und Landschaft
 
+[Gebirgswelt und Schneefall](docs/Gebirgswelt.md) · [Licht, Wolken und Bildvergleich](docs/Licht-und-Optik.md) · [Bordnavigation in allen neun Flugzeugen](docs/Bordnavigation.md) · [Verkehr, Tiere und Sehenswürdigkeiten](docs/Lebendige-Schweiz.md)
+
+Für einen ersten Flug **Interlaken**, **TBM 960** und **Abend** wählen. Mit **0** im Cockpit die Bordnavigation öffnen, unter **Orte** die **Jungfrau** wählen und mit **D → Jungfrau** den Direktkurs aktivieren. Der Kurs dient zur Orientierung. Höhe und Flugweg über die Berge steuerst du selbst. Ab Grafikstufe **Hoch** wandern die Wolkenschatten mit dem Wind und die Belichtung passt sich beim Wechsel vom Tal zu hellen Schneefeldern an.
+
 [Alle neun Cockpits mit Bildern](docs/Flugdecks.md) · [Bordsysteme und Checklisten](docs/Bordsysteme.md) · [Cessna 172, Citation CJ4 und TBM 960](docs/Detailflotte.md) · [Fünf Landschaftsvergleiche](docs/Landschaft.md)
 
 Im Flug bringt **V** die Instrumente näher, **K** öffnet die Checkliste. Im A320 kannst du beide Triebwerke einzeln starten. Im H125 zeigt eine eigene Anzeige den seitlichen Versatz. Bei der ASK 21 B unterstützen Variometer, Gleitrechner und Haubenfaden den Segelflug. Die Aussenmodelle zeigen unter anderem bewegliche Bremsklappen, Spoiler und getrennte Propellerbewegungen.
@@ -209,6 +213,7 @@ Unter **Flugzeug → Daher TBM 960** und **Startposition → Übungsrunde Züric
 | Linke Maustaste ziehen | Beim Rollen das Bugrad lenken, im Flug steuern |
 | Rechte Maustaste ziehen | Kamera schwenken |
 | Mausrad | Zoomen |
+| 0 | Bordnavigation öffnen oder schliessen, im Flug in die Cockpitsicht wechseln |
 | V / R | Instrumentenansicht umschalten / Cockpitblick zurücksetzen |
 | Umschalt + V | TBM 960 und CJ4 · Mittelkonsole ansehen, Leistungshebel mit der Maus ziehen |
 | I | Kabine betreten oder zum Sitz zurückkehren |

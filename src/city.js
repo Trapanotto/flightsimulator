@@ -39,7 +39,7 @@ function visible(tile, camera) {
     Math.abs(dot(rel, camera.u)) < z * y + tile.radius * Math.hypot(1, y)
   )
 }
-import { buildingVertex, buildingFragment } from './facades.js'
+import { buildingVertex, buildingDepth, buildingFragment } from './facades.js'
 import {
   ranges,
   limits,
@@ -61,18 +61,7 @@ export class Buildings {
     this.distant = new Districts(gl)
     this.roofDepth = new RoofDepth(gl)
     this.shader = program(gl, vert, frag)
-    this.depth = program(
-      gl,
-      vert,
-      viewGLSL +
-        `
-in vec3 p;
-uniform float urbanRange,reveal,clipLevel;
-// Start the entire tile's depth mask at once. Individual colours still use
-// their own delay. This keeps a foreground roof from cutting off the earlier
-// colour of another wall halfway through a single tile's transition.
-void main(){if(p.y+eye.y<clipLevel||smoothstep(0.,.77,reveal)*(1.-smoothstep(.65*urbanRange,urbanRange,length(p.xz)))<=.003)discard;}`,
-    )
+    this.depth = program(gl, vert, viewGLSL + buildingDepth)
     this.forest = forestShader(gl)
     this.bridges = []
     this.tiles = new Map()

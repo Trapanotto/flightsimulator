@@ -1,4 +1,5 @@
 import { Shape } from './aircraft.js'
+import { dialDrive, fleetDrive } from './dial-drive.js'
 import { add, basis, clamp, modelMatrix, PI } from './math.js'
 import { at, hardware, fleetPanel, fleetControls, powerGrip } from './fleet-panel.js'
 
@@ -46,7 +47,14 @@ function plate(shape, p, buttons, solid) {
         }
     }
   }
-  for (const [, x, y, r] of p.dials) {
+  let slot = 0
+  for (const dial of p.dials) {
+    const [, x, y, r] = dial
+    const drive = fleetDrive(dial, slot)
+    if (drive) {
+      dialDrive(shape, point(x, y, 0.0073), r * k, drive)
+      slot += drive.length - 1
+    }
     const polar = (u, n) => [x + n * Math.cos(u * tau), y + n * Math.sin(u * tau)]
     const lip = (n, d, z, mat) =>
       shape.surface(
@@ -58,6 +66,23 @@ function plate(shape, p, buttons, solid) {
     lip(r + 1, 7, 0.004, carbon)
     lip(r - 2, 2, 0.008, aluminium)
     lip(r - 4, 2, 0.008, iron)
+    // Captive retaining ring, serrated thumb section and anti-rotation pins.
+    lip(r + 4, 1.5, 0.007, silver)
+    for (let i = 0; i < 28; i++) {
+      const u = 0.078 + i * 0.0055
+      shape.tube(
+        point(...polar(u, r - 2), 0.009),
+        point(...polar(u, r + 6), 0.009),
+        0.00068,
+        carbon,
+        0.00063,
+        6,
+      )
+    }
+    for (let i = 0; i < 3; i++) {
+      const u = 0.25 + i / 3
+      shape.oval(point(...polar(u, r + 1), 0.009), [0.0016, 0.0016, 0.0012], aluminium, 8)
+    }
     shape.surface(
       52,
       4,
@@ -175,6 +200,42 @@ function cockpitShell(shape, p, id, solid) {
       0.009,
       aluminium,
     )
+    // Double topstitching on padded armrests and a folded chart sleeve.
+    for (const sign of [-1, 1]) {
+      const sx = rail + sign * 0.031
+      for (let j = 0; j < 22; j++) {
+        const sz = z + 0.25 + j * 0.018
+        shape.tube(
+          [sx, sill - 0.108, sz],
+          [sx, sill - 0.108, sz + 0.011],
+          0.00078,
+          [0.53, 0.49, 0.412],
+          0.00078,
+          5,
+        )
+      }
+    }
+    const pocket = wall - side * 0.021
+    solid(shape, [pocket, sill - 0.384, z + 0.424], 0.037, 0.223, 0.344, 0.014, padding)
+    for (let j = 0; j < 3; j++) {
+      const a = pocket - side * (0.005 + j * 0.004)
+      const level = sill - 0.251 + j * 0.011
+      solid(
+        shape,
+        [a, level, z + 0.425],
+        0.006,
+        0.068,
+        0.288 - j * 0.033,
+        0.002,
+        j === 1 ? [0.48, 0.63, 0.7] : [0.794, 0.764, 0.68],
+      )
+    }
+    shape.tube(
+      [pocket - side * 0.017, sill - 0.269, z + 0.254],
+      [pocket - side * 0.017, sill - 0.269, z + 0.594],
+      0.005,
+      iron,
+    )
     // Rudder pedals with ridges on the toe brakes.
     const px = side * 0.133
     solid(shape, [px, -0.87, z + 0.131], 0.132, 0.17, 0.03, 0.013, iron)
@@ -196,6 +257,38 @@ function cockpitShell(shape, p, id, solid) {
   if (!heli) solid(shape, [x, -1.05, z - 0.025], W + 0.35, 0.87, 0.34, 0.05, carbon)
   else solid(shape, [x, -1.127, z + 0.094], W * 0.77, 0.8, 0.45, 0.04, carbon)
   shape.surface(1, 1, (u, v) => [x + (u - 0.5) * 2.7, -1.09, z - 0.35 + v * 2.1], rubber)
+  // Close the large open footwell below the instrument stack with
+  // individual vent housings, fittings and adjustable pedal tracks.
+  if (!heli) {
+    const level = Math.min(-0.776, y - H - 0.111)
+    for (const side of [-1, 1]) {
+      const vx = x + side * W * 0.331
+      const vw = Math.min(0.225, W * 0.23)
+      solid(shape, [vx, level, z - 0.006], vw + 0.025, 0.132, 0.024, 0.014, iron)
+      solid(shape, [vx, level, z - 0.002], vw, 0.109, 0.009, 0.008, rubber)
+      for (let k = -3; k <= 3; k++) {
+        const point = (s, h) => [vx + s * (vw * 0.49), level + 0.013 * k + h, z + 0.001]
+        shape.tube(point(-1, 0), point(1, 0), 0.0027, [0.236, 0.254, 0.261], 0.0027, 7)
+      }
+      solid(shape, [vx + 0.019, level, z + 0.006], 0.012, 0.095, 0.008, 0.003, iron)
+      solid(shape, [vx + 0.019, level, z + 0.011], 0.025, 0.014, 0.011, 0.004, silver)
+      for (const u of [-1, 1])
+        for (const v of [-1, 1])
+          shape.oval(
+            [vx + u * (vw * 0.5 + 0.005), level + v * 0.055, z - 0.004],
+            [0.003, 0.003, 0.002],
+            aluminium,
+            8,
+          )
+      for (const sign of [-1, 1]) {
+        const px = 0.133 * side + 0.046 * sign
+        shape.tube([px, -1.06, z + 0.046], [px, -0.694, z + 0.024], 0.013, iron)
+        shape.tube([px, -1.06, z + 0.054], [px, -0.697, z + 0.033], 0.007, aluminium)
+        shape.tube([px, -0.925, z + 0.042], [px, -0.789, z + 0.119], 0.009, iron)
+        shape.oval([px, -0.925, z + 0.048], [0.015, 0.015, 0.011], silver, 12)
+      }
+    }
+  }
   if (!sail) {
     const a = at(p, p.width + 72, p.height - 203, 0.023)
     solid(shape, a, 0.086, 268 * p.scale + 0.06, 0.105, 0.019, iron)

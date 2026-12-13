@@ -1,4 +1,5 @@
 import { skyhawkCabin } from './c172-cabin.js'
+import { dialDrive, skyDrives } from './dial-drive.js'
 import { Shape } from './aircraft.js'
 import { PI, add, basis, modelMatrix } from './math.js'
 import {
@@ -180,7 +181,10 @@ function panel(m, plinth) {
     dashSkin,
     (u, v) => uv(width * u, height * v),
   )
-  for (const [x, y, r] of dials) dial(m, x, y, r)
+  for (const [x, y, r, kind] of dials) {
+    dial(m, x, y, r)
+    if (skyDrives[kind]) dialDrive(m, at(x, y, 4.8), r * 0.000896, skyDrives[kind])
+  }
   for (const x of [11, 111, 560, 768, 1090])
     for (const y of [11, 248, 367, 411]) screw(m, at(x, y, 1.5))
   m.tube(at(0, 258, 1), at(766, 258, 1), 0.0014, metal)

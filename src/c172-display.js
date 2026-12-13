@@ -13,6 +13,7 @@ import {
   targets,
 } from './c172-layout.js'
 import { clamp, RAD, DEG, PI } from './math.js'
+import { skyDrives } from './dial-drive.js'
 
 const ink = '#111418',
   white = '#fffdf1',
@@ -250,7 +251,8 @@ function plate(c, s) {
     text(label, x, 389, 7.7, ivory)
   }
 }
-function instrument(c, kind, f, settings, nav) {
+function instrument(c, kind, f, settings, nav, drives) {
+  let slot = skyDrives[kind]?.[0]
   const s = f.systems,
     a = s.c172,
     live = s.master && a.volts > 18
@@ -261,6 +263,10 @@ function instrument(c, kind, f, settings, nav) {
   const needle = (deg, len = 86, color = white, thick = 4, tail = 21) => {
     rot(deg, () => {
       line(2, -len + 3, 2, tail + 3, '#060809c0', thick + 3)
+      if (slot !== undefined) {
+        drives[slot++] = (deg - 90) * RAD
+        return
+      }
       c.fillStyle = color
       c.beginPath()
       c.moveTo(0, -len)
@@ -585,6 +591,7 @@ export class SkyhawkDisplay {
     }
     line(930, 370, 930, 419, orange, 3)
     c.restore()
+    this.drives = []
     for (const [x, y, r, kind] of dials) {
       c.save()
       c.translate(x, y)
@@ -592,7 +599,7 @@ export class SkyhawkDisplay {
       c.beginPath()
       c.arc(0, 0, 100, 0, 2 * PI)
       c.clip()
-      instrument(c, kind, f, app.settings, nav)
+      instrument(c, kind, f, app.settings, nav, this.drives)
       const glass = c.createRadialGradient(0, 0, 64, 0, 0, 100)
       glass.addColorStop(0, '#030a1000')
       glass.addColorStop(0.78, '#02060712')

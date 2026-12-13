@@ -167,7 +167,9 @@ export function fleetLens(p, aspect, focus) {
   const close = Math.max((0.61 * p.height * p.scale) / dist, (1.25 * half) / (aspect * dist))
   return {
     yaw: Math.atan2(p.shift + (p === panels.sail ? 0 : 0.022), depth) * focus,
-    pitch: -0.148 * (1 - focus) + Math.atan2(mid, Math.hypot(depth, p.shift)) * focus,
+    pitch:
+      -0.148 * (1 - focus) +
+      Math.atan2(mid + (p.height > 680 ? 0.025 : 0), Math.hypot(depth, p.shift)) * focus,
     tan: 0.598 * (1 - focus) + close * focus,
   }
 }

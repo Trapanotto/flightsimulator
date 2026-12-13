@@ -1,3 +1,4 @@
+import { CameraResponse, temporalGLSL } from './camera-response.js'
 import { wavesGLSL } from './lake-waves.js'
 import { program } from './gl.js'
 
@@ -6,7 +7,7 @@ import { program } from './gl.js'
 const resolve =
   wavesGLSL +
   `
-uniform sampler2D sceneMap,depthMap,mirrorMap;
+uniform highp sampler2D sceneMap,depthMap,mirrorMap;
 uniform float mirrorLevel;
 uniform mat3 mirrorView;
 uniform vec2 mirrorLens;
@@ -62,11 +63,14 @@ vec3 reflectedScene(vec3 origin,vec3 ray,vec3 sky){
   return sky;
 }
 float luma(vec3 v){return dot(v,vec3(.299,.587,.114));}
-vec3 antialias(vec3 base,vec2 tc,vec2 px){
+${temporalGLSL}
+vec3 antialias(vec3 base,vec2 tc,vec2 px,out vec3 lower,out vec3 upper){
   vec3 a=texture(sceneMap,tc+px*vec2(-1.,-1.)).rgb;
   vec3 b=texture(sceneMap,tc+px*vec2(1.,-1.)).rgb;
   vec3 c=texture(sceneMap,tc+px*vec2(-1.,1.)).rgb;
   vec3 d=texture(sceneMap,tc+px).rgb;
+  lower=min(base,min(min(a,b),min(c,d)));
+  upper=max(base,max(max(a,b),max(c,d)));
   vec4 l=vec4(luma(a),luma(b),luma(c),luma(d));
   float lo=min(min(l.x,l.y),min(l.z,l.w)),hi=max(max(l.x,l.y),max(l.z,l.w));
   if(hi-lo<max(.05,hi*.139)){
@@ -84,7 +88,8 @@ void main(){
   vec2 tc=uv*.5+.5;
   vec4 scene=texture(sceneMap,tc);
   vec2 px=1./viewport;
-  vec3 col=antialias(scene.rgb,tc,px);
+  vec3 lower,upper;
+  vec3 col=antialias(scene.rgb,tc,px,lower,upper);
   float z=linearDepth(tc);
   vec3 origin=vec3(uv*lens,1.)*z;
   vec3 local=origin*view;
@@ -163,7 +168,22 @@ void main(){
       float f=(z-nearZ)/max(.17,z*.008);
       occ+=smoothstep(.19,2.,f)*(1.-smoothstep(2.,14.,f))*smoothstep(.05,.92,(2.*z-nearZ-opposite)/max(.1,z*.004));
     }
-    col*=1.-occ*.047;
+    // Contact penumbra between adjacent surfaces, limited to nearby
+    // depths so a foreground silhouette cannot darken a distant slope.
+    float contact=0.;
+    if(traceSteps>30.&&night<.85){
+      vec3 dir=view*sun;
+      float reach=clamp(z*.022,.25,3.8);
+      for(int k=1;k<=5;k++){
+        float stepD=reach*(float(k)*float(k)*.04);
+        vec3 pt=origin+dir*stepD;
+        vec2 uvLight=screen(pt);
+        float gap=pt.z-linearDepth(uvLight);
+        float occluder=smoothstep(.035,.103,gap/reach)*(1.-smoothstep(.31,.79,gap/reach));
+        contact=max(contact,occluder*valid(uvLight)*(1.-.103*float(k)));
+      }
+    }
+    col*=(1.-occ*.047)*(1.-.18*light*contact);
   }
   // Small, symmetric glow around high luminance windows and landing lights.
   if(night>.05||dusk>.25){
@@ -177,21 +197,26 @@ void main(){
     }
     col+=glow*.058*max(night,dusk*.33);
   }
-  col*=1.-.044*dot(uv,uv);
-  frag=vec4(col,1.);
+  col=shaftLight(col,tc,rd,z);
+  col*=1.-.037*dot(uv,uv);
+  vec3 altered=col-scene.rgb;
+  col=temporal(col,local,tc,z,1.-scene.a,lower+altered,upper+altered);
+  frag=vec4(max(col,vec3(0.)),log2(1.+z)/17.);
 }`
 export class Optics {
   constructor(gl, full, common) {
     this.gl = gl
+    this.response = new CameraResponse(gl, full, common)
     this.shader = program(gl, full, common + resolve)
     this.frame = gl.createFramebuffer()
     this.color = gl.createTexture()
     this.depth = gl.createTexture()
   }
-  begin(width, height, quality) {
+  begin(width, height, quality, u, revision) {
     const gl = this.gl
     this.enabled = quality > 0
     if (!this.enabled) {
+      this.response.release()
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       return
     }
@@ -206,12 +231,12 @@ export class Optics {
         gl.texImage2D(
           gl.TEXTURE_2D,
           0,
-          depth ? gl.DEPTH_COMPONENT24 : gl.RGBA8,
+          depth ? gl.DEPTH_COMPONENT24 : this.response.hdr ? gl.RGBA16F : gl.RGBA8,
           width,
           height,
           0,
           depth ? gl.DEPTH_COMPONENT : gl.RGBA,
-          depth ? gl.UNSIGNED_INT : gl.UNSIGNED_BYTE,
+          depth ? gl.UNSIGNED_INT : this.response.hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
           null,
         )
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, depth ? gl.NEAREST : gl.LINEAR)
@@ -233,6 +258,7 @@ export class Optics {
       }
       gl.activeTexture(gl.TEXTURE0)
     }
+    if (this.enabled) this.response.prepare(u, revision + '/' + [width, height, quality].join('/'))
     gl.clear(gl.DEPTH_BUFFER_BIT)
   }
   finish(uniforms, quality) {
@@ -246,8 +272,7 @@ export class Optics {
     gl.activeTexture(gl.TEXTURE7)
     gl.bindTexture(gl.TEXTURE_2D, this.depth)
     gl.activeTexture(gl.TEXTURE0)
-    this.shader.use({ ...uniforms, sceneMap: 6, depthMap: 7, traceSteps: quality > 1 ? 39 : 25 })
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    this.response.process(this.shader, uniforms, quality)
     gl.enable(gl.DEPTH_TEST)
   }
 }

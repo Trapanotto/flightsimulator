@@ -62,6 +62,7 @@ export function observation({ current: c, elevation }) {
     direction: c.wind_direction_10m,
     gust: clamp((c.wind_gusts_10m - speed) / 12),
     temperature: c.temperature_2m,
+    elevation,
     rain: wet ? clamp(0.18 + Math.sqrt(Math.max(0, c.precipitation)) * 0.68, 0.2, 1) : 0,
     visibility: clamp(c.visibility, 300, 70000),
     // Estimate the condensation level above the model's ground, never the aircraft.

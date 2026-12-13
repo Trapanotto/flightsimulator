@@ -2,6 +2,7 @@
 // camera movement and different local coordinate origins.
 import { roomGLSL } from './street-windows.js'
 import { landmarkMaterials } from './old-town.js'
+import { snowGLSL } from './snow-cover.js'
 export const buildingVertex = `
 invariant gl_Position;
 layout(location=0) in vec3 point;
@@ -18,7 +19,38 @@ void main(){
   p.y-=dot(p.xz,p.xz)/12742000.;
   gl_Position=project(p,1.,99000.);
 }`
+// Alpha cutouts must be identical in the city depth prepass and colour pass.
+// Otherwise the view through a rail shows terrain instead of the wall behind.
+const openings = `
+bool facadeGap(float kind,vec3 local,vec3 p,vec3 n){
+  if(kind==18.){
+    float x=dot(local.xz,normalize(vec2(n.z,-n.x)+vec2(.00001)));
+    float lathe=abs(fract(5.13*x)-.5);
+    float spindle=cos(local.y*25.)*.083+.304;
+    return lathe>mix(spindle,.51,smoothstep(77.,167.,length(p)));
+  }
+  if(kind==19.){
+    float leaves=noise3(local*vec3(7.84,11.,8.2));
+    float blooms=noise3(local*vec3(25.,21.,26.));
+    return leaves+.49*blooms<.418*(1.-smoothstep(63.,136.,length(p)));
+  }
+  return false;
+}
+`
+export const buildingDepth = `
+${openings}
+in vec3 p,local;
+flat in float kind;
+uniform float urbanRange,reveal,clipLevel;
+void main(){
+  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+  if(p.y+eye.y<clipLevel||smoothstep(0.,.77,reveal)*(1.-smoothstep(.65*urbanRange,urbanRange,length(p.xz)))<=.003)discard;
+  if(facadeGap(kind,local,p,n))discard;
+}
+`
 export const buildingFragment = `
+${openings}
+${snowGLSL}
 ${landmarkMaterials}
 ${roomGLSL}
 in vec3 p,local;
@@ -64,7 +96,29 @@ void main(){
  vec3 toEye=-normalize(p),reflection=reflect(-toEye,n);
  vec3 ambient=light*(vec3(.483,.51,.56)+vec3(.59,.556,.51)*direct);
  vec3 col;
- if(kind>7.5){
+ float snowCover=settledSnow(pos,rain);
+ if(kind>15.5){
+   if(facadeGap(kind,local,p,n))discard;
+   float x=dot(local.xz,normalize(vec2(n.z,-n.x)+vec2(.00001)));
+   float fibre=noise3(vec3(local.xz*.91,local.y*24.));
+   vec3 timber=mix(vec3(.414,.212,.115),vec3(.598,.366,.192),v);
+   timber*=.85+.37*fibre;
+   if(kind==17.)timber*=vec3(.592,.622,.69);
+   if(kind==18.){
+     float lathe=abs(fract(5.13*x)-.5);
+     timber*=mix(.64,1.18,smoothstep(.11,.25,lathe));
+   }
+   if(kind==19.){
+     float clusters=noise3(local*vec3(7.84,11.,8.2));
+     float buds=noise3(local*vec3(25.,21.,26.));
+     float flower=smoothstep(.656,.938,clusters+.49*buds-.143)*(1.-smoothstep(.12,.55,snowCover));
+     timber=mix(vec3(.139,.247,.079)*(.75+.64*buds),vec3(.872,.111,.141),flower);
+     timber=mix(timber,vec3(.821,.864,.887),smoothstep(.33,.79,snowCover)*clusters);
+   }
+   if(kind==20.)timber=vec3(.274,.294,.321)*(.8+.36*fibre);
+   float frost=smoothstep(.29,.75,n.y)*snowCover;
+   col=mix(timber,vec3(.816,.856,.906),frost)*ambient;
+ }else if(kind>7.5){
    float grain=noise3(local*3.1);
    vec3 tone=kind<8.5?vec3(.587,.525,.426):kind<9.5?vec3(.722,.689,.619):kind<10.5?vec3(.094,.116,.12):kind<11.5?vec3(.521,.498,.471):kind<12.5?vec3(.881,.82,.67):kind<13.5?vec3(.236,.237,.245):vec3(.91,.913,.921);
    vec2 uv=abs(n.y)>.55?local.xz:vec2(local.x+local.z,local.y);
@@ -84,20 +138,31 @@ void main(){
    col=oldTown(n,local,kind,ambient,d);
  }else if(kind>.5){
    col=kind<1.5?vec3(.545,.365,.29):kind<2.5?vec3(.126,.206,.281):vec3(.503,.509,.482);
+   if(kind==1.){
+     vec2 brick=vec2((local.x+local.z)*3.89,local.y*11.34);
+     brick.x+=floor(brick.y)*.5;
+     vec2 edge=abs(fract(brick)-.5);
+     float mortar=smoothstep(.406,.493,max(edge.x,edge.y));
+     col=mix(col*(.68+.41*noise3(vec3(floor(brick),s))),vec3(.621,.602,.552),mortar*fine);
+   }
    if(kind>1.5&&kind<2.5)col=mix(col,airColor(reflection),.36);
+   col=mix(col,vec3(.864,.893,.928),smoothstep(.48,.91,n.y)*snowCover);
    col*=ambient;
  }else if(abs(n.y)>.255){
    bool flatRoof=abs(n.y)>.992;
    vec3 base=flatRoof?mix(vec3(.318,.318,.303),vec3(.682,.66,.615),v):roofTone(t);
    vec2 plane=flatRoof?local.xz:vec2(dot(local.xz,normalize(vec2(n.z,-n.x))),local.y/max(.22,length(n.xz)));
    vec2 tile=plane*vec2(3.72,2.8);
+   float tileScale=1.-smoothstep(.085,.43,d*.0018);
    tile.x+=mod(floor(tile.y),2.)*.5;
    vec2 edge=abs(fract(tile)-.5);
    float tiles=.069*sin(tile.x*6.28)-.15*smoothstep(.36,.5,max(edge.x,edge.y));
    float grain=noise3(vec3(local.xz*.421,s*153.));
    float streaks=noise3(vec3(plane*vec2(.55,.153),s*232.));
    float seam=smoothstep(.46,.5,abs(fract(plane.x*1.5)-.5));
+   tiles+=.173*(noise3(vec3(floor(tile),s*73.))-.5);
    float surface=flatRoof?.12*noise3(local*3.4):t<.22?-.23*seam:tiles;
+   surface*=tileScale;
    col=base*(.792+.15*grain+.213*streaks+surface*fine)*ambient;
    if(kind>=0.&&!flatRoof&&v>.74&&width>10.&&n.z>-.12&&n.y>.59){
      vec2 r=abs(plane-vec2(0.,height+1.83));
@@ -106,6 +171,9 @@ void main(){
      col=mix(col,(vec3(.087,.128,.196)+.19*frame*fine)*ambient+.155*airColor(reflection),solar);
    }
    col+=vec3(.445,.406,.343)*pow(max(.0,dot(reflection,sun)),46.)*(.037+rain*.224)*(1.-shade)*light;
+   float drifts=(.24*noise3(local*.599)+.26*grain-.204)+.18*dot(n.xz,windAxis);
+   float frost=smoothstep(.11,.76,snowCover*(n.y+drifts));
+   col=mix(col,vec3(.891,.92,.965)*ambient*(.94+.13*grain),frost);
  }else{
    float historic=step(.5,-kind);
    float bern=step(1.5,-kind);
@@ -167,10 +235,21 @@ void main(){
      base*=1.+.251*cornice*close-.23*exp(-abs(off.y+.398)*36.)*close;
    }
    float attic=smoothstep(height-.26,height+.019,local.y);
+   float gable=smoothstep(height-.07,height+.063,local.y);
+   glass*=1.-gable;
+   frame*=1.-gable;
    float foundation=1.-smoothstep(.33,.52,local.y);
    float band=smoothstep(.424,.482,win.y);
    float slats=smoothstep(.413,.492,abs(fract(local.y*4.78)-.5));
    vec3 timber=mix(vec3(.288,.165,.097),vec3(.512,.346,.228),v);
+   if(wood>.5&&fine>.001){
+     vec2 grainUV=vec2(x*.74,local.y*25.61);
+     float plank=noise3(vec3(x*.19,floor(local.y*4.78),s*49.));
+     float root=noise3(vec3(grainUV+plank,13.*s));
+     timber*=1.+fine*(.34*(plank-.5)+.26*(root-.5));
+     float moulding=1.-smoothstep(.027,.106,abs(local.y-2.12));
+     base*=1.-.34*max(moulding,exp(-abs(local.y-2.09)*11.));
+   }
    base=mix(base,timber*(1.-.226*slats*fine),wood*smoothstep(1.8,2.25,local.y));
    base*=.88+.13*noise3(local*.44)+.09*noise3(local*2.7)*fine;
    base*=1.-.18*foundation-.19*attic-.136*band*close*step(.48,t);
@@ -182,6 +261,11 @@ void main(){
    frame=max(frame,(1.-smoothstep(.035,.046+aa,abs(off.y-.342)))*step(win.x,ext.x+.065)*historic*(1.-street)*.59);
    wall=mix(wall,mix(vec3(.235,.224,.204),vec3(.857,.836,.773),step(.52,v)),frame);
    wall=mix(wall,pane,glass)+vec3(.123,.11,.09)*lintel;
+   if(gable>.0){
+     float vents=1.-smoothstep(.372,.43,max(abs(x)*.56,abs(local.y-height-.996)));
+     vec3 grille=mix(vec3(.076,.054,.038),vec3(.184,.136,.094),smoothstep(.31,.48,abs(fract(8.46*x)-.5)));
+     wall=mix(wall,mix(base,grille,vents),gable);
+   }
    if(s>.54&&office<.5&&local.y>3.&&height>6.){
      float rail=smoothstep(.438,.49,abs(fract(x*6.)-.5));
      float bal=1.-smoothstep(.13,.167+aa,abs(fract(cell.y)-.2));
@@ -193,6 +277,19 @@ void main(){
    float mortar=smoothstep(.448,.498,max(abs(fract(brick.x)-.5),abs(fract(brick.y)-.5)));
    vec3 block=stonework*(.75-.17*mortar*fine+.122*noise3(vec3(floor(brick),s)));
    wall=mix(wall,block,plinth);
+   if(n.z>=abs(n.x)&&historic<.5&&office<.5&&width>6.7&&local.y<2.88&&abs(cell.x-.5)<.49){
+     vec2 door=vec2((cell.x-.5)*pitch,local.y-1.184);
+     float edge=max(abs(door.x)-.672,abs(door.y)-1.183);
+     float entrance=1.-smoothstep(.111,.137+aa,edge);
+     float panels=smoothstep(.367,.499,max(abs(fract(door.x*1.68)-.5),abs(fract(door.y*1.6)-.5)));
+     vec3 oak=vec3(.37,.189,.079)*(.978-.28*panels*fine+.14*noise3(local*4.));
+     vec3 doorColor=mix(oak,vec3(.162,.118,.09),smoothstep(.0,.023+aa,edge));
+     float paneTop=1.-smoothstep(.0,.028+aa,max(abs(door.x)-.485,abs(door.y-.646)-.364));
+     doorColor=mix(doorColor,pane,paneTop);
+     float handle=1.-smoothstep(.0,.035+aa,max(abs(door.x-.469)-.089,abs(door.y+.045)-.027));
+     wall=mix(base,mix(doorColor,vec3(.966,.753,.288),handle),entrance);
+     glass=paneTop*entrance;
+   }
    float ao=.61+.39*smoothstep(-.28,2.31,local.y);
    col=mix(base*.81,wall,close)*ambient*ao;
    vec3 transmit=mix(vec3(1.),interior*1.48,parallax);

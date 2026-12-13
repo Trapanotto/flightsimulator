@@ -855,6 +855,33 @@ uniform vec3 aircraft;
 uniform float inside,navLights,landingLight,lengthScale;
 uniform float aperture,visit,skyhawk;
 out vec4 frag;
+// GGX microfacets for enamel and exposed metal. The scene reflection is
+// already resolved by the world pass. Only direct light uses this lobe.
+vec3 microfacet(vec3 normal,vec3 eyeDir,vec3 lamp,vec3 f0,float rough){
+  float nv=clamp(dot(normal,eyeDir),.035,1.);
+  float nl=clamp(dot(normal,lamp),0.,1.);
+  vec3 halfVector=eyeDir+lamp;
+  halfVector*=inversesqrt(max(.0001,dot(halfVector,halfVector)));
+  float nh=clamp(dot(normal,halfVector),0.,1.);
+  float vh=clamp(dot(eyeDir,halfVector),0.,1.);
+  float a2=rough*rough*rough*rough;
+  float denom=nh*nh*(a2-1.)+1.;
+  float distribution=a2/(3.14159*denom*denom);
+  float k=(rough+1.)*(rough+1.)*.125;
+  float masking=.25/(mix(nv,1.,k)*mix(nl,1.,k));
+  vec3 fresnel=mix(f0,vec3(1.),pow(1.-vh,5.));
+  return fresnel*(nl*distribution*masking);
+}
+// Gasket, countersunk fasteners and access hatch in wing-atlas units.
+float accessPanel(vec2 px,float aa){
+  vec2 p=vec2(mod(px.x-70.,166.)-83.,px.y-335.);
+  float seam=length(max(abs(p)-vec2(18.,9.),0.))-7.;
+  float screw=length(abs(p)-vec2(19.,10.));
+  float line=1.-smoothstep(.41,.41+aa,abs(seam));
+  float bolts=1.-smoothstep(.44,.87+aa,screw);
+  float inside=1.-smoothstep(-aa,aa,seam);
+  return (line*.30+bolts*.41+inside*.056)*(1.-smoothstep(1.6,6.4,aa));
+}
 void main(){
   float paneDist=10.;
   if(cockpitShape.x>.5&&round(paint.a)==2.&&uv.y<.25)paneDist=windshield(airframe);
@@ -921,7 +948,23 @@ void main(){
   vec3 color=base*(vec3(.35,.412,.502)+.18*N.y+.658*tint*diffuse)*light;
   float ao=exp(-abs(airframe.x/lengthScale)*.93)*smoothstep(.26,.29,uv.y)*(1.-smoothstep(.488,.5,uv.y));
   color*=1.-ao*.421;
-  bool enamel=round(paint.a)==2.||round(paint.a)==12.;
+  bool nacelle=round(paint.a)==17.;
+  bool enamel=round(paint.a)==2.||round(paint.a)==12.||nacelle;
+  bool metal=round(paint.a)==3.;
+  float pixel=max(.0001,length(fwidth(airframe)));
+  float close=1.-smoothstep(.004,.036,pixel);
+  float uvWidth=max(.38,length(fwidth(uv*2048.))*.47);
+  float scuff=0.;
+  if((enamel||metal)&&close>.001){
+    vec3 p=airframe/lengthScale;
+    float brushed=noise3(p*vec3(213.,322.,11.));
+    float fleck=noise3(p*157.);
+    float belly=1.-smoothstep(-.53,.26,p.y);
+    float deposit=noise3(p*vec3(13.,29.,2.6));
+    scuff=close*clamp(.56*smoothstep(.52,.81,brushed)+.65*belly*deposit+.16*fleck,0.,1.);
+    color=mix(color,color*vec3(.72,.70,.67),scuff*.46);
+    color+=close*light*(fleck-.5)*.036;
+  }
   if(enamel){
     // Pearl base and a finer dielectric clear coat on the painted skin.
     float bounce=.5+.5*N.y;
@@ -935,8 +978,34 @@ void main(){
     color+=vec3(.92,.96,1.)*(.087+.113*gold)*sheen*light;
     float edge=smoothstep(.35,.8,reflected.y)*pow(1.-abs(dot(N,dir)),1.7);
     color+=edge*light*mix(vec3(.76,.89,1.),vec3(1.,.742,.55),gold)*.49;
-    color=mix(color,environment,.073+.69*fres);
-    color+=direct*lit*pow(highlight,56.)*.173*(1.-rain*.75)*light;
+    float coat=clamp(.265+.163*scuff-.087*rain,.155,.52);
+    float polish=1.-.39*scuff;
+    color=mix(color,environment,(.083+.72*fres)*polish);
+    color+=direct*lit*light*min(vec3(1.56),microfacet(N,-dir,sun,vec3(.049),coat));
+    color+=direct*lit*pow(highlight,54.)*.113*(1.-rain*.65)*light;
+    if(nacelle) {
+      // Fan casing and hinged panels. Mirror at the pylon and belly,
+      // keeping fasteners and louvres fixed relative to the nacelle.
+      vec2 q=vec2(uv.y-1.,(abs(uv.x-.5)-.25)*1.98);
+      float aa=uvWidth/1024.;
+      float cut=min(abs(q.y-.035),min(abs(q.x+.111),abs(q.x-.223)));
+      float screw=length(vec2(abs(q.x+.111)-.016,mod(q.y,.038)-.019));
+      vec2 hatch=q-vec2(.019,.119);
+      float rim=length(max(abs(hatch)-vec2(.054,.038),0.))-.012;
+      float line=1.-smoothstep(.001,.001+aa,min(cut,abs(rim)));
+      float rivet=1.-smoothstep(.002,.0035+aa,screw);
+      float latch=1.-smoothstep(.006,.006+aa,length(vec2((hatch.x-.017)*.34,hatch.y+.03)));
+      float vent=1.-smoothstep(.002,.002+aa,abs(mod(q.x,.016)-.008));
+      vent*=1.-smoothstep(.024,.024+aa,max(abs(q.x-.305),abs(q.y+.052)));
+      color*=1.-(1.-smoothstep(.003,.016,aa))*min(.68,.53*line+.45*rivet+.68*latch+.59*vent);
+    }else if(uv.y>.25&&uv.y<.5&&airframe.z<2.69*lengthScale){
+      vec2 px=vec2(mod(uv.x*2048.,1024.),uv.y*2048.-512.);
+      float activeBay=smoothstep(82.,107.,px.x)*(1.-smoothstep(715.,763.,px.x));
+      color*=1.-activeBay*accessPanel(px,uvWidth);
+      // A worn strip along the leading edge fades before normal cruise distance.
+      float edgeWear=(1.-smoothstep(2.,11.,px.y))*scuff;
+      color=mix(color,environment*vec3(.83,.85,.88),.51*edgeWear);
+    }
   }else color=mix(color,environment,.051+fres*.36);
   if(gasket)color=vec3(.053,.066,.082)*light;
   if(glazing||round(paint.a)==1.||paneDist<.05){
@@ -955,8 +1024,11 @@ void main(){
       color=mix(color,paintBelow,smoothstep(seal-paneAA,seal+paneAA,paneDist));
     }
   }
-  if(round(paint.a)==3.)color=mix(color,environment,.81);
-  color+=tint*(pow(highlight,476.)*.91+pow(highlight,38.)*.092)*(1.-rain*.85)*lit;
+  if(metal){
+    color=mix(color,environment*(.66+.34*base),.77-.19*scuff);
+    color+=lit*light*tint*min(vec3(1.68),microfacet(N,-dir,sun,.26+.48*base,.235+.196*scuff));
+  }
+  if(!metal&&!enamel)color+=tint*(pow(highlight,476.)*.91+pow(highlight,38.)*.092)*(1.-rain*.85)*lit;
   color=mix(color,color*vec3(.57,.676,.985)+base*vec3(.079,.097,.16),night);
   if(round(paint.a)==13.)color=mix(color,vec3(.108,.122,.138)*(.58+.36*uv.x+.056*sin(uv.x*121.))*light,smoothstep(1.,11.,uv.y));
   if(round(paint.a)==1.)color+=vec3(.969,.59,.255)*night*navLights*(.164+.276*smoothstep(-1.5,1.5,airframe.z/lengthScale));

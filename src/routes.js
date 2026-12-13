@@ -73,7 +73,7 @@ export function localRoute(r, grid, lakes) {
   const water = ship ? lakeCandidates(lakes, r) : null
   const bridge = kind === 1 ? quayRoad(grid, path) : undefined
   if (bridge) length = bridge
-  const gaps = [320, 197, 144, 4200][kind]
+  const gaps = [210, 132, 84, 3800][kind]
   const count = bridge ? 10 : Math.max(1, Math.ceil(length / gaps))
   return { id, kind, path, seed, speed, ship, length, count, water, bridge }
 }
@@ -181,14 +181,23 @@ export class Mobility {
     }
     const nearby = (a, b) => a.range - b.range
     const chosen = boats.sort(nearby).slice(0, 16)
-    const max = [25, 71, 114][s.quality]
+    const max = [32, 100, 165][s.quality]
     cars.sort(nearby)
     for (const v of cars) {
-      if (chosen.length >= max + boats.length) break
+      if (chosen.length >= max + Math.min(16, boats.length)) break
       const surface = world.elevation([v.x, 0, v.z])
       if (!surface || surface.z < 11 || Math.abs(py - surface.h) > 4900) continue
       v.y =
         s.buildings && v.bridge && this.frame ? roadSurface(this.frame, v.x, v.z, surface.h) : surface.h
+      if (!v.bridge && v.range < 560) {
+        const lead = world.elevation([v.x + v.dx * 2, 0, v.z + v.dz * 2])
+        const end = world.elevation([v.x - v.dx * 2, 0, v.z - v.dz * 2])
+        if (lead && end) {
+          const slope = lead.h - end.h
+          if (Math.abs(slope) > 1.74) continue
+          v.tilt = Math.atan2(slope, 4)
+        }
+      }
       chosen.push(v)
     }
     this.vehicles = chosen

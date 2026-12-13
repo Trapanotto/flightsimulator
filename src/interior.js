@@ -49,7 +49,9 @@ void main(){
   float l=max(0.,dot(n,sun));
   float edge=pow(1.-abs(dot(n,dir)),4.);
   float sheen=pow(max(0.,dot(reflect(dir,n),sun)),42.);
-  float fabric=fract(sin(dot(floor(gl_FragCoord.xy),vec2(93.37,3.77)))*4191.76);
+  vec3 weave=fract(floor(localPoint*847.)*vec3(.113,.093,.107));
+  weave+=dot(weave,weave.zxy+31.12);
+  float fabric=fract((weave.x+weave.y)*weave.z);
   vec3 color=albedo.rgb*(.32+.38*brightness+.16*n.y+.23*l*brightness)*(.98+.042*fabric);
   color+=vec3(.81,.92,1.)*(.083*edge+.064*sheen);
   if(room.x>.1){
@@ -71,7 +73,11 @@ void main(){
     color+=vec3(1.,.77,.54)*(.25*lamp+.38*sunlight)*brightness;
     color+=vec3(.31,.54,.94)*cove*.57;
     float thread=sin(q.x*548.+q.z*192.)*sin(q.y*610.-q.z*270.);
-    if(albedo.b<.41) color*=1.+.073*thread*(1.-smoothstep(1.,4.,length(P)));
+    float weaveFade=1.-smoothstep(.001,.006,length(fwidth(q)));
+    if(albedo.b<.41){
+      color*=1.+weaveFade*(.121*thread+.116*(fabric-.5));
+      color+=vec3(.12,.15,.19)*edge*brightness;
+    }
     if(level<.009) color+=vec3(.047,.069,.101)*(.32+fabric)*exp(-11.*side*side);
 
   }
@@ -219,6 +225,33 @@ function cabin(gl, c) {
         const seat = c.compact ? leather : row % 3 === 1 ? seatBlue : navy
         box([x, 0.225, z], sw * 0.53, 0.406, 0.25, slate)
         box([x, 0.407, z], sw * 0.94, 0.116, 0.44, seat)
+        // Padded seat centre with two raised thigh bolsters. Belt webbing
+        // lies over the cushion, with an inset clasp and release button.
+        m.oval([x, 0.453, z], [sw * 0.436, 0.038, 0.221], seat, 12)
+        for (const sign of [-1, 1]) {
+          m.oval([x + sign * sw * 0.367, 0.464, z], [sw * 0.083, 0.044, 0.207], seat, 10)
+          m.surface(
+            7,
+            1,
+            (u, v) => [
+              x + sign * sw * (0.39 - 0.356 * u),
+              0.491 + 0.024 * (1 - u) + 0.008 * Math.sin(PI * u),
+              z + 0.053 - 0.127 * u + 0.049 * v,
+            ],
+            leather,
+          )
+          m.tube(
+            [x + sign * sw * 0.286, 0.526, z + 0.127],
+            [x + sign * sw * 0.286, hSeat - 0.225, z + 0.127],
+            0.0033,
+            trim,
+            0.0033,
+            6,
+          )
+        }
+        box([x, 0.499, z - 0.048], 0.082, 0.018, 0.063, edge)
+        box([x, 0.51, z - 0.049], 0.061, 0.007, 0.047, leather)
+        box([x + 0.014, 0.515, z - 0.049], 0.018, 0.005, 0.039, red)
         box([x, (0.423 + hSeat) * 0.5, z + 0.184], sw * 0.94, hSeat - 0.423, 0.099, seat)
         m.oval([x, hSeat - 0.023, z + 0.173], [sw * 0.466, 0.113, 0.09], seat, 14)
         box([x, hSeat - 0.107, z + 0.192], sw * 0.882, 0.162, 0.123, seat)
@@ -247,6 +280,16 @@ function cabin(gl, c) {
           box([x, hSeat * 0.76, z + 0.269], sw * 0.295, 0.01, 0.007, cool)
           box([x, hSeat * 0.53, z + 0.246], sw * 0.782, 0.228, 0.021, trim)
           box([x, hSeat * 0.59, z + 0.266], sw * 0.232, 0.033, 0.021, slate)
+          box([x, hSeat * 0.459, z + 0.262], sw * 0.626, 0.073, 0.011, leather)
+          box([x, hSeat * 0.489, z + 0.267], sw * 0.62, 0.012, 0.014, edge)
+          for (let i = 0; i < 3; i++)
+            box(
+              [x - 0.066 + i * 0.057, hSeat * 0.502, z + 0.26],
+              0.052,
+              0.038 + 0.012 * i,
+              0.005,
+              i === 1 ? seatBlue : white,
+            )
         }
       }
   }

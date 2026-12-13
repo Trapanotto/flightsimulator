@@ -269,7 +269,7 @@ export function turbofan(body, s, center, r, distant, movingFan = false, lacquer
   const [x, y, z] = center
   const at = (u, v, t) => [(x + r * u) * s, (y + r * v) * s, (z + t) * s]
   const spin = (k, a, t) => at(Math.sin(a) * k, Math.cos(a) * k, t)
-  const shell = (rows, material) => {
+  const shell = (rows, material, skin = false) => {
     body.surface(
       distant ? 28 : 56,
       rows.length - 1,
@@ -279,6 +279,7 @@ export function turbofan(body, s, center, r, distant, movingFan = false, lacquer
         return spin(mix(rows[k][1], rows[k + 1][1], f), 2 * PI * u, mix(rows[k][0], rows[k + 1][0], f))
       },
       material,
+      skin ? (u, v) => [2048 * u, 2048 * (rows[Math.round(v * (rows.length - 1))][0] + 1)] : null,
     )
   }
   const steel = [0.361, 0.398, 0.438]
@@ -311,7 +312,8 @@ export function turbofan(body, s, center, r, distant, movingFan = false, lacquer
       [0.466, 0.914],
       [0.535, 0.878],
     ],
-    [0.925, 0.941, 0.96],
+    [0.925, 0.941, 0.96, 17],
+    true,
   )
   shell(
     [

@@ -1,3 +1,5 @@
+import { CloudShadow } from './cloud-shadow.js'
+import { riverFrame } from './limmat.js'
 import { groundLightGLSL, contactLight } from './ground-light.js'
 import { townLights, townsGLSL } from './towns.js'
 import { SunMaps, landscapeGLSL } from './landlight.js'
@@ -6,6 +8,8 @@ import { CloudPass } from './cloud-history.js'
 import { CloudBudget } from './cloud-budget.js'
 import { fractureTexture, gradientVolume, materialGLSL } from './terrain-material.js'
 import { GroundCover } from './ground-cover.js'
+import { cliffGLSL } from './cliff-mesh.js'
+import { SnowCover } from './snow-cover.js'
 import { Optics } from './optics.js'
 import { program } from './gl.js'
 import { runwayShader, numberTexture } from './runway.js'
@@ -39,7 +43,7 @@ const backdrop =
   viewGLSL +
   `
 in vec2 uv;
-uniform sampler2D skyMap,rangeMap;
+uniform highp sampler2D skyMap,rangeMap;
 out vec4 frag;
 void main(){
   vec2 u=uv*.5+.5;
@@ -59,6 +63,7 @@ void main(){
 }`
 const groundVert =
   viewGLSL +
+  cliffGLSL +
   `
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
@@ -67,11 +72,12 @@ out vec2 uv;
 out vec3 vpos;
 out vec3 N;
 void main(){
-  vpos=point+vec3(tile.x,0.,tile.y)-eye;
+  vec3 here=point+vec3(tile.x,0.,tile.y);
+  N=normal;
+  vpos=rockShape(here,here-eye,N);
   vpos.y-=dot(vpos.xz,vpos.xz)/12742000.;
   gl_Position=project(vpos,1.,99000.);
   uv=point.xz*tile.zw;
-  N=normal;
 }`
 const groundFrag =
   viewGLSL +
@@ -81,7 +87,7 @@ const groundFrag =
   townsGLSL +
   groundLightGLSL +
   `
-uniform sampler2D ortho,parentMap,skyMap,rangeMap,lakeMask;
+uniform highp sampler2D ortho,parentMap,skyMap,rangeMap,lakeMask;
 uniform vec2 viewport;
 uniform vec3 parentUV;
 uniform float detailMix;
@@ -159,7 +165,7 @@ void main(){
   // Broken snow fields collect on benches and gullies. Sample in metres
   // across tile boundaries, with detail limited by the pixel footprint.
   float alpenglow=warmth*(1.-rain)*smoothstep(.025,.18,sun.y);
-  if(water<.05 && p.y>1920.){
+  if(water<.05 && (p.y>1920.||(snowState.y>.01&&p.y>snowState.x-400.))){
     vec3 q=materialPos*vec3(.0042,.0027,.0042);
     float ridge=noise3(q)+.48*noise3(q*2.36)+.18*noise3(q*6.91)-.83;
     float rock=noise3(q*vec3(8.,2.,8.))-.5;
@@ -175,22 +181,32 @@ void main(){
     float comb=noise3(fissure*vec3(2.6,.62,1.75))-.5;
     float reliefNoise=(strata+.76*comb)*fine;
     float coverIce=smoothstep(.561,.812,pack*slope+.24*grey+ridge*.42+rock*.31+crag*.26+reliefNoise*.53+runnel*.99);
+    // Snow settles in lee pockets before the sun-facing shoulders.
+    // Use the unperturbed slope so drifts stay on the same terrain.
+    float lee=dot(surfaceNormal.xz,windAxis);
+    float drift=ridge*.97+.62*rock-.68*runnel-.27*sun.y*max(0.,exposure);
+    drift+=.52*lee*min(1.,windSpeed*.067)+.34*reliefNoise;
+    float settled=settledSnow(materialPos+vec3(0.,205.*drift,0.),precip.x);
+    float terrace=smoothstep(.33,.84,surfaceNormal.y+.28*drift);
+    float deposited=smoothstep(.05,.89,settled*(1.11+.61*drift))*terrace;
+    coverIce=max(coverIce*smoothstep(1920.,2210.,p.y),deposited);
     float cavities=.816+.206*n.y+.14*ridge+.12*rock+.38*runnel;
     float sunlit=smoothstep(-.02,.52,exposure+rock*.19+reliefNoise*.31)*(1.-.88*shadow);
-    sunlit*=mix(.49,1.,smoothstep(2490.,3500.,p.y+ridge*197.));
+    sunlit*=mix(.49,1.,max(deposited,smoothstep(2490.,3500.,p.y+ridge*197.)));
     vec3 cold=mix(vec3(.526,.682,.87),vec3(.388,.464,.584),alpenglow);
     vec3 warm=mix(vec3(1.11,1.115,1.14),vec3(1.49,.899,.618),alpenglow);
     vec3 snow=mix(cold,warm,sunlit)*cavities*light;
     float relief=.71+.41*grey+.16*rock+.14*crag+.23*reliefNoise+.31*runnel;
     color*=1.+.33*reliefNoise*pack;
-    color=mix(color,snow*relief,coverIce*.88);
+    relief=mix(relief,.88+.14*rock+.15*reliefNoise+.156*runnel,deposited);
+    color=mix(color,snow*relief,coverIce*mix(.88,.96,deposited));
     float ice=max(coverIce,smoothstep(.48,.85,grey)*pack*slope);
     color+=vec3(.47,.172,.066)*sunlit*pack*alpenglow*(1.-coverIce)*light;
     // Roll off the white shoulder before writing into the 8-bit scene.
     // Otherwise sunlit snow loses both its sky tint and its relief.
     float peak=max(color.r,max(color.g,color.b));
     float bright=max(0.,peak-.72);
-    color*=mix(1.,min(1.,(.72+.28*bright/(.28+bright))/max(.001,peak)),smoothstep(1920.,2200.,p.y));
+    color*=mix(1.,min(1.,(.72+.28*bright/(.28+bright))/max(.001,peak)),max(deposited,smoothstep(1920.,2200.,p.y)));
     if(ice>.002){
       color+=ice*snowRelief(materialPos,n,rd,pixelScale,sunlit,color);
       color=mix(color,iceFractures(materialPos,surfaceNormal,pixelScale,sunlit,color),ice);
@@ -297,6 +313,7 @@ export class Atmosphere {
     this.backdrop = program(gl, full, backdrop)
     this.layers = new CloudPass(gl, full, this.sky)
     this.cloudBudget = new CloudBudget(gl)
+    this.cloudShadow = new CloudShadow(gl, full, viewGLSL)
     this.mirror = new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
     this.ground = program(gl, groundVert, groundFrag)
     fractureTexture(gl)
@@ -381,8 +398,13 @@ export class Atmosphere {
     const shade = aircraft.projectShadow(flight, direction, sun)
     const width = gl.drawingBufferWidth,
       height = gl.drawingBufferHeight
+    const river = world.grid.pos ? riverFrame(world.grid) : null
     const uniforms = {
+      hdrSky: this.optics.response.hdr && settings.quality > 0,
+      streamOrigin: river ? [river.x, river.z, river.k] : [1e6, 1e6, 1],
+      surfaceWind: settings.live?.axis ?? [0.978, 0.208],
       ...lightState,
+      snowState: (this.snowCover ??= new SnowCover()).step(world.grid, settings, time),
       basin: valleyGradient(world.grid, cam.pos, floor),
       frontMotion,
       frontSun: frontSun(cam.pos, frontMotion, lightState, (p) => world.visibleSurface(p)),
@@ -449,10 +471,11 @@ export class Atmosphere {
       this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
+    this.cloudShadow.update(uniforms, settings.quality, revision)
     this.layers.render(uniforms, w, h, revision)
     this.cloudBudget.end()
     this.mirror.render(world, cam, uniforms, settings.quality, buildings, revision)
-    this.optics.begin(width, height, settings.quality)
+    this.optics.begin(width, height, settings.quality, uniforms, revision)
     uniforms.reflectionPass = +this.optics.enabled
     gl.viewport(0, 0, width, height)
     this.backdrop.use(uniforms)

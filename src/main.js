@@ -1,3 +1,4 @@
+import { fmsHints } from './fms.js'
 import { instruments as fleetInstruments } from './fleet-systems.js'
 import { LandingRecorder } from './career.js'
 import { LiveWeather } from './live-weather.js'
@@ -450,7 +451,12 @@ function setHover(id, x, y) {
       : null
     hint.textContent = entry
       ? entry[2] + '   ·   ' + entry[3]
-      : (fleetHint ?? tbmHints[id] ?? c172Hints[id] ?? cj4Hints[id] ?? 'Kartenmassstab ändern')
+      : (fleetHint ??
+        fmsHints[id] ??
+        tbmHints[id] ??
+        c172Hints[id] ??
+        cj4Hints[id] ??
+        'Kartenmassstab ändern')
     const half = Math.min(206, innerWidth / 2 - 8)
     hint.style.left = clamp(x, half, innerWidth - half) + 'px'
     hint.style.top = (y < 92 ? y + 18 : y - 65) + 'px'
@@ -546,6 +552,11 @@ function keyDown(e) {
       app.hud = true
       ui.refresh()
       return
+    }
+    if (code === 'Digit0' && !app.walk) {
+      app.view = 1
+      setHover(null)
+      return operate('fms-open')
     }
     if (code === 'KeyV') {
       const entering = app.view !== 1
