@@ -275,6 +275,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
       app.start !== 2 ||
       app.circuit ||
       f.spec.id === 'heli' ||
+      app.navVisible ||
       app.checklist
     ) {
       bar.hidden = true

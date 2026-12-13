@@ -219,6 +219,7 @@ export function interfaceUI(app) {
       $('course').hidden = true
       $('checklist').hidden = true
     }
+    if (app.state !== 'flight') $('toast').classList.remove('below-nav')
     $('flightbar').hidden = app.state !== 'flight' || !app.hud
     $('instruments').hidden =
       menu || app.state === 'impact' || (app.state === 'ended' && !!app.flight.wreck)
@@ -927,7 +928,7 @@ export function interfaceUI(app) {
     const box = $('course'),
       c = app.circuit,
       f = app.flight
-    box.hidden = !(c?.visible && app.hud && app.state === 'flight' && !app.walk)
+    box.hidden = !(c?.visible && app.hud && !app.navVisible && app.state === 'flight' && !app.walk)
     if (box.hidden) return
     box.classList.toggle('external', app.view !== 1)
     box.classList.toggle('taxi', !!c.taxi)
@@ -982,7 +983,9 @@ export function interfaceUI(app) {
     course()
     const f = app.flight,
       box = $('checklist')
-    const show = app.state === 'flight' && app.checklist && app.hud && f.systems && !app.walk
+    $('toast').classList.toggle('below-nav', app.navVisible)
+    const show =
+      !app.navVisible && app.state === 'flight' && app.checklist && app.hud && f.systems && !app.walk
     box.hidden = !show
     if (!show) return
     const { title, items } = app.circuit?.checklist(f) ?? f.systems.checklist(f, app.start === 2)

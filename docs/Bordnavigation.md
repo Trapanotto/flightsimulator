@@ -6,6 +6,10 @@ In Interlaken starten, die **0** der Zahlenreihe drücken oder auf **NAV • 0**
 
 ![Direktkurs zur Jungfrau im Cockpit der Daher TBM 960](bordnavigation/direktflug.jpg)
 
+Beim Öffnen der Bordnavigation verschwinden Minimap, Checkliste und Flugplanhinweise vorübergehend. Beim Schliessen erscheinen sie mit den bisherigen Einstellungen. Mit **K** wechselst du direkt zur Checkliste, mit **M** zur grossen Karte. Warnungen wie «Bodennähe» bleiben eingeblendet.
+
+![Geöffnete Navigation bei eingeschalteten Fluganzeigen](bordnavigation/anzeigen.jpg)
+
 | Bedienelement | Wirkung |
 | --- | --- |
 | Flugplätze und Orte | Ziele nach Entfernung sortieren. Mit den Pfeilen oder dem Mausrad durch die Liste blättern. |

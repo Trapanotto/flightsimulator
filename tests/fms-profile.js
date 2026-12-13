@@ -24,7 +24,12 @@ const server = await createServer({
             `
     import {navFrame,navMount} from './fms-display.js'
     import {dot as project} from './math.js'
+    import {MiniMap} from './minimap.js'
+    const paint=MiniMap.prototype.draw
+    let draws=0
+    MiniMap.prototype.draw=function(...args){draws++;return paint.apply(this,args)}
     window.navigation={
+      get draws(){return draws},
       get ready(){return app.state==='flight'},
       setPlane(id){
         app.spec=fleet.find(a=>a.id===id)
@@ -89,6 +94,24 @@ try {
   await page.waitForSelector('#hangar:not([inert])')
   await page.click('#fly')
   await page.waitForFunction(() => window.navigation?.ready)
+  // A normal launch keeps the HUD on. The inset map and checklist
+  // must leave the chart area free, then return with their prior state.
+  await page.waitForFunction(() => window.navigation.draws > 0)
+  await page.keyboard.press('k')
+  await page.waitForSelector('#checklist')
+  await page.keyboard.press('0')
+  await page.waitForSelector('#toast.below-nav')
+  await page.waitForSelector('#checklist', { state: 'hidden' })
+  const count = await page.evaluate(() => window.navigation.draws)
+  await shot('with-hud')
+  assert.equal(await page.evaluate(() => window.navigation.draws), count)
+  assert.ok(
+    await page.locator('#toast').evaluate((el) => el.getBoundingClientRect().top > innerHeight * 0.9),
+  )
+  await page.keyboard.press('0')
+  await page.waitForSelector('#checklist')
+  await page.waitForFunction((n) => window.navigation.draws > n, count)
+  await page.keyboard.press('k')
   for (const { id } of fleet) {
     if (process.env.DECKS && !process.env.DECKS.split(',').includes(id)) continue
     await page.evaluate((id) => window.navigation.setPlane(id), id)

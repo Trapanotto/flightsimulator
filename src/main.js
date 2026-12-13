@@ -145,6 +145,9 @@ const app = {
   spot: null,
   view: 0,
   hud: true,
+  get navVisible() {
+    return this.view === 1 && !this.walk && !!this.flight?.systems?.fms?.open
+  },
   showMap: false,
   checklist: false,
   practice: false,
@@ -548,14 +551,17 @@ function keyDown(e) {
       return
     }
     if (code === 'KeyK') {
-      app.checklist = !app.checklist
+      app.checklist = app.navVisible || !app.checklist
+      if (app.navVisible) operate('fms-close')
       app.hud = true
       ui.refresh()
       return
     }
     if (code === 'Digit0' && !app.walk) {
+      const returning = app.view !== 1 && f.systems.fms?.open
       app.view = 1
       setHover(null)
+      if (returning) return
       return operate('fms-open')
     }
     if (code === 'KeyV') {
@@ -608,7 +614,10 @@ function keyDown(e) {
         app.showMap = false
         save()
         notify('Minimap ' + (settings.minimap ? 'ein' : 'aus'), 1150)
-      } else app.showMap = !app.showMap
+      } else {
+        app.showMap = app.navVisible || !app.showMap
+        if (app.navVisible) operate('fms-close')
+      }
       app.hud = true
       ui.refresh()
       break

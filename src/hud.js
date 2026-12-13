@@ -416,7 +416,7 @@ export class Instruments {
         'left',
       )
     shadow(0)
-    if (app.showMap && app.circuit?.taxi && app.circuit.visible) {
+    if (!app.navVisible && app.showMap && app.circuit?.taxi && app.circuit.visible) {
       c.save()
       const factor = Math.min(1.14, (W * 0.38) / 410, (H * 0.39) / 242)
       c.translate(W - 410 * factor - 32, 92)
@@ -424,9 +424,9 @@ export class Instruments {
       box(-6, -6, 422, 254, 11, '#07121de3', '#ffffff48')
       taxiMap(c, f, app.circuit.taxi)
       c.restore()
-    } else if (app.showMap && !app.walk)
+    } else if (!app.navVisible && app.showMap && !app.walk)
       map(30, 104, Math.min(362, W * 0.45), Math.min(300, H * 0.38), 10)
-    else if (s.minimap) {
+    else if (!app.navVisible && s.minimap) {
       this.minimap ??= new MiniMap()
       this.minimap.draw(c, app, W, H, { box, line, txt, circle })
     }
