@@ -1,0 +1,43 @@
+{
+  "state": "paused",
+  "phase": "complete",
+  "index": 5,
+  "t": 1066.4333333331067,
+  "d": 26540.513067870554,
+  "v": 0,
+  "throttle": 0.0009487321491229396,
+  "record": {
+    "time": 1066.4333333331067,
+    "airborne": 408.7249999996283,
+    "departure": 2269.120468553875,
+    "return": 1683.2125028061782,
+    "total": 26540.513067870554,
+    "fuel": 19.23006051938023,
+    "parking": 0.7314357142692399
+  },
+  "result": {
+    "along": 359.3285361016291,
+    "side": 0.005802415797177218,
+    "inside": true,
+    "sink": 570.9534376966567,
+    "success": true
+  },
+  "yaw": 1.4569030553508714e-42,
+  "transfer": false,
+  "err": 0,
+  "maxIn": 0.44906771655960154,
+  "maxOut": 0.44880341327219514,
+  "worstSpeed": 8.983956212624546,
+  "stages": [
+    "outbound",
+    "departure",
+    "flying0",
+    "flying1",
+    "flying2",
+    "flying3",
+    "flying4",
+    "flying5",
+    "inbound",
+    "parking"
+  ]
+}

@@ -1,0 +1,1201 @@
+import { LiveWeather } from './live-weather.js'
+import { startPrograms, finishPrograms } from './gl.js'
+import { prepare, previewFrame, previewLoading, startupError } from './startup.js'
+import '@fontsource/barlow-condensed/latin-600.css'
+import './style.css'
+import { clamp, sub, add, mul, basis, orient, localGrid, damp } from './math.js'
+import { cj4Hints } from './cj4-systems.js'
+import { tbmHints } from './tbm.js'
+import { c172Hints } from './c172-systems.js'
+import { Buildings } from './city.js'
+import { ObstacleScene, pushback } from './obstacles.js'
+import { apronStart, localPosition } from './apron.js'
+import { World } from './world.js'
+import { detailViews, inspectCamera } from './inspection.js'
+import { Aircraft } from './aircraft.js'
+import { Atmosphere } from './sky.js'
+import { places, fleet, launch } from './data.js'
+import { SurfaceTraffic } from './vehicles.js'
+import { Traffic } from './traffic.js'
+import { Airspace } from './airspace.js'
+import { Storm } from './storm.js'
+import { weatherAt } from './weather.js'
+import { Flight } from './flight.js'
+import { interfaceUI, notify } from './ui.js'
+import { Impact, strike } from './impact.js'
+import { Plume } from './plume.js'
+import { GroundEffects } from './ground-effects.js'
+import { EngineAudio } from './audio.js'
+import { Instruments } from './hud.js'
+import { runway, landingReport } from './runway.js'
+import { Cockpit } from './cockpit.js'
+import { Circuit } from './circuit.js'
+import { Voyage, saveFlight } from './voyage.js'
+import { TaxiGuide } from './taxi-guide.js'
+import { FieldLights } from './airfield.js'
+import { Cabin, Jumper } from './people.js'
+import { Interior } from './interior.js'
+import { Showcase } from './showcase.js'
+import { incompleteApproach } from './approach.js'
+import { follow } from './aerobatics.js'
+import { Walk } from './walk.js'
+import { Boarding, boardingCamera, moveHatch, toggleHatch } from './boarding.js'
+import { keyCommands, switches } from './systems.js'
+
+const $ = (id) => document.getElementById(id)
+const canvas = $('scene')
+await prepare(6, 'Grafik wird gestartet')
+const gl = canvas.getContext('webgl2', {
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+})
+function fault(text) {
+  $('load').hidden = true
+  $('error').hidden = false
+  $('error').textContent = text
+}
+if (!gl) {
+  startupError(
+    'WebGL 2 ist nicht verfügbar. Aktiviere die Hardwarebeschleunigung im Browser und lade die Seite neu.',
+  )
+  throw Error('WebGL2')
+}
+canvas.addEventListener('webglcontextlost', () => {
+  const message = 'Grafikverbindung verloren. Lade die Seite neu.'
+  if ($('startup')) startupError(message)
+  else fault(message)
+})
+await prepare(12, 'Flugzeug wird vorbereitet')
+const settings = {
+  weather: 1,
+  frontOffset: 3,
+  frontEpoch: 0,
+  baseShift: 0,
+  cloudDepth: 1,
+  lightning: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  hour: 18.75,
+  quality: 1,
+  buildings: true,
+  traffic: true,
+  trails: true,
+  minimap: true,
+  roadTraffic: true,
+  ships: true,
+  assist: true,
+  wind: 0,
+  sound: true,
+  volume: 0.75,
+  motor: 1,
+  environment: 0.86,
+  economy: false,
+  debug: false,
+}
+const saved = 'alpine-flight-v1'
+try {
+  const prefs = JSON.parse(localStorage.getItem(saved))
+  if ([0, 1, 2].includes(prefs?.quality)) Object.assign(settings, prefs)
+} catch {}
+const world = new World(gl)
+world.stream.mode = settings.economy ? 'eco' : 'auto'
+// Start the same tile tree used by the menu before compiling the scene.
+// Keep a single world and one request budget through the whole handover.
+const initialPlace = places[0]
+world.reset(localGrid(initialPlace.lon, initialPlace.lat))
+const initialFlight = new Flight(fleet[0], initialPlace)
+const initialView = new Showcase(initialFlight, 0)
+initialView.update(initialFlight, 0, world)
+function warmTerrain() {
+  const { cam } = initialView.camera(initialFlight, innerWidth / Math.max(1, innerHeight), 1, 0, 0)
+  world.select(cam, settings.quality, initialFlight.ground, null, true)
+}
+warmTerrain()
+startPrograms(gl)
+const aircraft = new Aircraft(gl)
+await prepare(20, 'Licht und Wolken werden vorbereitet')
+warmTerrain()
+const sky = new Atmosphere(gl)
+await prepare(30, 'Gebäude und Cockpit werden vorbereitet')
+warmTerrain()
+const buildings = new Buildings(gl)
+const cockpit = new Cockpit(gl)
+const interior = new Interior(gl)
+await prepare(38, 'Flugplätze und Verkehr werden vorbereitet')
+warmTerrain()
+const lights = new FieldLights(gl)
+const flightObstacles = new ObstacleScene(),
+  footObstacles = new ObstacleScene()
+const taxiGuide = new TaxiGuide(gl)
+const storm = new Storm()
+const street = new SurfaceTraffic(gl)
+const traffic = new Traffic(),
+  airspace = new Airspace(gl)
+const plume = new Plume(gl)
+const groundEffects = new GroundEffects(gl)
+const heightAt = (p) => world.elevation(p)?.h
+const instruments = new Instruments($('instruments')),
+  sound = new EngineAudio()
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sound.mute()
+})
+const keys = new Set()
+const app = {
+  settings,
+  get elapsed() {
+    return now
+  },
+  liveWeather: new LiveWeather(settings, () => {
+    storm.reset()
+    ui.refresh()
+  }),
+  setWeather(index) {
+    app.liveWeather.disable()
+    if (settings.weather === index) return
+    settings.weather = index
+    settings.frontEpoch = index === 6 ? now : 0
+    storm.reset()
+  },
+  traffic,
+  network: street.network,
+  world,
+  buildings,
+  place: places[0],
+  spec: fleet[0],
+  start: 0,
+  apron: false,
+  state: 'home',
+  flight: null,
+  spot: null,
+  view: 0,
+  hud: true,
+  showMap: false,
+  checklist: false,
+  practice: false,
+  waitForPan: true,
+  still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  walk: null,
+  circuit: null,
+  plan: null,
+  drag: null,
+  lod: 0,
+  fps: 0,
+  reset,
+  begin,
+  pause,
+  resume,
+  home,
+  camera,
+  escort,
+  cinematic,
+  inspect,
+  toggleCabin,
+  toggleWalk,
+  jump,
+  returnToSeat,
+  save,
+  audio,
+}
+const ui = interfaceUI(app)
+await finishPrograms(gl, (ready, total) => {
+  warmTerrain()
+  return prepare(
+    39 + Math.floor((7 * ready) / total),
+    'Grafikprogramme werden vorbereitet · ' + ready + ' / ' + total,
+  )
+})
+await prepare(46, 'Flugansicht wird aufgebaut')
+let now = 0,
+  last = 0,
+  accumulator = 0,
+  zoom = 1,
+  yaw = 0,
+  tilt = 0,
+  camPitch = 0,
+  camBank = 0,
+  launchTime = 0,
+  loadTime = 0
+let frames = 0,
+  frameStart = 0,
+  audioTick = 0,
+  missingSince = 0
+function save() {
+  const {
+    quality,
+    economy,
+    assist,
+    debug,
+    sound,
+    buildings,
+    lightning,
+    traffic,
+    trails,
+    minimap,
+    roadTraffic,
+    ships,
+    volume,
+    motor,
+    environment,
+  } = settings
+  try {
+    localStorage.setItem(
+      saved,
+      JSON.stringify({
+        quality,
+        economy,
+        assist,
+        debug,
+        sound,
+        buildings,
+        lightning,
+        traffic,
+        trails,
+        minimap,
+        roadTraffic,
+        ships,
+        volume,
+        motor,
+        environment,
+      }),
+    )
+  } catch {}
+}
+function audio() {
+  if (!settings.sound) return sound.mute()
+  if (settings.sound)
+    sound.start().catch(() => {
+      settings.sound = false
+      ui.refresh()
+      notify('Audio ist nicht verfügbar.')
+    })
+}
+function reset() {
+  settings.frontEpoch = settings.weather === 6 ? now : 0
+  const spot = (app.spot = launch(app.place, app.start))
+  if (spot.lat !== world.grid?.lat || spot.lon !== world.grid?.lon) {
+    buildings.clear()
+    world.reset(localGrid(spot.lon, spot.lat))
+    loadTime = performance.now()
+    $('error').hidden = true
+  }
+  storm.reset()
+  aircraft.resetDamage()
+  app.flight = new Flight(app.spec, spot, app.start)
+  world.runway = runway(world.grid, app.place.airport)
+  app.circuit = app.plan
+    ? new Voyage(app.plan, app.flight, world.grid)
+    : app.practice
+      ? new Circuit(world.runway, app.apron)
+      : null
+  if (app.plan) world.runway = app.circuit.strip
+  if (app.circuit) app.flight.systems.mapZoom = 10
+  if (app.start) app.flight.heading = world.runway.heading
+  const stand =
+    app.apron && app.start === 3 && app.spec.id === 'falcon' && apronStart(world.runway.code)
+  if (stand) {
+    const [x, z] = localPosition(world.runway, stand.along, stand.side)
+    app.flight.pos[0] = x
+    app.flight.pos[2] = z
+    app.flight.heading += stand.turn
+  }
+  traffic.reset(app.flight, now)
+  app.showcase = new Showcase(app.flight, app.start)
+  app.waitForPan = app.state === 'home'
+  world.surroundingsReady = false
+
+  app.lod = 0
+  cockpit.reset()
+  app.walk = null
+  app.follow = null
+  app.view = app.state === 'home' ? 0 : app.start === 3 ? 1 : spot.scene ? 2 : 0
+  app.checklist = app.start === 3
+  app.hud = true
+  app.showMap = false
+  accumulator = camPitch = camBank = tilt = yaw = missingSince = 0
+  zoom = 1
+  release()
+  ui.refresh()
+}
+function release() {
+  keys.clear()
+  app.drag = null
+  setHover(null)
+}
+function begin() {
+  app.state = 'loading'
+  reset()
+  audio()
+  notify('')
+  launchTime = performance.now()
+}
+function pause() {
+  release()
+  app.state = 'paused'
+  notify('')
+}
+function resume() {
+  release()
+  app.state = 'flight'
+  audio()
+}
+function home() {
+  app.state = 'home'
+  reset()
+  notify('')
+}
+function inspect() {
+  if (app.walk || app.flight.wreck) return
+  const views = detailViews(app.flight)
+  app.detail = app.view === 5 ? (app.detail + 1) % views.length : 0
+  app.view = 5
+  zoom = 1
+  tilt = yaw = 0
+  setHover(null)
+  notify(views[app.detail][0] + '  ·  N  Nächste Perspektive   ·   C  Zurück', 1620)
+}
+function cinematic() {
+  if (app.walk || app.flight.wreck) return
+  app.view = app.view === 6 ? 0 : 6
+  app.shotStart = now
+  yaw = tilt = 0
+  zoom = 1
+  setHover(null)
+  notify(app.view === 6 ? 'Filmkamera   ·   H  Anzeigen   ·   F7  Zurück' : 'Verfolgerkamera', 1500)
+}
+function escort() {
+  if (app.walk || app.flight.wreck) return
+  app.view = app.view === 4 ? 0 : 4
+  yaw = tilt = 0
+  zoom = 1
+  setHover(null)
+  notify(app.view === 4 ? 'Begleitkamera   ·   T  Zurück' : 'Verfolgerkamera', 1450)
+}
+function camera() {
+  if (app.walk?.kind === 'jump') {
+    app.walk.external = !app.walk.external
+    yaw = tilt = 0
+    zoom = 1
+    return
+  }
+  if (app.walk) return returnToSeat()
+  setHover(null)
+  app.view = app.view >= 4 ? 0 : (app.view + 1) % 3
+  zoom = 1
+  tilt = yaw = 0
+  notify(
+    [
+      'Aussenansicht',
+      app.flight.systems ? 'Cockpit   ·   V  Instrumente   ·   K  Checkliste' : 'Cockpit',
+      'Freie Sicht',
+    ][app.view],
+    1650,
+  )
+}
+function moveTo(person, title) {
+  release()
+  app.walk = person
+  app.view = person ? 3 : 1
+  app.follow = null
+  app.hud = true
+  app.showMap = false
+  cockpit.reset()
+  yaw = person?.startYaw || 0
+  tilt = person?.startTilt ?? (person?.kind === 'cabin' ? -0.078 : 0)
+  zoom = 1
+  ui.refresh()
+  notify(title, 2700)
+}
+function returnToSeat() {
+  if (app.walk && hasBoarding(app.flight) && app.walk.kind !== 'jump') return transfer('seat')
+  moveTo(null, 'Zurück im Cockpit')
+}
+function hasBoarding(f) {
+  return f.spec.id === 'falcon' || f.spec.id === 'sport'
+}
+function transfer(to) {
+  if (app.walk?.transfer) return
+  const f = app.flight
+  const frame = app.view === 1 ? cockpit.seatedFrame(f) : null
+  const route = new Boarding(f, app.walk, to, yaw, tilt, zoom, frame)
+  const walker = app.walk || (to === 'walk' ? new Walk(f.spec) : new Cabin(f))
+  walker.transfer = route
+  const exit =
+    f.spec.id === 'sport' ? 'Ausstieg über die Pilotentür' : 'Ausstieg über die Kabinentreppe'
+  moveTo(walker, to === 'walk' ? exit : to === 'cabin' ? 'Zur Kabine' : 'Zum Pilotensitz')
+}
+function toggleWalk(quick) {
+  const f = app.flight,
+    s = f.systems
+  if (app.walk?.kind === 'walk') return returnToSeat()
+  if (!f.onGround) return notify('In der Luft mit X abspringen')
+  if (f.speed > 1) return notify('Zum Aussteigen anhalten · S und B')
+  if (quick) {
+    f.throttle = 0
+    if (!s.parking) s.operate('parking', f)
+    if (s.engine !== 'off') s.operate('engine', f)
+    if (s.fuel) s.operate('fuel', f)
+    if (s.master) s.operate('master', f)
+  }
+  if (!s.parking || s.engine !== 'off' || (!quick && s.spool > 0.01))
+    return notify(
+      'Rundgang nur mit Parkbremse und stehendem Propeller · Umschalt + U zum Abstellen und Aussteigen',
+    )
+  if (hasBoarding(f)) return transfer('walk')
+  moveTo(new Walk(f.spec), 'Rundgang · WASD gehen · Maus ziehen zum Umsehen')
+}
+function toggleCabin() {
+  if (app.walk?.kind === 'cabin') return returnToSeat()
+  if (app.flight.onGround && app.flight.speed > 1) return notify('Vor dem Aufstehen anhalten')
+  if (hasBoarding(app.flight)) return transfer('cabin')
+  moveTo(new Cabin(app.flight), 'Kabine · Maus ziehen zum Umsehen · I zum Sitz')
+}
+function jump() {
+  if (app.flight.onGround) return notify('Am Boden mit U aussteigen')
+  moveTo(new Jumper(app.flight), 'Freier Fall · Leertaste öffnet den Schirm')
+}
+function operate(id) {
+  const f = app.flight
+  if (settings.sound) sound.click(id)
+  const message = f.systems.operate(id, f)
+  cockpit.next = 0
+  if (id === 'parking' && !f.systems.parking && f.systems.running && app.circuit?.taxi)
+    return notify('Parkbremse aus   ·   M  Rollkarte   ·   Z  Rollhilfe', 5200)
+  notify(message, 1450)
+}
+function setHover(id, x, y) {
+  const hint = $('controlHint')
+  if (cockpit.hover !== id) cockpit.next = 0
+  cockpit.hover = id
+  canvas.style.cursor = id ? 'pointer' : ''
+  hint.hidden = !id
+  if (id) {
+    const entry = switches.find((s) => s[0] === id)
+    hint.textContent = entry
+      ? entry[2] + '   ·   ' + entry[3]
+      : (tbmHints[id] ?? c172Hints[id] ?? cj4Hints[id] ?? 'Kartenmassstab ändern')
+    hint.style.left = clamp(x, 110, innerWidth - 110) + 'px'
+    hint.style.top = Math.max(42, y - 49) + 'px'
+  }
+}
+function pick(e) {
+  return app.state === 'flight' && app.view === 1 && app.flight.systems && !e.shiftKey
+    ? cockpit.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+    : null
+}
+function keyDown(e) {
+  if (app.state === 'impact' && e.code === 'Escape') {
+    finishImpact()
+    return
+  }
+  if ($('panel').open || app.state !== 'flight' || e.ctrlKey || e.metaKey || e.altKey) return
+  const code = e.code
+  if (code === 'F7' && !app.walk) {
+    e.preventDefault()
+    if (!e.repeat) cinematic()
+    return
+  }
+  if (code === 'F8') {
+    e.preventDefault()
+    if (!e.repeat) ui.network()
+    return
+  }
+  if (code === 'F9' && !app.walk) {
+    e.preventDefault()
+    if (!e.repeat) notify(sky.cycleWiper(app.flight))
+    return
+  }
+  if (e.key.toLowerCase() === 'y' && app.plan && !app.walk) {
+    e.preventDefault()
+    if (!e.repeat) ui.chart()
+    return
+  }
+  if (
+    [
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Space',
+      'KeyF',
+      'KeyG',
+      'KeyH',
+      'KeyM',
+      'KeyP',
+      'KeyC',
+      'KeyT',
+      'KeyN',
+      'KeyO',
+      'KeyL',
+      'Escape',
+    ].includes(code)
+  )
+    e.preventDefault()
+  if (e.repeat) return
+  keys.add(code)
+  const f = app.flight
+  if (f.systems) {
+    if (app.walk?.kind === 'jump') {
+      if (code === 'Space' && !app.walk.landed) {
+        app.walk.open()
+        notify('Fallschirm öffnet sich')
+        return
+      }
+    } else {
+      if (code === 'KeyE' && hasBoarding(f) && app.walk?.kind === 'walk' && !app.walk.transfer) {
+        return notify(toggleHatch(f), 1500)
+      }
+      if (code === 'KeyI') return toggleCabin()
+      if (code === 'KeyU') return toggleWalk(e.shiftKey)
+      if (code === 'KeyX') return jump()
+    }
+    if (app.walk && !['KeyC', 'KeyH', 'KeyP', 'KeyO', 'Escape'].includes(code)) return
+    if (keyCommands[code]) return operate(keyCommands[code])
+    if (e.key.toLowerCase() === 'z' && app.circuit?.taxi) {
+      app.hud = app.circuit.visible = true
+      ui.refresh()
+      return notify(app.circuit.taxi.toggle(f), 2000)
+    }
+    if (code === 'KeyJ' && app.circuit) {
+      app.circuit.visible = !app.circuit.visible
+      app.hud = true
+      ui.refresh()
+      return
+    }
+    if (code === 'KeyK') {
+      app.checklist = !app.checklist
+      app.hud = true
+      ui.refresh()
+      return
+    }
+    if (code === 'KeyV') {
+      const entering = app.view !== 1
+      app.view = 1
+      const pedestal = e.shiftKey && !!(app.flight.systems.tbm || app.flight.systems.cj4)
+      cockpit.zoomView = pedestal || cockpit.pedestal || entering || !cockpit.zoomView
+      cockpit.pedestal = pedestal
+      zoom = pedestal ? 1.15 : 1
+      tilt = yaw = 0
+      cockpit.head = [0, 0, 0]
+      notify('')
+      setHover(null)
+      return
+    }
+    if (code === 'KeyR') {
+      cockpit.reset()
+      setHover(null)
+      tilt = yaw = 0
+      zoom = 1
+      return
+    }
+  }
+  switch (code) {
+    case 'Escape':
+    case 'KeyP':
+      ui.pause()
+      break
+    case 'KeyO':
+      $('sound').click()
+      notify(settings.sound ? 'Ton ein' : 'Ton aus', 1050)
+      break
+    case 'KeyN':
+      inspect()
+      break
+    case 'KeyT':
+      escort()
+      break
+    case 'KeyC':
+      camera()
+      break
+    case 'KeyL':
+      settings.assist = !settings.assist
+      save()
+      notify('Flughelfer ' + (settings.assist ? 'ein' : 'aus'))
+      break
+    case 'KeyM':
+      if (e.shiftKey) {
+        settings.minimap = !settings.minimap
+        app.showMap = false
+        save()
+        notify('Minimap ' + (settings.minimap ? 'ein' : 'aus'), 1150)
+      } else app.showMap = !app.showMap
+      app.hud = true
+      ui.refresh()
+      break
+    case 'KeyH':
+      app.hud = !app.hud
+      ui.refresh()
+      break
+  }
+}
+window.addEventListener('keydown', keyDown)
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('blur', () => {
+  release()
+  if (app.state === 'flight') ui.pause()
+})
+canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+canvas.addEventListener('pointerdown', (e) => {
+  if ((e.button !== 0 && e.button !== 2) || app.drag) return
+  if (app.state !== 'flight' && app.state !== 'home') return
+  const id = pick(e)
+  if (id === 'powerLever' && e.button === 0) {
+    app.circuit?.taxi?.disengage(true)
+    canvas.setPointerCapture(e.pointerId)
+    app.drag = { lever: app.flight.throttle, x: e.clientX, y: e.clientY, steer: false }
+    return
+  }
+  if (id && e.button === 0) {
+    operate(id)
+    return
+  }
+  const seat = app.view === 1 && app.flight.systems && e.shiftKey
+  setHover(null)
+  canvas.setPointerCapture(e.pointerId)
+  app.drag = {
+    seat: seat ? cockpit.head : null,
+    x: e.clientX,
+    y: e.clientY,
+    dx: 0,
+    dy: 0,
+    steer: e.button === 0 && app.state === 'flight' && !seat && !app.walk,
+    yaw,
+    tilt,
+  }
+})
+canvas.addEventListener('pointermove', (e) => {
+  const d = app.drag
+  if (!d) return setHover(pick(e), e.clientX, e.clientY)
+  if (d.lever !== undefined) {
+    app.flight.throttle = clamp(d.lever + (d.y - e.clientY) / (innerHeight * 0.26))
+    setHover('powerLever', e.clientX, e.clientY)
+    $('controlHint').textContent = 'Leistung · ' + Math.round(app.flight.throttle * 100) + ' %'
+    return
+  }
+  if (d.seat) {
+    cockpit.head = [
+      clamp(d.seat[0] + (e.clientX - d.x) * 0.0007, -0.22, 0.22),
+      clamp(d.seat[1] - (e.clientY - d.y) * 0.00055, -0.115, 0.14),
+      d.seat[2],
+    ]
+    return
+  }
+  d.dx = clamp(e.clientX - d.x, -70, 70)
+  d.dy = clamp(e.clientY - d.y, -70, 70)
+  if (!d.steer) {
+    const sign = app.walk ? -1 : 1
+    yaw = d.yaw - sign * (e.clientX - d.x) * 0.005
+    tilt = clamp(d.tilt + sign * (e.clientY - d.y) * 0.004, -1.18, 0.92)
+  }
+})
+canvas.addEventListener('pointerleave', () => setHover(null))
+canvas.addEventListener('lostpointercapture', () => {
+  app.drag = null
+})
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.shiftKey && app.view === 1 && app.flight.systems) {
+      cockpit.head[2] = clamp(cockpit.head[2] + e.deltaY * 0.00032, -0.17, 0.18)
+      return
+    }
+    if (app.state === 'flight' || app.state === 'home')
+      zoom = clamp(zoom * Math.exp(e.deltaY * 0.00063), 0.61, 1.77)
+  },
+  { passive: true },
+)
+function input() {
+  const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b)),
+    d = app.drag,
+    f = app.flight,
+    lateral = d?.steer ? d.dx / 70 : 0,
+    steer = f.onGround && f.spec.id !== 'heli' ? clamp((32 - f.speed) / 17, 0, 1) : 0
+  return {
+    roll: clamp(axis('ArrowRight', 'ArrowLeft') + lateral, -1, 1),
+    pitch: clamp(axis('ArrowDown', 'ArrowUp') + (d?.steer ? d.dy / 70 : 0), -1, 1),
+    power: axis('KeyW', 'KeyS'),
+    yaw: clamp(axis('KeyD', 'KeyA') + lateral * steer, -1, 1),
+    trim: axis('KeyE', 'KeyQ'),
+    brake: Number(keys.has('KeyB') || keys.has('Space')),
+  }
+}
+function finishImpact() {
+  app.state = 'ended'
+  const { contact, level } = app.flight.wreck.hit
+  ui.end(
+    level === 0 && contact.obstacle
+      ? 'Bodenkollision'
+      : ['Notlandung', 'Strukturschaden', 'Flugzeug zerbrochen'][level],
+  )
+}
+function conditionsAt(pos) {
+  if (settings.weather !== 6 && !settings.live) return settings
+  const airMass = weatherAt(settings, pos, now, world.grid)
+  return { ...settings, wind: airMass.wind, airMass }
+}
+function startImpact(f, unattended) {
+  f.crashed = true
+  f.wreck = new Impact(f, aircraft.model, heightAt, conditionsAt(f.pos))
+  f.systems.landing = false
+  f.systems.nav = false
+  if (unattended) return
+  app.state = 'impact'
+  app.walk = null
+  app.view = 0
+  app.hud = false
+  release()
+  notify('')
+  ui.refresh()
+  sound.impact(f.wreck.hit.severity, settings)
+}
+function simulate(dt, ts) {
+  const f = app.flight,
+    jumper = app.walk?.kind === 'jump' ? app.walk : null,
+    ground = world.elevation(jumper?.pos ?? f.pos)
+  if (app.state === 'impact') {
+    accumulator += dt * (f.wreck.age < 0.6 ? 0.56 : 1)
+    while (accumulator >= 1 / 120) {
+      f.wreck.step(1 / 120)
+      accumulator -= 1 / 120
+    }
+    f.pos = f.wreck.core.pos.slice()
+    f.ground = heightAt(f.pos) ?? f.ground
+    if (f.wreck.age > 5.25) finishImpact()
+    return
+  }
+  app.lod = ground?.z || 0
+  if (ground) missingSince = 0
+  else if (!missingSince) missingSince = ts
+  if (app.state === 'home' || app.state === 'loading') {
+    if (ground) {
+      const surface = f.onGround ? (world.visibleSurface(f.pos) ?? ground) : ground
+      f.ground = surface.h
+      if (f.onGround) f.pos[1] = surface.h + f.spec.clearance - (f.systems?.compression ?? 0)
+      if (app.place.custom && !app.start) f.pos[1] = Math.max(2100, ground.h + 1420)
+    }
+    if (
+      app.state === 'loading' &&
+      world.ready &&
+      ground &&
+      ((f.onGround ? (world.visibleSurface(f.pos)?.z ?? 0) : ground.z) >= (app.start ? 13 : 10) ||
+        ts - launchTime > 5500)
+    ) {
+      app.state = 'flight'
+      ui.refresh()
+      const hint =
+        f.pos[1] > 8200
+          ? 'T  Begleitkamera und Kondensstreifen   ·   M  Verkehrskarte   ·   C  Kamera   ·   Esc  Menü'
+          : app.start === 3
+            ? '1–8  Schalter   ·   V  Instrumente' + '   ·   U  Rundgang'
+            : f.spec.id === 'heli'
+              ? 'W / S  Kollektiv    ·    ↑  Vorwärts    ·    A / D  Drehen    ·    Esc  Menü'
+              : f.spec.id === 'sail'
+                ? 'Pfeiltasten  Steuern    ·    B  Bremsen    ·    C  Kamera    ·    Esc  Menü'
+                : app.start === 1
+                  ? 'W  Schub erhöhen     ·     ↓  Abheben     ·     Esc  Menü'
+                  : 'Pfeiltasten  Steuern   ·   W / S  Schub   ·   C  Kamera   ·   I  Kabine   ·   X  Absprung   ·   Esc  Menü'
+      notify(hint, 5200)
+    }
+    if (app.state === 'home' && (previewLoading || (world.ready && ground))) {
+      const elapsed = previewLoading || app.waitForPan || app.drag || app.still ? 0 : dt
+      app.showcase.update(f, elapsed, world)
+      f.spin +=
+        elapsed *
+        (f.systems.tbm
+          ? (f.systems.tbm.rpm * Math.PI) / 30
+          : f.systems.c172
+            ? (f.systems.c172.rpm * Math.PI) / 30
+            : (f.spec.id === 'heli' ? 29 : 98) * f.systems.spool)
+    }
+    return
+  }
+  if (app.state !== 'flight') return
+  if (app.plan && !jumper && incompleteApproach(app.circuit, f, ground, world)) {
+    ui.pause(
+      world.blocked
+        ? 'Zielpiste unvollständig. Der Geodienst hat weitere Anfragen gesperrt.'
+        : 'Gelände im Anflug noch zu grob. Mit Weiterfliegen erneut prüfen oder auf der Streckenkarte umleiten.',
+    )
+    return
+  }
+  if (!ground) {
+    if (ts - missingSince > 5500) {
+      ui.pause()
+      missingSince = 0
+    }
+    return
+  }
+  const manual = app.walk
+    ? { roll: 0, pitch: 0, power: 0, yaw: 0, trim: 0, brake: +f.onGround }
+    : input()
+  const planeGround = jumper ? world.elevation(f.pos) : ground
+  flightObstacles.prepare(world, buildings, lights, f.pos, f.spec, settings.buildings)
+  if (jumper) footObstacles.prepare(world, buildings, lights, jumper.pos, null, settings.buildings)
+  const push = !app.walk && keys.has('KeyB') && (keys.has('ShiftLeft') || keys.has('ShiftRight'))
+  const local = conditionsAt(f.pos)
+  const unattended = app.walk?.kind === 'cabin' ? { ...local, assist: true } : local
+  const canopy = jumper ? conditionsAt(jumper.pos) : local
+  accumulator += dt
+  const h = 1 / 120
+  while (accumulator >= h) {
+    const wasAirborne = !f.onGround
+    const control = app.circuit?.taxi?.control(f, manual) ?? manual
+    const previous = flightObstacles.faces.length ? f.pos.slice() : null
+    if (jumper) {
+      accumulator -= h
+      if (planeGround && !f.crashed) {
+        f.step(h, control, local, planeGround.h)
+        if (previous) flightObstacles.resolve(f, previous, !wasAirborne)
+        if (f.crashed && Math.hypot(...sub(jumper.pos, f.pos)) < 390) startImpact(f, true)
+      } else if (f.wreck && f.wreck.age < 7) {
+        f.wreck.step(h)
+        f.pos = f.wreck.core.pos.slice()
+      }
+      if (jumper.landed) continue
+      const before = jumper.pos
+      jumper.step(h, keys, canopy, ground.h)
+      if (!footObstacles.walking(before, jumper.pos)) {
+        jumper.pos = before
+        jumper.failed = true
+        jumper.landed = false
+        jumper.obstacle = true
+      }
+      if (jumper.failed) {
+        app.state = 'ended'
+        release()
+        notify('')
+        ui.end(jumper.obstacle ? 'Hindernis beim Absprung' : 'Landung zu hart')
+        break
+      }
+      if (jumper.landed) {
+        tilt = yaw = 0
+        zoom = 1
+        release()
+        notify('Gelandet · ' + jumper.impact.toFixed(1) + ' m/s · WASD zum Gehen', 4200)
+      }
+      continue
+    }
+    if (wasAirborne && f.pos[1] - ground.h < Math.max(f.spec.length, f.spec.span)) {
+      f.contact = strike(f, heightAt)
+      if (f.contact) f.crashed = true
+    }
+    f.step(h, control, unattended, ground.h)
+    const pushing = pushback(f, h, control, push)
+    const stop = previous && flightObstacles.resolve(f, previous, !wasAirborne, pushing)
+    if (stop?.halt) {
+      app.circuit?.taxi?.disengage()
+      if (f.time > (f.holdHint ?? 0)) {
+        notify(
+          'Halt · ' +
+            stop.hit.obstacle +
+            (pushing ? ' · Vorwärts rollen' : ' · ⇧ B zum Zurückschieben'),
+          3200,
+        )
+        f.holdHint = f.time + 2.8
+      }
+    }
+    app.circuit?.update(f, settings.traffic)
+    if (app.plan && world.runway !== app.circuit.strip) world.runway = app.circuit.strip
+
+    accumulator -= h
+    if (f.crashed) {
+      startImpact(f, false)
+      break
+    }
+    if (wasAirborne && f.onGround) notify(landingReport(f, world.runway), 9000)
+  }
+  const [lng, lat] = world.grid.geo(jumper?.pos ?? f.pos)
+  if (lng < 5.42 || lng > 11.11 || lat < 45.64 || lat > 47.98) {
+    release()
+    app.state = 'ended'
+    ui.end('Fluggebiet verlassen')
+  }
+}
+function cameras(aspect, dt) {
+  const f = app.flight,
+    a = f.spec,
+    home = app.state === 'home'
+  const size = Math.max(a.length, a.span * 0.82)
+  const dir = f.attitude ?? basis(f.heading, f.pitch, f.roll)
+  if (f.wreck && !app.walk) return { dir, cam: f.wreck.camera(aspect) }
+  if (app.walk) {
+    const person = app.walk
+    const seconds = app.state === 'flight' ? dt : 0
+    if (person.transfer) {
+      const transit = person.transfer
+      const frame = transit.step(f, seconds)
+      const cam = boardingCamera(f, dir, frame, aspect)
+      person.inside = frame[0] > (a.id === 'sport' ? -0.624 : -0.535)
+      if (transit.done) {
+        moveTo(
+          transit.target,
+          transit.to === 'walk'
+            ? a.id === 'sport'
+              ? 'E  Pilotentür   ·   I  Kabine   ·   U  Pilotensitz'
+              : 'E  Tür und Treppe   ·   I  Kabine   ·   U  Pilotensitz'
+            : transit.to === 'cabin'
+              ? 'WASD  Kabine   ·   I  Zum Sitz'
+              : 'Zurück im Cockpit',
+        )
+        if (!transit.target) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt), dir }
+      }
+      return { cam, dir }
+    }
+    if (hasBoarding(f)) moveHatch(f, seconds)
+    if (person.kind !== 'jump' || person.landed)
+      yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * seconds * 1.79
+    tilt = clamp(
+      tilt + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * seconds * 1.3,
+      -1.48,
+      1.37,
+    )
+    if (person.kind === 'jump')
+      return { dir, cam: person.camera(world, keys, yaw, tilt, zoom, aspect, seconds, footObstacles) }
+    if (person.kind === 'walk') {
+      const from = person.camera(f, world, yaw, tilt, zoom, aspect).pos
+      from[1] -= 0.78
+      footObstacles.prepare(world, buildings, lights, from, null, settings.buildings)
+      person.move(keys, yaw, seconds, (dx, dz) =>
+        footObstacles.walking(from, add(from, orient(basis(f.heading), [dx, 0, dz]))),
+      )
+    } else person.move(keys, yaw, seconds)
+    return {
+      dir,
+      cam: person.camera(f, person.kind === 'cabin' ? dir : world, yaw, tilt, zoom, aspect),
+    }
+  }
+  if (!app.drag || app.drag.steer) {
+    yaw = damp(yaw, 0, 4, dt)
+    tilt = damp(tilt, 0, 4, dt)
+  }
+  if (home) return app.showcase.camera(f, aspect, zoom, yaw, tilt)
+  camPitch = damp(camPitch, f.pitch, 5, dt)
+  camBank = damp(camBank, f.roll, 5, dt)
+  if (app.view === 1) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt), dir }
+  if (app.view === 6) {
+    // Reuse the framing of the menu, never its scripted aircraft pose.
+    const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
+    const { cam } = app.showcase.camera(f, aspect, zoom, yaw, tilt, elapsed)
+    cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 0.68)
+    return { cam, dir }
+  }
+  if (app.view === 5)
+    return { cam: inspectCamera(f, dir, app.detail, aspect, zoom, yaw, tilt, world), dir }
+  if (app.view === 4) {
+    const tan = 0.302,
+      distance = (Math.max(53, size * 3.2) * zoom) / Math.min(1, aspect / 1.37)
+    const angle = Math.min(0.362, aspect * 0.207)
+    const cam = {
+      ...basis(f.heading + Math.PI + angle + yaw, clamp(-0.137 - 0.51 * camPitch + tilt, -1.45, 1.4)),
+      tan,
+      aspect,
+    }
+    const focus = add(mul(cam.r, 0.305 * aspect * tan * distance), mul(cam.u, -0.026 * distance))
+    cam.pos = sub(sub(f.pos, mul(cam.f, distance)), focus)
+    cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 1.6)
+    return { cam, dir }
+  }
+  if (app.view !== 0) {
+    const local = basis(yaw, tilt + (app.spot.look ?? -0.045))
+    const cam = {
+      r: orient(dir, local.r),
+      u: orient(dir, local.u),
+      f: orient(dir, local.f),
+      aspect,
+      tan: 0.518 * zoom,
+    }
+    cam.pos = add(f.pos, add(mul(dir.u, a.length * 0.083), mul(dir.f, a.length * 0.149)))
+    return { cam, dir }
+  }
+  let chase
+  if (f.attitude) {
+    app.follow = follow(app.follow, dir, dt)
+    const look = basis(yaw, tilt - 0.17)
+    chase = {
+      r: orient(app.follow, look.r),
+      u: orient(app.follow, look.u),
+      f: orient(app.follow, look.f),
+    }
+  } else {
+    app.follow = null
+    chase = basis(f.heading + yaw, clamp(camPitch * 0.72 - 0.171 + tilt, -1.35, 1.28), camBank * 0.31)
+  }
+  const cam = {
+    ...chase,
+    aspect,
+    tan: 0.483,
+  }
+  const distance = (Math.max(a.span * 0.93, size * 0.87) * zoom * 1.73) / Math.min(1, aspect / 1.36)
+  cam.pos = sub(f.pos, add(mul(cam.f, distance), mul(cam.u, -0.079 * distance)))
+  cam.pos[1] = Math.max(f.ground + 1, cam.pos[1])
+  return { cam, dir }
+}
+let nextPreviewRender = 0
+function render(ts) {
+  const dt = clamp((ts - last) * 0.001, 0.001, 0.1)
+  last = ts
+  if (
+    app.state !== 'paused' &&
+    app.state !== 'ended' &&
+    !(app.state === 'home' && (app.still || previewLoading))
+  )
+    now += dt
+  frames++
+  if (ts - frameStart > 660) {
+    app.fps = Math.round((frames * 1000) / (ts - frameStart))
+    frameStart = ts
+    frames = 0
+  }
+  const scale = Math.min(devicePixelRatio, [1440, 2240, 3840][settings.quality] / innerWidth)
+  const w = Math.max(1, Math.round(innerWidth * scale)),
+    h = Math.max(1, Math.round(innerHeight * scale))
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w
+    canvas.height = h
+    gl.viewport(0, 0, w, h)
+  }
+  if (app.liveWeather.active && !document.hidden) {
+    const [lon, lat] = world.grid.geo(app.walk?.kind === 'jump' ? app.walk.pos : app.flight.pos)
+    app.liveWeather.update(lon, lat)
+  }
+  simulate(dt, ts)
+  const { cam, dir } = cameras(w / h, app.state === 'paused' || app.state === 'ended' ? 0 : dt)
+  const f = app.flight
+  const jumped = app.walk?.kind === 'jump'
+  const ground = jumped ? app.walk.ground : f.ground
+  const surrounding = app.state === 'home' && app.waitForPan && !previewLoading
+  world.select(
+    cam,
+    settings.quality,
+    ground,
+    app.plan ? app.circuit.path.dest : null,
+    previewLoading,
+    surrounding,
+  )
+  if (surrounding && world.surroundingsReady) app.waitForPan = false
+  // Keep selecting tiles and processing worker messages at full speed. The
+  // expensive sky, mirror and shadow passes need only warm behind the opaque
+  // splash. Always render the complete scene for the handover and crossfade.
+  if (previewLoading && $('startup')?.classList.contains('leaving') === false) {
+    if (
+      ts < nextPreviewRender &&
+      (world.queue.length || world.photos.length || world.active || world.activePhotos)
+    ) {
+      requestAnimationFrame(render)
+      return
+    }
+    nextPreviewRender = ts + 485
+  }
+  if (cam.pos[1] - ground < 65) {
+    const surface = world.visibleSurface(cam.pos)
+    if (surface && surface.h + 0.14 > cam.pos[1]) {
+      // The camera never writes a temporary render height back to the aircraft.
+      cam.pos = [cam.pos[0], surface.h + 0.14, cam.pos[2]]
+    }
+  }
+  const strike = storm.step(now, settings, cam, 1940 + settings.baseShift, heightAt, (d, pan) =>
+    sound.thunder(d, pan),
+  )
+  buildings.prepare(world, cam, settings, app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt, [
+    dir.f[0],
+    dir.f[2],
+    f.speed,
+  ])
+  const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
+  buildings.draw(cam, uniforms, settings.quality, false, sky.optics)
+  lights.draw(world, cam, uniforms, app.circuit?.fieldTraffic)
+  traffic.update(f, dir, now, settings, heightAt)
+  airspace.draw(traffic, cam, uniforms)
+  street.draw(world, cam, settings, uniforms)
+  groundEffects.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
+  taxiGuide.draw(app, uniforms)
+  sky.optics.finish(uniforms, settings.quality)
+  const inside = app.view === 1
+  const cabinVisit = hasBoarding(f) && app.walk && !jumped
+  f.visit172 = f.spec.id === 'sport' && !!cabinVisit
+  f.cabinView = cabinVisit && (app.walk.transfer ? app.walk.inside : app.walk.kind === 'cabin')
+  if (
+    app.view === 0 ||
+    app.view === 4 ||
+    app.view === 5 ||
+    app.view === 6 ||
+    (inside && ['falcon', 'bi', 'sail', 'sport', 'extra'].includes(f.spec.id)) ||
+    app.walk?.kind === 'walk' ||
+    cabinVisit ||
+    (jumped && (!f.crashed || f.wreck) && Math.hypot(...sub(f.pos, cam.pos)) < 390)
+  )
+    aircraft.draw(f, dir, cam, uniforms, inside)
+  groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
+  if (f.wreck) plume.draw(f.wreck.particles, cam, uniforms)
+  sky.overlay(uniforms, inside, f.speed, cockpit)
+  if (app.walk) interior.draw(app, cam, uniforms, dir, cockpit, ts)
+  if (inside) cockpit.draw(app, uniforms, dir, ts)
+  if (app.state !== 'home') instruments.draw(app, cam)
+  ui.checklist()
+  if (
+    app.state === 'flight' &&
+    app.circuit?.full &&
+    app.circuit.finished &&
+    !app.circuit.reported &&
+    !app.walk
+  ) {
+    app.circuit.reported = true
+    if (app.plan) app.circuit.saved = saveFlight(app.circuit.record)
+    ui.logbook()
+  }
+  if (ts > audioTick) {
+    sound.update(
+      f,
+      conditionsAt(cam.pos),
+      app.state,
+      app.view,
+      app.walk,
+      cam,
+      app.circuit?.fieldTraffic?.audioTargets(traffic.targets, heightAt) ?? traffic.targets,
+      world.runway,
+      app.circuit?.taxi?.brake || +(!app.walk && (keys.has('KeyB') || keys.has('Space'))),
+    )
+    const mode =
+      app.state === 'impact'
+        ? 'Aufprall'
+        : app.state === 'ended'
+          ? 'Flug beendet'
+          : app.state === 'flight'
+            ? app.walk
+              ? app.walk.kind === 'jump'
+                ? app.walk.landed
+                  ? 'Zu Fuss'
+                  : app.walk.deployed
+                    ? 'Fallschirm'
+                    : 'Freier Fall'
+                : app.walk.kind === 'cabin'
+                  ? 'Kabine'
+                  : 'Rundgang'
+              : f.onGround
+                ? 'Am Boden'
+                : 'In der Luft'
+            : app.state === 'paused'
+              ? 'Pausiert'
+              : 'Flugauswahl'
+    canvas.setAttribute(
+      'aria-label',
+      mode + ' · ' + app.spec.name + ' · ' + Math.round(jumped ? app.walk.pos[1] : f.pos[1]) + ' m',
+    )
+    audioTick = ts + 58
+  }
+  $('load').hidden = world.ready && app.state !== 'loading' && (app.lod > 0 || app.state === 'home')
+  if (
+    (!world.ready && ts - loadTime > 9500 && ts - missingSince > 9500) ||
+    world.blocked ||
+    (app.state === 'loading' && ts - launchTime > 14000)
+  ) {
+    if (app.state === 'loading') home()
+    fault(
+      world.blocked
+        ? 'Der Geodienst hat den Zugriff verweigert. Weitere Anfragen sind gestoppt.'
+        : 'Gelände nicht erreichbar. Prüfe die Internetverbindung oder wähle ein anderes Fluggebiet.',
+    )
+  } else if (world.ready) $('error').hidden = true
+  previewFrame(world, app.lod)
+  requestAnimationFrame(render)
+}
+reset()
+requestAnimationFrame(render)

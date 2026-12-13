@@ -1,0 +1,964 @@
+[
+  {
+    "name": "zuerich-native-cold",
+    "firstMs": 2985,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 316,
+    "triangles": 967235,
+    "footprints": 76328,
+    "peak": 36,
+    "entries": [
+      {
+        "key": "8580/5738",
+        "metres": 1049
+      },
+      {
+        "key": "8581/5738",
+        "metres": 1126
+      },
+      {
+        "key": "8580/5737",
+        "metres": 2483
+      },
+      {
+        "key": "8581/5737",
+        "metres": 2516
+      },
+      {
+        "key": "8579/5737",
+        "metres": 3390
+      },
+      {
+        "key": "8580/5736",
+        "metres": 4086
+      },
+      {
+        "key": "8581/5736",
+        "metres": 4107
+      },
+      {
+        "key": "8579/5736",
+        "metres": 4693
+      },
+      {
+        "key": "8580/5735",
+        "metres": 5718
+      },
+      {
+        "key": "8579/5735",
+        "metres": 6166
+      },
+      {
+        "key": "8580/5734",
+        "metres": 7200
+      },
+      {
+        "key": "8579/5734",
+        "metres": 7205
+      }
+    ],
+    "p50": 7,
+    "p95": 14,
+    "max": 55.7,
+    "frames": 1758,
+    "decodedBytes": 8675910,
+    "err": 0,
+    "before": 230,
+    "held": 230,
+    "bytes": 69744540,
+    "hits": 0,
+    "requests": 1402,
+    "errors": []
+  },
+  {
+    "name": "zuerich-native-warm",
+    "firstMs": 822,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 321,
+    "triangles": 967235,
+    "footprints": 77899,
+    "peak": 37,
+    "entries": [
+      {
+        "key": "8580/5738",
+        "metres": 1050
+      },
+      {
+        "key": "8581/5738",
+        "metres": 1126
+      },
+      {
+        "key": "8580/5737",
+        "metres": 2483
+      },
+      {
+        "key": "8581/5737",
+        "metres": 2516
+      },
+      {
+        "key": "8579/5737",
+        "metres": 3390
+      },
+      {
+        "key": "8580/5736",
+        "metres": 4086
+      },
+      {
+        "key": "8581/5736",
+        "metres": 4107
+      },
+      {
+        "key": "8579/5736",
+        "metres": 4693
+      },
+      {
+        "key": "8580/5735",
+        "metres": 5718
+      },
+      {
+        "key": "8579/5735",
+        "metres": 6166
+      },
+      {
+        "key": "8580/5734",
+        "metres": 7205
+      },
+      {
+        "key": "8579/5734",
+        "metres": 7212
+      }
+    ],
+    "p50": 6.9,
+    "p95": 7.1,
+    "max": 55.6,
+    "frames": 2165,
+    "decodedBytes": 8913521,
+    "err": 0,
+    "before": 230,
+    "held": 230,
+    "bytes": 750987,
+    "hits": 1396,
+    "requests": 1435,
+    "errors": []
+  },
+  {
+    "name": "bern-native-cold",
+    "firstMs": 2623,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 392,
+    "triangles": 363687,
+    "footprints": 48332,
+    "peak": 39,
+    "entries": [
+      {
+        "key": "8531/5766",
+        "metres": 1014
+      },
+      {
+        "key": "8530/5766",
+        "metres": 1695
+      },
+      {
+        "key": "8531/5765",
+        "metres": 2656
+      },
+      {
+        "key": "8530/5765",
+        "metres": 2983
+      },
+      {
+        "key": "8529/5765",
+        "metres": 4040
+      },
+      {
+        "key": "8530/5764",
+        "metres": 4525
+      },
+      {
+        "key": "8531/5764",
+        "metres": 4317
+      },
+      {
+        "key": "8529/5764",
+        "metres": 5283
+      },
+      {
+        "key": "8530/5763",
+        "metres": 6133
+      },
+      {
+        "key": "8529/5763",
+        "metres": 6711
+      },
+      {
+        "key": "8530/5762",
+        "metres": 7221
+      },
+      {
+        "key": "8529/5762",
+        "metres": 7225
+      }
+    ],
+    "p50": 6.9,
+    "p95": 13.8,
+    "max": 27.8,
+    "frames": 2157,
+    "decodedBytes": 6528339,
+    "err": 0,
+    "before": 236,
+    "held": 236,
+    "bytes": 44876377,
+    "hits": 0,
+    "requests": 1442,
+    "errors": []
+  },
+  {
+    "name": "bern-native-warm",
+    "firstMs": 780,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 409,
+    "triangles": 363878,
+    "footprints": 48332,
+    "peak": 39,
+    "entries": [
+      {
+        "key": "8531/5766",
+        "metres": 1014
+      },
+      {
+        "key": "8530/5766",
+        "metres": 1695
+      },
+      {
+        "key": "8531/5765",
+        "metres": 2656
+      },
+      {
+        "key": "8530/5765",
+        "metres": 2983
+      },
+      {
+        "key": "8529/5765",
+        "metres": 4040
+      },
+      {
+        "key": "8530/5764",
+        "metres": 4526
+      },
+      {
+        "key": "8531/5764",
+        "metres": 4317
+      },
+      {
+        "key": "8529/5764",
+        "metres": 5283
+      },
+      {
+        "key": "8530/5763",
+        "metres": 6133
+      },
+      {
+        "key": "8529/5763",
+        "metres": 6711
+      },
+      {
+        "key": "8530/5762",
+        "metres": 7229
+      },
+      {
+        "key": "8529/5762",
+        "metres": 7236
+      }
+    ],
+    "p50": 6.9,
+    "p95": 13.8,
+    "max": 27.8,
+    "frames": 2161,
+    "decodedBytes": 6528339,
+    "err": 0,
+    "before": 238,
+    "held": 238,
+    "bytes": 1421372,
+    "hits": 1450,
+    "requests": 1523,
+    "errors": []
+  },
+  {
+    "name": "samedan-native-cold",
+    "firstMs": 2157,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 85,
+    "triangles": 30730,
+    "footprints": 4770,
+    "peak": 37,
+    "entries": [
+      {
+        "key": "8641/5794",
+        "metres": 2014
+      },
+      {
+        "key": "8640/5794",
+        "metres": 804
+      },
+      {
+        "key": "8640/5793",
+        "metres": 2472
+      },
+      {
+        "key": "8641/5793",
+        "metres": 3086
+      },
+      {
+        "key": "8642/5793",
+        "metres": 4312
+      },
+      {
+        "key": "8641/5792",
+        "metres": 4542
+      },
+      {
+        "key": "8642/5792",
+        "metres": 5450
+      },
+      {
+        "key": "8643/5792",
+        "metres": 6667
+      },
+      {
+        "key": "8642/5791",
+        "metres": 6815
+      },
+      {
+        "key": "8643/5791",
+        "metres": 7226
+      }
+    ],
+    "p50": 6.9,
+    "p95": 7.1,
+    "max": 180.5,
+    "frames": 2253,
+    "decodedBytes": 3594305,
+    "err": 0,
+    "before": 63,
+    "held": 63,
+    "bytes": 45664487,
+    "hits": 0,
+    "requests": 1152,
+    "errors": []
+  },
+  {
+    "name": "samedan-native-warm",
+    "firstMs": 734,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 85,
+    "triangles": 30730,
+    "footprints": 4770,
+    "peak": 37,
+    "entries": [
+      {
+        "key": "8640/5794",
+        "metres": 805
+      },
+      {
+        "key": "8641/5794",
+        "metres": 2014
+      },
+      {
+        "key": "8640/5793",
+        "metres": 2472
+      },
+      {
+        "key": "8641/5793",
+        "metres": 3086
+      },
+      {
+        "key": "8642/5793",
+        "metres": 4313
+      },
+      {
+        "key": "8641/5792",
+        "metres": 4542
+      },
+      {
+        "key": "8642/5792",
+        "metres": 5450
+      },
+      {
+        "key": "8643/5792",
+        "metres": 6667
+      },
+      {
+        "key": "8642/5791",
+        "metres": 6815
+      },
+      {
+        "key": "8643/5791",
+        "metres": 7267
+      }
+    ],
+    "p50": 6.9,
+    "p95": 7,
+    "max": 138.8,
+    "frames": 2285,
+    "decodedBytes": 3594305,
+    "err": 0,
+    "before": 63,
+    "held": 63,
+    "bytes": 0,
+    "hits": 1152,
+    "requests": 1152,
+    "errors": []
+  },
+  {
+    "name": "zuerich-limited-cold",
+    "firstMs": 2650,
+    "late": 15,
+    "arrivals": [
+      8661,
+      8675,
+      8702,
+      8737,
+      8744,
+      8751,
+      8765,
+      8876,
+      8876,
+      8952,
+      8966,
+      9168,
+      9272,
+      9313,
+      9425
+    ],
+    "prior": [
+      10715,
+      10677,
+      10756,
+      10793,
+      10800,
+      10806,
+      10819,
+      10930,
+      10930,
+      11007,
+      11020,
+      11166,
+      11270,
+      11312,
+      11423
+    ],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 206,
+    "triangles": 967235,
+    "footprints": 76201,
+    "peak": 35,
+    "entries": [
+      {
+        "key": "8580/5738",
+        "metres": 1049
+      },
+      {
+        "key": "8581/5738",
+        "metres": 1126
+      },
+      {
+        "key": "8580/5737",
+        "metres": 2483
+      },
+      {
+        "key": "8581/5737",
+        "metres": 2516
+      },
+      {
+        "key": "8579/5737",
+        "metres": 3390
+      },
+      {
+        "key": "8580/5736",
+        "metres": 4076
+      },
+      {
+        "key": "8581/5736",
+        "metres": 4080
+      },
+      {
+        "key": "8579/5736",
+        "metres": 4635
+      },
+      {
+        "key": "8580/5735",
+        "metres": 5569
+      },
+      {
+        "key": "8579/5735",
+        "metres": 5967
+      },
+      {
+        "key": "8580/5734",
+        "metres": 7021
+      },
+      {
+        "key": "8579/5734",
+        "metres": 7196
+      }
+    ],
+    "p50": 6.9,
+    "p95": 7,
+    "max": 62.4,
+    "frames": 2275,
+    "decodedBytes": 8652593,
+    "err": 0,
+    "before": 172,
+    "held": 172,
+    "bytes": 58399390,
+    "hits": 0,
+    "requests": 1105,
+    "errors": []
+  },
+  {
+    "name": "zuerich-limited-warm",
+    "firstMs": 1185,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 343,
+    "triangles": 967235,
+    "footprints": 76328,
+    "peak": 36,
+    "entries": [
+      {
+        "key": "8580/5738",
+        "metres": 1049
+      },
+      {
+        "key": "8581/5738",
+        "metres": 1126
+      },
+      {
+        "key": "8580/5737",
+        "metres": 2483
+      },
+      {
+        "key": "8581/5737",
+        "metres": 2516
+      },
+      {
+        "key": "8579/5737",
+        "metres": 3390
+      },
+      {
+        "key": "8580/5736",
+        "metres": 4086
+      },
+      {
+        "key": "8581/5736",
+        "metres": 4107
+      },
+      {
+        "key": "8579/5736",
+        "metres": 4693
+      },
+      {
+        "key": "8580/5735",
+        "metres": 5718
+      },
+      {
+        "key": "8579/5735",
+        "metres": 6166
+      },
+      {
+        "key": "8580/5734",
+        "metres": 7246
+      },
+      {
+        "key": "8579/5734",
+        "metres": 7203
+      }
+    ],
+    "p50": 6.9,
+    "p95": 7.1,
+    "max": 14,
+    "frames": 2257,
+    "decodedBytes": 8675910,
+    "err": 0,
+    "before": 230,
+    "held": 230,
+    "bytes": 8769636,
+    "hits": 1107,
+    "requests": 1394,
+    "errors": []
+  },
+  {
+    "name": "bern-limited-cold",
+    "firstMs": 2704,
+    "late": 27,
+    "arrivals": [
+      3274,
+      3288,
+      3295,
+      3323,
+      3357,
+      3427,
+      3469,
+      3503,
+      3524,
+      3580,
+      3580,
+      3656,
+      3698,
+      3705,
+      3781,
+      3837,
+      3892,
+      3913,
+      3927,
+      3996,
+      4024,
+      4024,
+      4038,
+      4406,
+      4489,
+      4531,
+      4795
+    ],
+    "prior": [
+      4827,
+      5140,
+      5146,
+      5174,
+      5208,
+      5278,
+      5320,
+      5355,
+      5375,
+      5431,
+      5431,
+      5508,
+      5552,
+      5258,
+      5633,
+      5687,
+      5743,
+      5764,
+      5780,
+      5847,
+      5875,
+      5576,
+      5889,
+      6208,
+      6297,
+      6333,
+      6347
+    ],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 287,
+    "triangles": 363878,
+    "footprints": 47823,
+    "peak": 38,
+    "entries": [
+      {
+        "key": "8531/5766",
+        "metres": 1014
+      },
+      {
+        "key": "8530/5766",
+        "metres": 1695
+      },
+      {
+        "key": "8531/5765",
+        "metres": 2656
+      },
+      {
+        "key": "8530/5765",
+        "metres": 2983
+      },
+      {
+        "key": "8529/5765",
+        "metres": 4015
+      },
+      {
+        "key": "8530/5764",
+        "metres": 4475
+      },
+      {
+        "key": "8531/5764",
+        "metres": 4256
+      },
+      {
+        "key": "8529/5764",
+        "metres": 5155
+      },
+      {
+        "key": "8530/5763",
+        "metres": 5961
+      },
+      {
+        "key": "8529/5763",
+        "metres": 6464
+      },
+      {
+        "key": "8530/5762",
+        "metres": 7214
+      },
+      {
+        "key": "8529/5762",
+        "metres": 7231
+      }
+    ],
+    "p50": 6.9,
+    "p95": 7.1,
+    "max": 48.5,
+    "frames": 2257,
+    "decodedBytes": 6451450,
+    "err": 0,
+    "before": 234,
+    "held": 234,
+    "bytes": 38253161,
+    "hits": 0,
+    "requests": 1197,
+    "errors": []
+  },
+  {
+    "name": "bern-limited-warm",
+    "firstMs": 1369,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 364,
+    "triangles": 363878,
+    "footprints": 48332,
+    "peak": 39,
+    "entries": [
+      {
+        "key": "8531/5766",
+        "metres": 1014
+      },
+      {
+        "key": "8530/5766",
+        "metres": 1695
+      },
+      {
+        "key": "8531/5765",
+        "metres": 2656
+      },
+      {
+        "key": "8530/5765",
+        "metres": 2983
+      },
+      {
+        "key": "8529/5765",
+        "metres": 4040
+      },
+      {
+        "key": "8530/5764",
+        "metres": 4525
+      },
+      {
+        "key": "8531/5764",
+        "metres": 4317
+      },
+      {
+        "key": "8529/5764",
+        "metres": 5282
+      },
+      {
+        "key": "8530/5763",
+        "metres": 6133
+      },
+      {
+        "key": "8529/5763",
+        "metres": 6711
+      },
+      {
+        "key": "8530/5762",
+        "metres": 7228
+      },
+      {
+        "key": "8529/5762",
+        "metres": 7233
+      }
+    ],
+    "p50": 7,
+    "p95": 13.9,
+    "max": 21,
+    "frames": 2018,
+    "decodedBytes": 6528339,
+    "err": 0,
+    "before": 236,
+    "held": 236,
+    "bytes": 4276302,
+    "hits": 1195,
+    "requests": 1385,
+    "errors": []
+  },
+  {
+    "name": "samedan-limited-cold",
+    "firstMs": 2583,
+    "late": 2,
+    "arrivals": [
+      238,
+      284
+    ],
+    "prior": [
+      2305,
+      2129
+    ],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 81,
+    "triangles": 30730,
+    "footprints": 3776,
+    "peak": 36,
+    "entries": [
+      {
+        "key": "8641/5794",
+        "metres": 2014
+      },
+      {
+        "key": "8640/5794",
+        "metres": 805
+      },
+      {
+        "key": "8640/5793",
+        "metres": 2472
+      },
+      {
+        "key": "8641/5793",
+        "metres": 3086
+      },
+      {
+        "key": "8642/5793",
+        "metres": 4313
+      },
+      {
+        "key": "8641/5792",
+        "metres": 4542
+      },
+      {
+        "key": "8642/5792",
+        "metres": 5450
+      },
+      {
+        "key": "8643/5792",
+        "metres": 6543
+      },
+      {
+        "key": "8642/5791",
+        "metres": 6676
+      },
+      {
+        "key": "8643/5791",
+        "metres": 7224
+      }
+    ],
+    "p50": 7.6,
+    "p95": 8.4,
+    "max": 121.9,
+    "frames": 2060,
+    "decodedBytes": 3413961,
+    "err": 0,
+    "before": 64,
+    "held": 64,
+    "bytes": 39706425,
+    "hits": 0,
+    "requests": 1013,
+    "errors": []
+  },
+  {
+    "name": "samedan-limited-warm",
+    "firstMs": 1049,
+    "late": 0,
+    "arrivals": [],
+    "prior": [],
+    "abrupt": 0,
+    "slow": 0,
+    "visible": 85,
+    "triangles": 30730,
+    "footprints": 4770,
+    "peak": 37,
+    "entries": [
+      {
+        "key": "8640/5794",
+        "metres": 804
+      },
+      {
+        "key": "8641/5794",
+        "metres": 2014
+      },
+      {
+        "key": "8640/5793",
+        "metres": 2472
+      },
+      {
+        "key": "8641/5793",
+        "metres": 3086
+      },
+      {
+        "key": "8642/5793",
+        "metres": 4312
+      },
+      {
+        "key": "8641/5792",
+        "metres": 4542
+      },
+      {
+        "key": "8642/5792",
+        "metres": 5450
+      },
+      {
+        "key": "8643/5792",
+        "metres": 6667
+      },
+      {
+        "key": "8642/5791",
+        "metres": 6815
+      },
+      {
+        "key": "8643/5791",
+        "metres": 7255
+      }
+    ],
+    "p50": 7.6,
+    "p95": 8.2,
+    "max": 171.5,
+    "frames": 2064,
+    "decodedBytes": 3594305,
+    "err": 0,
+    "before": 64,
+    "held": 64,
+    "bytes": 3682960,
+    "hits": 1023,
+    "requests": 1134,
+    "errors": []
+  }
+]

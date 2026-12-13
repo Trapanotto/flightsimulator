@@ -1,0 +1,379 @@
+{
+  "mode": "profile-mesh-flat-airports",
+  "state": "paused",
+  "phase": "inbound",
+  "leg": 11,
+  "strip": "LSZS",
+  "status": {
+    "code": "LSZS",
+    "runway": "03",
+    "movements": 3,
+    "holds": 1,
+    "goArounds": 0,
+    "wait": 45,
+    "status": "HB-MER · rollt",
+    "occupied": false,
+    "owner": null,
+    "stage": "taxi",
+    "seconds": 0,
+    "queued": 0,
+    "arrival": "taxi",
+    "departure": "taxi",
+    "transit": "departed",
+    "protected": false
+  },
+  "network": {
+    "bytes": 12779374,
+    "groups": {
+      "terrain": 10943554,
+      "images": 1820320,
+      "city": 0,
+      "maps": 15500
+    },
+    "saved": 1103644,
+    "hits": 778,
+    "shared": 0,
+    "requests": 13189,
+    "errors": 912,
+    "failures": {
+      "terrain 404": 1,
+      "city 404": 911
+    },
+    "cached": 2400,
+    "capacity": 67108864,
+    "size": 2456736,
+    "waiting": 0,
+    "active": 0,
+    "latency": 1,
+    "paced": false,
+    "cooldown": 0,
+    "blocked": false
+  },
+  "outages": [
+    {
+      "distance": 5000,
+      "requests": 11,
+      "aborted": 0,
+      "dt": 24.241666666313904,
+      "start": 2876.1166666668873,
+      "from": 4994.758487104449,
+      "maxJump": 0.03242886681027812,
+      "end": 2900.3583333332012,
+      "to": 3868.2507161932685
+    },
+    {
+      "distance": 2000,
+      "requests": 9,
+      "aborted": 0,
+      "dt": 4.083333333273913,
+      "start": 2939.716666665962,
+      "from": 1995.3358950497195,
+      "maxJump": 0.031247820670841975,
+      "end": 2943.7999999992358,
+      "to": 1801.4924700937515
+    },
+    {
+      "distance": 500,
+      "requests": 10,
+      "aborted": 0,
+      "dt": 11.066666666505625,
+      "start": 2971.2499999988363,
+      "from": 496.7862852396571,
+      "maxJump": 0.02934636076224706,
+      "end": 2982.316666665342,
+      "to": -32.97504992533807
+    }
+  ],
+  "coverage": {
+    "code": "LSZS",
+    "loaded": 6,
+    "total": 6,
+    "ready": true
+  },
+  "loaded": 6686,
+  "failed": 0,
+  "complete": true,
+  "position": [
+    9.879384484883913,
+    46.530303074116915
+  ],
+  "tile": 16,
+  "contact": {
+    "vs": -1.828515530286628,
+    "x": 101109.93470066393,
+    "z": 105035.68242994724,
+    "time": 2989.0583333319105
+  },
+  "cachedOnly": true,
+  "distance": 212773.1761178652,
+  "time": 3269.0749999945024,
+  "speed": 0,
+  "height": 1708.6220001128581,
+  "ground": 1707,
+  "loc": {
+    "along": 365.79809507476455,
+    "side": -90.88600556770999,
+    "inside": false
+  },
+  "result": {
+    "along": 352.2250967782088,
+    "side": -7.74007707471668,
+    "inside": true,
+    "success": true,
+    "sink": 359.94328213692273
+  },
+  "record": {
+    "plan": {
+      "from": "LSZH",
+      "to": "LSZS",
+      "level": 3950,
+      "via": [
+        {
+          "label": "Zürichsee",
+          "lon": 8.615,
+          "lat": 47.27
+        },
+        {
+          "label": "Zugersee",
+          "lon": 8.493,
+          "lat": 47.098
+        },
+        {
+          "label": "Urnersee",
+          "lon": 8.628,
+          "lat": 46.928
+        },
+        {
+          "label": "Oberalp",
+          "lon": 8.665,
+          "lat": 46.66
+        },
+        {
+          "label": "Lukmanier",
+          "lon": 8.806,
+          "lat": 46.56
+        },
+        {
+          "label": "San Bernardino",
+          "lon": 9.166,
+          "lat": 46.46
+        },
+        {
+          "label": "Bergell",
+          "lon": 9.437,
+          "lat": 46.302
+        },
+        {
+          "label": "Maloja",
+          "lon": 9.697,
+          "lat": 46.399
+        },
+        {
+          "label": "Silvaplana",
+          "lon": 9.792,
+          "lat": 46.459
+        }
+      ],
+      "fuel": 100,
+      "payload": 0,
+      "start": 3,
+      "apron": true
+    },
+    "spec": "Daher TBM 960",
+    "date": 1797101366121,
+    "time": 3269.0749999945024,
+    "airborne": 2606.8749999987604,
+    "total": 212773.1761178652,
+    "fuel": 113.67934941175042,
+    "sink": 359.94328213692273,
+    "side": -7.74007707471668,
+    "parking": 0.7349823544508147,
+    "maxAltitude": 3950.258923886776,
+    "visited": 11,
+    "fixes": 11,
+    "traffic": [
+      {
+        "code": "LSZH",
+        "runway": "16",
+        "movements": 3,
+        "holds": 1,
+        "goArounds": 0,
+        "wait": 51
+      },
+      {
+        "code": "LSZS",
+        "runway": "03",
+        "movements": 3,
+        "holds": 1,
+        "goArounds": 0,
+        "wait": 45
+      }
+    ]
+  },
+  "peaks": [
+    424.0000000000001,
+    650.8999633789062,
+    884.1792840628816,
+    1586.1805753971557,
+    2470.250370659663,
+    2819.713694772729,
+    3272.5045989230152,
+    2743.0604766372326,
+    2252.3350131860007,
+    2016.3374328838995,
+    1946.4218240233608,
+    1767.3031653439134
+  ],
+  "minima": [
+    1.7000255408365774,
+    423.6460540154054,
+    2386.7992196705363,
+    2363.8150062931586,
+    1479.7214307820273,
+    1130.2704435363794,
+    677.4613408403352,
+    1206.947954600666,
+    1266.3942624605643,
+    531.7165203394261,
+    278.633273540501,
+    1.709420313015471
+  ],
+  "err": 0,
+  "bytes": 17618135,
+  "waitPoint": {
+    "state": "paused",
+    "phase": "flight",
+    "leg": 11,
+    "strip": "LSZS",
+    "status": {
+      "code": "LSZS",
+      "runway": "03",
+      "movements": 2,
+      "holds": 0,
+      "goArounds": 0,
+      "wait": 0,
+      "status": "HB-ORA · steigt",
+      "occupied": false,
+      "owner": null,
+      "stage": "climb",
+      "seconds": 0,
+      "queued": 0,
+      "arrival": "idle",
+      "departure": "parked",
+      "transit": "climb",
+      "protected": false
+    },
+    "network": {
+      "bytes": 11902080,
+      "groups": {
+        "terrain": 10167630,
+        "images": 1718950,
+        "city": 0,
+        "maps": 15500
+      },
+      "saved": 723318,
+      "hits": 417,
+      "shared": 0,
+      "requests": 12505,
+      "errors": 888,
+      "failures": {
+        "terrain 404": 1,
+        "city 404": 887
+      },
+      "cached": 2400,
+      "capacity": 67108864,
+      "size": 2217600,
+      "waiting": 0,
+      "active": 1,
+      "latency": 7,
+      "paced": false,
+      "cooldown": 0,
+      "blocked": false
+    },
+    "outages": [
+      {
+        "distance": 5000,
+        "requests": 11,
+        "aborted": 0,
+        "dt": 24.241666666313904,
+        "start": 2876.1166666668873,
+        "from": 4994.758487104449,
+        "maxJump": 0.03242886681027812,
+        "end": 2900.3583333332012,
+        "to": 3868.2507161932685
+      },
+      {
+        "distance": 2000,
+        "requests": 9,
+        "aborted": 0,
+        "dt": 4.083333333273913,
+        "start": 2939.716666665962,
+        "from": 1995.3358950497195,
+        "maxJump": 0.031247820670841975,
+        "end": 2943.7999999992358,
+        "to": 1801.4924700937515
+      },
+      {
+        "distance": 500,
+        "requests": 0,
+        "aborted": 0,
+        "dt": 0
+      }
+    ],
+    "coverage": {
+      "code": "LSZS",
+      "loaded": 5,
+      "total": 6,
+      "ready": false
+    },
+    "loaded": 6155,
+    "failed": 0,
+    "position": [
+      9.864199559623716,
+      46.51381647555855
+    ],
+    "tile": 16,
+    "contact": null,
+    "cachedOnly": true,
+    "distance": 209161.479120594,
+    "time": 2944.0333333325657,
+    "speed": 47.90469834732067,
+    "height": 1841.4050485350253,
+    "ground": 1716.231196946376,
+    "loc": {
+      "along": -1790.424501959097,
+      "side": -209.79894267015868,
+      "inside": false
+    },
+    "result": null,
+    "peaks": [
+      424.0000000000001,
+      650.8999633789062,
+      884.1792840628816,
+      1586.1805753971557,
+      2470.250370659663,
+      2819.713694772729,
+      3272.5045989230152,
+      2743.0604766372326,
+      2252.3350131860007,
+      2016.3374328838995,
+      1946.4218240233608,
+      1767.3031653439134
+    ],
+    "minima": [
+      1.7000255408365774,
+      423.6460540154054,
+      2386.7992196705363,
+      2363.8150062931586,
+      1479.7214307820273,
+      1130.2704435363794,
+      677.4613408403352,
+      1206.947954600666,
+      1266.3942624605643,
+      531.7165203394261,
+      278.633273540501,
+      125.17385158864931
+    ],
+    "err": 0
+  }
+}

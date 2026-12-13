@@ -1,0 +1,1064 @@
+import { runningGear } from './undercarriage.js'
+import { hull172, windows172 } from './c172-airframe.js'
+import { markingsGLSL, tailMark } from './markings.js'
+import { mainWing, turbofan } from './wing.js'
+import { livery, hullUV, schemes, pigment } from './livery.js'
+import { mesh, program } from './gl.js'
+import { PI, add, sub, mul, cross, norm, mix, clamp, modelMatrix, orient } from './math.js'
+import { viewGLSL } from './sky.js'
+
+const ivory = [0.956, 0.964, 0.98],
+  navy = [0.046, 0.074, 0.119],
+  rubber = [0.023, 0.027, 0.035],
+  steel = [0.44, 0.49, 0.56],
+  chrome = [0.81, 0.84, 0.87, 3],
+  glass = [0.038, 0.096, 0.16, 1],
+  paint = [1, 1, 1, 2],
+  yellow = [1, 0.65, 0.03],
+  black = [0.02, 0.024, 0.031]
+
+// Use the same Catmull-Rom section for the hull, glazing and doors.
+function sectionAt(rows, u) {
+  const steps = rows.length - 1
+  const i = Math.min(steps - 1, Math.floor(u * steps)),
+    t = u * steps - i
+  return rows[i].map((a, j) => {
+    const b = rows[i + 1][j],
+      p = rows[Math.max(i - 1, 0)][j],
+      n = rows[Math.min(i + 2, steps)][j]
+    return a + 0.5 * t * (b - p + t * (2 * p - 5 * a + 4 * b - n + t * (-p + 3 * a - 3 * b + n)))
+  })
+}
+function hullWindows(body, profile, scale, id) {
+  const samples = Array.from({ length: 601 }, (_, i) => sectionAt(profile, i / 600))
+  function section(z) {
+    let a = 0,
+      b = samples.length - 1
+    while (b > a + 1) {
+      const m = (a + b) >> 1
+      if (samples[m][0] < z) a = m
+      else b = m
+    }
+    const val = (z - samples[a][0]) / (samples[b][0] - samples[a][0])
+    return samples[a].map((x, j) => mix(x, samples[b][j], val))
+  }
+  const big = id === 'liner',
+    heli = id === 'heli',
+    tbm = id === 'falcon',
+    jet = id === 'jet'
+  for (const side of [-1, 1]) {
+    const outer = (z, y, d) => {
+      const [, cy, x, h] = section(z)
+      const f = clamp((y - cy) / h, -0.995, 0.995)
+      return mul([side * (x + d) * Math.sqrt(1 - f * f), cy + f * (h + d), z], scale)
+    }
+    // Each pane consists of an outer gasket and slightly raised tinted glass.
+    const pane = (z, y, w, h, rake = 0, door = false) => {
+      for (const border of [true, false]) {
+        if (door && !border) continue
+        if (door && border) {
+          const u = z - w * 0.62,
+            v = y + h * 0.046
+          const hinge = outer(u, v, 0.016)
+          body.oval(
+            hinge,
+            [0.014, 0.026, 0.076].map((r) => r * scale),
+            navy,
+            16,
+          )
+          body.oval(
+            outer(u, v, 0.033),
+            [0.013, 0.013, 0.061].map((r) => r * scale),
+            chrome,
+            16,
+          )
+          for (const t of [-0.62, 0.61]) {
+            const eye = outer(z + w * 0.972, y + t * h, 0.021)
+            body.oval(
+              eye,
+              [0.009, 0.037, 0.013].map((r) => r * scale),
+              steel,
+              12,
+            )
+          }
+        }
+        const edge = border ? (big ? 0.006 : 0.021) : 0
+        const curve = (x) => Math.sign(x) * Math.abs(x) ** (door ? 0.16 : big ? 0.71 : 0.47)
+        body.surface(
+          door ? 72 : big ? 24 : 40,
+          door ? 2 : 6,
+          (u, v) => {
+            const t = 2 * PI * u
+            const k = door ? 0.967 + 0.033 * v : v
+            const yoff = k * curve(Math.sin(t))
+            return outer(
+              z + (w + edge) * k * curve(Math.cos(t)) + rake * yoff,
+              y + (h + edge) * yoff,
+              door ? 0.009 : border ? 0.006 : 0.013,
+            )
+          },
+          door ? steel : border ? navy : glass,
+        )
+      }
+    }
+    if (tbm) {
+      for (let i = 0; i < 3; i++) pane(-0.55 + i * 0.786, 0.532, 0.237, 0.217)
+      if (side < 0) pane(1.02, 0.146, 0.381, 0.684, 0, true)
+    } else if (big) {
+      for (let i = 0; i < 30; i++) pane(-3.18 + i * 0.203, 0.202, 0.041, 0.06)
+      for (const z of [-3.52, -0.32, 0.08, 3.07]) pane(z, 0.098, 0.116, 0.215, 0, true)
+    } else if (heli) {
+      pane(-1.62, 0.426, 0.496, 0.399)
+      for (const z of [-2.81, -1.62]) pane(z, 0.028, 0.57, 0.884, 0, true)
+    } else {
+      const count = jet ? 5 : 7
+      for (let i = 0; i < count; i++)
+        pane(-2.14 + i * (jet ? 0.789 : 0.672), jet ? 0.29 : 0.285, 0.133, 0.146)
+      if (side < 0) pane(jet ? -2.555 : 2.353, 0.088, 0.223, 0.392, 0, true)
+    }
+  }
+}
+export class Shape {
+  v = []
+  i = []
+  surface(m, n, sample, mat, uv) {
+    const offset = this.v.length / 12
+    for (let i = 0; i <= m; i++)
+      for (let j = 0; j <= n; j++) {
+        const u = i / m,
+          v = j / n,
+          p = sample(u, v)
+        const du = sub(sample(Math.min(1, u + 0.0001), v), sample(Math.max(0, u - 0.0001), v))
+        const dv = sub(sample(u, Math.min(1, v + 0.0001)), sample(u, Math.max(0, v - 0.0001)))
+        const normal = norm(cross(du, dv)),
+          tex = uv ? uv(u, v, p) : [0, 0]
+        this.v.push(...p, ...normal, mat[0], mat[1], mat[2], mat[3] || 0, tex[0] / 2048, tex[1] / 2048)
+        if (i && j) {
+          const a = offset + i * (n + 1) + j
+          this.i.push(a - n - 2, a - 1, a, a - n - 2, a, a - n - 1)
+        }
+      }
+  }
+  oval(o, r, mat, detail = 24) {
+    this.surface(
+      detail,
+      Math.max(6, detail / 2),
+      (u, v) => {
+        const a = u * 2 * PI,
+          b = (v - 0.5) * 3.1415
+        return add(o, [
+          Math.cos(a) * Math.cos(b) * r[0],
+          Math.sin(b) * r[1],
+          Math.sin(a) * Math.cos(b) * r[2],
+        ])
+      },
+      mat,
+    )
+  }
+  tube(a, b, r, mat, r2 = r, sides = 12) {
+    const w = norm(sub(b, a)),
+      x = norm(cross(w, Math.abs(w[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])),
+      y = cross(w, x)
+    this.surface(
+      sides,
+      1,
+      (u, v) =>
+        add(
+          add(a, mul(sub(b, a), v)),
+          mul(add(mul(x, Math.cos(u * 2 * PI)), mul(y, Math.sin(u * 2 * PI))), mix(r, r2, v)),
+        ),
+      mat,
+    )
+  }
+  // A sequence of elliptical sections with a cubic profile along the fuselage.
+  loft(rows, mat, uv, scale = 1) {
+    const steps = rows.length - 1
+    this.surface(
+      steps * 8,
+      80,
+      (u, v) => {
+        const [z, cy, x, y] = sectionAt(rows, u)
+        return mul([Math.sin(v * 2 * PI) * x, cy + Math.cos(v * 2 * PI) * y, z], scale)
+      },
+      mat,
+      uv,
+    )
+  }
+  wing(side, span, y, root, sweep, chord, taper, rise, thickness, mat, vert = false) {
+    if (vert && this.marks) this.marks.finMark = tailMark(span, y, root, sweep, chord, taper)
+    this.surface(
+      48,
+      56,
+      (u, v) => {
+        const a = 2 * PI * v,
+          f = 0.5 - 0.5 * Math.cos(a)
+        const c = chord * mix(1, taper, u) * (1 - 0.12 * u ** 32)
+        const h =
+          c * thickness * Math.sin(a) * (0.66 - 0.48 * f) * (1 - u ** 56) + 0.021 * Math.sin(f * PI) * c
+        const z = root + sweep * u + f * c
+        return vert ? [h, y + span * u, z] : [side * span * u, y + rise * u + h, z]
+      },
+      mat,
+      mat === paint
+        ? (u, v) => {
+            const f = 0.5 - 0.5 * Math.cos(v * 2 * PI)
+            return vert
+              ? [4 + f * 1015, 2044 - u * 1014]
+              : [(side > 0 ? 1024 : 0) + 4 + 1016 * u, 516 + f * 504]
+          }
+        : null,
+    )
+  }
+  build(gl) {
+    return mesh(gl, new Float32Array(this.v), new Uint32Array(this.i), [3, 3, 4, 2])
+  }
+}
+export function createPlane(gl, a, distant = false) {
+  const body = new Shape(),
+    gear = new Shape(),
+    rotor = new Shape()
+  const id = a.id,
+    tbm = id === 'falcon',
+    extra = id === 'extra',
+    tailwheel = extra || id === 'bi',
+    heli = id === 'heli',
+    big = id === 'liner',
+    jet = id === 'jet',
+    sail = id === 'sail',
+    bi = id === 'bi',
+    sport = id === 'sport',
+    twin = id === 'twin'
+  const high = sport,
+    prop = !(heli || jet || big || sail)
+  const s = a.length / 10,
+    span = a.span / 2,
+    h = high ? 1.43 : bi ? -0.52 : -0.36
+  const finish = schemes[id],
+    lacquer = pigment(finish.colour),
+    accent = pigment(finish.accent)
+  body.marks = {
+    wordmark: finish.label.map((v) => v * s),
+    tailColour: lacquer,
+    cockpitShape: [tbm ? 1 : jet || twin ? 2 : big ? 3 : heli ? 4 : 0, 1 / s],
+    wingMark: [0, 0, 0],
+    finMark: [0, 0, 0],
+    hullMark: big ? [0.429 * s, -3.152 * s, 0.105 * s] : [0, 0, 0],
+  }
+  const radius = tbm
+    ? 0.706
+    : twin
+      ? 0.601
+      : extra
+        ? 0.593
+        : heli
+          ? 0.93
+          : big
+            ? 0.545
+            : jet
+              ? 0.648
+              : high
+                ? 0.71
+                : sail
+                  ? 0.41
+                  : 0.587
+  const tail = heli ? 0.59 : big ? 0.18 : jet ? 0.34 : 0.12
+  const win = tbm ? 4 : heli ? 2 : big ? 30 : twin ? 7 : sport ? 2 : jet ? 5 : 0
+  const profile = tbm
+    ? [
+        [-4.53, 0, 0.34, 0.34],
+        [-4.18, -0.035, 0.445, 0.427],
+        [-3.58, -0.041, 0.48, 0.471],
+        [-2.86, -0.032, 0.524, 0.496],
+        [-2.56, -0.02, 0.55, 0.519],
+        [-2.32, 0.03, 0.584, 0.575],
+        [-1.77, 0.155, 0.67, 0.776],
+        [-1.51, 0.194, 0.689, 0.841],
+        [-0.87, 0.22, 0.708, 0.87],
+        [0.77, 0.21, 0.694, 0.843],
+        [1.8, 0.218, 0.552, 0.652],
+        [3.85, 0.238, 0.208, 0.269],
+        [4.61, 0.257, 0.097, 0.112],
+        [4.96, 0.31, 0.013, 0.016],
+      ]
+    : heli
+      ? [
+          [-4.5, -0.13, 0.07, 0.11],
+          [-4.1, -0.13, 0.69, 0.655],
+          [-3.3, 0.04, 0.925, 1.03],
+          [-1.6, 0, 0.94, 1.14],
+          [-0.55, 0, 0.84, 0.94],
+          [0.5, 0.15, 0.49, 0.61],
+          [1.4, 0.32, 0.24, 0.25],
+          [4.78, 0.65, 0.105, 0.14],
+          [5, 0.64, 0.03, 0.032],
+        ]
+      : big
+        ? [
+            [-5, -0.054, 0.012, 0.012],
+            [-4.91, -0.033, 0.229, 0.175],
+            [-4.6, 0.012, 0.405, 0.346],
+            [-4.27, 0.077, 0.503, 0.51],
+            [-3.47, 0.088, 0.527, 0.543],
+            [-1.85, 0.088, 0.527, 0.543],
+            [0.27, 0.088, 0.527, 0.543],
+            [2.66, 0.088, 0.527, 0.543],
+            [3.38, 0.135, 0.456, 0.461],
+            [4.39, 0.305, 0.207, 0.225],
+            [4.96, 0.389, 0.059, 0.077],
+            [5, 0.398, 0.037, 0.041],
+          ]
+        : jet || twin
+          ? [
+              [-5, 0, 0.02, 0.02],
+              [-4.7, 0.04, radius * 0.65, radius * 0.58],
+              [-4.42, 0.056, radius * 0.814, radius * 0.634],
+              [-3.91, 0.108, radius * 0.95, radius * 0.95],
+              [-3.32, 0.13, radius, radius * 1.04],
+              [-1, 0.12, radius, radius * 1.04],
+              [1.75, 0.12, radius, radius],
+              [3.35, 0.18, radius * 0.75, radius * 0.72],
+              [4.83, tail + 0.16, 0.11, 0.115],
+              [5, tail + 0.17, 0.02, 0.023],
+            ]
+          : [
+              [-4.55, 0, 0.18, 0.22],
+              [-4.12, 0, radius * 0.78, 0.41],
+              [-3.6, -0.032, radius * 0.88, 0.51],
+              [-2.17, -0.021, radius * 0.97, 0.58],
+              [-0.7, 0, radius, 0.646],
+              [0.72, 0.01, radius * 0.93, 0.606],
+              [1.88, 0.064, radius * 0.68, 0.424],
+              [3.92, 0.133, 0.173, 0.227],
+              [4.78, 0.14, 0.077, 0.111],
+              [4.93, 0.14, 0.008, 0.01],
+            ]
+  if (sport) hull172(body, paint, hullUV(s))
+  else body.loft(profile, paint, hullUV(s), s)
+  const point = (...p) => mul(p, s)
+  const oval = (p, r, m, n) => body.oval(mul(p, s), mul(r, s), m, n)
+  const tube = (p, q, r, m, r2 = r) => body.tube(mul(p, s), mul(q, s), r * s, m, r2 * s)
+  const ring = (z, x, y, cy, r, mat) => {
+    for (let i = -10; i < 10; i++) {
+      const p = (j) => [
+        Math.sin((j * PI) / 20) * x,
+        Math.cos((j * PI) / 20) * y + cy,
+        z + Math.cos((j * PI) / 20) * 0.135,
+      ]
+      tube(p(i), p(i + 1), r, mat)
+    }
+  }
+  if (win && !sport) hullWindows(body, profile, s, id)
+  if (tbm) {
+    for (const side of [-1, 1]) {
+      tube([side * 0.394, -0.208, -3.81], [side * 0.539, -0.351, -3.31], 0.099, steel, 0.105)
+      oval([side * 0.55, -0.36, -3.302], [0.083, 0.08, 0.056], black)
+    }
+    for (const b of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const z = -4.038 + 0.076 * i
+        const x = 0.452 + 0.005 * i
+        oval([b * x, 0.047, z], [0.012, 0.121, 0.023], navy, 16)
+        oval([b * (x + 0.003), 0.053, z + 0.016], [0.012, 0.124, 0.007], steel, 14)
+      }
+      tube([b * 0.155, 0.221, -4.385], [b * 0.329, 0.225, -4.376], 0.012, steel)
+    }
+    // Fairing, leading-edge cuffs and recessed service latches.
+    for (const side of [-1, 1]) {
+      oval([side * 0.593, -0.216, -0.32], [0.19, 0.159, 1.12], ivory)
+      tube([side * 0.218, 0.27, 3.66], [side * 0.159, 0.279, 4.18], 0.014, chrome, 0.008)
+      for (const z of [-3.79, -3.55, -3.26]) {
+        const x = 0.462 + (z + 3.79) * 0.061
+        oval([side * x, 0.038, z], [0.012, 0.029, 0.046], steel, 12)
+      }
+    }
+    tube([0, 0.258, 4.57], [0, 0.297, 4.95], 0.093, navy, 0.047)
+    tube([0, 0.297, 4.95], [0, 0.308, 4.996], 0.047, chrome, 0.02)
+    oval([0, 1.076, -0.41], [0.088, 0.039, 0.177], ivory)
+    oval([0, 1.053, 0.63], [0.061, 0.054, 0.136], ivory)
+    tube([0, 1.073, 0.633], [0, 1.239, 0.704], 0.04, ivory, 0.019)
+    oval([0, -0.51, -3.85], [0.312, 0.113, 0.343], navy)
+  } else if (!win) {
+    const off = sail ? -0.69 : bi ? 0.52 : 0,
+      w = radius * 0.84
+    const canopy = [
+      [-2.63, 0.37, 0.03, 0.046],
+      [-2.29, 0.45, w * 0.7, 0.4],
+      [-1.69, 0.48, w, 0.688],
+      [-0.89, 0.49, w * 1.02, 0.747],
+      [0.01, 0.49, w, 0.68],
+      [0.59, 0.47, w * 0.92, 0.54],
+      [1.3, 0.425, 0.225, 0.214],
+      [1.5, 0.41, 0.003, 0.01],
+    ]
+    body.loft(
+      canopy.map(([z, ...r]) => [z + off, ...r]),
+      glass,
+      null,
+      s,
+    )
+    for (const [z, hh] of [
+      [-1.74, 0.685],
+      [-0.34, 0.735],
+      [0.59, 0.556],
+    ]) {
+      ring(z + off, w, hh, 0.48, 0.033, navy)
+      ring(z + off + 0.014, w, hh + 0.01, 0.49, 0.021, lacquer)
+    }
+    for (const b of [-1, 1]) tube([b * w, 0.517, -1.85 + off], [b * w, 0.502, 0.59 + off], 0.041, navy)
+  }
+  const pivots = []
+  for (const b of [-1, 1]) {
+    if (!heli) {
+      const chord = (big ? 1.86 : jet ? 1.78 : sail ? 1.17 : bi ? 1.8 : 2.06) * s
+      const sweep = (big ? 2.52 : jet ? 1.72 : sail ? 0.45 : high ? 0.33 : bi ? 0.18 : 0.83) * s
+      const root = (big ? -1.12 : jet ? -1.38 : high ? -2.32 : bi ? -1.15 : -1.61) * s
+      const rise = (big ? 0.46 : bi ? 0.05 : 0.292) * s
+      mainWing(
+        body,
+        a,
+        b,
+        bi ? span * 0.93 : span,
+        h * s,
+        root,
+        sweep,
+        chord,
+        big ? 0.24 : high ? 0.799 : bi ? 0.9 : sail ? 0.33 : 0.529,
+        rise,
+        paint,
+        distant,
+      )
+      if (bi) {
+        body.wing(b, span, 1.45 * s, root - 0.34 * s, sweep, chord, 0.91, rise, 0.14, paint)
+        for (const z of [-0.9, 0.31]) {
+          tube([b * 4.56, h, z], [b * 4.56, 1.45, z - 0.31], 0.048, navy)
+          tube([b * 4.56, h, z], [b * 0.47, 1.45, z - 0.31], 0.013, steel)
+          tube([b * 4.56, 1.45, z - 0.31], [b * 0.48, h, z], 0.013, steel)
+          tube([b * 0.46, 0.18, z - 0.17], [b * 1, 1.45, z - 0.53], 0.041, navy)
+        }
+      }
+      if (id === 'falcon') {
+        const lamp = [b * 2.16, -0.26, -1.29]
+        body.oval(lamp, [0.143, 0.07, 0.111], chrome, 16)
+        body.oval(add(lamp, [0, 0, -0.047]), [0.12, 0.056, 0.109], [1, 0.94, 0.73, 6], 16)
+      }
+      if (sport) tube([0.61 * b, -0.378, -0.84], [(span * 0.69 * b) / s, 1.646, -1.235], 0.045, ivory)
+      const tailY = (jet || sail || twin ? 1.78 : big ? 0.36 : 0.201) * s
+      body.wing(
+        b,
+        span * (sail ? 0.158 : 0.394),
+        tailY,
+        3.23 * s,
+        (big || jet ? 0.864 : 0.604) * s,
+        1.57 * s,
+        0.489,
+        0.104 * s,
+        0.132,
+        paint,
+      )
+      if (big || jet || twin) {
+        const x = b * (big ? 1.54 : jet ? 1.025 : 2.33),
+          y = big ? -0.718 : jet ? 0.452 : -0.246,
+          z = jet ? 2.462 : big ? -0.675 : -1.31,
+          r = big ? 0.309 : jet ? 0.315 : 0.385
+        if (big) oval([x, -0.41, -0.196], [0.058, 0.239, 0.558], steel)
+        if (jet) oval([b * 0.654, 0.394, z + 0.31], [0.412, 0.083, 0.41], steel)
+        if (big || jet) turbofan(body, s, [x, y, z], r, distant, jet && !distant, lacquer, accent)
+        else {
+          tube([x, y, z - 0.66], [x, y, z + 0.58], r, ivory, r * 0.88)
+          tube([x, y, z - 0.652], [x, y, z - 0.497], r * 1.006, lacquer, r * 0.99)
+          tube([x, y, z - 0.483], [x, y, z - 0.458], r * 0.99, accent, r * 0.988)
+          tube([x, y, z - 0.72], [x, y, z - 0.65], r * 0.93, chrome, r)
+          tube([x, y, z + 0.58], [x, y, z + 0.91], r * 0.88, steel, r * 0.57)
+          oval([x, y, z + 0.91], [r * 0.57, r * 0.57, 0.04], black)
+          oval([x, y, z - 0.71], [r * 0.911, r * 0.911, 0.04], rubber)
+          for (let k = 0; k < 18; k++) {
+            const angle = (PI * k) / 9
+            tube(
+              [x, y, z - 0.755],
+              [x + r * 0.83 * Math.cos(angle), y + r * 0.83 * Math.sin(angle), z - 0.748],
+              0.023,
+              steel,
+              0.011,
+            )
+          }
+        }
+        if (twin) pivots.push(point(x, y, z - 0.796))
+      }
+    }
+    if (heli) {
+      for (const z of [-2.95, -0.76]) tube([b * 0.486, -0.438, z], [b * 0.91, -1.39, z], 0.048, steel)
+      tube([b * 0.91, -1.39, -3.74], [b * 0.91, -1.39, 0.006], 0.064, navy)
+      tube([b * 0.91, -1.39, -3.74], [b * 0.91, -1.23, -4.14], 0.064, navy)
+    }
+  }
+  if (!heli) {
+    if (!distant) runningGear(gear, a)
+    body.wing(
+      1,
+      (big ? 2.27 : 1.705) * s,
+      0.15 * s,
+      (big ? 2.48 : 2.69) * s,
+      (big ? 1.73 : 1.228) * s,
+      (big ? 2.4 : 2.194) * s,
+      0.365,
+      0,
+      0.123,
+      paint,
+      true,
+    )
+    oval([0, big ? 2.422 : 1.86, big ? 4.58 : 4.264], [0.051, 0.044, 0.194], ivory)
+    oval([0, big ? 2.48 : 1.919, big ? 4.58 : 4.204], [0.047, 0.046, 0.069], [1, 0.01, 0.015, 5], 12)
+    tube([0, 0.39, 1.97], [0, 0.978, 2.286], 0.026, navy, 0.01)
+    if (prop && !twin) {
+      pivots.push(point(0, 0, -4.55))
+      oval([0, 0, -4.53], [0.323, 0.33, 0.512], chrome)
+      tube([0, 0, -4.432], [0, 0, -4.33], 0.366, navy, 0.373)
+      if (!tbm)
+        for (const b of [-1, 1]) {
+          tube([b * 0.41, -0.176, -3.436], [b * 0.562, -0.34, -2.94], 0.097, steel, 0.135)
+          oval([b * 0.564, -0.349, -2.913], [0.115, 0.114, 0.052], black)
+        }
+    }
+  } else {
+    body.wing(1, 1.68 * s, 0.541 * s, 3.98 * s, 0.609 * s, 0.957 * s, 0.6, 0, 0.167, paint, true)
+    tube([0, 0.92, -1.83], [0, 1.687, -1.83], 0.113, chrome)
+    // Sloping transmission fairing with an inlet, engine vents and hot section.
+    body.loft(
+      [
+        [-2.57, 1.016, 0.31, 0.055],
+        [-2.195, 1.134, 0.478, 0.224],
+        [-1.615, 1.17, 0.52, 0.255],
+        [-0.93, 1.124, 0.505, 0.259],
+        [-0.354, 1.035, 0.372, 0.198],
+        [0.305, 0.736, 0.22, 0.109],
+      ],
+      lacquer,
+      null,
+      s,
+    )
+    tube([0, 1.13, -0.54], [0, 1.16, 0.065], 0.177, steel, 0.139)
+    oval([0, 1.16, 0.062], [0.128, 0.13, 0.025], rubber)
+    tube([0, 1.402, -1.83], [0, 1.588, -1.83], 0.173, navy, 0.148)
+    oval([0, 1.664, -1.83], [0.297, 0.082, 0.297], steel)
+    for (const side of [-1, 1]) {
+      oval([side * 0.398, 1.166, -2.036], [0.093, 0.117, 0.184], navy)
+      for (let i = 0; i < 6; i++) {
+        const z = -1.57 + i * 0.1
+        tube([side * 0.512, 1.131, z], [side * 0.489, 1.251, z + 0.055], 0.02, navy)
+      }
+      tube([side * 0.91, -1.39, -3.74], [side * 0.91, -1.293, -4.03], 0.061, navy, 0.036)
+      body.wing(side, 1.07 * s, 0.607 * s, 3.15 * s, 0.168 * s, 0.424 * s, 0.64, 0, 0.117, lacquer)
+    }
+    tube([-0.07, 0.86, 4.53], [0.183, 0.86, 4.53], 0.092, chrome)
+    oval([0.181, 0.86, 4.53], [0.068, 0.082, 0.082], accent)
+    oval([0, 2.223, 4.778], [0.046, 0.042, 0.084], [1, 0.015, 0.01, 5])
+    pivots.push(point(0, 1.68, -1.83))
+    for (const k of [-1, 1]) {
+      const tip = (t) => [0.16, 0.86 + k * 0.795 * t, 4.53 + k * 0.491 * t]
+      tube(tip(0), tip(0.83), 0.064, navy)
+      tube(tip(0.83), tip(0.92), 0.064, ivory)
+      tube(tip(0.92), tip(1), 0.064, accent)
+    }
+  }
+  if (pivots.length) {
+    const r = heli ? span : tbm ? 1.155 : extra ? 0.99 : bi ? 0.975 : sport ? 0.963 : 1.32
+    const blades = heli || tailwheel ? 3 : tbm ? 5 : sport ? 2 : 4
+    for (let k = 0; k < blades; k++) {
+      const dir = [Math.cos((2 * k * PI) / blades), Math.sin((2 * k * PI) / blades), 0]
+      if (!heli) {
+        // Elliptic sections, with decreasing twist and a swept, rounded tip.
+        const section = (t, v) => {
+          const twist = 0.88 - 0.63 * t
+          const a = v * PI * 2
+          const taper = Math.sqrt(Math.max(0, 1 - t ** 24))
+          const width = (0.062 + 0.071 * Math.sin(PI * t) - t * 0.021) * taper
+          const thickness = (0.042 - 0.031 * t) * taper
+          const chord = width * Math.cos(a),
+            normal = thickness * Math.sin(a)
+          const offset = 0.115 * t ** 4 + chord * Math.cos(twist) - normal * Math.sin(twist)
+          return [
+            dir[0] * r * t - dir[1] * offset,
+            dir[1] * r * t + dir[0] * offset,
+            chord * Math.sin(twist) + normal * Math.cos(twist),
+          ]
+        }
+        for (const [lo, hi, color] of [
+          [0.16, 0.88, black],
+          [0.88, 0.9, ivory],
+          [0.9, 0.94, black],
+          [0.94, 1, tbm ? ivory : yellow],
+        ])
+          rotor.surface(hi - lo > 0.2 ? 22 : 8, 16, (u, v) => section(lo + (hi - lo) * u, v), color)
+        continue
+      }
+      if (heli) {
+        rotor.surface(
+          21,
+          12,
+          (t, v) => [
+            dir[0] * r * t - dir[1] * 0.159 * Math.cos(2 * PI * v),
+            dir[1] * r * t + dir[0] * 0.159 * Math.cos(2 * PI * v),
+            0.029 * Math.sin(2 * PI * v) + t * t * 0.073,
+          ],
+          navy,
+        )
+        continue
+      }
+    }
+  }
+  if (distant) return { marks: body.marks, body: body.build(gl), tex: livery(gl, a, 512) }
+  return {
+    marks: body.marks,
+    geometry: { body, gear, rotor },
+    body: body.build(gl),
+    gear: gear.build(gl),
+    prop: rotor.build(gl),
+    pivots,
+    tex: livery(gl, a),
+  }
+}
+// The wing atlas stores span and chord. Use these coordinates for hinges
+// in both rendering passes so the shadow matches the control surfaces.
+const rig = `
+uniform vec4 controls;
+uniform float compression, gearPart, falcon,wheelAngle;
+layout(location=2) in vec4 material;
+uniform float pilotDoor;
+uniform vec4 jetFans;
+layout(location=3) in vec2 coords;
+vec3 articulated(vec3 p, inout vec3 normal){
+  if(falcon<.01)return p;
+  if(material.a==13.){
+    vec2 shaft=p.x<0.?jetFans.xy:jetFans.zw;
+    vec2 center=vec2(sign(p.x)*1.025,.452)*falcon;
+    // Close the angular gaps between 22 blades as the exposure time
+    // exceeds the blade-passage period, preventing a harsh strobe.
+    float angle=shaft.x+(.5-coords.y)*.067*smoothstep(1.,9.,shaft.y);
+    mat2 R=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+    p.xy=center+R*(p.xy-center);
+    normal.xy=R*normal.xy;
+    return p;
+  }
+  if(material.a==12.){
+    float a=1.335*smoothstep(0.,.94,pilotDoor);
+    mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
+    vec2 pivot=vec2(-.634,-2.081);
+    p.xz=pivot+R*(p.xz-pivot);
+    normal.xz=R*normal.xz;
+    return p;
+  }
+  if(gearPart>.5){
+    if(material.a>=9.){
+     float c=cos(wheelAngle),s=sin(wheelAngle);
+     mat2 roll=mat2(c,-s,s,c);
+     p.yz+=roll*coords-coords;
+     normal.yz=roll*normal.yz;
+    }
+    p.y+=compression*smoothstep(.28,.71,-p.y);
+    return p;
+  }
+  if(material.a!=2.||coords.y<.25)return p;
+  bool fin=coords.y>.5;
+  bool rear=p.z>2.68*falcon;
+  float u=fin?(2044.-coords.y*2048.)/1014.:(mod(coords.x*2048.,1024.)-4.)/1016.;
+  float f=fin?(coords.x*2048.-4.)/1015.:(coords.y*2048.-516.)/504.;
+  float hinge=fin?.81:.775;
+  if(f<=hinge)return p;
+  float chord=fin?mix(2.194,.801,u):rear?mix(1.57,.768,u):mix(2.06,1.09,u);
+  float lever=chord*falcon*(f-hinge)*1.02*(1.-.12*pow(clamp(u,0.,1.),32.));
+  float angle=fin?controls.z*.47:rear?-controls.y*.42:
+    mix(controls.w*.214,-sign(p.x)*controls.x*.39,smoothstep(.48,.54,u));
+  angle*=smoothstep(.06,.14,u)*(1.-smoothstep(.93,1.,u));
+  float s=sin(angle),c=cos(angle);
+  if(fin){
+    p.x+=s*lever;
+    normal.xz=mat2(c,-s,s,c)*normal.xz;
+  }else{
+    p.y-=s*lever;
+    normal.yz=mat2(c,s,-s,c)*normal.yz;
+  }
+  p.z+=(c-1.)*lever;
+  return p;
+}
+`
+function rigState(flight) {
+  const sys = flight.systems
+  const fans = sys?.cj4?.engines
+  return {
+    jetFans: fans ? [fans[0].phase, fans[0].n1, fans[1].phase, fans[1].n1] : [0, 0, 0, 0],
+    controls: sys ? [sys.roll, sys.pitch, sys.yaw, sys.flapPosition] : [0, 0, 0, 0],
+    falcon: flight.spec.id === 'heli' ? 0 : flight.spec.length / 10,
+    wheelAngle: flight.wheelAngle ?? 0,
+    gearPart: 0,
+    pilotDoor: flight.hatch || 0,
+    compression: sys?.compression ?? 0,
+  }
+}
+const planeVert =
+  viewGLSL +
+  rig +
+  `
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 normal;
+uniform vec3 offset,pivot;
+uniform mat3 rotation,local;
+uniform float gearScale;
+out vec3 n,ray,airframe;
+out vec4 paint;
+out vec2 uv;
+void main(){
+  vec3 N=normal;
+  vec3 p=articulated(local*point+pivot,N);
+  p.y*=gearScale;
+  airframe=p;
+  ray=rotation*p+offset;
+  n=rotation*local*N;
+  paint=material;
+  uv=coords;
+  if(material.a==13.)uv.y=point.x<0.?jetFans.y:jetFans.w;
+  gl_Position=project(ray,.035,400.);
+}
+`
+const planeFrag =
+  viewGLSL +
+  windows172 +
+  markingsGLSL +
+  `
+in vec3 n,ray,airframe;
+in vec4 paint;
+in vec2 uv;
+uniform sampler2D skin,sceneColour;
+uniform float sceneReflection;
+uniform highp sampler2DShadow castMap;
+uniform vec3 lightX,lightY,lightZ,reference;
+float occlusion(vec3 pos,vec3 normal){
+  vec3 p=pos+normal*.002/length(lightZ);
+  vec3 loc=.5+.5*vec3(dot(p,lightX),dot(p,lightY),-dot(p,lightZ));
+  if(max(abs(loc.x-.5),abs(loc.y-.5))>.495)return 1.;
+  loc.z-=.00115+.00168*(1.-clamp(dot(normal,sun),0.,1.));
+  float lit=0.;
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+   lit+=texture(castMap,loc+vec3(vec2(x,y)/900.,0.));
+  }
+  return lit/9.;
+}
+uniform float alpha,damage,flash;
+uniform float inside,navLights,landingLight,lengthScale;
+uniform float aperture,visit,skyhawk;
+out vec4 frag;
+void main(){
+  float paneDist=10.;
+  if(cockpitShape.x>.5&&round(paint.a)==2.&&uv.y<.25)paneDist=windshield(airframe);
+  float paneAA=clamp(fwidth(paneDist)*.6,.0006,.025);
+  bool glazing=false;
+  bool gasket=false;
+  if(round(paint.a)==12.&&skyhawk<1.5)discard;
+  if(skyhawk>.5&&round(paint.a)==2.&&uv.y<.25){
+    vec3 p=airframe;
+    bool door=p.x<-.45&&abs(p.z+1.581)<.50&&p.y>-.207&&p.y<1.032;
+    float passenger=port172(p.zy-vec2(-.568,.755),vec2(.411,.245));
+    float side=port172(p.zy-vec2(-1.581,.755),vec2(.455,.245));
+    float wind=max(max(-p.z-2.487,p.z+1.965),abs(p.x)-.589);
+    wind=max(wind,.626-p.y);
+    float glassDist=min(wind,min(passenger,side));
+    glazing=glassDist<0.;
+    gasket=!glazing&&glassDist<.019;
+    if(skyhawk>1.5&&(door||glazing))discard;
+  }else if(skyhawk<.5&&(aperture>.5||visit>.5)){
+    vec3 p=airframe/lengthScale;
+    if(aperture>.5&&p.x<-.12&&abs(p.z-1.02)<.398&&p.y>-.344&&p.y<.839)discard;
+    if(visit>.5&&abs(p.x)<.82&&p.z>-2.65&&p.z<1.68&&p.y>-.242)discard;
+  }
+  if(skyhawk<.5&&inside>.5&&airframe.y>.12&&airframe.z>(inside>1.5?-3.98:-2.72)&&abs(airframe.x)<.84)discard;
+  vec3 dir=normalize(ray),N=normalize(n);
+  if(dot(dir,N)>0.)N=-N;
+  float fres=pow(clamp(1.+dot(N,dir),0.,1.),4.);
+  vec3 reflected=reflect(dir,N);
+  float highlight=clamp(dot(reflected,sun),.0,1.);
+  float lit=occlusion(ray-reference,N);
+  float diffuse=max(.0,dot(N,sun))*.69+.27;
+  diffuse*=mix(.17,1.,lit);
+  vec3 environment=mix(vec3(.092,.148,.18),vec3(.86,.911,.989),smoothstep(-.14,.025,reflected.y));
+  environment=mix(environment,vec3(.133,.359,.69),smoothstep(.0,.82,reflected.y));
+  float ridge=.066+.17*noise3(vec3(reflected.xz*4.,.1))+.032*noise3(reflected*32.);
+  vec3 valley=mix(vec3(.065,.093,.091),vec3(.233,.295,.271),noise3(reflected*11.));
+  environment=mix(valley,environment,smoothstep(ridge-.014,ridge+.014,reflected.y));
+  float cloud=noise3(reflected*6.+vec3(0.,time*.003,0.));
+  environment=mix(environment,vec3(.98,.943,.891),smoothstep(.47,.71,cloud)*smoothstep(.01,.25,reflected.y)*cover);
+  // For reflections inside the view frustum, sample the resolved scenery
+  // before the aircraft is drawn. Blend to a sky/terrain probe at the edges.
+  float gold=warmth*(1.-rain);
+  float facing=max(0.,dot(reflected,sun));
+  environment=mix(environment,environment*vec3(1.06,.8,.76)+vec3(.51,.198,.064)*pow(facing,4.),gold);
+  environment*=mix(.24,1.,light);
+  vec3 reflectedView=view*reflected;
+  if(sceneReflection>.5 && reflectedView.z>.03){
+    vec2 clip=reflectedView.xy/(lens*reflectedView.z);
+    float blend=1.-smoothstep(.66,.998,max(abs(clip.x),abs(clip.y)));
+    vec3 landscape=textureLod(sceneColour,.5+.5*clip,0.).rgb;
+    environment=mix(environment,landscape,blend);
+  }
+  vec3 base=paint.rgb;
+  if(round(paint.a)==2.||round(paint.a)==12.){
+    base=insignia(skin,airframe,uv);
+    // The smaller tailplanes have plain paint and a separate trim stripe.
+    if(uv.y>.25 && uv.y<.5 && airframe.z>2.69*lengthScale){
+      float span=fract(uv.x*2.);
+      base=mix(vec3(.95,.96,.98),tailColour,smoothstep(.76,.774,span));
+      base*=1.-.43*(1.-smoothstep(.001,.002,abs(uv.y-.444)));
+    }
+  }
+  vec3 tint=mix(vec3(1.,.992,.961),vec3(1.,.816,.636),warmth);
+  vec3 color=base*(vec3(.35,.412,.502)+.18*N.y+.658*tint*diffuse)*light;
+  float ao=exp(-abs(airframe.x/lengthScale)*.93)*smoothstep(.26,.29,uv.y)*(1.-smoothstep(.488,.5,uv.y));
+  color*=1.-ao*.421;
+  bool enamel=round(paint.a)==2.||round(paint.a)==12.;
+  if(enamel){
+    // Pearl base and a finer dielectric clear coat on the painted skin.
+    float bounce=.5+.5*N.y;
+    vec3 fill=mix(vec3(.413,.451,.528),vec3(.851,.886,.989),bounce);
+    float incidence=max(0.,dot(N,sun));
+    vec3 direct=mix(vec3(1.,.95,.85),vec3(1.33,.839,.574),gold);
+    vec3 layer=base*(fill+direct*incidence*lit*.6)*(1.-ao*.39);
+    color=mix(color,layer*light,.78);
+    color*=mix(vec3(1.), vec3(.806,.893,.975),smoothstep(.07,.60,base.r-base.g));
+    float sheen=pow(max(.0,1.-abs(reflected.y-.15)),15.);
+    color+=vec3(.92,.96,1.)*(.087+.113*gold)*sheen*light;
+    float edge=smoothstep(.35,.8,reflected.y)*pow(1.-abs(dot(N,dir)),1.7);
+    color+=edge*light*mix(vec3(.76,.89,1.),vec3(1.,.742,.55),gold)*.49;
+    color=mix(color,environment,.073+.69*fres);
+    color+=direct*lit*pow(highlight,56.)*.173*(1.-rain*.75)*light;
+  }else color=mix(color,environment,.051+fres*.36);
+  if(gasket)color=vec3(.053,.066,.082)*light;
+  if(glazing||round(paint.a)==1.||paneDist<.05){
+    vec3 paintBelow=color;
+    color=mix(vec3(.012,.038,.073),environment*vec3(.69,.851,.94),.237+.67*fres);
+    float shine=smoothstep(-.09,.15,reflected.y)*(1.-smoothstep(.14,.45,reflected.y));
+    color+=vec3(.11,.157,.21)*shine*light;
+    color+=.17*vec3(.83,.971,1.)*smoothstep(.28,.83,reflected.y)*light;
+    color+=vec3(1.,.66,.37)*gold*lit*pow(facing,32.)*.2;
+    if(paneDist<.05){
+      // Dark laminated perimeter, inset seal and brushed metal retainer.
+      float seal=cockpitShape.x==3.?.009:.019;
+      vec3 trim=mix(vec3(.027,.038,.059),vec3(.38,.427,.46),.74*(1.-smoothstep(.001,.004+paneAA,abs(paneDist-seal*.81))));
+      color*=.76+.24*smoothstep(.002,.028,-paneDist);
+      color=mix(color,trim*light*(.54+.37*diffuse),smoothstep(-paneAA,paneAA,paneDist));
+      color=mix(color,paintBelow,smoothstep(seal-paneAA,seal+paneAA,paneDist));
+    }
+  }
+  if(round(paint.a)==3.)color=mix(color,environment,.81);
+  color+=tint*(pow(highlight,476.)*.91+pow(highlight,38.)*.092)*(1.-rain*.85)*lit;
+  color=mix(color,color*vec3(.57,.676,.985)+base*vec3(.079,.097,.16),night);
+  if(round(paint.a)==13.)color=mix(color,vec3(.108,.122,.138)*(.58+.36*uv.x+.056*sin(uv.x*121.))*light,smoothstep(1.,11.,uv.y));
+  if(round(paint.a)==1.)color+=vec3(.969,.59,.255)*night*navLights*(.164+.276*smoothstep(-1.5,1.5,airframe.z/lengthScale));
+  if(round(paint.a)==7.){
+    vec2 lensUV=uv*2.-1.;
+    vec2 lensPos=(lensUV-vec2(.29,.026))*vec2(1.,.56);
+    float lamp=1.-smoothstep(.16,.34,length(lensPos));
+    float surround=1.-smoothstep(.3,.55,length(lensPos));
+    float white=1.-smoothstep(.096,.238,length((lensUV+vec2(.47,0.))*vec2(1.,.59)));
+    color=mix(vec3(.069,.093,.137),environment,.303+.36*fres);
+    color+=.77*pow(highlight,97.);
+    color+=paint.rgb*(surround*.26+lamp*(.45+navLights*.68))+.38*pow(lamp,4.)*navLights;
+    color+=white*vec3(.77,.803,.889)*(.56+navLights*step(.95,fract(time*.91)));
+  }
+  if(round(paint.a)==5.)color=paint.rgb*(.32+navLights*4.*step(.86,fract(time*.97)));
+  if(round(paint.a)==6.)color=paint.rgb*(.19+landingLight*1.18);
+  if(round(paint.a)==9.){
+   float grain=.66+.3*noise3(airframe*97.)+.19*noise3(airframe*731.);
+   color=base*grain*(.34+diffuse+.144*N.y)*light+vec3(.07,.074,.085)*(fres+.41*pow(highlight,22.));
+  }
+  if(damage>.0){
+    vec3 coord=airframe/lengthScale;
+    float grime=smoothstep(.37,.68,noise3(coord*3.7)+.16*noise3(coord*25.));
+    color=mix(color,color*vec3(.26,.237,.23),damage*(.24+.76*grime));
+  }
+  color+=vec3(.82,.284,.04)*flash*.56;
+  frag=vec4(color,alpha);
+}`
+const shadowVert =
+  rig +
+  `
+layout(location=0) in vec3 point;
+uniform vec3 lightX,lightY,delta,lightZ;
+uniform mat3 rotation;
+uniform float gearScale;
+void main(){
+  vec3 normal=vec3(0.);
+  vec3 p=rotation*(articulated(point,normal)*vec3(1.,gearScale,1.));
+  gl_Position=vec4(dot(p+delta,lightX),dot(p+delta,lightY),-dot(p+delta,lightZ),1.);
+}`
+const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+export class Aircraft {
+  constructor(gl) {
+    this.gl = gl
+    this.shader = program(gl, planeVert, planeFrag)
+    this.shadow = program(gl, shadowVert, 'out vec4 frag; void main(){frag=vec4(1.);}')
+    this.target = gl.createFramebuffer()
+    this.mask = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, this.mask)
+    gl.texStorage2D(gl.TEXTURE_2D, 11, gl.R8, 1024, 1024)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.mask, 0)
+    this.depth = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE8)
+    gl.bindTexture(gl.TEXTURE_2D, this.depth)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1024, 1024)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.activeTexture(gl.TEXTURE0)
+  }
+  prepare(a) {
+    const gl = this.gl
+    if (this.id !== a.id) {
+      if (this.model) {
+        for (const part of ['body', 'gear', 'prop']) this.model[part].dispose()
+        gl.deleteTexture(this.model.tex)
+      }
+      this.model = createPlane(gl, a)
+      this.id = a.id
+    }
+  }
+  projectShadow(flight, orientation, light) {
+    const gl = this.gl,
+      a = flight.spec
+    this.prepare(a)
+    const altitude = flight.pos[1] - flight.ground
+    const radius = (flight.wreck ? 2.15 : 0.68) * Math.max(a.span, a.length)
+    const x = norm(cross([0, 1, 0], light)),
+      y = cross(x, light)
+    const uniforms = {
+      lightX: mul(x, 1 / radius),
+      lightY: mul(y, 1 / radius),
+      lightZ: mul(light, 1 / radius),
+      castMap: 8,
+      mask: 3,
+      shadowAmount: 1 - clamp((altitude - 9) / 155),
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target)
+    gl.viewport(0, 0, 1024, 1024)
+    gl.enable(gl.DEPTH_TEST)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    this.shadow.use({
+      ...uniforms,
+      ...rigState(flight),
+      rotation: modelMatrix(orientation),
+      gearScale: 1,
+    })
+    if (flight.wreck) this.drawPieces(this.shadow, flight.wreck, flight.pos, true)
+    else {
+      this.shadow.set('delta', [0, 0, 0])
+      this.model.body.draw()
+    }
+    if (!flight.wreck && flight.gearPos > 0.04) {
+      this.shadow.set('gearScale', flight.gearPos)
+      this.shadow.set('gearPart', 1)
+      this.model.gear.draw()
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+    gl.activeTexture(gl.TEXTURE3)
+    if (uniforms.shadowAmount) gl.generateMipmap(gl.TEXTURE_2D)
+    gl.activeTexture(gl.TEXTURE0)
+    return uniforms
+  }
+  resetDamage() {
+    this.debris?.dispose()
+    this.debris = null
+  }
+  drawPieces(shader, wreck, origin, shadow = false) {
+    const gl = this.gl
+    if (!this.debris)
+      this.debris = mesh(gl, wreck.geometry.vertices, wreck.geometry.indices, [3, 3, 4, 2])
+    shader.set('falcon', 0)
+    for (const p of wreck.pieces) {
+      shader.set('rotation', modelMatrix(p.dir))
+      shader.set(shadow ? 'delta' : 'offset', sub(sub(p.pos, origin), orient(p.dir, p.center)))
+      this.debris.draw(p.start, p.count)
+    }
+  }
+  draw(flight, orientation, cam, uniforms, inside = false) {
+    const gl = this.gl,
+      shader = this.shader,
+      a = flight.spec
+    const { body, gear, prop, pivots, tex } = this.model
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    gl.enable(gl.DEPTH_TEST)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    shader.use({
+      ...uniforms,
+      ...rigState(flight),
+      inside: inside ? (a.id === 'sport' || a.id === 'falcon' || a.id === 'extra' ? 2 : 1) : 0,
+      aperture: +!!flight.hatch,
+      visit: +!!flight.cabinView,
+      skyhawk: a.id === 'sport' ? (inside || flight.visit172 ? 2 : 1) : 0,
+      reference: sub(flight.pos, cam.pos),
+      ...this.model.marks,
+      lengthScale: a.length / 10,
+      navLights: +(flight.systems?.nav ?? true),
+      landingLight: +!!flight.systems?.landing,
+      offset: sub(flight.pos, cam.pos),
+      rotation: modelMatrix(orientation),
+      local: identity,
+      pivot: [0, 0, 0],
+      skin: 0,
+      sceneColour: 6,
+      sceneReflection: uniforms.reflectionPass ?? 0,
+      gearScale: 1,
+      damage: flight.wreck?.hit.severity ?? 0,
+      alpha: 1,
+    })
+    if (flight.wreck) return this.drawPieces(shader, flight.wreck, cam.pos)
+    body.draw()
+    if (flight.gearPos > 0.04) {
+      shader.set('gearScale', flight.gearPos)
+      shader.set('gearPart', 1)
+      gear.draw()
+      shader.set('gearScale', 1)
+      shader.set('gearPart', 0)
+    }
+    if (pivots.length) {
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      gl.depthMask(false)
+      const spool = flight.systems?.spool ?? 1
+      const count = spool < 0.08 ? 1 : a.id === 'heli' ? 5 : Math.ceil(13 * spool)
+      shader.set(
+        'alpha',
+        count === 1
+          ? 1
+          : a.id === 'heli'
+            ? 0.28
+            : inside
+              ? 0.017
+              : (a.id === 'falcon' ? 0.47 : 1.17) / count,
+      )
+      for (const pivot of pivots) {
+        shader.set('pivot', pivot)
+        for (let i = 0; i < count; i++) {
+          const t =
+              flight.spin +
+              i * (a.id === 'heli' ? 0.069 : a.id === 'falcon' ? (2 * PI) / (5 * count) : 0.094),
+            c = Math.cos(t),
+            s = Math.sin(t)
+          shader.set(
+            'local',
+            a.id === 'heli' ? [c, 0, s, -s, 0, c, 0, 1, 0] : [c, s, 0, -s, c, 0, 0, 0, 1],
+          )
+          prop.draw()
+        }
+      }
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+    }
+  }
+}

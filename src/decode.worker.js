@@ -1,0 +1,31 @@
+import { decodeTerrain } from './quantized.js'
+import { readLakes, rasterLakes } from './lakes.js'
+import { limmatChannel } from './limmat.js'
+// Reflection coverage is wider than the network available to lake ferries.
+const lakes = readLakes()
+  .then((seen) => seen.concat(limmatChannel()))
+  .catch((e) => {
+    console.warn('Seen', e)
+    return []
+  })
+self.onmessage = async ({ data: { id, buffer, w, h, x, y, z } }) => {
+  try {
+    const header = new Uint8Array(buffer, 0, 2)
+    if (header[0] === 31 && header[1] === 139) {
+      buffer = await new Response(
+        new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip')),
+      ).arrayBuffer()
+    }
+    const t = decodeTerrain(buffer, w, h)
+    const transfers = [t.v.buffer, t.indices.buffer]
+    try {
+      t.water = rasterLakes(await lakes, t, x, y, z, w, h)
+      if (t.water) transfers.push(t.water.pixels.buffer)
+    } catch (e) {
+      console.warn('Ufermaske', e)
+    }
+    self.postMessage({ id, t }, transfers)
+  } catch (e) {
+    self.postMessage({ id, error: e.message })
+  }
+}

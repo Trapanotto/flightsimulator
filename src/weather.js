@@ -1,0 +1,448 @@
+import { clamp, norm } from './math.js'
+import { frontGLSL, curtainGLSL } from './weather-front.js'
+export { weatherAt } from './weather-front.js'
+
+// One set of lighting parameters for the terrain, clouds, windows, aircraft and runway.
+// base, summit, fraction covered, vertical convection, visibility, rain
+export const skies = [
+  [6800, 9100, 0, 0, 53000, 0],
+  [3680, 8040, 0.27, 0.69, 49000, 0],
+  [2480, 5730, 0.72, 0.32, 25900, 0],
+  [2010, 5520, 0.951, 0.21, 9100, 1],
+  [3270, 11100, 0.446, 1, 40100, 0],
+  [1940, 10500, 0.672, 0.95, 13400, 1],
+  [2880, 9160, 0.55, 0.88, 42500, 0],
+]
+// The local airfield provides a fixed basin elevation. Changing altitude or
+// swapping terrain LOD must never make the inversion follow the aircraft.
+export function valleyWeather(weather, hour, floor, bottom, wind) {
+  const wet = [0, 0.3, 0.75, 0.96, 0.41, 0.87, 0.83][weather] ?? 0.3
+  const sunrise = Math.exp(-(((hour - 6.65) / 2.42) ** 2))
+  const calm = 1 / (1 + 0.0045 * wind * wind)
+  const fog = calm * (wet * (0.4 * wet + sunrise * 2.65))
+  const height = floor + 112 + wet * 265 + 118 * sunrise
+  const low = Math.max(240, Math.min(bottom - 1150, floor + 560 + 445 * (1 - wet)))
+  const high = Math.min(bottom - 75, low + 487 + wet * 425)
+  const broken = wet * clamp((high - low - 170) / 245)
+  return { inversion: [height, fog], fractus: [low, Math.max(low + 1, high), broken] }
+}
+export function lighting(
+  { hour, weather, wind, quality, live, baseShift = 0, cloudDepth = 1 },
+  floor = 480,
+) {
+  const phase = ((hour - 6) / 14) * Math.PI
+  const t = clamp(Math.max(6 - hour, hour - 20) / 1.51)
+  const night = t * t * (3 - 2 * t)
+  const angle = 1.131 + ((hour + 4) % 24) * 0.193
+  const moon = norm([
+    Math.sin(angle),
+    0.18 + 0.293 * Math.sin(((hour + 4) % 24) * 0.304),
+    -Math.cos(angle),
+  ])
+  const sun = norm(
+    [Math.cos(phase), Math.max(0.035, Math.sin(phase) * 0.95), 0.38].map(
+      (v, i) => v * (1 - night) + moon[i] * night,
+    ),
+  )
+  const [base, summit, presetCover, convection, range, presetRain] = skies[weather] ?? skies[1]
+  const cover = live?.cover ?? presetCover,
+    rain = live?.rain ?? presetRain
+  const dusk = Math.max(night, 1 - clamp((sun[1] - 0.04) / 0.31))
+  const warmth = (1 - clamp((sun[1] - 0.09) / 0.59)) * (1 - 0.68 * rain)
+  const bottom = live && cover > 0.02 ? live.base : Math.max(500, base + baseShift)
+  // Keep the solar azimuth independent of the moon during the handover
+  // from daylight to night. The last direct light leaves the cloud tops last.
+  const elevation = Math.sin(phase) * 0.95
+  const twilight = Math.exp(-((elevation / 0.237) ** 2)) * (1 - 0.77 * rain)
+  const solar = norm([Math.cos(phase), elevation, 0.38])
+  return {
+    ...valleyWeather(weather, hour, floor, bottom, wind),
+    sun,
+    sunset: [...solar, twilight],
+    rain,
+    dusk,
+    night,
+    moon,
+    warmth: warmth * (1 - night),
+    cover,
+    convection,
+    storm: +(weather === 5),
+    windSpeed: wind + 3,
+    windAxis: live?.axis ?? [1, 0.17],
+    snow: +!!live?.snow,
+    light:
+      0.144 * night +
+      (1 - night) *
+        (1 - 0.44 * dusk - 0.055 * warmth) *
+        (1 - 0.14 * rain) *
+        (weather === 5 ? 0.795 : 1),
+    visibility: live?.visibility ?? range * [0.8, 1, 1.14][quality],
+    cloudLayer: [bottom, bottom + (summit - base) * cloudDepth],
+    steps: [36, 72, 94][quality],
+  }
+}
+export const airGLSL = `
+uniform float night;
+uniform vec4 sunset;
+uniform vec3 moon;
+uniform vec2 windAxis;
+uniform float dusk,windSpeed,convection,storm,pulse;
+uniform vec3 bolt;
+uniform highp sampler3D cloudTex;
+uniform vec2 cloudLayer,inversion;
+uniform vec3 fractus;
+uniform sampler2D mistMap,mistRange;
+uniform float aerialObjects,waterLine;
+float noise3(vec3 p){return textureLod(noiseTex,p/64.,0.).r;}
+${frontGLSL}
+${curtainGLSL}
+vec3 sunTint(){return mix(vec3(1.,.963,.896),vec3(1.,.596,.296),warmth);}
+vec3 horizonColor(vec3 rd){
+  float ambientRain=frontMotion.w>0.?0.:rain;
+  float glow=pow(max(0.,dot(rd,sun)),4.);
+  vec3 sky=mix(vec3(.676,.795,.908),vec3(.893,.654,.467),warmth*.89);
+  sky=mix(sky,vec3(.574,.646,.704),ambientRain*.82);
+  vec3 day=sky*mix(light,1.,.19)+(.14+.22*dusk)*sunTint()*glow*(1.-ambientRain*.91);
+  vec3 ambient=vec3(.093,.141,.234)+vec3(.11,.063,.018)*exp(-abs(rd.y)*11.);
+  vec3 horizon=mix(day,ambient+vec3(.074,.099,.153)*glow,night);
+  if(sunset.w>.001){
+    // Amber scattering near the solar azimuth, blue air in Earth's
+    // shadow under the pink antisolar band.
+    float alignment=dot(rd,sunset.xyz);
+    float facing=smoothstep(-.72,.95,alignment);
+    float darkness=smoothstep(-.18,.14,-sunset.y);
+    vec3 opposite=mix(vec3(.693,.537,.614),vec3(.221,.274,.474),darkness);
+    vec3 west=mix(vec3(1.06,.593,.291),vec3(.86,.272,.203),darkness);
+    float belt=exp(-abs(rd.y-.097+sunset.y*.21)*16.);
+    vec3 rim=mix(opposite,west,facing*facing)+vec3(.41,.119,.054)*belt*(1.-facing);
+    rim+=vec3(.371,.21,.083)*smoothstep(.79,.99,alignment);
+    horizon=mix(horizon,rim,.68*sunset.w);
+  }
+  // The low sun lights a longer path of air on the sunward side.
+  float side=smoothstep(-.32,.95,dot(sun,rd));
+  float amber=smoothstep(.04,.28,sun.y)*warmth*(1.-ambientRain);
+  horizon=mix(horizon,mix(vec3(.45,.607,.82),vec3(1.22,.663,.347),side)*light,amber*.79);
+  return horizon;
+}
+vec3 airColor(vec3 rd){
+  float ambientRain=frontMotion.w>0.?0.:rain;
+  float mu=max(0.,dot(rd,sun));
+  float h=max(0.,rd.y);
+  vec3 zenith=mix(vec3(.042,.166,.396),vec3(.09,.177,.343),warmth)*light;
+  vec3 horizon=horizonColor(rd);
+  vec3 color=mix(horizon,zenith,1.-exp(-h*3.93));
+  if(sunset.w>.001){
+    float haze=smoothstep(.0,.27,h)*(1.-smoothstep(.27,.65,h));
+    vec3 upper=mix(vec3(.179,.245,.467),vec3(.052,.107,.259),night);
+    color=mix(color,upper,haze*sunset.w*.76);
+  }
+  float lateral=smoothstep(-.37,.62,dot(rd,sun));
+  float lowSun=warmth*(1.-ambientRain)*smoothstep(.028,.215,sun.y);
+  vec3 blue=mix(vec3(.37,.58,.796),vec3(.044,.24,.473),smoothstep(0.,.44,h));
+  vec3 amber=mix(vec3(1.3,.736,.441),vec3(.494,.39,.584),smoothstep(.012,.49,h));
+  color=mix(color,mix(blue,amber,lateral)*light,lowSun*.89);
+  color=mix(color,vec3(.265,.342,.408)*light,ambientRain*.63);
+  color+=sunTint()*(.145*pow(mu,9.)+.221*pow(mu,75.)+.34*pow(mu,760.)+1.6*smoothstep(.99992,.99998,mu))*(1.-ambientRain*.965);
+  if(night>.001){
+    float m=max(.0,dot(rd,moon));
+    vec3 skyNight=mix(horizon,vec3(.009,.022,.069),1.-exp(-h*5.36));
+    skyNight+=vec3(.233,.324,.527)*(pow(m,58.)*.38+pow(m,649.)*.62+smoothstep(.99986,.99992,m)*3.)*(1.-ambientRain*.95);
+    color=mix(color,skyNight,night);
+  }
+  return color;
+}
+// Integrate a tapered inversion along the segment from the eye to the
+// surface. Bias the moisture sample toward the lower end of the path.
+// Using the intersection with the cap directly would stretch the eddies
+// into visible horizontal lines on distant slopes.
+vec3 fogSegment(vec3 color,vec3 origin,vec3 p) {
+ if(frontMotion.w>0.)return frontAir(color,origin,p);
+ float fade=1.-smoothstep(196.,358.,min(origin.y,origin.y+p.y)-inversion.x);
+ if(inversion.y<.036||fade<.001)return color;
+ float d=length(p);
+ float reach=1./sqrt(1.+d*d/116640000.);
+ float along=.5-.32*p.y*inversesqrt(1690000.+p.y*p.y);
+ vec2 xz=(origin.xz+along*reach*p.xz)-vec2(.305,.22)*time*windSpeed;
+ float pool=noise3(vec3(xz*.000331,8.4));
+ float eddies=noise3(vec3(xz*.00148,13.1))+.34*noise3(vec3(xz*.00577,22.6));
+ float top=inversion.x+dot(along*reach*p.xz,basin.yz)+reach*(283.*(pool-.5)+108.*(eddies-.67));
+ vec2 depth=(top-origin.y-vec2(0.,p.y))/162.;
+ // F'(x) is a smooth cap that turns linear in the dense lower valley.
+ vec2 integral=.5*(depth+sqrt(depth*depth+.36));
+ float occupancy=abs(p.y)<.5?.5+.5*depth.x/sqrt(depth.x*depth.x+.36):abs(integral.x-integral.y)*162./abs(p.y);
+ float wet=smoothstep(.2,.74,pool+.32*(eddies-.67));
+ // A long path crosses multiple moisture pockets. Fade local variation
+ // before otherwise isolated holes turn into thin lines on the horizon.
+ wet=mix(wet,.58,.78*smoothstep(6200.,17200.,d));
+ float tau=occupancy*inversion.y*(.13+wet)*min(d,23000.)*.00064*fade;
+ vec3 glow=mix(vec3(.745,.818,.896),vec3(1.,.779,.59),warmth*.61)*light;
+ glow=mix(glow,horizonColor(p/max(d,.1)),.21+.52*rain+.24*night);
+ return mix(color,glow,1.-exp(-tau));
+}
+vec3 valleyAir(vec3 color,vec3 p){
+ if(inversion.y<.036&&frontMotion.w<=0.)return color;
+ if(waterLine<-1000.)return fogSegment(color,eye,p);
+ // Reflect the optical path, not the fog. The real eye-to-lake segment
+ // descends, then the second one climbs towards the reflected ridge.
+ float hit=clamp((waterLine-eye.y)/max(.001,p.y),0.,1.);
+ vec3 surface=eye+p*hit;
+ vec3 camera=vec3(eye.x,2.*waterLine-eye.y,eye.z);
+ vec3 beyond=fogSegment(color,surface,p*(1.-hit));
+ return fogSegment(beyond,camera,surface-camera);
+}
+vec4 cloudAtmosphere(vec3 base,vec3 p,vec4 mist,vec2 metres){
+  float d=length(p);
+  vec3 rd=p/max(.1,d);
+  float valley=exp(-max(0.,p.y+eye.y-380.)/1670.);
+  float haze=d/visibility*(.97+1.16*valley);
+  vec3 tint=mix(vec3(.403,.538,.683),vec3(.412,.46,.579),warmth);
+  vec3 air=mix(tint*light,horizonColor(rd),.13+.87*smoothstep(0.,1.35,haze));
+  air+=vec3(.16,.081,.034)*warmth*pow(max(0.,dot(rd,sun)),5.);
+  // Clear evening air is blue under the inversion, amber near the sun.
+  float glow=warmth*(1.-rain)*smoothstep(0.,.17,sun.y);
+  float basin=exp(-max(0.,p.y+eye.y-510.)/1580.);
+  float forward=pow(max(0.,dot(rd,sun)),4.);
+  air=mix(air,vec3(.19,.32,.505)+forward*vec3(.59,.22,.076),glow*.78*(1.-smoothstep(.7,1.45,haze)));
+  haze+=glow*basin*(1.-exp(-d*.00015))*.66;
+  float coverage=mist.a*smoothstep(metres.x,max(metres.x+185.,2.*metres.y-metres.x),d);
+  vec3 result=mix(mix(base,air,1.-exp(-haze)),mist.rgb,coverage);
+  // Stop at the cloud surface instead of putting a second fog layer
+  // between an opaque cloud and the terrain it hides.
+  float travel=mix(d,min(d,metres.y),coverage);
+  return vec4(valleyAir(result,rd*travel),coverage);
+}
+vec3 atmosphere(vec3 base,vec3 p) {
+  vec2 metres=vec2(56000.);
+  vec4 mist=vec4(0.);
+  if(aerialObjects>.5&&dot(p,p)>400.){
+    vec3 clip=view*p;
+    vec2 coord=.5+.5*clip.xy/(lens*max(1.,clip.z));
+    vec4 bounds=textureLod(mistRange,coord,0.);
+    metres=(bounds.xy+bounds.zw/255.)*56000.;
+    mist=textureLod(mistMap,coord,0.);
+  }
+  return cloudAtmosphere(base,p,mist,metres).rgb;
+}
+// World coordinates in metres. The weather pattern, the shadow and the
+// scattering pass share one wind field, including height-dependent shear.
+vec3 cloudPoint(vec3 p){
+ float wind=frontMotion.w>0.?frontMotion.z:time*windSpeed;
+ return p-vec3(windAxis.x,0.,windAxis.y)*wind;
+}
+float band(vec3 w){
+ vec2 p=w.xz*.000172+vec2(8.12,5.455);
+ float n=noise3(vec3(p,31.5))*.66+noise3(vec3(p*2.21,13.5))*.235+noise3(vec3(p*4.8,5.5))*.105;
+ if(frontMotion.w>0.){
+   float mass=weatherCell(w.xz+vec2(1.,.17)*frontMotion.z,0.).r;
+   return (n-.5)*1.31+(mass-.48)*1.085;
+ }
+ return (n-.5)*1.88+(cover-.48)*1.18;
+}
+float cloudShade(vec3 p){
+ float h=cloudLayer.x+.206*(cloudLayer.y-cloudLayer.x)-p.y;
+ if(cover<.01||h<0.)return 0.;
+ vec3 q=cloudPoint(p+sun*h/max(.12,sun.y));
+ float n=band(q);
+ float shadow=smoothstep(-.16,.173,n+.094*(noise3(q*.001)-.5))*(.51+cover*.478);
+ if(frontMotion.w>0.){
+  vec4 weather=weatherCell(p.xz,0.);
+  shadow=max(.88*weather.g,shadow);
+ }
+ return shadow;
+}
+`
+export const cloudShader = `
+in vec2 uv;
+layout(location=0) out vec4 frag;
+layout(location=1) out vec4 depthRange;
+uniform float steps,frame;
+const mat3 turn=mat3(.8,.60,0.,-.48,.64,.60,.36,-.48,.80);
+
+// Condensation starts above a gently undulating base. Updrafts build high
+// cauliflower heads. High wind spreads out their summits into an anvil.
+float densityAt(vec3 p, float lod, out float margin){
+ margin=-1.;
+ float y=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
+ if(y<.0||y>1.)return 0.;
+ vec3 w=cloudPoint(p);
+ w.x-=y*(414.+windSpeed*51.)+smoothstep(.62,.97,y)*convection*1340.;
+ float f=band(w);
+ float flow=noise3(w*.00055);
+ float base=.012+.128*flow+.087*max(.0,-f);
+ float updraft=smoothstep(-.096,.395,f+.21*(flow-.5));
+ float roof=.259+.526*updraft+convection*(.075+.105*updraft)+.126*(flow-.5);
+ float profile=.41*smoothstep(base-.054,base+.091,y)-.41-.38*smoothstep(roof*.64,roof,y);
+ float body=f*.88+profile-.062-.075*y;
+ if(body<-.315||y>roof+.09)return 0.;
+ vec3 q=w*vec3(.000064,.000086-.000034*convection,.000064)+vec3(.412,.13,.791);
+ q+=vec3(.018,.036,.029)*(flow-.5);
+ // A coherent lift cycle deforms the inner billows. Bound the phase
+ // displacement so long flights never stretch a cell into a sheet.
+ q.y-=time*.000119;
+ q.xz+=vec2(.059,-.073)*(flow-.5)*updraft;
+ q.z+=.011*(flow-.5)*y;
+ vec3 lobes=textureLod(cloudTex,q,0.).rgb;
+ float shape=body+(.618*lobes.r+.382*lobes.g-.49)*1.42;
+ margin=shape;
+ if(shape<-.16)return 0.;
+ if(lod>.06){
+  vec3 curl=textureLod(cloudTex,turn*q*3.86-vec3(.0,time*.00053,.0),0.).rgb;
+  float fine=noise3(w*.034);
+  float erosion=(.17*lobes.g+.199*lobes.b+.325*curl.r+.201*curl.g+.105*curl.b-.512)*1.71+(fine-.5)*.087;
+  shape+=erosion*lod;
+ }
+ float ragged=base+.131*(.5-lobes.g)+.087*(.5-lobes.b);
+ return smoothstep(-.013,.227,shape)*smoothstep(-.067,.049,y-ragged)*(1.-smoothstep(roof-.12,roof+.07,y));
+}
+
+float densityAt(vec3 p,float lod){float ignore;return densityAt(p,lod,ignore);}
+vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
+  // Integrate extinction towards the sun in increasingly broad steps.
+  float a=densityAt(p+sun*89.,lod*.82);
+  float b=densityAt(p+sun*347.,.0);
+  float c=densityAt(p+sun*1050.,.0);
+  float tau=.47*den+1.63*a+2.56*b+2.76*c;
+  float direct=exp(-tau);
+  direct*=mix(1.,.74+.52*noise3(p*.009),lod*(1.-smoothstep(.48,.85,den)));
+  float multiple=.57*exp(-.42*tau)+.207*exp(-.126*tau);
+  float edge=pow(mu,8.)*.46+pow(mu,65.)*1.55+pow(mu,480.)*1.92;
+  float powder=1.-exp(-den*3.7);
+  float above=clamp(height*1.35+.13,0.,1.);
+
+  vec3 low=mix(vec3(.027,.059,.116),vec3(.039,.041,.108),warmth);
+  vec3 high=mix(vec3(.15,.238,.384),vec3(.181,.136,.283),warmth);
+  vec3 ambient=mix(low,high,above)*(.69+.31*multiple);
+  vec3 solar=mix(vec3(1.,.936,.801),vec3(1.,.423,.17),warmth);
+  float columnRain=frontMotion.w>0.?weatherCell(p.xz,0.).g*(1.-smoothstep(.19,.78,height)):rain;
+  float brightness=(direct*(.789+edge)+multiple*(.44+.46*powder))*(1.-.5*columnRain);
+  brightness*=.76+.24*smoothstep(.03,.41,height)+.18*clamp(den-a,-1.,1.);
+  float rim=clamp(.39*direct+.46*powder+.15*above,.0,1.);
+  float glow=sunset.w*(.51+.32*rim);
+  float sunlit=smoothstep(-.192,.05,sunset.y+height*.108);
+  solar=mix(solar,vec3(1.157,.329,.108),glow);
+  brightness*=mix(1.,.17+1.09*sunlit,sunset.w);
+  vec3 radiance=ambient*(1.-.37*columnRain)+solar*brightness;
+  radiance+=vec3(.052,.029,.106)*glow*(1.-direct);
+  radiance*=1.-dusk*.31-storm*.14;
+  float side=smoothstep(-.27,.6,dot(sun,normalize(p-eye)));
+  float evening=warmth*(1.-night)*(1.-columnRain);
+  radiance*=mix(vec3(1.),mix(vec3(.407,.723,1.28),vec3(1.5,1.09,.785),side),evening);
+  radiance+=vec3(.89,.271,.071)*evening*direct*side*side;
+  // Convert from radiance to display colour with a soft shoulder.
+  vec3 col=pow(1.-exp(-radiance*1.56),vec3(.58));
+  col+=.14*direct*solar+.031*multiple;
+  col+=(.19-.14*night)*glow*sunlit*vec3(.71,.169,.046)*above*(1.-columnRain);
+  col=clamp((col-.52)*(1.078+.16*evening)+.52,.0,1.22);
+  if(pulse>.001){
+    vec3 origin=vec3(bolt.x,cloudLayer.x+904.,bolt.z);
+    col+=pulse*vec3(.55,.674,1.)*exp(-length(p-origin)*.00058);
+  }
+  vec3 nocturnal=vec3(.056,.088,.161)+vec3(.139,.176,.256)*brightness+vec3(.036,.046,.067)*above;
+  return mix(col,nocturnal+vec3(.088,.123,.207)*pulse,night);
+}
+vec3 cirrus(vec3 rd, vec3 sky){
+ if(rd.y<.008||eye.y>12500.)return sky;
+ vec3 p=cloudPoint(eye+rd*(12500.-eye.y)/rd.y);
+ vec2 jetStream=mat2(.89,.454,-.454,.89)*p.xz;
+ vec3 q=vec3(jetStream*vec2(.000128,.000415)+vec2(.0,time*.0023),44.);
+ q.y+=4.92*noise3(q*vec3(.44,.19,.28))+1.55*noise3(q*.771);
+ float jet=noise3(q*.44)*.48+noise3(q*1.8)*.28+noise3(q*4.31)*.16+noise3(q*10.13)*.08;
+ return mix(sky,mix(vec3(.962,.977,1.),vec3(1.,.73,.51),warmth)*light,
+   smoothstep(.542,.767,jet)*.238*smoothstep(.012,.173,rd.y)*(1.-rain));
+}
+void main(){
+ vec3 rd=normalize(vec3(uv*lens,1.)*view);
+ float mu=max(0.,dot(sun,rd));
+ vec3 col=cirrus(rd,airColor(rd));
+ vec3 farAir=horizonColor(rd);
+ if(night>.01&&rd.y>.014&&rain<.7){
+  vec2 equirect=vec2(atan(rd.z,rd.x),asin(clamp(rd.y,-1.,1.)))*126.;
+  vec2 cell=floor(equirect);
+  vec3 id=fract(cell.xyx*vec3(.1031,.11369,.13787));
+  id+=dot(id,id.yzx+19.19);
+  vec3 rnd=fract((id.xxy+id.yzz)*id.zyx);
+  float r=length(fract(equirect)-.17-.66*rnd.xy);
+  float star=exp(-r*r*105.)*smoothstep(.931,.999,rnd.z);
+  col+=mix(vec3(.64,.799,1.),vec3(1.,.81,.647),rnd.x)*star*night*smoothstep(.015,.21,rd.y);
+ }
+ float first=56000.,moment=.0;
+ float shafts=.0;
+ vec4 cloud=vec4(0.);
+ if(cover>.05&&cloudLayer.y>waterLine){
+   float dy=abs(rd.y)<.0001?.0001:rd.y;
+   vec2 times=(vec2(max(cloudLayer.x,waterLine),cloudLayer.y)-eye.yy)/dy;
+   float start=max(.0,min(times.x,times.y)),finish=min(52000.,max(times.x,times.y));
+   // Scramble the ray independently of the layer entry distance. A regular
+   // sequence of coarse probes produces concentric rings along the horizon.
+   uvec2 xy=uvec2(gl_FragCoord.xy);
+   uint seed=xy.x*1664525u+xy.y*1013904223u;
+   seed=(seed^(seed>>16u))*2246822519u;
+   seed=(seed^(seed>>13u))*3266489917u;
+   float jitter=fract(float(seed^(seed>>16u))*2.3283064e-10+frame*.618033989);
+   float cursor=start;
+   float growth=pow(72./steps,.78);
+   float spacing=mix(.72,1.28,fract(jitter*19.157));
+   float probe=0.;
+   float margin;
+   for(int i=0;i<124;i++){
+     if(float(i)>=steps+10.||cloud.a>.996||cursor>=finish)break;
+     float small=clamp(26.+cursor*.0047,27.,178.)*growth;
+     float large=min(894.,98.+cursor*.033)*growth*spacing;
+     float stride=min(finish-cursor,probe>0.?small:large);
+     float d=cursor+stride*(.1+.8*fract(jitter+float(i)*.75487766));
+     vec3 p=eye+rd*d;
+     float height=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
+     float lod=1.-smoothstep(19000.,42500.,d);
+     float den=densityAt(p,lod,margin);
+     if(probe<=0.&&(den>.00035||margin>-.055)){
+       // Revisit the whole interval and the preceding edge, even when
+       // the first few samples are transparent.
+       probe=cursor+stride+small;
+       cursor=max(start,cursor-min(large*.32,small*1.7));
+       continue;
+     }
+     cursor+=stride;
+     if(den<.00035){if(cursor>=probe)probe=0.;continue;}
+     probe=cursor+small*3.;
+     float extinction=1.-exp(-den*.0058*stride);
+     if(extinction>.04)first=min(first,max(.0,d-stride*.48));
+     vec3 c=scatter(p,height,den,mu,d,lod);
+     float haze=1.-exp(-d*(.57+rain*.56)/visibility);
+     haze=mix(haze,1.,smoothstep(23000.,50000.,d)*.68);
+     c=mix(c,farAir,haze);
+     float weight=extinction*(1.-cloud.a);
+     cloud+=vec4(c,1.)*weight;
+     moment+=weight*d;
+   }
+   col=col*(1.-cloud.a)+cloud.rgb;
+   if(eye.y<cloudLayer.x&&mu>.36&&rain<.5&&night<.4){
+     float reach=min(17000.,min(start,first));
+     for(int i=0;i<9;i++){
+       float h=(float(i)+jitter)*reach/9.;
+       shafts+=1.-cloudShade(eye+rd*h);
+     }
+     col+=sunTint()*pow(mu,5.)*min(1.,reach*.00014)*(.029*shafts-.116);
+   }
+ }
+ col=mix(col,farAir,rain*(1.-smoothstep(0.,.116,abs(rd.y)))*.54);
+ float average=moment/max(.001,cloud.a);
+ // Pack the entry and opacity-weighted distance into two 16-bit pairs.
+ if(pulse>.001){
+   vec2 rel=bolt.xz-eye.xz;
+   float along=dot(rel,rd.xz)/max(.001,dot(rd.xz,rd.xz));
+   vec3 p=eye+rd*along;
+   if(along>0.&&p.y>bolt.y&&p.y<max(cloudLayer.x+1420.,bolt.y+980.)){
+     float t=p.y-bolt.y;
+     float x=dot(p.xz-bolt.xz,normalize(vec2(-rel.y,rel.x)));
+     float r=noise3(vec3(t*.004,bolt.xz*.022))-.5;
+     r+=.294*(noise3(vec3(t*.022,bolt.xz*.024))-.5)+.125*(noise3(vec3(t*.06,bolt.xz*.026))-.5);
+     float width=abs(x-r*216.-.064*t);
+     float lightning=exp(-width/max(3.4,.0011*along))+exp(-width*.042)*.42+exp(-width*.003)*.119;
+     col+=vec3(.72,.81,1.)*pulse*lightning*smoothstep(0.,230.,t);
+   }
+ }
+ vec2 range=clamp(vec2(min(first,average),average)/56000.,0.,.9999);
+ vec2 carry=fract(range*255.);
+ depthRange=vec4(range-carry/255.,carry);
+ frag=vec4(col,cloud.a);
+}`

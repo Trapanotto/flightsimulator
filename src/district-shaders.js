@@ -1,0 +1,171 @@
+// RG is elevation in decimetres. BA stores the current and previous roof
+// coverage. A clear alpha channel still signals missing terrain.
+export const terrainPlan = `
+layout(location=0) in vec3 point;
+uniform vec2 offset;
+uniform vec3 atlas;
+out float height;
+void main(){
+ height=point.y;
+ gl_Position=vec4((point.xz+offset-atlas.xy)*atlas.z,0.,1.);
+}`
+export const terrainHeights = `
+in float height;
+out vec4 frag;
+void main(){
+ float code=clamp(floor(height*10.+.5),0.,65535.);
+ frag=vec4(floor(code/256.)/255.,mod(code,256.)/255.,0.,1./255.);
+}`
+export const roofPlan = `
+layout(location=0) in vec3 point;
+layout(location=1) in vec4 attributes;
+uniform vec3 atlas;
+uniform vec2 reveal;
+flat out vec2 alpha;
+out vec2 pos;
+void main(){
+ pos=point.xz;
+ alpha=smoothstep(.23*attributes.x,.77+.23*attributes.x,reveal);
+ gl_Position=vec4((pos-atlas.xy)*atlas.z,0.,1.);
+}`
+export const roofMask = `
+in vec2 pos;
+flat in vec2 alpha;
+uniform vec2 urbanRange;
+uniform vec4 observer;
+out vec4 frag;
+void main(){
+ vec2 d=vec2(distance(pos,observer.xy),distance(pos,observer.zw));
+ vec2 cover=alpha*(1.-smoothstep(.65*urbanRange,urbanRange,d));
+ frag=vec4(0.,0.,cover.x,(1.+254.*cover.y)/255.);
+}`
+export const shellVertex = `
+layout(location=0) in vec4 packedXZ;
+layout(location=1) in vec2 shape;
+uniform highp sampler2D atlasTex;
+uniform vec3 atlas;
+uniform vec4 district;
+uniform float fade,horizon,atlasMix;
+out vec2 bounds;
+out vec3 p;
+flat out vec2 style;
+out float elevation;
+void main(){
+ vec2 centre=district.xy+packedXZ.zw*(district.zw/4096.);
+ vec2 tc=.5+.5*(centre-atlas.xy)*atlas.z;
+ vec4 sampleAt=textureLod(atlasTex,tc,0.);
+ float ground=dot(sampleAt.rg,vec2(6528.,25.5));
+ float d=distance(centre,eye.xz);
+ float group=floor(shape.y/8192.);
+ float seed=fract(shape.y/8192.);
+ float end=horizon*(group<.5?1.:group<1.5?.79:.52);
+ float alpha=smoothstep(.185*seed,.815+.185*seed,fade)*(1.-smoothstep(end*.664,end,d));
+ float previous=max(0.,(sampleAt.a*255.-1.)/254.);
+ alpha*=1.-smoothstep(.22,.98,mix(previous,sampleAt.b,atlasMix));
+ if(alpha<.005||sampleAt.a<.002||ground<1.||max(abs(tc.x-.5),abs(tc.y-.5))>=.5){
+   gl_Position=vec4(2.,2.,2.,1.);
+   return;
+ }
+ style=vec2(seed,alpha);
+ bounds=packedXZ.xy/4096.;
+ vec2 surface=district.xy+bounds*district.zw;
+ // The height sample belongs to the whole footprint. Cap the slope correction
+ // at the lower edge to avoid a gap on an inclined road.
+ elevation=shape.x*.1;
+ p=vec3(surface.x,ground+elevation,surface.y)-eye;
+ p.y-=dot(p.xz,p.xz)/12742000.;
+ gl_Position=project(p,1.,99000.);
+}`
+export const shellFragment = `
+in vec2 bounds;
+in vec3 p;
+flat in vec2 style;
+in float elevation;
+uniform vec2 viewport;
+uniform sampler2D skyMap,rangeMap;
+out vec4 frag;
+void main(){
+ // Adjacent vector tiles include a buffer. Keep only the half-open core.
+ vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+ if(min(bounds.x,bounds.y)<0.||max(bounds.x,bounds.y)>=1.)discard;
+ float d=length(p);
+ float seed=style.x,t=fract(seed*63.17);
+ float roof=step(.65,abs(n.y));
+ vec3 pos=p+eye;
+ vec3 roofTone=t<.29?vec3(.505,.26,.168):t<.48?vec3(.401,.257,.196):t<.72?vec3(.304,.319,.333):vec3(.483,.463,.427);
+ vec3 base=mix(vec3(.451,.432,.392),vec3(.803,.768,.691),seed);
+ float floorNo=elevation*.316;
+ float column=(abs(n.x)>abs(n.z)?pos.z:pos.x)*.329+seed;
+ vec2 cell=vec2(column,floorNo);
+ vec2 uv=abs(fract(cell)-.5);
+ float near=1.-smoothstep(1080.,3030.,d);
+ float glass=(1.-step(.253,max(uv.x,uv.y)))*near;
+ base*=.876+.101*near-.353*glass;
+ vec3 col=mix(base,roofTone,roof)*(.846+.23*fract(seed*184.231));
+ float direct=max(0.,dot(n,sun))*(1.-.77*cloudShade(pos));
+ col*=light*(vec3(.477,.501,.554)+vec3(.605,.57,.514)*direct);
+ col*=.815+.185*smoothstep(-1.,6.,elevation);
+ if(roof<.5&&dusk>.01){
+   float h=fract(sin(dot(floor(cell)+seed,vec2(32.861,9.84)))*721.364);
+   vec3 lamp=mix(vec3(1.,.593,.214),vec3(.729,.851,1.),smoothstep(.72,.95,t));
+   col+=lamp*max(night,dusk*.64)*(.12*(1.-near)+smoothstep(.33,.91,h)*(.09+.75*glass));
+ }
+ vec2 tc=gl_FragCoord.xy/viewport;
+ vec4 sky=texture(skyMap,tc);
+ vec4 encoded=texture(rangeMap,tc);
+ vec2 cloud=(encoded.xy+encoded.zw/255.)*56000.;
+ float end=max(cloud.x+185.,2.*cloud.y-cloud.x);
+ float haze=sky.a*smoothstep(cloud.x,end,d);
+ vec3 aerial=atmosphere(col,p);
+ aerial=mix(aerial,vec3(.509,.611,.716)*light,.205*smoothstep(1200.,6900.,d));
+ frag=vec4(mix(aerial,sky.rgb,haze),style.y);
+}`
+
+export const copseVertex = `
+layout(location=0) in vec4 tree;
+uniform highp sampler2D atlasTex;
+uniform vec3 atlas;
+uniform vec4 district;
+uniform float fade,horizon;
+out vec3 p,shade;
+out vec2 crown;
+flat out vec3 traits;
+const vec2 corners[6]=vec2[6](vec2(-1.,-1.),vec2(1.,-1.),vec2(1.,1.),vec2(-1.,-1.),vec2(1.,1.),vec2(-1.,1.));
+void main(){
+ vec2 centre=district.xy+tree.xy*(district.zw/4096.);
+ vec2 tc=.5+.5*(centre-atlas.xy)*atlas.z;
+ vec4 tex=textureLod(atlasTex,tc,0.);
+ float ground=dot(tex.rg,vec2(6528.,25.5));
+ float d=distance(centre,eye.xz);
+ float id=tree.w/32767.;
+ float alpha=fade*smoothstep(529.,1030.,d)*(1.-smoothstep(.51*horizon,.835*horizon,d));
+ if(alpha<.01||tex.a<.002||ground<1.||ground>2380.||max(abs(tc.x-.5),abs(tc.y-.5))>=.5){
+   gl_Position=vec4(2.,2.,2.,1.);return;
+ }
+ vec2 toEye=normalize(eye.xz-centre);
+ crown=corners[gl_VertexID%6];
+ float fir=step(.773-.666*smoothstep(540.,1680.,ground),fract(id*8.347));
+ float w=tree.z*(.232+.116*fract(id*23.33)-fir*.048);
+ vec2 xz=centre+vec2(toEye.y,-toEye.x)*w*crown.x;
+ p=vec3(xz.x,ground+tree.z*(.534+crown.y*.47),xz.y)-eye;
+ p.y-=dot(p.xz,p.xz)/12742000.;
+ vec3 leaves=mix(vec3(.107,.213,.106),vec3(.263,.348,.151),fract(id*77.33));
+ shade=mix(leaves,vec3(.079,.167,.126),fir)*light;
+ traits=vec3(fir,alpha,id);
+ gl_Position=project(p,1.,99000.);
+}`
+export const copseFragment = `
+in vec3 p,shade;
+in vec2 crown;
+flat in vec3 traits;
+out vec4 frag;
+void main(){
+ float fir=traits.x;
+ float leaves=noise3(vec3(crown*4.3,traits.z*85.));
+ float w=mix(.883-.42*pow(abs(crown.y),2.74),.59-.413*crown.y,fir);
+ float edge=mix(length(crown*vec2(1.,.91)),abs(crown.x)+crown.y*.36+.291,fir);
+ if(abs(crown.x)>w+.386*(leaves-.5)||edge>leaves*.367+.782)discard;
+ float diffuse=.77+.236*crown.y+.43*leaves+.22*dot(normalize(vec3(crown,.53)),view*sun);
+ vec3 col=mix(atmosphere(shade*diffuse,p),vec3(.507,.606,.694)*light,.232*smoothstep(950.,6010.,length(p)));
+ frag=vec4(col,traits.y);
+}`

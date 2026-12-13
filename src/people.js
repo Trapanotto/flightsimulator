@@ -1,0 +1,170 @@
+import { add, orient, basis, mul, damp, clamp, norm } from './math.js'
+
+// Interior dimensions are game geometry in local metres. Positive z is aft.
+export const cabins = {
+  liner: [30, 3, 1.85, 2.21, 0.83, 13.3],
+  twin: [6, 1, 1.11, 1.9, 1.08, 4.95],
+  jet: [5, 1, 1.07, 1.81, 1.19, 5.18],
+  heli: [2, 1, 0.985, 1.59, 0.92, 2.24],
+  sport: [2, 1, 0.72, 1.42, 0.84, 1.64],
+  falcon: [2, 1, 0.72, 1.23, 1.03, 1.2],
+  extra: [1, 1, 0.59, 1.16, 0.92, 0.59],
+  bi: [1, 1, 0.627, 1.37, 0.87, 0.94],
+  sail: [1, 1, 0.575, 1.17, 0.94, 1.69],
+}
+export function axes(keys) {
+  const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b))
+  return [axis('KeyW', 'KeyS'), axis('KeyD', 'KeyA'), keys.has('ShiftLeft') || keys.has('ShiftRight')]
+}
+export class Cabin {
+  constructor(f) {
+    this.kind = 'cabin'
+    this.tbm = f.spec.id === 'falcon'
+    const [rows, seats, width, height, pitch, front] = cabins[f.spec.id]
+    const compact = width < 0.9
+    Object.assign(this, { rows, seats, width, height, pitch, front, compact })
+    this.end = 0.72 + rows * pitch
+    this.startYaw = Math.PI
+    this.x = this.z = this.phase = 0
+    this.eye = height * 0.756
+    this.local = basis(this.startYaw)
+    this.seatWidth = compact ? width * 0.9 : (width - 0.37) / seats
+  }
+  move(keys, yaw, dt) {
+    const [forward, right, fast] = axes(keys)
+    const d =
+      (dt * (this.compact ? 0.68 : fast ? 2.78 : 1.45)) / Math.max(1, Math.hypot(forward, right))
+    const dz = (-Math.cos(yaw) * forward + Math.sin(yaw) * right) * d
+    const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * right) * d
+    const limit = this.compact ? 0.056 : 0.228
+    const next = clamp(
+      this.z + dz,
+      this.tbm ? 0.48 : -0.32,
+      this.tbm ? this.front + 1.246 : this.end - 0.25,
+    )
+    if (Math.abs(this.x) <= limit || next < 0.36 || next > this.end - 0.52) this.z = next
+    const range =
+      !this.compact && (this.z < 0.36 || this.z > this.end - 0.52) ? this.width - 0.22 : limit
+    this.x = clamp(this.x + dx, -range, range)
+    this.phase += Math.hypot(dx, dz) * 5.2
+    this.eye = damp(
+      this.eye,
+      (this.tbm ? 1.133 : Math.min(this.height * 0.708, 1.68)) +
+        (forward || right ? 0.017 * Math.sin(this.phase) : 0),
+      9,
+      dt,
+    )
+  }
+  camera(f, dir, yaw, tilt, zoom, aspect) {
+    const local = (this.local = basis(yaw, tilt))
+    this.pos = [this.x, this.eye, this.z]
+    return {
+      r: orient(dir, local.r),
+      u: orient(dir, local.u),
+      f: orient(dir, local.f),
+      pos: add(f.pos, orient(dir, [this.x, this.eye - this.height * 0.43, this.z - this.front])),
+      tan: 0.655 * zoom,
+      aspect,
+    }
+  }
+}
+
+// Descent, canopy inflation and ground movement use the same local world as the aircraft.
+export class Jumper {
+  constructor(f) {
+    this.kind = 'jump'
+    const orientation = f.attitude || basis(f.heading, f.pitch, f.roll)
+    this.pos = add(f.pos, orient(orientation, [-Math.max(1.9, f.spec.length * 0.075), 0.28, 0]))
+    this.velocity = add(
+      mul(f.path?.f || basis(f.heading, f.gamma).f, f.speed),
+      mul(orientation.r, -4.8),
+    )
+    this.velocity[1] = f.vs
+    this.heading = f.heading
+    this.ground = f.ground
+    this.time = this.inflation = this.bank = 0
+    this.deployed = this.landed = this.failed = false
+    this.external = true
+  }
+  open() {
+    if (!this.landed) this.deployed = true
+  }
+  get agl() {
+    return Math.max(0, this.pos[1] - this.ground)
+  }
+  step(dt, keys, settings, ground) {
+    this.ground = ground
+    if (this.landed || this.failed) return
+    this.time += dt
+    const [forward, steer] = axes(keys)
+    const control = steer || Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
+    if (settings.assist && this.agl < Math.max(290, Math.abs(this.velocity[1]) * 5)) this.open()
+    if (this.deployed) this.inflation = clamp(this.inflation + dt * 0.64)
+    const k = this.inflation * this.inflation
+    this.bank = damp(this.bank, control * 0.49, 3.4, dt)
+    this.heading += dt * this.bank * (1.9 - 0.51 * k)
+    const speed = (1 - k) * (9 + 8 * forward) + k * (11 + 3 * forward)
+    const wind = settings.wind || 0
+    this.velocity[0] = damp(
+      this.velocity[0],
+      Math.sin(this.heading) * speed + wind * (settings.live?.axis[0] ?? 1),
+      0.59 + k * 1.46,
+      dt,
+    )
+    this.velocity[2] = damp(
+      this.velocity[2],
+      -Math.cos(this.heading) * speed + (settings.live?.axis[1] ?? 0.17) * wind,
+      0.59 + k * 1.46,
+      dt,
+    )
+    const v = this.velocity[1]
+    const terminal = 54 + forward * 8
+    this.velocity[1] +=
+      dt *
+      ((1 - k) * (-9.81 - (9.81 * v * Math.abs(v)) / terminal ** 2) +
+        k * (-4.45 - forward * 0.94 - v) * 3.56)
+    this.pos = add(this.pos, mul(this.velocity, dt))
+    if (this.pos[1] <= ground + 0.96) {
+      this.impact = Math.abs(this.velocity[1])
+      this.failed = this.impact > 9 || this.inflation < 0.72
+      this.landed = !this.failed
+      this.pos[1] = ground + 0.96
+      this.velocity = [0, 0, 0]
+    }
+  }
+  camera(world, keys, yaw, tilt, zoom, aspect, dt, obstacles) {
+    if (this.landed) {
+      const [forward, right, fast] = axes(keys)
+      const look = basis(this.heading + yaw)
+      const stride = (dt * (fast ? 4 : 1.79)) / Math.max(1, Math.hypot(forward, right))
+      const target = add(this.pos, add(mul(look.f, forward * stride), mul(look.r, right * stride)))
+      const h = world.elevation(target)?.h
+      if (
+        h != null &&
+        Math.abs(h - this.ground) < 1.8 &&
+        (!obstacles || obstacles.walking(this.pos, target))
+      ) {
+        this.pos = target
+        this.ground = h
+        this.pos[1] = h + 0.96
+      }
+      return {
+        ...basis(this.heading + yaw, tilt),
+        aspect,
+        tan: 0.56 * zoom,
+        pos: add(this.pos, [0, 0.7, 0]),
+      }
+    }
+    const b = basis(
+      this.heading + yaw,
+      tilt - (this.external ? 0.25 : 0.48),
+      this.external ? 0 : this.bank * 0.41,
+    )
+    const focus = add(this.pos, [0, this.inflation * 2.15, 0])
+    const pos = this.external
+      ? add(focus, mul(b.f, -(5.3 + this.inflation * 6) * zoom))
+      : add(this.pos, [0, 0.68, 0])
+    pos[1] = Math.max((world.elevation(pos)?.h ?? this.ground) + 0.58, pos[1])
+    return { ...b, pos, aspect, tan: this.external ? 0.608 : 0.66 * zoom }
+  }
+}

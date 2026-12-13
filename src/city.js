@@ -1,0 +1,368 @@
+import { RoofDepth } from './roof-depth.js'
+import { Districts } from './districts.js'
+import { landscapeGLSL } from './landlight.js'
+import { vegetation, forestShader } from './forest.js'
+import { mesh, program, texture } from './gl.js'
+import { spans, riverFrame } from './limmat.js'
+import { bridgeGeometry } from './bridges.js'
+import { Quays } from './quays.js'
+import { solid } from './solid.js'
+import { numerals } from './old-town.js'
+import { request } from './world.js'
+import { viewGLSL } from './sky.js'
+
+import { dot, sub } from './math.js'
+
+// Keep decoded tiles in the cache when turning, but reject their draw calls
+// outside the current three-dimensional camera frustum.
+function bound(tile, points, stride) {
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < points.length; i += stride)
+    for (let k = 0; k < 3; k++) {
+      lo[k] = Math.min(lo[k], points[i + k])
+      hi[k] = Math.max(hi[k], points[i + k])
+    }
+  tile.mid = lo.map((a, i) => (a + hi[i]) * 0.5)
+  tile.radius = points.length ? Math.hypot(...sub(hi, lo)) * 0.5 + (stride === 4 ? 56 : 2) : 0
+  return tile
+}
+function visible(tile, camera) {
+  if (!tile.radius) return false
+  const rel = sub(tile.mid, camera.pos),
+    z = dot(camera.f, rel)
+  const x = camera.tan * camera.aspect,
+    y = camera.tan
+  return (
+    z + tile.radius > 0 &&
+    Math.abs(dot(rel, camera.r)) < z * x + tile.radius * Math.hypot(1, x) &&
+    Math.abs(dot(rel, camera.u)) < z * y + tile.radius * Math.hypot(1, y)
+  )
+}
+import { buildingVertex, buildingFragment } from './facades.js'
+import {
+  ranges,
+  limits,
+  cityHeight,
+  envelope,
+  retarget,
+  arrivalDuration,
+  visibilityRange,
+  updateRange,
+} from './stream-city.js'
+const rangeForBridges = (q) => Math.min(2600, ranges[q])
+const vert = viewGLSL + buildingVertex
+const frag = viewGLSL + landscapeGLSL + buildingFragment
+
+export class Buildings {
+  constructor(gl) {
+    this.gl = gl
+    this.dials = texture(gl, numerals())
+    this.distant = new Districts(gl)
+    this.roofDepth = new RoofDepth(gl)
+    this.shader = program(gl, vert, frag)
+    this.depth = program(
+      gl,
+      vert,
+      viewGLSL +
+        `
+in vec3 p;
+uniform float urbanRange,reveal,clipLevel;
+// Start the entire tile's depth mask at once. Individual colours still use
+// their own delay. This keeps a foreground roof from cutting off the earlier
+// colour of another wall halfway through a single tile's transition.
+void main(){if(p.y+eye.y<clipLevel||smoothstep(0.,.77,reveal)*(1.-smoothstep(.65*urbanRange,urbanRange,length(p.xz)))<=.003)discard;}`,
+    )
+    this.forest = forestShader(gl)
+    this.bridges = []
+    this.tiles = new Map()
+    this.inflight = new Map()
+    this.failed = new Map()
+    this.id = 0
+    this.transitioning = false
+    this.clock = 0
+    this.prev = performance.now()
+    this.queue = []
+    this.next = 0
+  }
+  clear() {
+    for (const tile of this.structures()) tile.dispose()
+    this.bridges = []
+    this.tiles.clear()
+    this.transitioning = false
+    this.distant.clear()
+    this.failed.clear()
+    this.grid = null
+    this.scan = null
+    this.edge = 0
+    for (const ctrl of this.inflight.values()) ctrl.abort()
+    this.inflight.clear()
+    this.queue = []
+    this.next = 0
+    this.id++
+    this.worker?.terminate()
+    this.worker = null
+  }
+  receive(m) {
+    if (m.id !== this.id) return
+    const { url } = m
+    if (m.list) {
+      this.edge = m.edge
+      this.urgent = new Set(
+        m.list.filter((t) => t.dist < 480 && !t.url.endsWith('.i3dm')).map((t) => t.url),
+      )
+      this.queue = m.list.map((t) => t.url)
+      const keep = new Set(this.queue),
+        now = this.clock
+      for (const [key, t] of this.tiles) retarget(t, keep.has(key), now)
+      this.pump()
+      return
+    }
+    this.inflight.delete(url)
+    if (m.error) {
+      console.warn('Gebäudekachel:', m.error)
+      this.failed.set(url, performance.now() + 120000)
+    } else if (m.manifest) this.next = 0
+    else {
+      const tile = m.instances
+        ? bound(vegetation(this.gl, m.instances), m.instances, 4)
+        : bound(mesh(this.gl, m.vertices, m.indices, [3, 4, 3]), m.vertices, 10)
+      const now = this.clock
+      const distance =
+        tile.radius && this.viewPosition
+          ? Math.max(0, Math.hypot(...sub(tile.mid, this.viewPosition)) - tile.radius)
+          : Infinity
+      this.tiles.set(
+        url,
+        Object.assign(tile, {
+          changed: now,
+          last: now,
+          wanted: true,
+          start: 0,
+          reveal: 0,
+          intro: m.instances ? 1380 : arrivalDuration(distance, this.scan?.motion[2] ?? 0),
+          buildings: m.count || 0,
+          collider: m.collider,
+        }),
+      )
+    }
+    this.pump()
+  }
+  pump() {
+    while (
+      this.queue.length &&
+      this.inflight.size < (this.urgent?.has(this.queue[0]) ? 5 : this.distant.pace.detail) &&
+      this.worker
+    ) {
+      const url = this.queue.shift()
+      if (this.inflight.has(url) || this.tiles.has(url) || this.failed.get(url) > performance.now())
+        continue
+      const ctrl = new AbortController(),
+        id = this.id
+      this.inflight.set(url, ctrl)
+      request(url, ctrl.signal, this.urgent.has(url) ? 'high' : 'auto')
+        .then((r) => r.arrayBuffer())
+        .then((buffer) => {
+          if (this.id === id) this.worker.postMessage({ id, url, buffer, grid: this.grid }, [buffer])
+        })
+        .catch(() => {
+          if (this.id !== id) return
+          this.inflight.delete(url)
+          this.failed.set(url, performance.now() + 45000)
+          this.pump()
+        })
+    }
+  }
+  *structures() {
+    yield* this.tiles.values()
+    yield* this.bridges
+  }
+  prepare(world, cam, settings, agl, motion) {
+    this.transitioning = false
+    this.viewPosition = cam.pos
+    this.hour = settings.hour
+    this.options = settings
+    if (settings.buildings && world.blocked) return
+    if (!settings.buildings || this.disabled) {
+      if (this.worker || this.distant.worker) this.clear()
+      return
+    }
+    const instant = performance.now()
+    // A GPU stall or a background tab must not skip the entire fade.
+    this.clock += Math.min(instant - this.prev, 70)
+    this.prev = instant
+    const now = this.clock
+    if (agl > 3100) {
+      this.queue.length = 0
+      for (const t of this.structures()) t.reveal = 0
+      this.distant.prepare(world, cam, settings.quality, agl, motion, now, this.tiles)
+      return
+    }
+    if (!this.worker) {
+      const { lat, lon, east, north } = world.grid
+      this.grid = { lat, lon, east, north }
+      this.worker = new Worker(new URL('./city.worker.js', import.meta.url), { type: 'module' })
+      this.worker.onmessage = (e) => this.receive(e.data)
+      this.worker.onerror = (e) => {
+        this.disabled = true
+        this.clear()
+        console.warn('Gebäude nicht verfügbar', e.message)
+        e.preventDefault()
+      }
+    }
+    const q = settings.quality
+    const turned = this.scan && dot(cam.f, this.scan.forward) < 0.57
+    if (turned || instant > this.next || this.quality !== q) {
+      this.quality = q
+      this.next = instant + 390
+      const [lon, lat] = world.grid.geo(cam.pos)
+      const scan = {
+        lon,
+        lat,
+        motion,
+        quality: settings.quality,
+        forward: cam.f,
+      }
+      // On a fast look behind, refresh the retention window for the city we
+      // just left, including tiles already displaced by forward motion.
+      if (turned) {
+        for (const t of this.tiles.values()) if (t.reveal > 0.91) retarget(t, true, now)
+        this.distant.retain(now)
+      }
+      this.scan = scan
+      this.worker.postMessage({ scan, id: this.id })
+    }
+
+    const altitude = cityHeight(agl)
+    if (!this.bridges.length) {
+      this.shore = riverFrame(world.grid)
+      const { x, z } = this.shore
+      if (Math.hypot(cam.pos[0] - x, cam.pos[2] - z) < rangeForBridges(q) + 400) {
+        this.quays ??= new Quays(this.gl)
+        this.bridges = spans.map((span) => {
+          const { vertices, indices } = bridgeGeometry(world.grid, span)
+          return Object.assign(bound(mesh(this.gl, vertices, indices, [3, 4, 3]), vertices, 10), {
+            name: span.name,
+            collider: solid(vertices, indices),
+            reveal: 0,
+            changed: now,
+            wanted: true,
+            start: 0,
+          })
+        })
+      }
+    }
+    for (const bridge of this.bridges) {
+      bridge.range = rangeForBridges(q)
+      const target = altitude * envelope(bridge, now)
+      bridge.reveal += Math.max(-0.08, Math.min(0.08, target - bridge.reveal))
+    }
+
+    const budget = limits[q][0] + limits[q][1] + [36, 80, 112][q]
+    for (const [key, tile] of this.tiles) {
+      const amount = envelope(tile, now)
+      if (!tile.wanted && !amount && (now - tile.last > 30000 || this.tiles.size > budget)) {
+        tile.dispose()
+        this.tiles.delete(key)
+        continue
+      }
+      const target = amount * altitude
+      const maxStep = tile.intro > 1460 ? 0.041 : 0.08
+      tile.reveal += Math.max(-maxStep, Math.min(maxStep, target - tile.reveal))
+      if (!tile.trees && tile.radius) {
+        if (
+          tile.reveal > 0.003 &&
+          tile.reveal < 0.997 &&
+          Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius < 780
+        )
+          this.transitioning = true
+        const aim = visibilityRange(
+          this.scan,
+          tile.mid[0] - cam.pos[0],
+          tile.mid[2] - cam.pos[2],
+          this.edge,
+        )
+        updateRange(tile, aim, now)
+      }
+    }
+    this.distant.prepare(world, cam, q, agl, motion, now, this.tiles)
+  }
+  draw(cam, uniforms, q, mirror = false, target = null) {
+    const houses = [],
+      trees = []
+    const range = ranges[q]
+    for (const tile of this.structures()) {
+      if (mirror && tile.trees) continue
+      if (tile.reveal <= 0.003 || !visible(tile, cam)) continue
+      const dist = Math.hypot(tile.mid[0] - cam.pos[0], tile.mid[2] - cam.pos[2]) - tile.radius
+      if (dist > (tile.trees ? range * 0.69 : tile.range)) continue
+      if (!tile.trees) houses.push(tile)
+      else if (q) trees.push(tile)
+    }
+    const separate = !mirror && houses.length > 0 && this.distant.active && this.roofDepth.begin(target)
+    if (!mirror) this.distant.draw(cam, uniforms, q)
+    if (separate) this.roofDepth.restore(target)
+    if (!houses.length && !trees.length) return
+    const gl = this.gl
+    gl.activeTexture(gl.TEXTURE0 + 20)
+    gl.bindTexture(gl.TEXTURE_2D, this.dials)
+    gl.activeTexture(gl.TEXTURE0)
+    // Resolve the front surface first. Blending every wall separately would
+    // expose rear facades through roofs and make dense blocks pop in faster.
+    let configured = false
+    const draw = (shader, tiles) => {
+      if (configured) shader.use()
+      else {
+        shader.use(uniforms)
+        shader.set('civilHour', this.hour)
+        shader.set('numerals', 20)
+        shader.set('clipLevel', mirror ? uniforms.level - 0.1 : -12000)
+      }
+      for (const tile of tiles) {
+        shader.set('urbanRange', tile.range)
+        shader.set('reveal', tile.reveal)
+        tile.draw()
+      }
+    }
+
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    // A fading tile must not erase the solid facade behind it in the depth pass.
+    // Resolve solid colour first and keep the shared depth for both passes.
+    const resolve = (tiles) => {
+      if (!tiles.length) return
+      gl.colorMask(false, false, false, false)
+      draw(this.depth, tiles)
+      gl.colorMask(true, true, true, true)
+      gl.depthFunc(gl.EQUAL)
+      draw(this.shader, tiles)
+      configured = true
+      gl.depthFunc(gl.LESS)
+    }
+    const fading = houses.filter((t) => t.reveal < 0.995)
+    if (fading.length) resolve(houses.filter((t) => t.reveal >= 0.995))
+    else resolve(houses)
+    if (this.bridges.length && houses.some((t) => this.bridges.includes(t)))
+      this.quays.render(this.shore, cam, uniforms, this.options, this.bridges[0].reveal, mirror)
+    if (trees.length) {
+      this.forest.use(uniforms)
+      this.forest.set('urbanRange', range * 0.69)
+      for (const tile of trees) {
+        const far = Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > (q === 2 ? 710 : 365)
+        this.forest.set('reduced', +far)
+        this.forest.set('reveal', tile.reveal)
+        tile.draw(far)
+      }
+    }
+    // Keep riverside pedestrians and trees in the underlay as well.
+    // Fading neighbours have different arrival times. Composite far to near
+    // so that each tile sees the already blended colour behind it. The depth
+    // pass within a tile still rejects all but its foremost wall per pixel.
+    if (fading.length) {
+      fading.sort((a, b) => dot(b.mid, cam.f) - dot(a.mid, cam.f))
+      for (const tile of fading) resolve([tile])
+    }
+    if (separate) this.roofDepth.merge()
+    gl.disable(gl.BLEND)
+  }
+}

@@ -1,0 +1,49 @@
+import { gearLayout } from './undercarriage.js'
+
+// Local axes and contact points for soft occlusion below the landing gear.
+// This is independent of the sun projection, including at dusk or in rain.
+export function contactLight(f, dir) {
+  const spec = f.spec,
+    g = gearLayout(spec),
+    k = spec.length * 0.1
+  const delta = Math.max(0, f.pos[1] - f.ground - spec.clearance)
+  const strength = f.wreck || spec.id === 'heli' ? 0 : Math.max(0, 1 - delta / 1.6) * f.gearPos
+  const tail = spec.id === 'extra' || spec.id === 'bi'
+  const front = spec.id === 'sail' ? 3.97 : tail ? 3.96 : spec.id === 'liner' ? -3.329 : -3.29
+  return { contactFrame: [dir.r[0], dir.r[2], k, strength], axles: [g.x, g.z, front * k, g.r] }
+}
+export const groundLightGLSL = `
+uniform sampler2D mask;
+uniform vec3 lightX,lightY;
+uniform float shadowAmount;
+uniform vec3 aircraft,lamp;
+uniform vec4 contactFrame,axles;
+uniform float flash;
+vec3 planeLighting(vec3 color,vec3 p){
+  vec3 planeDelta=aircraft-p;
+  if(lamp.y<1.){
+    float forward=dot(-planeDelta,lamp);
+    float distanceToCone=length(planeDelta+forward*lamp);
+    float lightPool=(1.-smoothstep(.03,.24,distanceToCone/max(1.,forward)))*(1.-smoothstep(24.,102.,forward));
+    color+=vec3(.27,.233,.174)*lightPool*smoothstep(1.,6.,forward);
+  }
+  if(shadowAmount>0.&&planeDelta.y>0.){
+    vec2 suv=.5-.5*vec2(dot(planeDelta,lightX),dot(planeDelta,lightY));
+    if(max(abs(suv.x-.5),abs(suv.y-.5))<.5){
+      float shade=textureLod(mask,suv,2.85+(1.-shadowAmount)*4.1).r;
+      color*=1.-shade*shadowAmount*(.55-.35*rain);
+    }
+  }
+  color+=vec3(1.,.387,.092)*flash*exp(-length(planeDelta)*.136);
+
+  if(contactFrame.w>.01&&dot(planeDelta,planeDelta)<576.){
+    vec2 q=vec2(dot(planeDelta.xz,contactFrame.xy),dot(planeDelta.xz,vec2(contactFrame.y,-contactFrame.x)));
+    vec2 hub=(vec2(abs(q.x),q.y)-axles.xy)/axles.w;
+    vec2 nose=(q-vec2(0.,axles.z))/axles.w;
+    vec2 cabin=q/(contactFrame.z*vec2(1.44,3.76));
+    float ambient=.22*exp(-dot(cabin,cabin));
+    ambient+=.66*exp(-dot(hub*vec2(1.16,.8),hub))+.58*exp(-dot(nose,nose)*1.37);
+    color*=1.-min(.8,ambient)*contactFrame.w;
+  }
+  return color;
+}`

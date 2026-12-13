@@ -1,0 +1,82 @@
+{
+  "mode": "z11-profile-flat-airports",
+  "stages": [
+    "outbound",
+    "departure",
+    "flight",
+    "inbound"
+  ],
+  "holds": [
+    "E1",
+    "S2"
+  ],
+  "lowest": 280.021468482925,
+  "plan": {
+    "from": "LSZH",
+    "to": "LSZS",
+    "level": 3950,
+    "via": [
+      {
+        "label": "Zürichsee",
+        "lon": 8.615,
+        "lat": 47.27
+      },
+      {
+        "label": "Zugersee",
+        "lon": 8.493,
+        "lat": 47.098
+      },
+      {
+        "label": "Urnersee",
+        "lon": 8.628,
+        "lat": 46.928
+      },
+      {
+        "label": "Oberalp",
+        "lon": 8.665,
+        "lat": 46.66
+      },
+      {
+        "label": "Lukmanier",
+        "lon": 8.806,
+        "lat": 46.56
+      },
+      {
+        "label": "San Bernardino",
+        "lon": 9.166,
+        "lat": 46.46
+      },
+      {
+        "label": "Bergell",
+        "lon": 9.437,
+        "lat": 46.302
+      },
+      {
+        "label": "Maloja",
+        "lon": 9.697,
+        "lat": 46.399
+      },
+      {
+        "label": "Silvaplana",
+        "lon": 9.792,
+        "lat": 46.459
+      }
+    ],
+    "fuel": 100,
+    "payload": 0,
+    "start": 3,
+    "apron": true
+  },
+  "spec": "Daher TBM 960",
+  "date": 1797099191205,
+  "time": 3171.6166666625872,
+  "airborne": 2606.924999999457,
+  "total": 212776.9651584483,
+  "fuel": 112.74647057868901,
+  "sink": 352.33279954324786,
+  "side": -7.740300091421517,
+  "parking": 0.7325678543082625,
+  "maxAltitude": 3950.2550917571034,
+  "visited": 11,
+  "fixes": 11
+}

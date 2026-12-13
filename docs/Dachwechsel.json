@@ -1,0 +1,59 @@
+[
+  {
+    "name": "zuerich",
+    "before": {
+      "jumps": 255311,
+      "peak": 80659,
+      "largest": 141,
+      "changed": 495471,
+      "total": 10826999
+    },
+    "after": {
+      "jumps": 38722,
+      "peak": 6606,
+      "largest": 143,
+      "changed": 2762505,
+      "total": 12479433
+    },
+    "tiles": 165,
+    "error": 0
+  },
+  {
+    "name": "bern",
+    "before": {
+      "jumps": 78815,
+      "peak": 23054,
+      "largest": 178,
+      "changed": 430812,
+      "total": 4638832
+    },
+    "after": {
+      "jumps": 17498,
+      "peak": 2442,
+      "largest": 179,
+      "changed": 2188306,
+      "total": 5221640
+    },
+    "tiles": 180,
+    "error": 0
+  },
+  {
+    "name": "samedan",
+    "before": {
+      "jumps": 160520,
+      "peak": 54705,
+      "largest": 177,
+      "changed": 288406,
+      "total": 6930834
+    },
+    "after": {
+      "jumps": 9804,
+      "peak": 1198,
+      "largest": 180,
+      "changed": 1631725,
+      "total": 7501658
+    },
+    "tiles": 87,
+    "error": 0
+  }
+]

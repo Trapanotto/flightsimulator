@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-12",
+  "durationSeconds": 16,
+  "metresPerSecond": 105,
+  "results": [
+    {
+      "quality": "Hoch",
+      "added": 160,
+      "late": 0,
+      "nearest": 1061,
+      "peak": 352,
+      "abrupt": 0,
+      "frames": 2078,
+      "median": 7.7,
+      "p95": 9.1,
+      "max": 14.5,
+      "viewport": [
+        1190,
+        724
+      ],
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "quality": "Ultra",
+      "added": 209,
+      "late": 0,
+      "nearest": 1227,
+      "peak": 552,
+      "abrupt": 0,
+      "frames": 1798,
+      "median": 8.4,
+      "p95": 13.1,
+      "max": 18.7,
+      "viewport": [
+        2560,
+        1440
+      ],
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002216) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    }
+  ]
+}

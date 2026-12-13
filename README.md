@@ -1,24 +1,276 @@
-# Flugsim Schweiz
+# Trapanotto Flight Simulator
 
-Flugsimulator über der Schweiz im Browser, mit eigener WebGL2-Engine (TypeScript + Vite) und gestreamten Geodaten von swisstopo.
+[Im Browser spielen](https://trapanotto.github.io/flightsimulator/)
 
-**Spielen:** https://trapanotto.github.io/flightsimulator/
+Ein Schweizer Flugsimulator für Desktopbrowser mit einer eigenen WebGL2-Engine. Die Maschine, das Gelände und das Licht der Flugauswahl werden bereits in Echtzeit gerendert.
 
-Benötigt einen aktuellen Desktop-Browser mit WebGL2. Flugzeuge: Pilatus PC-21, Cessna 172, Cessna 172 Amphibium, F/A-18C, Airbus A320.
+![Die TBM 960 über Interlaken in der WebGL2-Flugauswahl](docs/Trapanotto-Interlaken.jpg)
 
-## Entwicklung
+[Ladebild](docs/Trapanotto-Ladebild.jpg) · [Flug mit Minimap](docs/Trapanotto-Minimap.jpg) · [Alle neun Lackierungen](docs/Flotte.md) · [Alpenflug](docs/Trapanotto-Alpenflug.jpg) · [Filmkamera](docs/Trapanotto-Filmkamera.jpg)
 
+Die Spielaufnahmen stammen aus einem lokalen Test mit zuvor geladenen Höhenkacheln und Luftbildern. Da einige feinere Kacheln fehlten, habe ich die Vorschau für die Aufnahmen manuell freigegeben.
+
+## Start unter Windows
+
+Mit einem Doppelklick auf **Trapanotto Flight Simulator.cmd** starten. Das Fenster des lokalen Servers während des Flugs offen lassen. Alternativ im Projektordner in PowerShell bei der ersten Installation `npm.cmd ci` ausführen und danach `npm.cmd start`. Den Link öffnen, den Vite im Terminal anzeigt. Der Port kann sich ändern, wenn bereits ein anderer Server läuft.
+
+Für die Entwicklung wurden Node.js 26 und Microsoft Edge mit aktivierter Hardwarebeschleunigung verwendet. Die Geländedaten, Gebäude, Bäume, Luftbilder, Karten und Ortssuche brauchen eine Internetverbindung. Das Spiel läuft lokal ohne Konto und ohne API-Schlüssel. Zum Erzeugen der statischen Webanwendung dient `npm.cmd run build`. Den Ordner `dist` über einen HTTP-Server bereitstellen.
+
+## Erster Blick über die Alpen
+
+Der **Trapanotto Flight Simulator** öffnet mit einer TBM 960 im Abendlicht um 18:45 Uhr. Das Titelbild ist eine Illustration. Die Flugauswahl und der Flug werden in WebGL2 berechnet. Zuerst lädt der Simulator das sichtbare Gelände und die Luftbilder bis Zoomstufe 13. Sobald der erste Blick vollständig ist, kannst du die Flugauswahl nutzen. Die feineren Details und die Landschaft hinter der Kamera laden weiter. Die automatische Kamerafahrt beginnt erst, wenn die umliegenden Geländekacheln samt Luftbildern bereit sind.
+
+Der Browser bereitet die Grafikprogramme und die Geodaten gleichzeitig vor. Je nach Zahl der CPU-Kerne verarbeiten bis zu drei Web Worker die Höhenmodelle und Uferlinien. Das Abruflimit des Geodienstes bleibt unverändert.
+
+Die **Minimap** oben rechts zeigt deinen Kurs, Seen, Strassen, Flugverkehr und das Ziel. Norden liegt oben. **Umschalt + M** schaltet sie dauerhaft ein oder aus. **M** öffnet und schliesst die grosse Karte. Die Minimap nutzt die vorhandenen lokalen Strassen- und Seedaten.
+
+Wenn die Verbindung stockt, kannst du nach vier Sekunden ab dem ersten gerenderten Bild mit unvollständiger Landschaft fortfahren. Ohne Höhenkacheln ist ein Flug dort noch nicht möglich. **F8** zeigt den [Ladezustand](docs/Geodaten.md). Bei einer Dienstsperre enden die Abrufe.
+
+Beim nächsten Start werden gültige Kacheln aus dem lokalen Browserspeicher verwendet. Nutze dasselbe Browserprofil und dieselbe Adresse inklusive Port. GitHub Pages und der lokale Server haben getrennte Speicher. Mit **F8** siehst du die Treffer und kannst den Kachelspeicher leeren.
+
+Unter **Wetter & Zeit → Livewetter** kannst du aktuelle Modelldaten von [Open-Meteo](https://open-meteo.com/en/docs) für die simulierte Flugposition einschalten. Erst dann überträgt das Spiel die auf zwei Nachkommastellen gerundete Flugposition. Eine Aktualisierung erfolgt nach 15 Minuten oder 15 km Ortswechsel, frühestens nach einer Minute. Bei einem Ausfall bleibt der letzte Stand oder dein manuelles Wetter aktiv. Die Uhrzeit wählst du selbst.
+
+Die Simulation verarbeitet bodennahe Werte für Wind und Böen, Bewölkung, Niederschlag und Sicht. Die Wolkenbasis ist geschätzt. Diese Daten eignen sich ausschliesslich zum Spielen. Wetterdaten von Open-Meteo, für die Simulation angepasst unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Für den kostenlosen API-Zugang gelten die [Bedingungen für nicht kommerzielle Nutzung](https://open-meteo.com/en/terms).
+
+Mit **F7** nutzt du im Flug die Kamerafahrt der Flugauswahl. **H** blendet die Instrumente aus. Bewege die Maus mit gedrückter rechter Taste, um den Bildausschnitt zu ändern. **F7** bringt dich zurück zur Verfolgerkamera. Die Flugsteuerung bleibt aktiv.
+
+## Seit Version 0.9
+
+**[Flugplanung](docs/Flugplanung.md)** öffnet eine verschiebbare Karte mit Luftbildern, Landeskarte und Geländeprofil. Zwischen neun Schweizer Flugplätzen kannst du eigene Strecken zeichnen, die Reisehöhe, den Tankinhalt und die Zuladung einstellen. Mit **Y** öffnest du im Flug die Streckenkarte, wählst einen Ausweichplatz oder überspringst einen Wegpunkt. Abgeschlossene Reisen stehen im lokalen Flugbuch.
+
+![Alpenüberquerung von Zürich nach Samedan mit Höhenprofil](docs/Flugplanung.jpg)
+
+**[Cessna 172](docs/Skyhawk.md)** am Boden abstellen und mit **U** aussteigen. Die linke Tür, der Tritt, die beiden Sitzreihen und die Instrumente bleiben auf dem Weg ins Cockpit sichtbar. Auch in der TBM sind die eingeschalteten Displays aus der Kabine zu sehen.
+
+**[Platzverkehr](docs/Platzverkehr.md)** lässt sich in den beiden Platzrunden verfolgen. Nach der Landung rollt die erste Maschine an ihren Stand. Bei der Rückkehr der eigenen TBM schiebt ein Schlepper die nächste Citation vom Stand und sie rollt zum Start.
+
+**[Wetter](docs/Wetterfront.md)** verändert sich entlang der Strecke. Die Alpenfront zieht über mehrere Täler, Nebel orientiert sich an örtlichen Höhen und das Licht an der Wolkenbasis verändert sich bis in die Dämmerung.
+
+![Morgenlicht und Nebel im Oberengadin](docs/Wolken-Engadin-v9.jpg)
+
+## Seit Version 0.8
+
+Für einen ersten Eindruck unter **Fluggebiet** die Szene **Regenbogen** wählen, dann **Flug starten** und mit **H** die Anzeigen ausblenden. Die [Alpenfront](docs/Wetterfront.md) zieht über den Brienzersee. Mit **M** sieht man das Regenband auf der Karte. Die beiden weiteren [Szenen](docs/Flugideen.jpg) zeigen die [Zürcher Stadtlichter](docs/Abendlicht.jpg) und den [Morgennebel im Engadin](docs/Fruehnebel.jpg). Die Auswahl setzt Uhrzeit, Wetter, Startposition und Blickrichtung. Das gewählte Flugzeug bleibt erhalten.
+
+![Regenfront im Abendlicht über dem Brienzersee](docs/Regenbogen.jpg)
+
+**[Cessna 172 Skyhawk](docs/Skyhawk.md)** wählen und mit **Kaltstart** am Boden beginnen. **V** vergrössert die 14 Rundinstrumente. Mit der Maus lassen sich 27 Bedienelemente vom Zündschloss bis zum Funkgerät erreichen. **K** öffnet die Checkliste.
+
+![Kurvenflug aus dem linken Sitz der Skyhawk](docs/c172-bank.jpg)
+
+**[Ankommende Flugzeuge](docs/Platzverkehr.md)** belegen die Piste in den beiden TBM-Platzrunden. In Zürich landet ein A320 vor dem Start, in Samedan eine CJ4 vor der Rückkehr zum Stand. Beim Halt an der roten Tafel kann die nächste Etappe mit **Z** vorgemerkt werden. Unter Einstellungen lässt sich der Flugverkehr ausschalten.
+
+**[Zürcher Altstadt](docs/Altstadt.md)** mit Trams in beiden Richtungen, Fussgängern, Anlegestegen und schaukelnden Booten. Die Engine blendet neu geladene Gebäude über die sichtbaren Häuser und Bäume dahinter. Der [Qualitätsvergleich](docs/Vergleich.md) und der [Entwicklungsplan](ENTWICKLUNGSPLAN.md) beschreiben die verbleibenden Lücken.
+
+## Seit Version 0.7
+
+**[Platzrunde ab Stand S5](docs/Samedan.md)** unter «Startposition» wählen. Die TBM 960 führt vom Kaltstart in Samedan über sechs Etappen durch das Engadin zurück zum Einweiser. **K** öffnet die Checkliste, **M** die Rollkarte. Mit **Z** rollt die Maschine zum nächsten Halt. Beim Hinausrollen bei **P** und nach der Landung bei **S2** erneut **Z** drücken. Start, Flug und Landung steuerst du selbst.
+
+![Endanflug in Samedan](docs/S5-Anflug.jpg)
+
+**[Limmat · Altstadt & Turmuhren](docs/Altstadt.md)** im Fluggebiet wählen. Die erste Brücke trägt Strassenverkehr. Hinter der Münsterbrücke zeigt die Uhr von St. Peter die eingestellte Tageszeit. Vergleiche die [Ufer, Wolken und Spiegelungen](docs/Spiegelungen.md) auf Hoch und Ultra. Für gleichmässigere Bildabstände empfiehlt sich zunächst Hoch.
+
+**[Manueller Flug](docs/Flugdynamik.md)** mit der EXTRA 330LX über Interlaken. **L** schaltet die Flughelfer ab. Die acht Flächenflugzeuge reagieren jetzt auf ihre Massenträgheit, die Anströmung einzelner Flügelabschnitte und einseitigen Auftriebsverlust.
+
+**[Rangieren](docs/Hindernisse.md)** nach einem Halt vor einem Hindernis. Im Stand Schub auf Leerlauf stellen und Parkbremse lösen. **Umschalt + B** halten und mit **A/D** lenken.
+
+## Seit Version 0.6
+
+**[Platzrunde ab Stand E5](docs/Platzrunde.md)** unter Startposition auswählen. Die TBM 960 startet in Zürich mit abgestelltem Motor. Vor dem Anlassen mit **U** aussteigen, mit **E** die Tür und Treppe bedienen und mit **U** wieder einsteigen. Nach dem Kaltstart mit **M** die Rollkarte öffnen und die Parkbremse mit **8** lösen. Mit **Z** die optionale Rollhilfe bis E1 einschalten und am Halt erneut **Z** drücken. Zum Übernehmen genügt ein Lenkeingriff. Der Weg führt zur Piste 16, über sechs Flugabschnitte zurück zum Einweiser und zur Auswertung am Stand. Mit **J** lassen sich die Hinweise und Bodenpfeile ausblenden.
+
+**[Vorfeldbetrieb](docs/Flugplatz.md)** in Zürich und Samedan mit je fünf animierten Personen und bremsenden Gepäckzügen. In der Aussenansicht werfen die Räder [Sprühwasser](docs/Gischt.jpg) auf. Beim trockenen Aufsetzen gibt es Rauch und Reifenspuren. Beim H125 wirbelt der Rotor bodennah Partikel auf. Beim Öffnen der Tür ändert sich die Akustik. [27 Sekunden Hörprobe](docs/Vorfeld-Klang.wav) aus dem Synthesizer des Simulators.
+
+## Seit Version 0.5
+
+**Stadtanflug** · Schweizer Gebäude erscheinen bereits in mittlerer Entfernung als räumliche Silhouetten. Im Nahbereich übernehmen die vermessenen Gebäudemodelle. [Messungen und Aufnahmen aus Zürich, Bern und Samedan](docs/Stadtflug.md) zeigen den Übergang mit und ohne Browsercache.
+
+**In der TBM 960** mit **V** auf die drei Bildschirme schauen. Unter dem mittleren Bildschirm **MAP**, **ENGINE**, **ELEC** oder **CHECK** anklicken. Unter **ELEC** schaltet **GEN** den Generator um. **Umschalt + V** zeigt die Mittelkonsole. Den Leistungshebel mit der linken Maustaste ziehen. [Anzeigen und Hebel im Bild](docs/Flotte.md#daher-tbm-960).
+
+**Vorfeld Zürich oder Vorfeld Samedan** im Menü «Startposition» mit der TBM wählen. Am Standplatz mit **U** über die ausgefahrene Treppe aussteigen. Draussen schaltet **E** die Tür und die Treppe um, **I** führt in die Kabine und **U** zurück an den Pilotensitz. Für den Weg über die Treppe übernimmt das Spiel die Kamera. [Bodenbetrieb und Einschränkungen](docs/Flugplatz.md).
+
+**Talnebel** lässt sich bei einer frühen Morgenstunde über Samedan beobachten. Die Wolken haben ein unregelmässigeres Höhenprofil und eine zusätzliche tiefe Schicht. Feuchtigkeit und Nebel sind simuliert.
+
+![Morgennebel im Engadin](docs/Samedan-Nebel.jpg)
+
+## Weitere Flugideen
+
+**Über der Stadt** im Fluggebiet **Zürichsee** starten und rechts zum Ufer schauen. Unter **Wetter & Zeit → Nacht** wechseln Fenster und Siedlungen zur Nachtbeleuchtung. Auf dem See fahren Kursschiffe mit Kielwasser, auf den Strassen Autos und Lieferwagen. In den Einstellungen lassen sich die Verkehrsarten getrennt schalten. Die Bewegung ist simuliert.
+
+![Ufer von Zürich mit gestreamten Häusern](docs/Zuerichsee-Tag.jpg)
+
+**Über den Wolken** die Jungfrau mit «Wolkentürme» oder für Kondensstreifen den Gotthard in 9’200 m Höhe mit dem A320 wählen. T schaltet auf ein anderes Flugzeug, M zeigt die Karte. Für Details am eigenen Flugzeug N wiederholt drücken. C führt zurück zur normalen Kamerawahl.
+
+**Ton** startet nach einer Benutzerinteraktion, sofern er aktiviert ist. O schaltet ihn im Flug um. Im Klangmischer lassen sich die Pegel anpassen. Die [Hörprobe mit fünf Flugzeugen](docs/Klangprobe.wav) zeigt die synthetischen Klänge für TBM, A320, Cessna, H125 und King Air.
+
+[Gebäude bei Tag](docs/Zuerich-Quartier.jpg) · [Zürichsee bei Nacht](docs/Zuerichsee-Nacht.jpg) · [Wolkentürme](docs/Wolkentuerme.jpg) · [Tragfläche](docs/Tragflaeche.jpg) · [Flugverkehr](docs/Kondensstreifen.jpg)
+
+## Flugauswahl
+
+Die Flugauswahl zeigt ein bewegtes Panorama mit Kamerafahrt und Flugzeugbewegung. Mit der Pause-Schaltfläche rechts oben lässt sich die Vorschau anhalten. Das Starten setzt Position und Fluglage unabhängig von der Vorschau zurück.
+
+Neun [reale Vorbilder](docs/Flotte.md) stehen zur Auswahl. Für einen tiefen Überflug **Fluggebiet → Brienzersee** und **Startposition → In der Luft** auswählen. Zweimal C und einmal H geben die Sicht frei. Auf «Hoch» und «Ultra» spiegeln die Seen sichtbare Berghänge, Wolken und Gebäude. Der Modus «Leistung» verwendet eine einfachere Himmelsspiegelung.
+
+![Blick über den Brienzersee](docs/Brienzersee.jpg)
+
+## Erster Flug
+
+**Über Interlaken** auf «Flug starten» klicken. Die Daher TBM 960 befindet sich bereits im Reiseflug. Mit kurzen Eingaben auf den Pfeiltasten eine Kurve fliegen. Die Flughelfer stabilisieren die Maschine nach dem Loslassen. Den Wolkenstand, die Tageszeit und den Westwind kannst du auch während der Pause anpassen.
+
+**Ab Zürich** im Fluggebiet Zürich und unter Startposition «Auf der Piste» auswählen. Bei der Daher TBM 960 mit W auf volle Leistung gehen. Ab ungefähr 75 kt die Nase mit ↓ sanft heben und die Taste nach dem Abheben loslassen. Mit G das Fahrwerk einziehen. Mit F die Klappenstufen bis 0 durchschalten. Bei einem Anflug vor der Landung das Fahrwerk wieder ausfahren. Nach dem Aufsetzen Schub reduzieren und B gedrückt halten.
+
+**Im Helikopter** steuert W/S die Rotorleistung. Für den Schwebeflug liegt der neutrale Bereich im vereinfachten Modell bei ungefähr 54 Prozent. Zum Vorwärtsflug die Nase mit ↑ senken. **Im Segler** beginnt der Flug in der Luft. Die Simulation enthält vereinfachte Aufwindfelder.
+
+## Kunstflug, Kabine und Fallschirm
+
+**Kunstflug** gelingt im Spiel am einfachsten mit der EXTRA 330LX beim Luftstart über Interlaken. Mit **←** oder **→** eine ganze Rolle fliegen. **W** für Leistung und **↓** zum Ziehen für einen Looping halten. Mit **L** die Stabilisierung ausschalten, um im Rückenflug die Lage selbst zu halten. Das Flugmodell berücksichtigt Schwerkraft, Geschwindigkeit, Richtung des Auftriebs und Strömungsabriss. Der Helikopter hat eine eigene Steuerung.
+
+**Rundgang** im A320-200 mit **I** beginnen und mit WASD durch die Kabine gehen. Mit der Maus oder den Pfeiltasten umsehen, mit Umschalt schneller gehen. Noch einmal I bringt dich auf den Pilotensitz zurück. In der Luft läuft der Flug mit einfacher Stabilisierung weiter. Hindernissen und Gelände weicht das Flugzeug dabei nicht selbstständig aus. Bei kleinen Flugzeugen ist der Weg entsprechend kurz.
+
+![Mittelgang in der A320-Kabine](docs/Kabine.jpg)
+
+**Am Boden** vollständig anhalten, dann mit **Umschalt + U** das Flugzeug automatisch abstellen und aussteigen. **U** funktioniert bei manuell abgestelltem Triebwerk und gesetzter Parkbremse. U bringt dich auch wieder auf den Pilotensitz. Bei der TBM und der Skyhawk folgt die Kamera dem Weg durch die Tür. Bei den übrigen Mustern wechselt sie direkt.
+
+**Absprung** in der Luft mit **X**. **Leertaste** öffnet den Schirm. **A/D** steuern die Richtung, **W/S** verändern die Fahrt und **C** wechselt die Sicht. Sind die Flughelfer aktiv, wird die Öffnung in Bodennähe automatisch eingeleitet. Nach einer gelungenen Landung kannst du zu Fuss weitergehen. Die Spielfigur lässt sich über das Pilotensymbol oder das Pausenmenü bedienen. Die Rückkehr zum Flugzeug nach einem Sprung erfolgt über einen Neustart.
+
+![Fallschirm über dem Berner Oberland](docs/Fallschirm.jpg)
+
+**Aufprall** kann abhängig von Fluglage, Geschwindigkeit und Geländeneigung zum Bruch der Maschine führen. Die Simulation zerlegt das Aussenmodell, bewegt die Teile einzeln und zeigt Staub und Funken. Ein schwerer Aufprall mit Treibstoff löst einen Feuerball und Rauch aus. Mit Esc lässt sich die kurze Aufprallszene überspringen. Das Schadensmodell ist ein Spieleffekt.
+
+## Übungsrunde Zürich in der Daher TBM 960
+
+Unter **Flugzeug → Daher TBM 960** und **Startposition → Übungsrunde Zürich** wählen und auf **Flug starten** klicken. Die Maschine steht mit gesetzter Parkbremse auf der Piste. Die Runde ist für das Spiel erfunden. Sie dauert bei ruhigem Wetter etwa acht Minuten. Für einen freien Flug mit abgestelltem Motor an einem anderen Platz gibt es die Startposition «Kaltstart».
+
+**Vor dem Anlassen** kannst du mit **U** aussteigen und um das Flugzeug gehen. Mit WASD bewegen, mit der Maus ziehen oder die Pfeiltasten zum Umsehen benutzen. Umschalt beschleunigt den Gang. **U** bringt dich wieder ins Cockpit. Der Rundgang steht auch nach dem Abstellen zur Verfügung, sobald der Propeller stillsteht und die Parkbremse gesetzt ist.
+
+![Rundgang vor dem Start](docs/Rundgang.jpg)
+
+1. Mit **V** auf das Instrumentenbrett schauen. Die Checkliste hebt die nächste Aufgabe hervor. Auf die Kippschalter klicken oder **1**, **2**, **3** drücken. Nach dem Hochlauf mit **4**, **5**, **6** Avionik und Lichter einschalten. Mit **F** die erste Klappenstufe wählen, mit **8** die Parkbremse lösen. **V** bringt die normale Sicht zurück.
+2. Mit **W** beschleunigen und ab etwa 75 kt mit **↓** sanft abheben. Fahrwerk mit **G** einziehen, Klappen mit **F** bis 0 durchschalten und Landescheinwerfer mit **6** ausschalten. Im Spiel sind rund 115 kt ein guter Ausgangspunkt für die Kurven.
+3. Die sechs Punkte auf dem rechten Bildschirm der Reihe nach anfliegen. Die magentafarbenen Rauten auf dem linken Bildschirm markieren Zielkurs und Zielhöhe. Oben stehen der aktuelle Abschnitt und die Entfernung. Vor den Kurven schaltet die Führung abhängig von der Geschwindigkeit um. Du steuerst die Maschine selbst.
+4. Im Queranflug erscheint die Landecheckliste. Für den Testflug im Spiel wurden etwa 93 kt und Klappenstufe 2 verwendet. Im Endanflug zeigt die zusätzliche horizontale Skala, wo die Pistenachse liegt. Die rote Anzeige GEAR erlischt, sobald das Fahrwerk ausgefahren ist.
+5. Nach dem Aufsetzen Schub mit **S** reduzieren, mit **B** ganz anhalten und die Checkliste zum Abstellen abarbeiten. Erst nach dem Abstellen wird eine erfolgreiche Runde als abgeschlossen gewertet. Die Auswertung zeigt Sinkrate und Abstand von der Mittellinie.
+
+![Schalter und Checkliste vor dem Start in Zürich](docs/Kaltstart.jpg)
+
+## Bedienung
+
+| Eingabe | Wirkung |
+| --- | --- |
+| ↑ / ↓ | Nase senken / heben |
+| ← / → | Links / rechts rollen |
+| W / S | Schub oder Kollektiv erhöhen / senken |
+| A / D | Seitenruder oder Bodenlenkung |
+| Q / E | Trimmung senken / heben |
+| F / G | Klappenstufe wechseln / Einziehfahrwerk betätigen |
+| B oder Leertaste | Bremsen |
+| Umschalt + B | Im Stand bei Leerlauf und gelöster Parkbremse zurückschieben, ausser beim H125 |
+| L | Flughelfer umschalten |
+| C | Aussenansicht, Cockpit, freie Sicht |
+| F7 | Filmkamera umschalten |
+| F8 | Geodaten und Ladezustand |
+| F9 | Scheibenwischer in A320, H125 und King Air 360 |
+| N | Detailansichten des eigenen Flugzeugs durchschalten |
+| T | Anderes Flugzeug begleiten |
+| O | Ton ein- oder ausschalten |
+| H / M | Anzeigen ausblenden / Navigationskarte |
+| P oder Esc | Pause, Hilfe, Wetter, Einstellungen und Flugauswahl |
+| Linke Maustaste ziehen | Beim Rollen das Bugrad lenken, im Flug steuern, in der Auswahl das Modell ansehen |
+| Rechte Maustaste ziehen | Kamera schwenken |
+| Mausrad | Zoomen |
+| V / R | Instrumentenansicht umschalten / Cockpitblick zurücksetzen |
+| Umschalt + V | TBM 960 und CJ4 · Mittelkonsole ansehen, Leistungshebel mit der Maus ziehen |
+| I | Kabine betreten oder zum Sitz zurückkehren |
+| E beim Rundgang | TBM 960 · Tür und Treppe, Skyhawk · linke Tür öffnen oder schliessen |
+| U / Umschalt + U | Rundgang beginnen oder beenden / abstellen und aussteigen |
+| X / Leertaste | Abspringen / Schirm öffnen |
+| WASD / Umschalt | Gehen / schneller gehen |
+| Umschalt + Ziehen / Mausrad | Blickpunkt seitlich und vertikal / vor und zurück verschieben |
+| Y | Geplante Reise pausieren und Streckenkarte öffnen |
+| Z | Platzrunden und TBM-Reiseflüge mit Stand E5 oder S5 · Rollhilfe bis zum nächsten Halt, zur Startposition oder zurück zum Stand |
+| K / J | Checkliste / Hinweise und Bodenpfeile für Platzrunden und geplante Reisen ein- und ausblenden |
+| 1 / 2 / 3 / 4 | Batterie / Kraftstoffventil / Triebwerk / Avionik |
+| 5 / 6 / 7 / 8 | Positionslichter / Landescheinwerfer / Instrumentenlicht / Parkbremse |
+| RANGE anklicken | Massstab der Cockpitkarte wechseln |
+
+Geschwindigkeit und Höhen werden in Knoten und Fuss angezeigt. AGL ist die Höhe des Flugzeugbezugspunkts über dem Gelände. Die magentafarbene Kartenlinie zeigt im freien Flug zum zugeordneten Flugplatz, auf der Cockpitkarte der Übungsrunde zum nächsten Wegpunkt. Die Auswertung einer Landung bezieht sich auf die ausgewählte Piste.
+
+![Glascockpit mit Karte und künstlichem Horizont](docs/Cockpit.jpg)
+
+## Aufbau
+
+- `src/world.js`, `quantized.js` und `decode.worker.js` wählen sichtbare Kacheln aus, dekodieren das Höhenmodell und interpolieren Bodenhöhen. Ein gröberes Netz bleibt sichtbar, bis die benötigten Unterkacheln bereitstehen.
+- `src/gl.js`, `sky.js`, `aircraft.js` und `runway.js` implementieren WebGL2-Rendering, Shader, Flugzeugmodelle, Wolken, Flugzeugschatten und Pisten.
+- `src/city.js`, `city.worker.js` und `forest.js` verarbeiten 3D-Tiles, die enthaltenen glTF-Daten und Bauminstanzen. Die externe Draco-Bibliothek dient der Mesh-Dekompression. Das Rendering verwendet weder CesiumJS noch Three.js.
+- `src/flight.js` simuliert Bewegung in Schritten von 1/120 Sekunde. `data.js` enthält die Leistungsprofile und Startorte. `main.js` verbindet Eingaben, Physik und Kameras. `hud.js`, `ui.js` und `audio.js` übernehmen Instrumente, Menüs und synthetische Geräusche.
+- `src/cockpit.js` erzeugt die 3D-Kabine und berechnet die Maustreffer im Raum. `display.js` zeichnet die Instrumente als dynamische Textur. `systems.js` simuliert Schalter, Motor, Verbrauch und Federung. `circuit.js` verwaltet Flugabschnitte und Auswertung. `walk.js` bewegt die Kamera in einem an die Spannweite angepassten Radius um die abgestellte Maschine.
+- `src/aerobatics.js`, `people.js`, `interior.js` und `showcase.js` steuern Fluglage, Kabine, Fallschirm und die Vorschau. `impact.js` und `plume.js` simulieren Aufprall, Bruchstücke und Partikel. `weather.js` und `optics.js` berechnen Wolken, Licht und Reflexionen.
+
+«Leistung» verringert Auflösung und Sichtweite und deaktiviert Bäume. «Ultra» erhöht die Detailstufe und die Anzahl sichtbarer Kacheln. «Flugdaten» blendet Bildrate, Geländestufe und Kachelzahlen ein. Der Klangmischer regelt die Lautstärke im Spiel. Grafik-, Ton- und Helfereinstellungen werden lokal gespeichert.
+
+### Streaming und Darstellung
+
+- `src/districts.js` lädt [Vektorkacheln des Bundes](https://docs.geo.admin.ch/visualize-data/vector-tiles.html). `footprints.js` erzeugt im Worker Gebäude aus Grundrissen, Höhen und Innenhöfen. `roof-depth.js` trennt auf Hoch und Ultra die Tiefenberechnung der vereinfachten Häuser von den Detailmodellen.
+- `src/apron.js`, `boarding.js`, `tbm-controls.js` und `tbm-display.js` gestalten Vorfelder, den Übergang in die TBM und deren Bedienung.
+- `src/stream-city.js` bestimmt die Reihenfolge beim Laden aus Blickrichtung, Geschwindigkeit und Flugrichtung. Im Nahbereich werden auch Kacheln hinter der Kamera berücksichtigt. Eine schnelle Drehung löst dadurch seltener einen Neuaufbau aus. Neue Häuser erscheinen über 1,38 Sekunden leicht versetzt. Nach dem Verlassen des Ladebereichs bleiben sie mindestens 3,5 Sekunden erhalten und blenden dann über 2,2 Sekunden aus. Die bisherige Abschaltung bei 1’450 m über Grund ist durch einen Übergang zwischen 1’480 und 2’500 m ersetzt. In dicht bebauten Gebieten wird die Einblenddistanz je Blickrichtung aus der tatsächlichen Kachelauswahl geschätzt. Bei einer Kameradrehung bleibt die vorherige Reichweite kurz erhalten.
+- `architecture.js` ordnet Teile der 3D-Geometrie anhand der Gebäude-ID zusammen. `facades.js` berechnet Fenster, Läden, Putz, Holz, Solarmodule und Dacheindeckungen. Kamine und Oberlichter sitzen auf geeigneten Dachdreiecken. Das sind gestalterische Ergänzungen. Die tatsächliche Farbe eines bestimmten Hauses kann abweichen.
+- `weather.js` und `cloud-history.js` kombinieren dreidimensionale Dichtefelder mit der Bewegung der Kamera und dem Wind. `landlight.js` berechnet Schatten über zwei Entfernungsbereiche. `mirror.js` rendert eine gespiegelte Ansicht von Himmel, Gelände und Gebäuden am dominanten See. `optics.js` ergänzt Spiegelungen aus dem Bild und Kontaktabdunklung.
+- `traffic.js` und `airspace.js` erzeugen Luftverkehr und Kondensstreifen. `routes.js`, `vehicles.js` und `towns.js` verarbeiten Strassen, Schifffahrtslinien und Siedlungsdichte. `acoustics.js` synthetisiert Antrieb und Fahrtgeräusche im AudioWorklet.
+
+## Daten und Grenzen
+
+© Daten: swisstopo, BAFU, BFE. Die Anwendung verwendet den [Terrain Service](https://docs.geo.admin.ch/visualize-data/terrain-service.html), [SWISSIMAGE und Landeskarte über WMTS](https://docs.geo.admin.ch/visualize-data/wmts.html), [3D Tiles für Gebäude und Vegetation](https://docs.geo.admin.ch/visualize-data/3d-tiles.html) und die [Ortssuche](https://docs.geo.admin.ch/access-data/search.html). Suchanfragen werden nach Enter an geo.admin.ch übermittelt. Es gelten die [Nutzungsbedingungen der Bundes-Geodaten-Infrastruktur](https://www.geo.admin.ch/en/general-terms-of-use-fsdi). Pistenendpunkte stammen aus den öffentlichen Daten von [OurAirports](https://ourairports.com/data/).
+
+Die Simulation ist für Unterhaltung gedacht. Geometrie, Flugverhalten, Wetter und die gemeinsame Avionik sind vereinfacht. Die Ufermaske basiert auf [BAFU VECTOR25 Seen](https://api3.geo.admin.ch/rest/services/api/MapServer/ch.bafu.vec25-seen/legend). Sie erfasst einen Teil der Gewässer. Kleine Seen, Häfen und Ufer können vom aktuellen Luftbild abweichen. Die zusätzliche Spiegelkamera folgt der wichtigsten Wasserhöhe und berücksichtigt beide Wolkenschichten sowie Talnebel. Entlang der Zürcher Altstadt gibt es eine ergänzende, von Hand nachgezeichnete Flussmaske. Der Verlauf der Verkehrswege und die Siedlungsdichte stammen aus [swissTLMRegio](https://www.swisstopo.admin.ch/de/landschaftsmodell-swisstlmregio). Die vereinfachten Linien können neben realen Fahrspuren liegen. Flugbewegungen und Abfahrtszeiten sind fiktiv. Für die TBM gibt es in Zürich und Samedan zusätzlich je einen Start am Vorfeld. An den übrigen Plätzen beginnt der Bodenbetrieb auf der Piste. Pro Flughafen gibt es eine ausgearbeitete Piste und die verfügbaren Geodaten. Kollisionen berücksichtigen das Gelände, geladene Gebäudedetails, zwei Zürcher Brücken und ausgewählte Vorfeldobjekte. Ausgenommen bleiben Bäume, vereinfachte Ferngebäude und der allgemeine Verkehr. Die lokale Projektion ist für regionale Flüge ausgelegt. An den Datenrändern, bei steilen Felswänden und während des Nachladens können Unschärfen oder sichtbare Detailwechsel auftreten. Die Verfahren und Anzeigen sind für die reale Luftfahrt ungeeignet.
+
+### Lokale Daten erneut erzeugen
+
+Die vorbereiteten Dateien in `public` gehören zum Projekt. Für den normalen Start sind keine der folgenden Schritte nötig.
+
+1. `node scripts/cloud-volume.js` erstellt das Wolkenvolumen, `node scripts/lakes.js` die komprimierten Seeumrisse aus dem Bundesdienst.
+2. Für die Verkehrswege die [Ausgabe 2026 als SHP in LV95](https://data.geo.admin.ch/ch.swisstopo.swisstlmregio/swisstlmregio_2026/swisstlmregio_2026_2056.shp.zip) entpacken. Die Dateien mit den Basisnamen `swissTLMRegio_Road`, `swissTLMRegio_Ship` und `swissTLMRegio_Building` jeweils mit den Endungen `.shp` und `.dbf` in ein gemeinsames Verzeichnis legen. Aus dem Projektordner `node scripts/routes.js PFAD_ZUM_VERZEICHNIS` aufrufen. Das Skript erzeugt `routes.bin` sowie `settlements.bin`.
+3. `node scripts/soundcheck.js` erzeugt die Klangprobe als WAV-Datei.
+
+## Qualitätssicherung
+
+Mit `npm.cmd test` laufen die lokalen Modultests einschliesslich der [Reise Zürich–Samedan](docs/Flugplanung.md). `npm.cmd run journey-replay` prüft den Flug in Edge mit vereinfachtem Testgelände ohne externe Verbindungen. Für die Prüfungen mit externen Daten gelten die [Nutzungsbedingungen von geo.admin.ch](https://docs.geo.admin.ch/get-started/overview.html#fair-use). Bei HTTP 403 die Anfragen stoppen und keine weiteren Live-Tests starten.
+
+Weitere Prüfungen lassen sich einzeln starten.
+
+| Befehl | Prüfumfang |
+| --- | --- |
+| `npm.cmd run livery-test` | 3D-Aufnahmen der neun Modelle von beiden Seiten, der Tragflächen und der TBM-Verglasung ohne externe Verbindungen |
+| `npm.cmd run cache-test` | Zwei Browserstarts mit gleichem Profil, Kachelabrufe, Speichergrenzen und Löschen mit synthetischen Daten |
+| `npm.cmd run startup-test` | Zweistufiger Start, Livewetter mit Testdaten, Minimap und Kartenwechsel, Menüstart mit verzögerten Testkacheln, Filmkamera, Rückkehr, Datenausfall, fehlendes WebGL2 und reduzierte Bewegung in Edge |
+| `npm.cmd run plan-test` | Streckeneditor, Tank und Zuladung, Kartenwechsel, Umleitung im Flug |
+| `npm.cmd run journey-test` | Längerer Browserflug mit gestreamten Daten und automatischer Steuerung |
+| `npm.cmd run walkthrough-test` | Einsteigen und Instrumente in Skyhawk und TBM |
+| `npm.cmd run weather-route-test` | Wetterübergänge auf langen Strecken |
+| `npm.cmd run engadin-test` | Komplette S5-Runde mit Rückkehr |
+| `npm.cmd run aerobatics-test` und `npm.cmd run flight-rates` | Rolle und Looping in Edge, Messungen mit drei Physikfrequenzen |
+| `npm.cmd run obstacle-test` | Empfang, Rangieren und Kollisionen mit gestreamten Gebäuden |
+| `npm.cmd run landmark-test` | Neun Stadtansichten aus fester Perspektive |
+| `npm.cmd run roof-test` | Vergleich der Überblendung in drei Ortschaften |
+| `npm.cmd run reflection-test` | Spiegelungen, Wolken und Nebel bei Tag und Nacht |
+
+Die Modultests laufen mit `npm.cmd test`. Mit `$env:LIVE=1` prüfen sie zusätzlich drei Flugplatzhöhen und fliegen die Übungsrunde mit einem geladenen Höhenprofil. Für diesen Physiktest erzeugt das Testprogramm die Steuereingaben. Der Browserdurchlauf prüft den Kaltstart per Maus, den Kartenmassstab, die Checklisten und das Abheben. Der folgende Befehl baut die Anwendung und führt die Standardprüfungen in separaten Edge-Testprofilen und in Node.js aus. Die Bildschirmaufnahmen liegen danach unter `.playwright`.
+
+```powershell
+$env:LIVE = '1'
+npm.cmd run verify
 ```
-npm install
-npm run dev      # http://localhost:5173/
-npm test
-npm run build
-```
 
-## Daten und Quellen
+Die Szenen und das Wetter prüfst du mit `npm.cmd run scenic-test`, `npm.cmd run front-menu-test` und `npm.cmd run front-test`. Für die Skyhawk und den A320 am Zürcher Rollhalt gibt es `npm.cmd run skyhawk-test` und `npm.cmd run field-traffic-test`. `npm.cmd run skyline-test` vergleicht die Bildänderungen beim Laden von Häusern im Überflug. Die Zusatztests jeweils einzeln starten.
 
-- Gelände, Luftbilder, Gebäude, Vektordaten: © [swisstopo](https://www.swisstopo.admin.ch) (zur Laufzeit geladen, nicht im Repository)
-- Seeumrisse für die Wasserstartpunkte: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL)
-- Flugplatzdaten: [OurAirports](https://ourairports.com/data/) (gemeinfrei), nicht AIP-geprüft
+Die zusätzlichen Prüfläufe `npm.cmd run ramp-test`, `npm.cmd run boarding-test`, `npm.cmd run airport-test` und `npm.cmd run weather-test` decken die beiden neuen Startpositionen, die Kamerafahrt durch die Tür, den Bodenverkehr und das Wetter in Interlaken und Samedan ab.
 
-Nur zur Unterhaltung. Nicht für die reale Navigation oder Flugvorbereitung geeignet.
+Mit `npm.cmd run district-test` zwölf Vergleichsflüge mit echten Daten durchführen. Für jedes Strecken- und Netzpaar startet Edge mit einem temporären Profil. Die zweite Fahrt verwendet den gefüllten Cache. Der Test speichert die Messwerte in `.playwright/arrival-matrix.json`.
+
+Mit `npm.cmd run scenery-test` verschiedene Höhen über dem Brienzersee und die Zürcher Piste testen. `npm.cmd run night-test` prüft den Zürichsee, einen Schwenk um 180°, die Beleuchtung und die Übergänge beim Laden. Mit `$env:FLYOVER='1'` misst dieser Test zusätzlich eine 16 Sekunden lange Kamerafahrt mit 105 m/s in Richtung Stadt. Zusammen mit `$env:QHD='1'` nutzt er für die Messfahrt 2’560 × 1’440 Pixel und Ultra.
+
+Mit `npm.cmd run mission-test` die [gesamte Platzrunde einschliesslich Vorfeld](docs/Platzrunde.md) vom Rundgang bis zum Aussteigen in Edge testen. Mit `$env:WET='1'` denselben Test bei Regen ausführen. Mit `$env:TAXI='1'` die Rollhilfe und den manuellen Eingriff per Maus einbeziehen. Mit `$env:NIGHT='1'` um 21.45 Uhr beginnen. Die zusätzlichen Programme `npm.cmd run crew-test`, `npm.cmd run ground-effects-test` und `npm.cmd run ground-sound-test` prüfen Einweiser, Bodeneffekte und Ton. Mit `npm.cmd run sound-demo` lässt sich die Hörprobe neu erzeugen.
+
+Für einen zusätzlichen Durchlauf der kürzeren Übungsrunde ab Piste in Edge nach Abschluss von `verify` den Befehl `npm.cmd run circuit-test` verwenden. Ein eigener Vite-Testserver beschleunigt die Simulationszeit und liefert die Steuereingaben. Dabei lädt die Anwendung die Geländedaten im Flug. Der Test speichert unter anderem [Endanflug](docs/Endanflug.jpg) und [Abschluss der Runde](docs/Abgestellt.jpg) als Bildschirmaufnahmen. Die Teststeuerung gehört ausschliesslich zum Testserver.
+
+Vite meldet beim Build, dass es das Node-Modul `node:fs` aus dem universellen Draco-Decoder im Browser ausschliesst. Der Worker lädt den WebAssembly-Decoder über HTTP. Der Gebäudetest deckt diesen Pfad ab. Die Flugplanung wird beim Öffnen separat geladen.
+
+[Entwicklungsplan und Abnahme](ENTWICKLUNGSPLAN.md) · [Vergleich mit MSFS 2024](docs/Vergleich.md)

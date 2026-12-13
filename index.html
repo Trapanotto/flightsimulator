@@ -1,22 +1,170 @@
 <!doctype html>
-<html lang="de">
+<html lang="de-CH">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>fsim – Schweiz</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; font-family: system-ui, sans-serif; }
-      #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-      #ui { position: fixed; inset: 0; pointer-events: none; color: #fff; }
-      /* compact pill at bottom centre: clear of the minimap, photo panel and touch controls; source credit stays visible */
-      #attribution { position: fixed; left: 50%; transform: translateX(-50%); bottom: 4px; max-width: 60vw; font-size: 10px; line-height: 1.4; color: #fffd; text-shadow: 0 0 3px #000; background: rgba(4, 8, 14, .45); padding: 1px 8px; border-radius: 999px; pointer-events: auto; text-align: center; }
-      #attribution a { color: inherit; }
-    </style>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#121b28" />
+    <title>Trapanotto Flight Simulator · Schweiz</title>
+    <link rel="icon" href="/trapanotto.svg" />
+    <link rel="stylesheet" href="/src/startup.css" />
   </head>
   <body>
-    <canvas id="gl"></canvas>
-    <div id="ui"></div>
-    <div id="attribution">Geodaten © <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a> · Seen © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
-    <script type="module" src="/src/main.ts"></script>
+    <section id="startup" aria-label="Trapanotto Flight Simulator wird geladen">
+      <img src="/alpine-dawn.jpg" fetchpriority="high" alt="" />
+      <div class="startup-title">
+        <svg viewBox="0 0 84 48" aria-hidden="true">
+          <path fill="white" d="M2 5h80L69 16H51L40 44H27l11-28H15zm16 15h13l-3 7z" />
+          <path fill="#ff3345" d="M54 20h12L51 32z" />
+        </svg>
+        <strong>Trapanotto Flight Simulator</strong>
+        <div class="startup-region">Schweiz</div>
+      </div>
+      <div class="startup-footer">
+        <span role="status">Simulator wird gestartet</span>
+        <span class="startup-percent" aria-hidden="true">0 %</span>
+        <div class="startup-track" role="progressbar" aria-label="Startfortschritt" aria-valuenow="0">
+          <div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path
+                fill="white"
+                d="M2 9.8h2.4l4.4 4 6.3-.2-4-11.1h3l7.2 11 5.6.2q4 .5 4 2.3t-4 2.3l-5.6.2-7.2 11h-3l4-11.1-6.3-.2-4.4 4H2L3.5 16z"
+              />
+            </svg>
+          </div>
+        </div>
+        <button type="button" hidden>Mit unvollständiger Landschaft fortfahren</button>
+        <a href="" hidden>Erneut laden</a>
+      </div>
+    </section>
+    <canvas id="scene" aria-label="3D-Flugsimulator"></canvas>
+    <canvas id="instruments" hidden></canvas>
+    <main id="hangar" inert>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 84 48" aria-hidden="true">
+            <path fill="white" d="M2 5h80L69 16H51L40 44H27l11-28H15zm16 15h13l-3 7z" />
+            <path fill="#ff3345" d="M54 20h12L51 32z" /></svg
+          ><span>Trapanotto Flight Simulator</span>
+        </div>
+        <div class="toolbar">
+          <button id="planner" aria-label="Flugplanung">
+            <i data-icon="route"></i><span>Flugplanung</span>
+          </button>
+          <button
+            class="round"
+            id="motion"
+            data-icon="pause"
+            aria-label="Vorschau anhalten"
+            title="Vorschau anhalten"
+          ></button>
+          <button
+            class="round"
+            id="sound"
+            title="Ton einschalten"
+            aria-label="Ton einschalten"
+            data-icon="mute"
+          ></button>
+          <button
+            class="round"
+            id="settings"
+            title="Einstellungen"
+            aria-label="Einstellungen"
+            data-icon="settings"
+          ></button>
+          <button
+            class="round"
+            id="fullscreen"
+            title="Vollbild"
+            aria-label="Vollbild"
+            data-icon="expand"
+          ></button>
+        </div>
+      </header>
+      <section id="selection">
+        <div class="place">
+          <button id="location" title="Fluggebiet wählen">
+            <div class="region"><span class="flag"></span><span id="region">Berner Oberland</span></div>
+            <h1 id="place">Interlaken</h1>
+          </button>
+          <div class="arrows">
+            <button
+              class="round"
+              id="previous"
+              data-icon="left"
+              aria-label="Vorheriges Fluggebiet"
+            ></button>
+            <button class="round" id="next" data-icon="right" aria-label="Nächstes Fluggebiet"></button>
+          </div>
+        </div>
+        <div class="launchbar">
+          <button class="field" id="map">
+            <i data-icon="map"></i><span><small>Fluggebiet</small>Schweiz</span><i data-icon="down"></i>
+          </button>
+          <button class="field" id="fleet">
+            <i data-icon="plane"></i
+            ><span><small>Flugzeug</small><b id="aircraftName">Daher TBM 960</b></span
+            ><i data-icon="down"></i>
+          </button>
+          <button class="field" id="start">
+            <i data-icon="takeoff"></i
+            ><span><small>Startposition</small><b id="position">In der Luft</b></span
+            ><i data-icon="down"></i>
+          </button>
+          <button class="field" id="weather">
+            <i id="wicon" data-icon="cloud"></i
+            ><span><small>Wetter &amp; Zeit</small><b id="conditions">Heiter · 18:45</b></span
+            ><i data-icon="down"></i>
+          </button>
+          <button class="primary" id="fly">Flug starten <i data-icon="arrow"></i></button>
+        </div>
+      </section>
+    </main>
+    <div id="flightbar" hidden class="toolbar">
+      <button
+        class="round"
+        id="pilot"
+        data-icon="pilot"
+        title="Pilot, Kabine und Ausstieg"
+        aria-label="Pilot, Kabine und Ausstieg"
+      ></button>
+      <button
+        class="round"
+        id="camera"
+        data-icon="camera"
+        title="Kamera (C)"
+        aria-label="Kamera"
+      ></button>
+      <button
+        class="round"
+        id="flightSound"
+        data-icon="sound"
+        title="Ton (O)"
+        aria-label="Ton"
+      ></button>
+      <button
+        class="round"
+        id="pause"
+        data-icon="pause"
+        title="Pause (Esc)"
+        aria-label="Pause"
+      ></button>
+    </div>
+    <div id="load" role="status">
+      <div class="spinner"></div>
+      <span>Landschaft wird geladen</span>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <aside id="checklist" aria-label="Checkliste für das aktuelle Flugzeug" hidden></aside>
+    <aside id="course" aria-label="Übungsrunde Zürich" hidden><strong></strong><span></span></aside>
+    <div id="controlHint" role="tooltip" hidden></div>
+    <div id="error" hidden></div>
+    <dialog id="panel"></dialog>
+    <a class="credit" href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener"
+      >© Daten: swisstopo, BAFU, BFE</a
+    >
+    <script type="module">
+      import { moduleError } from '/src/startup.js'
+      import('/src/main.js').catch(moduleError)
+    </script>
   </body>
 </html>

@@ -1,0 +1,362 @@
+dialog.planner {
+  width: min(1360px, 96vw);
+  padding: 22px 26px 26px;
+  max-height: 96vh;
+  background: #101d2bfa;
+}
+.planner .dialogtitle {
+  margin-bottom: 17px;
+  gap: 20px;
+}
+.planner .dialogtitle h2 {
+  font-size: clamp(24px, 2vw, 32px);
+  font-weight: 680;
+  white-space: nowrap;
+}
+.plan-tabs {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+.planner .plan-tabs button,
+.route-tools button,
+.route-zoom button,
+.trip-record button {
+  width: auto;
+  height: auto;
+  font-weight: 600;
+  color: #eaf7ff;
+  font-size: 13px;
+  background: #0e1c2bea;
+  padding: 9px 13px;
+  border-radius: 8px;
+  border: 1px solid #ffffff38;
+}
+.planner button:hover:not(.primary) {
+  background-color: #395774;
+}
+.plan-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(326px, 28vw, 395px);
+  gap: 22px;
+  height: clamp(535px, calc(96dvh - 116px), 818px);
+}
+.route-visual {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) clamp(132px, 19vh, 205px);
+  gap: 14px;
+  min-height: 0;
+}
+.route-map,
+.profile-card {
+  position: relative;
+  overflow: hidden;
+  background: #0a1623;
+  border-radius: 13px;
+  border: 1px solid #ffffff21;
+  min-height: 0;
+}
+.route-map canvas,
+.profile-card canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.route-map canvas {
+  position: absolute;
+  inset: 0;
+}
+.route-tools,
+.route-zoom,
+.route-credit {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  left: 13px;
+  top: 13px;
+}
+.route-zoom {
+  left: auto;
+  right: 13px;
+  flex-direction: column;
+}
+.route-zoom button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 21px;
+}
+.route-credit {
+  left: auto;
+  top: auto;
+  right: 9px;
+  bottom: 8px;
+  background: #071827c7;
+  border-radius: 4px;
+  padding: 4px 7px;
+  color: #fff;
+  font-size: 10px;
+}
+.profile-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 12px 15px 9px;
+}
+.profile-card > div,
+.plan-legs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.profile-card output,
+#clearPoints {
+  font-size: 12px;
+  color: #91e2ff;
+}
+.profile-card canvas {
+  cursor: crosshair;
+}
+.planner .caution {
+  color: #ffc477;
+}
+.route-data {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: clamp(8px, 1.4vh, 17px);
+}
+.plan-form {
+  display: grid;
+  gap: 8px;
+}
+.plan-form select {
+  font-size: 13px;
+  font-weight: 540;
+  border-radius: 9px;
+  min-width: 0;
+  max-width: 100%;
+  color: #fff;
+  background: #203246;
+  border: 1px solid #ffffff24;
+  padding: 0 8px;
+  height: clamp(34px, 4.3vh, 44px);
+}
+.port-row {
+  display: grid;
+  grid-template-columns: 1fr 30px 1fr;
+  gap: 3px;
+}
+#reverse {
+  font-size: 20px;
+  color: #92dbf0;
+  border-radius: 7px;
+}
+#planStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  padding-block: 3px;
+}
+#planStats strong {
+  display: block;
+  font-size: clamp(15px, 1.26vw, 21px);
+  letter-spacing: -0.03em;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+#planStats small {
+  color: #adbed2;
+  font-size: 12px;
+}
+#fixList {
+  flex: 1 1 70px;
+  min-height: 57px;
+  overflow: auto;
+  font-size: 13px;
+  color: #a9bdd0;
+  scrollbar-width: thin;
+}
+#fixList > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 3px;
+  border-top: 1px solid #ffffff15;
+  border-radius: 5px;
+}
+#fixList > div.selected {
+  background: #21415b;
+}
+#fixList strong {
+  font-weight: 580;
+  color: #fcfcff;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#fixList span {
+  border: 1px solid #85cce2aa;
+  color: #a7ecff;
+  display: grid;
+  place-items: center;
+  font-weight: 640;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+#fixList small {
+  margin-left: auto;
+  font-size: 11px;
+  white-space: nowrap;
+}
+#fixList button {
+  font-size: 17px;
+  border-radius: 5px;
+  min-width: 25px;
+  padding: 2px 4px;
+  color: #b4cede;
+}
+.live #fixList button {
+  font-size: 12px;
+  padding: 5px;
+}
+.plan-load {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #ffffff24;
+  padding-top: 13px;
+}
+.plan-load label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 75px minmax(0, 1fr) 65px;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 540;
+}
+.plan-load input {
+  margin: 0;
+  width: 100%;
+  accent-color: #87dff4;
+}
+.plan-load output {
+  text-align: right;
+  color: #bfeefe;
+  font-variant-numeric: tabular-nums;
+}
+.plan-target,
+.plan-hint {
+  font-size: 12px;
+  line-height: 1.42;
+}
+.plan-target {
+  font-weight: 650;
+  color: #e5eef6;
+}
+.plan-hint {
+  color: #b1c0d0;
+}
+.planner #usePlan {
+  margin: 0;
+  min-height: 45px;
+  font-size: 16px;
+}
+.planner.journal {
+  max-width: 840px;
+}
+.trip-record {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  border-top: 1px solid #ffffff29;
+  gap: 7px;
+  padding-block: 15px;
+}
+.trip-record button {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: center;
+}
+.trip-record small {
+  color: #a7eaff;
+}
+@media (max-height: 770px) {
+  dialog.planner {
+    padding: 14px 18px 16px;
+  }
+  .planner .dialogtitle {
+    margin-bottom: 10px;
+  }
+  .plan-body {
+    height: calc(96dvh - 90px);
+    min-height: 520px;
+  }
+  .route-data {
+    gap: 8px;
+  }
+  .plan-load {
+    gap: 5px;
+    padding-top: 7px;
+  }
+}
+@media (max-width: 865px) {
+  .plan-body {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .route-visual {
+    height: 500px;
+    flex: none;
+  }
+  #fixList {
+    flex-basis: 130px;
+  }
+  .plan-tabs {
+    gap: 4px;
+  }
+  .planner .plan-tabs button {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .planner .dialogtitle {
+    gap: 5px;
+  }
+}
+
+.alternate {
+  display: flex;
+  gap: 8px;
+}
+.alternate select,
+.alternate button {
+  font-size: 13px;
+  font-weight: 560;
+  color: #fff;
+  background: #203246;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  height: 38px;
+  padding: 0 8px;
+  min-width: 0;
+}
+.alternate select {
+  flex: 1;
+}
+.alternate button {
+  background: #1f5d79;
+}
+.planner button:disabled {
+  cursor: default;
+  opacity: 0.67;
+}
+.plan-body small {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}

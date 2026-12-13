@@ -1,0 +1,436 @@
+{
+  "location": "e1",
+  "night": true,
+  "result": {
+    "time": 1053.042,
+    "airborne": 408.742,
+    "departure": 2269.097,
+    "return": 1682.647,
+    "total": 26540.829,
+    "fuel": 19.166,
+    "parking": 0.736
+  },
+  "events": [
+    {
+      "time": 0.008,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "idle",
+        "stand": "E7",
+        "parked": false
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 265.967,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "approach",
+        "stand": "E7",
+        "parked": false,
+        "a": -1980,
+        "b": 0,
+        "v": 70,
+        "h": 123.2
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 295.9,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "flare",
+        "stand": "E7",
+        "parked": false,
+        "a": 115.333,
+        "b": 0,
+        "v": 70,
+        "h": 5.861
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 298.9,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "rollout",
+        "stand": "E7",
+        "parked": false,
+        "a": 325.333,
+        "b": 0,
+        "v": 69.989,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 325.325,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "exit",
+        "stand": "E7",
+        "parked": false,
+        "a": 1357.017,
+        "b": 0,
+        "v": 8.1,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 336.392,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "taxi",
+        "stand": "E7",
+        "parked": false,
+        "a": 1390,
+        "b": -70.828,
+        "v": 8.1,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 405.592,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "docking",
+        "stand": "E7",
+        "parked": false,
+        "a": 1758.003,
+        "b": -252.059,
+        "v": 4.521,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 449.558,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "E6",
+        "parked": true,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 984.283,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "pushback",
+        "stand": "E6",
+        "parked": false,
+        "a": 1826.8,
+        "b": -308.28,
+        "v": 0.005,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1014.625,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "disconnect",
+        "stand": "E6",
+        "parked": false,
+        "a": 1846.8,
+        "b": -269,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1039,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "taxi",
+        "stand": "E6",
+        "parked": false,
+        "a": 1846.8,
+        "b": -269,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1130.7,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "holding",
+        "stand": "E6",
+        "parked": false,
+        "a": 1390,
+        "b": -58.006,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1134.2,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "lineup",
+        "stand": "E6",
+        "parked": false,
+        "a": 1390,
+        "b": -58.006,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1156.058,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "takeoff",
+        "stand": "E6",
+        "parked": false,
+        "a": 1445,
+        "b": 0,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1171.958,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "climb",
+        "stand": "E6",
+        "parked": false,
+        "a": 1882.361,
+        "b": 0,
+        "v": 55.014,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 1218,
+      "arrival": {
+        "id": "HB-ALP",
+        "stage": "waiting",
+        "stand": "E7",
+        "parked": true,
+        "a": 1866.8,
+        "b": -308.28,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "departed",
+        "stand": "E6",
+        "parked": false,
+        "a": 5740.139,
+        "b": 0,
+        "v": 87,
+        "h": 426.491,
+        "gear": 0
+      },
+      "err": 0
+    }
+  ],
+  "end": {
+    "time": 1218.125,
+    "arrival": {
+      "id": "HB-ALP",
+      "stage": "waiting",
+      "stand": "E7",
+      "parked": true,
+      "a": 1866.8,
+      "b": -308.28,
+      "v": 0,
+      "h": 0
+    },
+    "departure": {
+      "id": "HB-SUN",
+      "stage": "departed",
+      "stand": "E6",
+      "parked": false,
+      "a": 5740.139,
+      "b": 0,
+      "v": 87,
+      "h": 426.491,
+      "gear": 0
+    },
+    "err": 0
+  }
+}

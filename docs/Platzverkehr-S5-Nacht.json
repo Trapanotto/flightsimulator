@@ -1,0 +1,511 @@
+{
+  "location": "s5",
+  "night": true,
+  "result": {
+    "time": 683.292,
+    "airborne": 296.667,
+    "departure": 363.247,
+    "return": 1502.66,
+    "total": 18127.587,
+    "fuel": 13.097,
+    "parking": 0.734
+  },
+  "events": [
+    {
+      "time": 0.008,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "idle",
+        "stand": "S7",
+        "parked": false
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "S6",
+        "parked": true,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 567.542,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "approach",
+        "stand": "S7",
+        "parked": false,
+        "a": -1420,
+        "b": 0,
+        "v": 55,
+        "h": 106.575
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "S6",
+        "parked": true,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 593.725,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "flare",
+        "stand": "S7",
+        "parked": false,
+        "a": 20.083,
+        "b": 0,
+        "v": 55,
+        "h": 5.769
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "S6",
+        "parked": true,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 596.725,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "rollout",
+        "stand": "S7",
+        "parked": false,
+        "a": 185.083,
+        "b": 0,
+        "v": 54.997,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "S6",
+        "parked": true,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 620.692,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "exit",
+        "stand": "S7",
+        "parked": false,
+        "a": 923.047,
+        "b": 0.002,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "S6",
+        "parked": true,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 628.933,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 941,
+        "b": 44.181,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "parked",
+        "stand": "S6",
+        "parked": true,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 628.942,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 941,
+        "b": 44.236,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "pushback",
+        "stand": "S6",
+        "parked": false,
+        "a": 398.76,
+        "b": -92.16,
+        "v": 0.005,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 651.725,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 847.485,
+        "b": 94,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "disconnect",
+        "stand": "S6",
+        "parked": false,
+        "a": 418.76,
+        "b": -68,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 671.517,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 716.86,
+        "b": 94,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "taxi",
+        "stand": "S6",
+        "parked": false,
+        "a": 418.76,
+        "b": -68,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 695.092,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 561.265,
+        "b": 94,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "holding",
+        "stand": "S6",
+        "parked": false,
+        "a": 342,
+        "b": -42.008,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 698.6,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 538.11,
+        "b": 94,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "lineup",
+        "stand": "S6",
+        "parked": false,
+        "a": 342,
+        "b": -42.008,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 720.042,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 396.595,
+        "b": 94,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "takeoff",
+        "stand": "S6",
+        "parked": false,
+        "a": 397,
+        "b": 0,
+        "v": 0,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 735.942,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 342,
+        "b": 51.975,
+        "v": 4.732,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "climb",
+        "stand": "S6",
+        "parked": false,
+        "a": 834.361,
+        "b": 0,
+        "v": 55.014,
+        "h": 0,
+        "gear": 1
+      },
+      "err": 0
+    },
+    {
+      "time": 739.217,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "waiting",
+        "stand": "S7",
+        "parked": false,
+        "a": 342,
+        "b": 44.13,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "climb",
+        "stand": "S6",
+        "parked": false,
+        "a": 1033.087,
+        "b": 0,
+        "v": 66.345,
+        "h": 20.208,
+        "gear": 0.633
+      },
+      "err": 0
+    },
+    {
+      "time": 739.725,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "crossing",
+        "stand": "S7",
+        "parked": false,
+        "a": 342,
+        "b": 44.13,
+        "v": 0.009,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "climb",
+        "stand": "S6",
+        "parked": false,
+        "a": 1067.26,
+        "b": 0,
+        "v": 68.104,
+        "h": 25.037,
+        "gear": 0.279
+      },
+      "err": 0
+    },
+    {
+      "time": 756.583,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "taxi",
+        "stand": "S7",
+        "parked": false,
+        "a": 342,
+        "b": -46.044,
+        "v": 6.6,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "climb",
+        "stand": "S6",
+        "parked": false,
+        "a": 2482.339,
+        "b": 0,
+        "v": 87,
+        "h": 185.191,
+        "gear": 0
+      },
+      "err": 0
+    },
+    {
+      "time": 758.717,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "docking",
+        "stand": "S7",
+        "parked": false,
+        "a": 342.004,
+        "b": -57.046,
+        "v": 3.633,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "climb",
+        "stand": "S6",
+        "parked": false,
+        "a": 2667.939,
+        "b": 0,
+        "v": 87,
+        "h": 205.458,
+        "gear": 0
+      },
+      "err": 0
+    },
+    {
+      "time": 781.983,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "docking",
+        "stand": "S7",
+        "parked": false,
+        "a": 417.227,
+        "b": -68,
+        "v": 3.5,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "departed",
+        "stand": "S6",
+        "parked": false,
+        "a": 4692.139,
+        "b": 0,
+        "v": 87,
+        "h": 426.491,
+        "gear": 0
+      },
+      "err": 0
+    },
+    {
+      "time": 792.867,
+      "arrival": {
+        "id": "HB-MER",
+        "stage": "waiting",
+        "stand": "S7",
+        "parked": true,
+        "a": 431.76,
+        "b": -92.16,
+        "v": 0,
+        "h": 0
+      },
+      "departure": {
+        "id": "HB-SUN",
+        "stage": "departed",
+        "stand": "S6",
+        "parked": false,
+        "a": 4692.139,
+        "b": 0,
+        "v": 87,
+        "h": 426.491,
+        "gear": 0
+      },
+      "err": 0
+    }
+  ],
+  "end": {
+    "time": 794.767,
+    "arrival": {
+      "id": "HB-MER",
+      "stage": "waiting",
+      "stand": "S7",
+      "parked": true,
+      "a": 431.76,
+      "b": -92.16,
+      "v": 0,
+      "h": 0
+    },
+    "departure": {
+      "id": "HB-SUN",
+      "stage": "departed",
+      "stand": "S6",
+      "parked": false,
+      "a": 4692.139,
+      "b": 0,
+      "v": 87,
+      "h": 426.491,
+      "gear": 0
+    },
+    "err": 0
+  }
+}

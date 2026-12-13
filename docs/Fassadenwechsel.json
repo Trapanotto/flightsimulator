@@ -1,0 +1,3450 @@
+[
+  {
+    "w": 800,
+    "h": 480,
+    "tiles": 42,
+    "frames": [
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 2205,
+          "peak": 172,
+          "energy": 5292896
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 138
+        }
+      },
+      {
+        "legacy": {
+          "count": 720,
+          "peak": 202,
+          "energy": 2702672
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 4844
+        }
+      },
+      {
+        "legacy": {
+          "count": 1908,
+          "peak": 194,
+          "energy": 6903062
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 27445
+        }
+      },
+      {
+        "legacy": {
+          "count": 1190,
+          "peak": 156,
+          "energy": 3722110
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 49898
+        }
+      },
+      {
+        "legacy": {
+          "count": 904,
+          "peak": 180,
+          "energy": 3517213
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 97261
+        }
+      },
+      {
+        "legacy": {
+          "count": 1282,
+          "peak": 153,
+          "energy": 4432970
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 189477
+        }
+      },
+      {
+        "legacy": {
+          "count": 856,
+          "peak": 141,
+          "energy": 3049044
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 237855
+        }
+      },
+      {
+        "legacy": {
+          "count": 861,
+          "peak": 174,
+          "energy": 4791214
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 369882
+        }
+      },
+      {
+        "legacy": {
+          "count": 673,
+          "peak": 175,
+          "energy": 2974028
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 448154
+        }
+      },
+      {
+        "legacy": {
+          "count": 2471,
+          "peak": 199,
+          "energy": 11911598
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 611367
+        }
+      },
+      {
+        "legacy": {
+          "count": 92,
+          "peak": 112,
+          "energy": 973115
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 782657
+        }
+      },
+      {
+        "legacy": {
+          "count": 1006,
+          "peak": 159,
+          "energy": 5104239
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1015885
+        }
+      },
+      {
+        "legacy": {
+          "count": 64,
+          "peak": 108,
+          "energy": 1274645
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 1247273
+        }
+      },
+      {
+        "legacy": {
+          "count": 650,
+          "peak": 183,
+          "energy": 4379590
+        },
+        "current": {
+          "count": 0,
+          "peak": 24,
+          "energy": 1437202
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1257888
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1603000
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1393033
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 1686707
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1445427
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 1673724
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1540333
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 1706585
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1516450
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1610544
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1495936
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1541638
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1414280
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 1419290
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 15,
+          "energy": 1296276
+        },
+        "current": {
+          "count": 0,
+          "peak": 15,
+          "energy": 1273582
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1111601
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1076969
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 12,
+          "energy": 940278
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 906934
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 789168
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 760112
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 10,
+          "energy": 615431
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 593615
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 12,
+          "energy": 476546
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 461800
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 9,
+          "energy": 370595
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 360104
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 10,
+          "energy": 276111
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 270679
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 7,
+          "energy": 197896
+        },
+        "current": {
+          "count": 0,
+          "peak": 7,
+          "energy": 193217
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 7,
+          "energy": 134460
+        },
+        "current": {
+          "count": 0,
+          "peak": 7,
+          "energy": 132353
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 5,
+          "energy": 93954
+        },
+        "current": {
+          "count": 0,
+          "peak": 5,
+          "energy": 92671
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 61466
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 61018
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 42799
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 42762
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 3,
+          "energy": 29505
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 29479
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 3,
+          "energy": 20538
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 20520
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 11254
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 11886
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 4241
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 4072
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 1079
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 913
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 380
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 264
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 171
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 152
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 99
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 107
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 110
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 114
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 104
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 80
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 5
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 15
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      }
+    ],
+    "err": 0,
+    "hour": 15.2,
+    "staggered": false,
+    "legacy": {
+      "maxPixels": 2471,
+      "totalPixels": 14882,
+      "peak": 202,
+      "energy": 77565810
+    },
+    "current": {
+      "maxPixels": 0,
+      "totalPixels": 0,
+      "peak": 24,
+      "energy": 24054244
+    }
+  },
+  {
+    "w": 800,
+    "h": 480,
+    "tiles": 42,
+    "frames": [
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 1322,
+          "peak": 249,
+          "energy": 17772168
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 4235
+        }
+      },
+      {
+        "legacy": {
+          "count": 223,
+          "peak": 249,
+          "energy": 3064576
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 9507
+        }
+      },
+      {
+        "legacy": {
+          "count": 950,
+          "peak": 244,
+          "energy": 10003752
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 35425
+        }
+      },
+      {
+        "legacy": {
+          "count": 420,
+          "peak": 242,
+          "energy": 4583995
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 42210
+        }
+      },
+      {
+        "legacy": {
+          "count": 296,
+          "peak": 246,
+          "energy": 3787717
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 112771
+        }
+      },
+      {
+        "legacy": {
+          "count": 649,
+          "peak": 245,
+          "energy": 7654008
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 212257
+        }
+      },
+      {
+        "legacy": {
+          "count": 403,
+          "peak": 247,
+          "energy": 5800878
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 289571
+        }
+      },
+      {
+        "legacy": {
+          "count": 279,
+          "peak": 243,
+          "energy": 2786555
+        },
+        "current": {
+          "count": 18,
+          "peak": 26,
+          "energy": 556984
+        }
+      },
+      {
+        "legacy": {
+          "count": 213,
+          "peak": 245,
+          "energy": 2944036
+        },
+        "current": {
+          "count": 0,
+          "peak": 22,
+          "energy": 682611
+        }
+      },
+      {
+        "legacy": {
+          "count": 837,
+          "peak": 250,
+          "energy": 5178748
+        },
+        "current": {
+          "count": 3,
+          "peak": 25,
+          "energy": 977947
+        }
+      },
+      {
+        "legacy": {
+          "count": 189,
+          "peak": 220,
+          "energy": 1487120
+        },
+        "current": {
+          "count": 0,
+          "peak": 24,
+          "energy": 1174843
+        }
+      },
+      {
+        "legacy": {
+          "count": 1231,
+          "peak": 225,
+          "energy": 6700548
+        },
+        "current": {
+          "count": 3,
+          "peak": 25,
+          "energy": 1499627
+        }
+      },
+      {
+        "legacy": {
+          "count": 397,
+          "peak": 201,
+          "energy": 2348918
+        },
+        "current": {
+          "count": 0,
+          "peak": 24,
+          "energy": 1774942
+        }
+      },
+      {
+        "legacy": {
+          "count": 402,
+          "peak": 241,
+          "energy": 3292278
+        },
+        "current": {
+          "count": 4,
+          "peak": 26,
+          "energy": 1934822
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 21,
+          "energy": 1761992
+        },
+        "current": {
+          "count": 0,
+          "peak": 23,
+          "energy": 2162739
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 23,
+          "energy": 1837649
+        },
+        "current": {
+          "count": 0,
+          "peak": 24,
+          "energy": 2132819
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 22,
+          "energy": 1894244
+        },
+        "current": {
+          "count": 0,
+          "peak": 23,
+          "energy": 2095624
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1944520
+        },
+        "current": {
+          "count": 0,
+          "peak": 24,
+          "energy": 2048617
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 21,
+          "energy": 1844420
+        },
+        "current": {
+          "count": 0,
+          "peak": 23,
+          "energy": 1866048
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 21,
+          "energy": 1795471
+        },
+        "current": {
+          "count": 0,
+          "peak": 21,
+          "energy": 1792187
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 20,
+          "energy": 1648064
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 1638666
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1475611
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1488582
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1265754
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1306321
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1053703
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1118014
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 17,
+          "energy": 859445
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 948155
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 17,
+          "energy": 657824
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 759303
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 501639
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 601343
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 12,
+          "energy": 369614
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 458445
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 12,
+          "energy": 259288
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 330556
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 11,
+          "energy": 181649
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 233250
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 11,
+          "energy": 120935
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 157005
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 10,
+          "energy": 80891
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 106017
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 9,
+          "energy": 51482
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 66218
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 8,
+          "energy": 30309
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 39578
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 5,
+          "energy": 19134
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 25300
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 6,
+          "energy": 9551
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 14022
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 5,
+          "energy": 5435
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 8091
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 3345
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 5132
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 1651
+        },
+        "current": {
+          "count": 0,
+          "peak": 5,
+          "energy": 2605
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 3,
+          "energy": 420
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 835
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 111
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 255
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 29
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 118
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 19
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 91
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 3
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 32
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 29
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 19
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      }
+    ],
+    "err": 0,
+    "hour": 21.6,
+    "staggered": false,
+    "legacy": {
+      "maxPixels": 1322,
+      "totalPixels": 7811,
+      "peak": 250,
+      "energy": 97079499
+    },
+    "current": {
+      "maxPixels": 18,
+      "totalPixels": 28,
+      "peak": 26,
+      "energy": 30713768
+    }
+  },
+  {
+    "w": 800,
+    "h": 480,
+    "tiles": 42,
+    "frames": [
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 127,
+          "peak": 214,
+          "energy": 584626
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 56
+        }
+      },
+      {
+        "legacy": {
+          "count": 56,
+          "peak": 87,
+          "energy": 211962
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 929
+        }
+      },
+      {
+        "legacy": {
+          "count": 2,
+          "peak": 116,
+          "energy": 26246
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 2241
+        }
+      },
+      {
+        "legacy": {
+          "count": 389,
+          "peak": 134,
+          "energy": 1329449
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 2876
+        }
+      },
+      {
+        "legacy": {
+          "count": 88,
+          "peak": 172,
+          "energy": 589651
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 4454
+        }
+      },
+      {
+        "legacy": {
+          "count": 115,
+          "peak": 100,
+          "energy": 284761
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 8607
+        }
+      },
+      {
+        "legacy": {
+          "count": 102,
+          "peak": 105,
+          "energy": 306093
+        },
+        "current": {
+          "count": 0,
+          "peak": 5,
+          "energy": 13635
+        }
+      },
+      {
+        "legacy": {
+          "count": 110,
+          "peak": 109,
+          "energy": 398583
+        },
+        "current": {
+          "count": 0,
+          "peak": 7,
+          "energy": 22222
+        }
+      },
+      {
+        "legacy": {
+          "count": 63,
+          "peak": 103,
+          "energy": 253995
+        },
+        "current": {
+          "count": 0,
+          "peak": 7,
+          "energy": 36361
+        }
+      },
+      {
+        "legacy": {
+          "count": 55,
+          "peak": 126,
+          "energy": 401905
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 53444
+        }
+      },
+      {
+        "legacy": {
+          "count": 526,
+          "peak": 194,
+          "energy": 1902932
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 76555
+        }
+      },
+      {
+        "legacy": {
+          "count": 218,
+          "peak": 134,
+          "energy": 983482
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 97511
+        }
+      },
+      {
+        "legacy": {
+          "count": 83,
+          "peak": 129,
+          "energy": 444161
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 137457
+        }
+      },
+      {
+        "legacy": {
+          "count": 393,
+          "peak": 209,
+          "energy": 1777447
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 176842
+        }
+      },
+      {
+        "legacy": {
+          "count": 135,
+          "peak": 93,
+          "energy": 583832
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 236101
+        }
+      },
+      {
+        "legacy": {
+          "count": 102,
+          "peak": 98,
+          "energy": 763180
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 296735
+        }
+      },
+      {
+        "legacy": {
+          "count": 301,
+          "peak": 171,
+          "energy": 1898148
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 358168
+        }
+      },
+      {
+        "legacy": {
+          "count": 238,
+          "peak": 131,
+          "energy": 871297
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 428667
+        }
+      },
+      {
+        "legacy": {
+          "count": 250,
+          "peak": 86,
+          "energy": 1327549
+        },
+        "current": {
+          "count": 0,
+          "peak": 21,
+          "energy": 511240
+        }
+      },
+      {
+        "legacy": {
+          "count": 318,
+          "peak": 156,
+          "energy": 1764830
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 550333
+        }
+      },
+      {
+        "legacy": {
+          "count": 2492,
+          "peak": 173,
+          "energy": 9555663
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 600092
+        }
+      },
+      {
+        "legacy": {
+          "count": 2767,
+          "peak": 213,
+          "energy": 8687388
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 639319
+        }
+      },
+      {
+        "legacy": {
+          "count": 1962,
+          "peak": 182,
+          "energy": 9173170
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 639767
+        }
+      },
+      {
+        "legacy": {
+          "count": 1149,
+          "peak": 153,
+          "energy": 5091111
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 660065
+        }
+      },
+      {
+        "legacy": {
+          "count": 556,
+          "peak": 96,
+          "energy": 2078154
+        },
+        "current": {
+          "count": 4,
+          "peak": 39,
+          "energy": 623383
+        }
+      },
+      {
+        "legacy": {
+          "count": 1098,
+          "peak": 145,
+          "energy": 3220470
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 628416
+        }
+      },
+      {
+        "legacy": {
+          "count": 1197,
+          "peak": 104,
+          "energy": 3076155
+        },
+        "current": {
+          "count": 0,
+          "peak": 12,
+          "energy": 609627
+        }
+      },
+      {
+        "legacy": {
+          "count": 2145,
+          "peak": 130,
+          "energy": 4968811
+        },
+        "current": {
+          "count": 0,
+          "peak": 15,
+          "energy": 626363
+        }
+      },
+      {
+        "legacy": {
+          "count": 309,
+          "peak": 104,
+          "energy": 1562753
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 652008
+        }
+      },
+      {
+        "legacy": {
+          "count": 1205,
+          "peak": 122,
+          "energy": 4220399
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 734195
+        }
+      },
+      {
+        "legacy": {
+          "count": 305,
+          "peak": 194,
+          "energy": 1714307
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 833792
+        }
+      },
+      {
+        "legacy": {
+          "count": 709,
+          "peak": 157,
+          "energy": 2946001
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 922853
+        }
+      },
+      {
+        "legacy": {
+          "count": 2268,
+          "peak": 96,
+          "energy": 5987561
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 939308
+        }
+      },
+      {
+        "legacy": {
+          "count": 30,
+          "peak": 75,
+          "energy": 1030800
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 1021318
+        }
+      },
+      {
+        "legacy": {
+          "count": 1609,
+          "peak": 198,
+          "energy": 7624189
+        },
+        "current": {
+          "count": 0,
+          "peak": 15,
+          "energy": 1119475
+        }
+      },
+      {
+        "legacy": {
+          "count": 2262,
+          "peak": 124,
+          "energy": 9477864
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1159047
+        }
+      },
+      {
+        "legacy": {
+          "count": 23,
+          "peak": 92,
+          "energy": 1167741
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1178967
+        }
+      },
+      {
+        "legacy": {
+          "count": 328,
+          "peak": 116,
+          "energy": 2051875
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 1184187
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 11,
+          "energy": 1169974
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 1190033
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 12,
+          "energy": 1204780
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 1194389
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1137391
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1123777
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1162024
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 1154813
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1066879
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 1057590
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 937414
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 934743
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 839614
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 830970
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 707505
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 686520
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 13,
+          "energy": 599311
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 583013
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 11,
+          "energy": 448980
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 439161
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 9,
+          "energy": 361582
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 361102
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 9,
+          "energy": 275564
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 275324
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 8,
+          "energy": 189928
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 188624
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 7,
+          "energy": 145787
+        },
+        "current": {
+          "count": 0,
+          "peak": 7,
+          "energy": 144371
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 6,
+          "energy": 96595
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 95622
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 5,
+          "energy": 65493
+        },
+        "current": {
+          "count": 0,
+          "peak": 5,
+          "energy": 65022
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 40199
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 39925
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 26876
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 26163
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 3,
+          "energy": 17108
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 16988
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 3,
+          "energy": 11039
+        },
+        "current": {
+          "count": 0,
+          "peak": 3,
+          "energy": 10888
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 8068
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 7641
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 2267
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 1971
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 1292
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 1236
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 598
+        },
+        "current": {
+          "count": 1,
+          "peak": 35,
+          "energy": 1918
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 297
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 299
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 134
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 131
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 143
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 141
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 40
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 26
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 3
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 2
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      }
+    ],
+    "err": 0,
+    "hour": 15.2,
+    "staggered": true,
+    "legacy": {
+      "maxPixels": 2767,
+      "totalPixels": 26085,
+      "peak": 214,
+      "energy": 110855423
+    },
+    "current": {
+      "maxPixels": 4,
+      "totalPixels": 5,
+      "peak": 39,
+      "energy": 28219022
+    }
+  },
+  {
+    "w": 800,
+    "h": 480,
+    "tiles": 42,
+    "frames": [
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 49,
+          "peak": 247,
+          "energy": 721667
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 649
+        }
+      },
+      {
+        "legacy": {
+          "count": 12,
+          "peak": 160,
+          "energy": 82928
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 938
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 21,
+          "energy": 4619
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 2082
+        }
+      },
+      {
+        "legacy": {
+          "count": 96,
+          "peak": 208,
+          "energy": 1166415
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 2630
+        }
+      },
+      {
+        "legacy": {
+          "count": 29,
+          "peak": 232,
+          "energy": 301017
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 3673
+        }
+      },
+      {
+        "legacy": {
+          "count": 59,
+          "peak": 242,
+          "energy": 804353
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 11902
+        }
+      },
+      {
+        "legacy": {
+          "count": 19,
+          "peak": 143,
+          "energy": 178873
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 16907
+        }
+      },
+      {
+        "legacy": {
+          "count": 12,
+          "peak": 165,
+          "energy": 272865
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 30538
+        }
+      },
+      {
+        "legacy": {
+          "count": 26,
+          "peak": 240,
+          "energy": 383391
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 43757
+        }
+      },
+      {
+        "legacy": {
+          "count": 32,
+          "peak": 216,
+          "energy": 300902
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 68260
+        }
+      },
+      {
+        "legacy": {
+          "count": 138,
+          "peak": 207,
+          "energy": 1612559
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 97099
+        }
+      },
+      {
+        "legacy": {
+          "count": 91,
+          "peak": 236,
+          "energy": 801144
+        },
+        "current": {
+          "count": 0,
+          "peak": 15,
+          "energy": 135891
+        }
+      },
+      {
+        "legacy": {
+          "count": 182,
+          "peak": 202,
+          "energy": 1388296
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 185260
+        }
+      },
+      {
+        "legacy": {
+          "count": 196,
+          "peak": 250,
+          "energy": 1504697
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 264748
+        }
+      },
+      {
+        "legacy": {
+          "count": 209,
+          "peak": 205,
+          "energy": 1545105
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 337928
+        }
+      },
+      {
+        "legacy": {
+          "count": 550,
+          "peak": 249,
+          "energy": 2489011
+        },
+        "current": {
+          "count": 0,
+          "peak": 21,
+          "energy": 415117
+        }
+      },
+      {
+        "legacy": {
+          "count": 116,
+          "peak": 235,
+          "energy": 1613207
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 472429
+        }
+      },
+      {
+        "legacy": {
+          "count": 352,
+          "peak": 236,
+          "energy": 2862068
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 598887
+        }
+      },
+      {
+        "legacy": {
+          "count": 141,
+          "peak": 224,
+          "energy": 2572958
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 693292
+        }
+      },
+      {
+        "legacy": {
+          "count": 78,
+          "peak": 232,
+          "energy": 1922007
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 776992
+        }
+      },
+      {
+        "legacy": {
+          "count": 1085,
+          "peak": 235,
+          "energy": 10157546
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 813223
+        }
+      },
+      {
+        "legacy": {
+          "count": 735,
+          "peak": 247,
+          "energy": 10073434
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 841168
+        }
+      },
+      {
+        "legacy": {
+          "count": 709,
+          "peak": 241,
+          "energy": 5972627
+        },
+        "current": {
+          "count": 0,
+          "peak": 24,
+          "energy": 892737
+        }
+      },
+      {
+        "legacy": {
+          "count": 769,
+          "peak": 237,
+          "energy": 7415178
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 873338
+        }
+      },
+      {
+        "legacy": {
+          "count": 387,
+          "peak": 247,
+          "energy": 5764625
+        },
+        "current": {
+          "count": 2,
+          "peak": 59,
+          "energy": 869783
+        }
+      },
+      {
+        "legacy": {
+          "count": 528,
+          "peak": 247,
+          "energy": 8576535
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 877588
+        }
+      },
+      {
+        "legacy": {
+          "count": 825,
+          "peak": 236,
+          "energy": 10034938
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 846088
+        }
+      },
+      {
+        "legacy": {
+          "count": 1410,
+          "peak": 244,
+          "energy": 17682841
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 866711
+        }
+      },
+      {
+        "legacy": {
+          "count": 284,
+          "peak": 222,
+          "energy": 3209371
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 889708
+        }
+      },
+      {
+        "legacy": {
+          "count": 1582,
+          "peak": 249,
+          "energy": 13229824
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 930648
+        }
+      },
+      {
+        "legacy": {
+          "count": 235,
+          "peak": 211,
+          "energy": 1768733
+        },
+        "current": {
+          "count": 0,
+          "peak": 21,
+          "energy": 977143
+        }
+      },
+      {
+        "legacy": {
+          "count": 348,
+          "peak": 242,
+          "energy": 4528590
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 1027056
+        }
+      },
+      {
+        "legacy": {
+          "count": 799,
+          "peak": 242,
+          "energy": 16153910
+        },
+        "current": {
+          "count": 0,
+          "peak": 22,
+          "energy": 1071268
+        }
+      },
+      {
+        "legacy": {
+          "count": 180,
+          "peak": 94,
+          "energy": 1378353
+        },
+        "current": {
+          "count": 0,
+          "peak": 21,
+          "energy": 1109885
+        }
+      },
+      {
+        "legacy": {
+          "count": 752,
+          "peak": 247,
+          "energy": 11181882
+        },
+        "current": {
+          "count": 0,
+          "peak": 23,
+          "energy": 1213000
+        }
+      },
+      {
+        "legacy": {
+          "count": 831,
+          "peak": 245,
+          "energy": 15766406
+        },
+        "current": {
+          "count": 0,
+          "peak": 23,
+          "energy": 1301169
+        }
+      },
+      {
+        "legacy": {
+          "count": 15,
+          "peak": 142,
+          "energy": 1239679
+        },
+        "current": {
+          "count": 0,
+          "peak": 21,
+          "energy": 1347065
+        }
+      },
+      {
+        "legacy": {
+          "count": 91,
+          "peak": 243,
+          "energy": 2424901
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 1425014
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1265527
+        },
+        "current": {
+          "count": 0,
+          "peak": 20,
+          "energy": 1452244
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1260955
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1489998
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1210276
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1500293
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1188223
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1502618
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1071057
+        },
+        "current": {
+          "count": 0,
+          "peak": 19,
+          "energy": 1399973
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 18,
+          "energy": 964279
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1260473
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 18,
+          "energy": 855519
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 1131648
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 17,
+          "energy": 692372
+        },
+        "current": {
+          "count": 0,
+          "peak": 18,
+          "energy": 940047
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 17,
+          "energy": 545445
+        },
+        "current": {
+          "count": 0,
+          "peak": 17,
+          "energy": 745874
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 15,
+          "energy": 411199
+        },
+        "current": {
+          "count": 0,
+          "peak": 15,
+          "energy": 585065
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 16,
+          "energy": 300178
+        },
+        "current": {
+          "count": 0,
+          "peak": 16,
+          "energy": 428669
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 211463
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 307444
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 14,
+          "energy": 140359
+        },
+        "current": {
+          "count": 0,
+          "peak": 14,
+          "energy": 200531
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 11,
+          "energy": 96399
+        },
+        "current": {
+          "count": 0,
+          "peak": 13,
+          "energy": 138081
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 11,
+          "energy": 64671
+        },
+        "current": {
+          "count": 0,
+          "peak": 11,
+          "energy": 89699
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 10,
+          "energy": 43437
+        },
+        "current": {
+          "count": 0,
+          "peak": 10,
+          "energy": 57960
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 8,
+          "energy": 22491
+        },
+        "current": {
+          "count": 0,
+          "peak": 9,
+          "energy": 29944
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 9,
+          "energy": 16925
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 21211
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 6,
+          "energy": 7684
+        },
+        "current": {
+          "count": 0,
+          "peak": 8,
+          "energy": 10335
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 7,
+          "energy": 3521
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 5482
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 6,
+          "energy": 2141
+        },
+        "current": {
+          "count": 0,
+          "peak": 6,
+          "energy": 3852
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 5,
+          "energy": 1267
+        },
+        "current": {
+          "count": 0,
+          "peak": 5,
+          "energy": 2476
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 4,
+          "energy": 646
+        },
+        "current": {
+          "count": 0,
+          "peak": 4,
+          "energy": 1280
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 3,
+          "energy": 227
+        },
+        "current": {
+          "count": 1,
+          "peak": 32,
+          "energy": 1541
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 97
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 248
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 24
+        },
+        "current": {
+          "count": 0,
+          "peak": 2,
+          "energy": 155
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 2,
+          "energy": 8
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 24
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 1
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 15
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 1,
+          "energy": 1
+        },
+        "current": {
+          "count": 0,
+          "peak": 1,
+          "energy": 11
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      },
+      {
+        "legacy": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        },
+        "current": {
+          "count": 0,
+          "peak": 0,
+          "energy": 0
+        }
+      }
+    ],
+    "err": 0,
+    "hour": 21.6,
+    "staggered": true,
+    "legacy": {
+      "maxPixels": 1582,
+      "totalPixels": 13952,
+      "peak": 250,
+      "energy": 179463847
+    },
+    "current": {
+      "maxPixels": 2,
+      "totalPixels": 3,
+      "peak": 59,
+      "energy": 35638762
+    }
+  }
+]

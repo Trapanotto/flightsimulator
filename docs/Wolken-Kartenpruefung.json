@@ -1,0 +1,10 @@
+{
+  "maxError": 0.0022113904938420026,
+  "meanError": 0.00029698898674719246,
+  "checked": 2359296,
+  "total": 266256,
+  "overlap": 0,
+  "crossings": 9,
+  "err": 0,
+  "lost": false
+}
