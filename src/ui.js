@@ -86,13 +86,22 @@ export function interfaceUI(app) {
   )
   document.addEventListener('keydown', (event) => {
     if (event.isComposing || event.defaultPrevented || event.altKey) return
+    // A native search field consumes the first Escape when it contains text.
+    // Leave the guide once and don't forward that key to the resumed flight.
+    if (
+      panel.open &&
+      panel.classList.contains('key-guide') &&
+      (event.key === 'Escape' || event.key === 'F1')
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) back?.()
+      return
+    }
     if (event.key === 'F1' && !event.ctrlKey && !event.metaKey) {
       if ((!panel.open || anchor) && ['home', 'flight'].includes(app.state) && !$('hangar').inert) {
         event.preventDefault()
         if (!event.repeat) quickHelp()
-      } else if (panel.open && panel.classList.contains('key-guide')) {
-        event.preventDefault()
-        if (!event.repeat) back?.()
       }
       return
     }

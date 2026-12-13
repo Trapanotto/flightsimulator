@@ -200,6 +200,7 @@ try {
   await page.keyboard.press('F1')
   await page.waitForSelector('dialog.key-guide[open]')
   assert.ok(await page.locator('#flightbar').isHidden())
+  await page.getByRole('searchbox', { name: 'Steuerung durchsuchen' }).fill('Fahrwerk')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#flightbar')
   // A heading-up aircraft on the compact north-up vector map, a separate
