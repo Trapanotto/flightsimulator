@@ -222,12 +222,10 @@ vec3 agxTonemap(vec3 color){
  v=(v+12.47393)/(4.026069+12.47393);
  v=agxContrast(v);
  v=max(vec3(0.),outset*v);
- // Gentle punch look to preserve alpine snow crispness and evening contrast.
+ // AgX Punchy look — returns display-encoded sRGB (do NOT apply sqrt/gamma again).
  vec3 lw=vec3(.2126,.7152,.0722);
- float lum=dot(v,lw);
- v=pow(max(v,vec3(0.)),vec3(1.12));
- v=mix(vec3(dot(v,lw)),v,1.08);
- return mix(v,vec3(lum),0.0);
+ v=pow(max(v,vec3(0.)),vec3(1.24));
+ return max(vec3(0.),mix(vec3(dot(v,lw)),v,1.18));
 }
 void main(){
  vec2 tc=uv*.5+.5;
@@ -237,16 +235,20 @@ void main(){
  // combining light levels, then develop with AgX filmic tonemapping.
  vec3 radiance=base*base;
  vec3 glow=.34*bloom(tc,1.)+.26*bloom(tc,2.)+.19*bloom(tc,3.)+.13*bloom(tc,4.)+.08*bloom(tc,5.);
- radiance+=glow*mix(.21,.34,night);
+ radiance+=glow*mix(.18,.31,night);
  vec3 linearLit=max(vec3(0.),radiance*exp2(ev));
- vec3 agx=agxTonemap(linearLit*1.32);
- vec3 x=sqrt(max(vec3(0.),mix(linearLit,agx,.62)));
- // Compress peaks by luminance to retain hue at the edge of a cloud.
+ // Single-gamma baseline display color with luminance shoulder to preserve hue.
+ vec3 rawDisp=sqrt(linearLit);
+ float rawLum=dot(rawDisp,vec3(.2126,.7152,.0722));
+ float shoulder=max(0.,rawLum-.69);
+ float yRaw=min(rawLum,.69)+.31*(1.-exp(-shoulder/.31));
+ vec3 shouldered=rawDisp*(yRaw/max(.0001,rawLum));
+ // Blend display-encoded AgX directly in display space (no double gamma).
+ vec3 agx=agxTonemap(linearLit*1.12);
+ vec3 x=mix(shouldered,agx,.68);
  // A mild, band-limited local contrast correction recovers terrain
  // detail after accumulation. Cap it to avoid ringing near silhouettes.
- float lum=dot(x,vec3(.2126,.7152,.0722));
- float shoulder=max(0.,lum-.72);
- float y=min(lum,.72)+.28*(1.-exp(-shoulder/.28));
+ float y=dot(x,vec3(.2126,.7152,.0722));
  vec2 texel=1./vec2(textureSize(source,0));
  vec3 blur=textureLod(source,tc+texel*vec2(1.6,.35),0.).rgb+
            textureLod(source,tc-texel*vec2(1.6,.35),0.).rgb+
@@ -255,14 +257,13 @@ void main(){
  float band=dot(base-.25*blur,vec3(.2126,.7152,.0722));
  float relief=clamp(.26*band,-.021,.021);
  float toe=smoothstep(.008,.16,y)*(1.-smoothstep(.28,.67,y));
- x=x*(y/max(.0001,lum));
- x=mix(vec3(y),x,1.06)+relief-.012*toe*(1.-night);
+ x=mix(vec3(y),x,1.06)+relief-.014*toe*(1.-night);
  // Saturated emitters have a near-white core, whereas reflected
  // highlights and the edges of a cloud retain the source colour.
- float emitter=smoothstep(1.03,1.94,lum);
+ float emitter=smoothstep(1.03,1.94,rawLum);
  x=mix(x,vec3(.996,.994,.982),emitter*.94);
  float d=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
- frag=vec4(x+d/255.,1.);
+ frag=vec4(clamp(x,vec3(0.),vec3(1.))+d/255.,1.);
 }`
 
 export class CameraResponse {
