@@ -64,13 +64,22 @@ vec3 reflectedScene(vec3 origin,vec3 ray,vec3 sky){
 }
 float luma(vec3 v){return dot(v,vec3(.299,.587,.114));}
 ${temporalGLSL}
-vec3 antialias(vec3 base,vec2 tc,vec2 px,out vec3 lower,out vec3 upper){
+vec3 antialias(vec3 base,vec2 tc,vec2 px,out vec3 yMean,out vec3 yStd){
   vec3 a=texture(sceneMap,tc+px*vec2(-1.,-1.)).rgb;
   vec3 b=texture(sceneMap,tc+px*vec2(1.,-1.)).rgb;
   vec3 c=texture(sceneMap,tc+px*vec2(-1.,1.)).rgb;
   vec3 d=texture(sceneMap,tc+px).rgb;
-  lower=min(base,min(min(a,b),min(c,d)));
-  upper=max(base,max(max(a,b),max(c,d)));
+  vec3 n=texture(sceneMap,tc+vec2(0.,-px.y)).rgb;
+  vec3 s=texture(sceneMap,tc+vec2(0.,px.y)).rgb;
+  vec3 w=texture(sceneMap,tc+vec2(-px.x,0.)).rgb;
+  vec3 e=texture(sceneMap,tc+vec2(px.x,0.)).rgb;
+  // Compute 3x3 YCoCg moments for variance-clipped TAA.
+  vec3 yb=rgbToYCoCg(base),ya=rgbToYCoCg(a),yd2=rgbToYCoCg(b),yc=rgbToYCoCg(c),yd=rgbToYCoCg(d);
+  vec3 yn=rgbToYCoCg(n),ys=rgbToYCoCg(s),yw=rgbToYCoCg(w),ye=rgbToYCoCg(e);
+  vec3 m1=yb+ya+yd2+yc+yd+yn+ys+yw+ye;
+  vec3 m2=yb*yb+ya*ya+yd2*yd2+yc*yc+yd*yd+yn*yn+ys*ys+yw*yw+ye*ye;
+  yMean=m1*(1./9.);
+  yStd=sqrt(max(vec3(0.),m2*(1./9.)-yMean*yMean));
   vec4 l=vec4(luma(a),luma(b),luma(c),luma(d));
   float lo=min(min(l.x,l.y),min(l.z,l.w)),hi=max(max(l.x,l.y),max(l.z,l.w));
   if(hi-lo<max(.05,hi*.139)){
@@ -158,16 +167,25 @@ void main(){
     water+=visible*lightPath+crest*vec3(.059,.118,.13)*light;
     col=mix(col,water,shore);
   }else if(z<450.){
-    // Small-scale contact darkening at the bases of buildings, trees and ridges.
+    // 8-direction dual-radius horizon-based contact darkening at the bases of
+    // buildings, quay walls, apron vehicles, trees and rocky ridges.
     float occ=0.;
-    for(int i=0;i<6;i++){
-      float a=float(i)*2.39996;
-      vec2 d=vec2(cos(a),sin(a))*px*(2.+float(i)*1.57);
-      float nearZ=linearDepth(tc+d);
-      float opposite=linearDepth(tc-d);
-      float f=(z-nearZ)/max(.17,z*.008);
-      occ+=smoothstep(.19,2.,f)*(1.-smoothstep(2.,14.,f))*smoothstep(.05,.92,(2.*z-nearZ-opposite)/max(.1,z*.004));
+    for(int i=0;i<8;i++){
+      float a=float(i)*.785398+fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*.785398;
+      vec2 dir=vec2(cos(a),sin(a))*px;
+      float r1=2.2+float(i&1)*1.4;
+      float r2=r1*2.4;
+      float z1=linearDepth(tc+dir*r1);
+      float z1o=linearDepth(tc-dir*r1);
+      float z2=linearDepth(tc+dir*r2);
+      float z2o=linearDepth(tc-dir*r2);
+      float f1=(z-z1)/max(.15,z*.008);
+      float f2=(z-z2)/max(.22,z*.014);
+      float s1=smoothstep(.16,1.8,f1)*(1.-smoothstep(1.8,12.,f1))*smoothstep(.04,.85,(2.*z-z1-z1o)/max(.1,z*.004));
+      float s2=smoothstep(.18,2.1,f2)*(1.-smoothstep(2.1,15.,f2))*smoothstep(.04,.85,(2.*z-z2-z2o)/max(.1,z*.005));
+      occ+=.62*s1+.38*s2;
     }
+    occ*=(1./8.)*(1.-smoothstep(260.,450.,z));
     // Contact penumbra between adjacent surfaces, limited to nearby
     // depths so a foreground silhouette cannot darken a distant slope.
     float contact=0.;
@@ -183,7 +201,7 @@ void main(){
         contact=max(contact,occluder*valid(uvLight)*(1.-.103*float(k)));
       }
     }
-    col*=(1.-occ*.047)*(1.-.18*light*contact);
+    col*=(1.-occ*.19)*(1.-.21*light*contact);
   }
   // Small, symmetric glow around high luminance windows and landing lights.
   if(night>.05||dusk>.25){
@@ -200,7 +218,8 @@ void main(){
   col=shaftLight(col,tc,rd,z);
   col*=1.-.037*dot(uv,uv);
   vec3 altered=col-scene.rgb;
-  col=temporal(col,local,tc,z,1.-scene.a,lower+altered,upper+altered);
+  vec3 shiftedMean=lower+rgbToYCoCg(altered);
+  col=temporal(col,local,tc,z,1.-scene.a,shiftedMean,upper);
   frag=vec4(max(col,vec3(0.)),log2(1.+z)/17.);
 }`
 export class Optics {

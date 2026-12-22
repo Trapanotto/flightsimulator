@@ -157,6 +157,13 @@ void main(){
    tile.x+=mod(floor(tile.y),2.)*.5;
    vec2 edge=abs(fract(tile)-.5);
    float tiles=.069*sin(tile.x*6.28)-.15*smoothstep(.36,.5,max(edge.x,edge.y));
+   // Subtle procedural normal perturbation for pitched roof tiles at close range.
+   if(!flatRoof&&fine>.01){
+     vec2 ridgeTilt=vec2(cos(tile.x*6.28)*tileScale,smoothstep(.38,.5,edge.y)-smoothstep(.38,.5,1.-edge.y));
+     n=normalize(n+vec3(ridgeTilt.x*.06,0.,ridgeTilt.y*.05)*fine);
+     direct=max(0.,dot(n,sun))*(1.-shade);
+     ambient=light*(vec3(.483,.51,.56)+vec3(.59,.556,.51)*direct);
+   }
    float grain=noise3(vec3(local.xz*.421,s*153.));
    float streaks=noise3(vec3(plane*vec2(.55,.153),s*232.));
    float seam=smoothstep(.46,.5,abs(fract(plane.x*1.5)-.5));
@@ -291,6 +298,14 @@ void main(){
      glass=paneTop*entrance;
    }
    float ao=.61+.39*smoothstep(-.28,2.31,local.y);
+   // Grazing normal relief across masonry seams and timber cladding.
+   if(fine>.01&&glass<.5){
+     float microRelief=sin(local.y*11.34*6.28)*step(.5,historic)+sin(local.y*4.78*6.28)*wood;
+     float recess=max(0.,1.-smoothstep(.0,.06,rim))*frame;
+     n=normalize(n+vec3(0.,(microRelief*.032+recess*.09)*fine,0.));
+     direct=max(0.,dot(n,sun))*(1.-shade);
+     ambient=light*(vec3(.483,.51,.56)+vec3(.59,.556,.51)*direct);
+   }
    col=mix(base*.81,wall,close)*ambient*ao;
    vec3 transmit=mix(vec3(1.),interior*1.48,parallax);
    float bulb=(1.-plinth)*max(dusk*.64,night)*max(awake,street*.52);

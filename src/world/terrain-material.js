@@ -113,7 +113,10 @@ float outcrop(vec3 p,float px,float weight,inout vec3 raw,inout vec3 n){
   float local=1.-smoothstep(.6,6.,px);
   float face=1.-smoothstep(5.,19.,px);
   vec3 shale=mix(vec3(.346,.36,.384),vec3(.636,.59,.532),noise3(q*.084));
-  raw=mix(raw,shale,.39*weight*face*(1.-smoothstep(.48,.82,raw.b)));
+  // Stronger slope-based triplanar rock replacement on steep cliffs where
+  // orthophotos stretch vertically.
+  float cliffMask=1.-smoothstep(.35,.62,n.y);
+  raw=mix(raw,shale,(.42+.36*cliffMask)*weight*face*(1.-smoothstep(.48,.82,raw.b)));
   // Weathered ledges and steep cross-cutting seams have different tangent
   // directions. Relief affects the sun term, not the shoreline or shadows.
   // The orthophoto stretches along near vertical surfaces. Project on two
@@ -127,9 +130,9 @@ float outcrop(vec3 p,float px,float weight,inout vec3 raw,inout vec3 n){
   float cut=(1.-smoothstep(.4,5.3,px))*(.71+.44*joint.x);
   vec3 wall=vec3(slab.z*az,slab.w,slab.z*(1.-az));
   vec3 broken=mix(vec3(.322,.353,.391),vec3(.585,.539,.475),clamp(slab.y+.54+.47*bed.x,.0,1.));
-  raw=mix(raw,broken,.32*cut*weight*(1.-smoothstep(.48,.82,raw.b)));
-  n=displacedNormal(n,wall*(.147+.79*edge)*cut*weight);
-  float stone=.41*bed.x+cut*(.27*slab.y-.36*edge);
+  raw=mix(raw,broken,(.32+.28*cliffMask)*cut*weight*(1.-smoothstep(.48,.82,raw.b)));
+  n=displacedNormal(n,wall*(.16+.86*edge)*cut*weight);
+  float stone=.44*bed.x+cut*(.29*slab.y-.41*edge);
   if(local>.001){
     vec4 grit=reliefTap(p*.74,px*.95);
     vec3 tilt=bed.yzw*vec3(.27,1.03,.24)+joint.yzw*vec3(.67,.31,.62);

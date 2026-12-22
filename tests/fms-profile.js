@@ -22,9 +22,9 @@ const server = await createServer({
           return (
             src +
             `
-    import {navFrame,navMount} from './fms-display.js'
-    import {dot as project} from './math.js'
-    import {MiniMap} from './minimap.js'
+    import {navFrame,navMount} from './flight/fms-display.js'
+    import {dot as project} from './engine/math.js'
+    import {MiniMap} from './ui/minimap.js'
     const paint=MiniMap.prototype.draw
     let draws=0
     MiniMap.prototype.draw=function(...args){draws++;return paint.apply(this,args)}

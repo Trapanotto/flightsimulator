@@ -3,6 +3,7 @@ import { GeoStream } from './geo-stream.js'
 import { approachLOD, priorityTile, airportTiles } from '../flight/approach.js'
 import { step, clamp } from '../engine/math.js'
 import { mesh, texture } from '../engine/gl.js'
+import { UploadBudget } from '../engine/upload-budget.js'
 import { sampleTerrain } from './quantized.js'
 import { splitTerrainTile } from './cliff-mesh.js'
 
@@ -61,6 +62,7 @@ export class World {
     this.id = 0
     this.active = 0
     this.queue = []
+    this.uploads = new UploadBudget()
     // Decode mesh and shoreline together, outside the render loop. The network
     // still has one shared quota, independent of the number of CPU workers.
     const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
@@ -86,6 +88,7 @@ export class World {
     this.nodes.clear()
     this.queue = []
     this.photos = []
+    this.uploads.clear()
     this.missingImages = 0
     this.photoErrors = 0
     this.roots = []
@@ -98,6 +101,8 @@ export class World {
   remove(t) {
     t.abort?.abort()
     t.picture?.abort()
+    this.uploads.cancel('mesh:' + t.key)
+    this.uploads.cancel('photo:' + t.key)
     t.gpu?.dispose()
     if (t.waterTex) this.gl.deleteTexture(t.waterTex)
     if (t.tex) this.gl.deleteTexture(t.tex)
@@ -130,17 +135,34 @@ export class World {
       if (signal.aborted) return
       const terrain = await this.decode(buf, t)
       if (signal.aborted) return
-      if (terrain.cliffs) {
-        t.gpu = mesh(gl, terrain.cliffs.v, terrain.cliffs.indices, [3, 3, 1])
-        delete terrain.cliffs
-      } else t.gpu = mesh(gl, terrain.v, terrain.indices, [3, 3])
-      if (terrain.water) {
-        t.water = terrain.water
-        t.waterTex = shoreTexture(gl, t.water)
-        delete t.water.pixels
+      const waterData = terrain.water
+      const cliffData = terrain.cliffs
+      if (cliffData) delete terrain.cliffs
+      if (waterData) {
+        t.water = waterData
+        waterData._pixels = waterData.pixels
+        delete waterData.pixels
       }
       t.terrain = terrain
       this.loaded++
+      const priority = t.priority ?? 10
+      this.uploads.push(
+        priority,
+        () => {
+          if (signal.aborted || !this.nodes.has(t.key)) return
+          t.gpu = cliffData
+            ? mesh(gl, cliffData.v, cliffData.indices, [3, 3, 1])
+            : mesh(gl, terrain.v, terrain.indices, [3, 3])
+          if (waterData?._pixels) {
+            t.waterTex = shoreTexture(gl, { size: waterData.size, pixels: waterData._pixels })
+            delete waterData._pixels
+          }
+        },
+        () => {
+          if (waterData?._pixels) delete waterData._pixels
+        },
+        'mesh:' + t.key,
+      )
     } catch (error) {
       if (!signal.aborted) {
         t.errors = (t.errors || 0) + 1
@@ -170,8 +192,24 @@ export class World {
       if (signal.aborted) return
       image = await createImageBitmap(blob)
       if (signal.aborted) return
-      t.tex = texture(this.gl, image)
-      t.photoTime = performance.now()
+      const bitmap = image
+      image = null
+      const priority = (t.priority ?? 10) + 12
+      this.uploads.push(
+        priority,
+        () => {
+          try {
+            if (!signal.aborted && this.nodes.has(t.key)) {
+              t.tex = texture(this.gl, bitmap)
+              t.photoTime = performance.now()
+            }
+          } finally {
+            bitmap.close()
+          }
+        },
+        () => bitmap.close(),
+        'photo:' + t.key,
+      )
     } catch {
       if (!signal.aborted) {
         this.photoErrors++
@@ -184,6 +222,9 @@ export class World {
       t.picture = null
       this.pump()
     }
+  }
+  flush(unlimited = false, budgetMs = 2.2) {
+    this.uploads.drain(budgetMs, unlimited)
   }
   pump() {
     if ((stream.blocked || stream.cooldown) && (!stream.disk || stream.disk.unavailable)) return

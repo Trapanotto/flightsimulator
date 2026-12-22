@@ -23,8 +23,8 @@ const server = await createServer({
         return (
           src +
           `
-   import {fleetPanel, fleetControls, at as panelAt, powerGrip} from './fleet-panel.js'
-   import {dot as product} from './math.js'
+   import {fleetPanel, fleetControls, at as panelAt, powerGrip} from './aircraft/fleet-panel.js'
+   import {dot as product} from './engine/math.js'
    const profileFrames=[]
    const refresh=cockpit.refresh
    cockpit.refresh=function(...args){

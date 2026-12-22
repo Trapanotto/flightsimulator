@@ -47,6 +47,17 @@ uniform mat3 lastBasis;
 uniform vec2 lastLens;
 uniform vec3 eyeStep;
 uniform float retainWorld,airPower;
+vec3 rgbToYCoCg(vec3 c){
+ return vec3(
+  .25*c.r+.5*c.g+.25*c.b,
+  .5*c.r-.5*c.b,
+  -.25*c.r+.5*c.g-.25*c.b
+ );
+}
+vec3 yCoCgToRgb(vec3 c){
+ float t=c.x-c.z;
+ return vec3(t+c.y,c.x+c.z,t-c.y);
+}
 vec3 temporal(vec3 c,vec3 subject,vec2 tc,float z,float water,vec3 lo,vec3 hi){
  if(retainWorld<=0.||z>93000.||water>.45)return c;
  vec3 prev=lastBasis*(subject+eyeStep);
@@ -59,13 +70,22 @@ vec3 temporal(vec3 c,vec3 subject,vec2 tc,float z,float water,vec3 lo,vec3 hi){
  // Reduce history in motion. Luminous vehicles and changing cloud shadows
  // should not leave a trail even when the background has a similar depth.
  float displacement=length((coord-tc)*viewport);
- float motion=1.-.59*smoothstep(2.,38.,displacement);
+ float motion=1.-.62*smoothstep(2.,36.,displacement);
  float diff=abs(luma(c)-luma(old.rgb));
- float preserve=1.-.84*smoothstep(.057,.31,diff);
- vec3 chroma=(hi-lo)*.5+vec3(.012);
- vec3 centre=clamp(c,.5*(hi+lo)-.45*chroma,.5*(hi+lo)+.45*chroma);
- vec3 extent=abs(old.rgb-centre)/chroma;
- vec3 clipped=centre+(old.rgb-centre)/max(1.,max(extent.r,max(extent.g,extent.b)));
+ float preserve=1.-.85*smoothstep(.052,.29,diff);
+ // YCoCg variance clipping shrinks the history box around the local mean/spread
+ // to suppress ghosting during fast rolls and camera sweeps.
+ vec3 yMean=lo;
+ vec3 yStd=max(hi,vec3(.008));
+ vec3 yCur=rgbToYCoCg(c);
+ vec3 yOld=rgbToYCoCg(old.rgb);
+ float gamma=mix(1.35,.95,smoothstep(1.,24.,displacement));
+ vec3 yLo=min(yCur,yMean-gamma*yStd);
+ vec3 yHi=max(yCur,yMean+gamma*yStd);
+ vec3 centre=.5*(yLo+yHi);
+ vec3 extent=(yOld-centre)/max(.5*(yHi-yLo),vec3(.006));
+ float scale=max(1.,max(abs(extent.r),max(abs(extent.g),abs(extent.b))));
+ vec3 clipped=max(vec3(0.),yCoCgToRgb(centre+(yOld-centre)/scale));
  return mix(c,clipped,retainWorld*motion*preserve*match*(1.-water));
 }
 vec3 shaftLight(vec3 c,vec2 tc,vec3 ray,float depth){
@@ -89,7 +109,7 @@ uniform highp sampler2D depthMap,rangeMap,skyMap;
 uniform highp sampler2DShadow farSun;
 uniform mat3 sunBasis;
 uniform vec3 focusB;
-uniform vec2 areas;
+uniform vec3 areas;
 uniform float sampleCount;
 void main(){
  vec2 tc=.5+.5*uv;
@@ -112,7 +132,7 @@ void main(){
    float moisture=1.+.94*inversion.y*(1.-smoothstep(inversion.x-90.,inversion.x+290.,p.y));
    float opacity=clamp(thin*altitude*moisture*2.65,.0,.39);
    vec3 coord=sunBasis*(p-focusB);
-   vec2 xy=.5+.5*coord.xy/areas.y;
+   vec2 xy=.5+.5*coord.xy/areas.z;
    float shade=1.-textureLod(farSun,vec3(xy,.5+(-coord.z-9.)/66000.),0.);
    shade*=1.-smoothstep(.39,.49,max(abs(xy.x-.5),abs(xy.y-.5)));
    if(columnPlane.w>1.){
@@ -168,36 +188,75 @@ uniform highp sampler2D source,pyramid,meterMap;
 uniform float night;
 out vec4 frag;
 vec3 bloom(vec2 tc,float level){
- vec2 off=.62/vec2(textureSize(pyramid,int(level)));
- return .25*(textureLod(pyramid,tc+off,level).rgb+textureLod(pyramid,tc-off,level).rgb+
- textureLod(pyramid,tc+vec2(off.x,-off.y),level).rgb+textureLod(pyramid,tc+vec2(-off.x,off.y),level).rgb);
+ vec2 off=1./vec2(textureSize(pyramid,int(level)));
+ // 9-tap tent/Dual-Kawase style filter for smooth haloes without box artifacts.
+ vec3 c=textureLod(pyramid,tc,level).rgb*4.;
+ c+=textureLod(pyramid,tc+vec2(off.x,0.),level).rgb*2.;
+ c+=textureLod(pyramid,tc-vec2(off.x,0.),level).rgb*2.;
+ c+=textureLod(pyramid,tc+vec2(0.,off.y),level).rgb*2.;
+ c+=textureLod(pyramid,tc-vec2(0.,off.y),level).rgb*2.;
+ c+=textureLod(pyramid,tc+off,level).rgb;
+ c+=textureLod(pyramid,tc-off,level).rgb;
+ c+=textureLod(pyramid,tc+vec2(off.x,-off.y),level).rgb;
+ c+=textureLod(pyramid,tc+vec2(-off.x,off.y),level).rgb;
+ return c*(1./16.);
+}
+vec3 agxContrast(vec3 x){
+ vec3 x2=x*x;
+ vec3 x4=x2*x2;
+ return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232;
+}
+vec3 agxTonemap(vec3 color){
+ const mat3 inset=mat3(
+  .84247906,.04232824,.04237565,
+  .07843360,.87846864,.07843360,
+  .07922375,.07916613,.87914297
+ );
+ const mat3 outset=mat3(
+  1.19687900,-.05289685,-.05297164,
+  -.09802088,1.15190313,-.09804345,
+  -.09902974,-.09896118,1.15107368
+ );
+ vec3 v=inset*max(color,vec3(0.));
+ v=clamp(log2(max(v,vec3(1e-6))),-12.47393,4.026069);
+ v=(v+12.47393)/(4.026069+12.47393);
+ v=agxContrast(v);
+ v=max(vec3(0.),outset*v);
+ // Gentle punch look to preserve alpine snow crispness and evening contrast.
+ vec3 lw=vec3(.2126,.7152,.0722);
+ float lum=dot(v,lw);
+ v=pow(max(v,vec3(0.)),vec3(1.12));
+ v=mix(vec3(dot(v,lw)),v,1.08);
+ return mix(v,vec3(lum),0.0);
 }
 void main(){
  vec2 tc=uv*.5+.5;
  vec3 base=max(vec3(.0),textureLod(source,tc,0.).rgb);
  float ev=textureLod(meterMap,vec2(.5),0.).r*2.-1.;
  // Existing material outputs follow a display response. Undo it before
- // combining light levels, then roll the brightest stops off into white.
+ // combining light levels, then develop with AgX filmic tonemapping.
  vec3 radiance=base*base;
- vec3 glow=.51*bloom(tc,1.)+.31*bloom(tc,3.)+.18*bloom(tc,5.);
- radiance+=glow*mix(.208,.338,night);
- vec3 x=sqrt(max(vec3(.0),radiance*exp2(ev)));
+ vec3 glow=.34*bloom(tc,1.)+.26*bloom(tc,2.)+.19*bloom(tc,3.)+.13*bloom(tc,4.)+.08*bloom(tc,5.);
+ radiance+=glow*mix(.21,.34,night);
+ vec3 linearLit=max(vec3(0.),radiance*exp2(ev));
+ vec3 agx=agxTonemap(linearLit*1.32);
+ vec3 x=sqrt(max(vec3(0.),mix(linearLit,agx,.62)));
  // Compress peaks by luminance to retain hue at the edge of a cloud.
  // A mild, band-limited local contrast correction recovers terrain
  // detail after accumulation. Cap it to avoid ringing near silhouettes.
  float lum=dot(x,vec3(.2126,.7152,.0722));
- float shoulder=max(0.,lum-.69);
- float y=min(lum,.69)+.31*(1.-exp(-shoulder/.31));
+ float shoulder=max(0.,lum-.72);
+ float y=min(lum,.72)+.28*(1.-exp(-shoulder/.28));
  vec2 texel=1./vec2(textureSize(source,0));
  vec3 blur=textureLod(source,tc+texel*vec2(1.6,.35),0.).rgb+
            textureLod(source,tc-texel*vec2(1.6,.35),0.).rgb+
            textureLod(source,tc+texel*vec2(-.35,1.6),0.).rgb+
            textureLod(source,tc-texel*vec2(-.35,1.6),0.).rgb;
  float band=dot(base-.25*blur,vec3(.2126,.7152,.0722));
- float relief=clamp(.245*band,-.019,.019);
+ float relief=clamp(.26*band,-.021,.021);
  float toe=smoothstep(.008,.16,y)*(1.-smoothstep(.28,.67,y));
  x=x*(y/max(.0001,lum));
- x=mix(vec3(y),x,1.04)+relief-.013*toe*(1.-night);
+ x=mix(vec3(y),x,1.06)+relief-.012*toe*(1.-night);
  // Saturated emitters have a near-white core, whereas reflected
  // highlights and the edges of a cloud retain the source colour.
  float emitter=smoothstep(1.03,1.94,lum);

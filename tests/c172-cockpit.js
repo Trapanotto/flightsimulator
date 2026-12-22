@@ -7,7 +7,7 @@ mkdirSync('.playwright', { recursive: true })
 // Instrumented build only reads simulation state and projects the handles.
 // Every interaction below is sent to the real canvas event handlers.
 const observation = `
-import { targets as skyTargets,at as skyPoint } from './c172-layout.js'
+import { targets as skyTargets,at as skyPoint } from './aircraft/c172-layout.js'
 window.skyState=()=>{
  const f=app.flight,s=f.systems,c=cockpit.cam
  const points={}

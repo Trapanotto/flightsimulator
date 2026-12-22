@@ -9,8 +9,8 @@ assert.ok(
 )
 mkdirSync('.playwright', { recursive: true })
 const observe = `
-import {targets as jetTargets} from './cj4-layout.js'
-import {tbmKeys} from './tbm.js'
+import {targets as jetTargets} from './aircraft/cj4-layout.js'
+import {tbmKeys} from './aircraft/tbm.js'
 window.jetState=()=>{
  const f=app.flight,s=f.systems,c=cockpit.cam,j=s.cj4
  const points={}

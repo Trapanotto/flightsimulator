@@ -75,7 +75,7 @@ export class LakeMirror {
     }`,
     )
   }
-  render(world, cam, u, quality, buildings, revision) {
+  render(world, cam, u, quality, buildings, revision, hdr = false) {
     const gl = this.gl
     const level = quality ? dominantLake(world.drawList, cam, this.previous?.level) : null
     u.mirrorLevel = -12000
@@ -94,9 +94,10 @@ export class LakeMirror {
     const now = performance.now()
     const dirty =
       changed ||
+      this.hdr !== hdr ||
       !last ||
       last.level !== level ||
-      now - this.stamp > (buildings?.transitioning ? 64 : 118) ||
+      now - this.stamp > (buildings?.transitioning ? 48 : 80) ||
       last.weather !== revision ||
       Math.abs(last.pulse - u.pulse) > 0.15 ||
       Math.hypot(...sub(eye, last.eye)) > 6 ||
@@ -107,8 +108,19 @@ export class LakeMirror {
     gl.bindTexture(gl.TEXTURE_2D, this.color)
     if (dirty) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
-      if (changed) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      if (changed || this.hdr !== hdr) {
+        this.hdr = hdr
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          hdr ? gl.RGBA16F : gl.RGBA8,
+          w,
+          h,
+          0,
+          gl.RGBA,
+          hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+          null,
+        )
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
         for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
           gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)

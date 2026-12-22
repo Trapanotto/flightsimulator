@@ -28,7 +28,7 @@ const server = await createServer({
  `,
           ) +
           `
- import {apronStart as crewStart,localPosition as crewLocal} from './apron.js'
+ import {apronStart as crewStart,localPosition as crewLocal} from './world/apron.js'
  window.loadCrew=(name)=>{
   app.place=places.find(t=>t.name===name)
   app.start=1;app.reset();app.view=2;app.showcase.update=()=>{}

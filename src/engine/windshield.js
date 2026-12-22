@@ -161,6 +161,9 @@ void main(){
  float veil=film*.048+residue;
  vec3 col=mix(raw,tone,veil);
  col+=fine*(mix(-.36*raw,.46*tone+.054,smoothstep(-.048,.068,point.y)));
+ // Subtle interior instrument bounce reflection on the windshield at dusk/night.
+ float bounceMask=clamp((.55-metres.y)/.95,0.,1.)*panel*(.15*night+.06*smoothstep(.25,.9,1.-light));
+ col+=vec3(.18,.32,.48)*bounceMask*(.14+.16*film);
  if(night>.1){
    vec3 glare=vec3(0.);
    vec2 px=vec2(1./viewport.x,1./viewport.y);

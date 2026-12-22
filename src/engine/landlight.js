@@ -34,17 +34,27 @@ void main(){
  projectSun(p);
 }`
 export const landscapeGLSL = `
-uniform highp sampler2DShadow nearSun,farSun;
+uniform highp sampler2DShadow microSun,nearSun,farSun;
 uniform mat3 sunBasis;
-uniform vec3 focusA,focusB;
-uniform vec2 areas;
+uniform vec3 focusM,focusA,focusB;
+uniform vec3 areas;
 uniform float shadowPass;
 float shadeLevel(highp sampler2DShadow atlas,vec3 q,float radius,float bias){
  vec3 tc=.5+vec3(q.xy*(.5/radius),(-q.z-bias)/66000.);
- vec2 d=.65/vec2(textureSize(atlas,0));
- float visibility=.25*(texture(atlas,tc+vec3(d,0.))+texture(atlas,tc-vec3(d,0.))+
- texture(atlas,tc+vec3(-d.x,d.y,0.))+texture(atlas,tc+vec3(d.x,-d.y,0.)));
- return (1.-visibility)*(1.-smoothstep(.795,.983,max(abs(q.x),abs(q.y))/radius));
+ vec2 texel=1.2/vec2(textureSize(atlas,0));
+ // 8-tap Interleaved-Gradient-Noise rotated Poisson disk PCF for smooth penumbras.
+ float angle=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float ca=cos(angle),sa=sin(angle);
+ mat2 rot=mat2(ca,-sa,sa,ca);
+ const vec2 disk[8]=vec2[8](
+  vec2(-.7071,.7071),vec2(-.0000,-.8750),vec2(.5303,.5303),vec2(-.6250,.0000),
+  vec2(.3536,-.3536),vec2(-.3536,-.3536),vec2(.8750,.0000),vec2(.0000,.6250)
+ );
+ float visibility=0.;
+ for(int i=0;i<8;i++){
+  visibility+=texture(atlas,tc+vec3(rot*disk[i]*texel,0.));
+ }
+ return (1.-visibility*.125)*(1.-smoothstep(.795,.983,max(abs(q.x),abs(q.y))/radius));
 }
 float landShadow(vec3 p,vec3 n){
  if(shadowPass<.5)return 0.;
@@ -52,22 +62,27 @@ float landShadow(vec3 p,vec3 n){
  p.y+=dot(delta,delta)/12742000.;
  float slope=clamp(dot(normalize(n),sun),0.,1.);
  float scale=.19+1.55*(1.-slope);
+ vec3 micro=sunBasis*(p-focusM);
  vec3 close=sunBasis*(p-focusA);
  vec3 far=sunBasis*(p-focusB);
- float w=max(abs(close.x),abs(close.y))/areas.x;
- float a=w<1.?shadeLevel(nearSun,close,areas.x,scale*areas.x/731.):0.;
- float b=w>.73?shadeLevel(farSun,far,areas.y,scale*areas.y/583.):0.;
- return clamp(a+b*smoothstep(.76,.95,w),0.,1.)*(1.-rain*.72);
+ float wm=max(abs(micro.x),abs(micro.y))/areas.x;
+ float w=max(abs(close.x),abs(close.y))/areas.y;
+ float m=wm<1.?shadeLevel(microSun,micro,areas.x,scale*areas.x/420.):0.;
+ float a=wm>.70&&w<1.?shadeLevel(nearSun,close,areas.y,scale*areas.y/731.):0.;
+ float b=w>.73?shadeLevel(farSun,far,areas.z,scale*areas.z/583.):0.;
+ float nearBlend=mix(m,a,smoothstep(.72,.94,wm));
+ if(wm>=1.)nearBlend=a;
+ return clamp(nearBlend+b*smoothstep(.76,.95,w),0.,1.)*(1.-rain*.72);
 }`
 export class SunMaps {
   constructor(gl) {
     this.gl = gl
     this.staticMesh = program(gl, terrain, shadowFragment)
     this.trees = program(gl, canopy, shadowFragment)
-    this.maps = [0, 1].map((i) => ({
+    this.maps = [17, 14, 15].map((unit) => ({
       frame: gl.createFramebuffer(),
       tex: gl.createTexture(),
-      unit: 14 + i,
+      unit,
       size: 0,
       grid: null,
       hour: -1,
@@ -81,32 +96,50 @@ export class SunMaps {
     const right = norm(cross([0, 1, 0], sun)),
       up = cross(sun, right)
     const sunBasis = [right[0], up[0], sun[0], right[1], up[1], sun[1], right[2], up[2], sun[2]]
-    const areas = [quality === 2 ? 940 : 810, 13200]
+    const areas = [65, quality === 2 ? 940 : 810, 13200]
     const now = performance.now()
-    const result = { nearSun: 14, farSun: 15, sunBasis, areas, shadowPass: +!!quality }
-    for (let i = 0; i < 2; i++) {
+    const result = {
+      microSun: 17,
+      nearSun: 14,
+      farSun: 15,
+      sunBasis,
+      areas,
+      shadowPass: +!!quality,
+    }
+    let rebuiltNonForced = false
+    for (let i = 0; i < 3; i++) {
       const map = this.maps[i],
         radius = areas[i]
-      const size = !quality ? 1 : quality === 2 ? 2048 : 1280
+      const size = !quality ? 1 : i === 0 ? (quality === 2 ? 1536 : 1024) : quality === 2 ? 2048 : 1280
       const gap = (2 * radius) / size
       const axis = cam.f
-      const focus = [
-        cam.pos[0] + axis[0] * radius * 0.23,
-        ground + Math.min(310, cam.pos[1] - ground),
-        cam.pos[2] + axis[2] * radius * 0.23,
-      ]
+      const focus =
+        i === 0
+          ? [
+              cam.pos[0] + axis[0] * radius * 0.25,
+              ground + Math.min(45, cam.pos[1] - ground),
+              cam.pos[2] + axis[2] * radius * 0.25,
+            ]
+          : [
+              cam.pos[0] + axis[0] * radius * 0.23,
+              ground + Math.min(310, cam.pos[1] - ground),
+              cam.pos[2] + axis[2] * radius * 0.23,
+            ]
       const snap = (b) => mul(b, Math.round(dot(focus, b) / gap) * gap)
       const center = add(snap(right), add(snap(up), snap(sun)))
       gl.activeTexture(gl.TEXTURE0 + map.unit)
       gl.bindTexture(gl.TEXTURE_2D, map.tex)
       const resize = map.size !== size
-      const needs =
-        resize ||
-        map.grid !== world.grid ||
-        map.hour !== settings.hour ||
-        now - map.time > (i ? 652 : buildings?.transitioning ? 82 : 253) ||
-        Math.hypot(...sub(center, map.center)) > radius * 0.097
+      const forced = resize || map.grid !== world.grid || map.hour !== settings.hour
+      const interval = i === 0 ? 110 : i === 1 ? (buildings?.transitioning ? 82 : 253) : 652
+      const stale =
+        forced ||
+        now - map.time > interval ||
+        Math.hypot(...sub(center, map.center)) > radius * (i === 0 ? 0.14 : 0.097)
+      // Stagger non-forced shadow cascade rebuilds to at most 1 per frame to avoid double spikes.
+      const needs = forced || (stale && !rebuiltNonForced)
       if (needs) {
+        if (!forced) rebuiltNonForced = true
         gl.bindFramebuffer(gl.FRAMEBUFFER, map.frame)
         if (resize) {
           gl.texImage2D(
@@ -140,17 +173,19 @@ export class SunMaps {
           const shader = this.staticMesh
           shader.use(args)
           shader.set('opacity', 1)
+          const maxDist = i === 0 ? 1800 : i === 1 ? 6200 : 25000
           for (const tile of world.casters) {
             const dx = tile.x0 + tile.w * 0.5 - center[0],
               dz = tile.z0 + tile.h * 0.5 - center[2]
-            if (Math.hypot(dx, dz) - tile.h * 0.65 > (i ? 25000 : 6200)) continue
+            if (Math.hypot(dx, dz) - tile.h * 0.65 > maxDist) continue
             shader.set('offset', [tile.x0, 0, tile.z0])
             tile.gpu.draw()
           }
-          if (!i && settings.buildings && buildings) {
+          if (i < 2 && settings.buildings && buildings) {
             shader.set('offset', [0, 0, 0])
+            const range = i === 0 ? 320 : 2120
             const nearby = [...buildings.structures()].filter(
-              (t) => Math.hypot(...sub(t.mid, center)) - t.radius < 2120,
+              (t) => Math.hypot(...sub(t.mid, center)) - t.radius < range,
             )
             for (const t of nearby)
               if (!t.trees && t.reveal > 0.003) {
@@ -166,7 +201,7 @@ export class SunMaps {
           }
         }
       }
-      result[i ? 'focusB' : 'focusA'] = map.center
+      result[i === 0 ? 'focusM' : i === 1 ? 'focusA' : 'focusB'] = map.center
     }
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)

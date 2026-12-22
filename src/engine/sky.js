@@ -475,7 +475,15 @@ export class Atmosphere {
     this.cloudShadow.update(uniforms, settings.quality, revision)
     this.layers.render(uniforms, w, h, revision)
     this.cloudBudget.end()
-    this.mirror.render(world, cam, uniforms, settings.quality, buildings, revision)
+    this.mirror.render(
+      world,
+      cam,
+      uniforms,
+      settings.quality,
+      buildings,
+      revision,
+      this.optics.response.hdr,
+    )
     this.optics.begin(width, height, settings.quality, uniforms, revision)
     uniforms.reflectionPass = +this.optics.enabled
     gl.viewport(0, 0, width, height)

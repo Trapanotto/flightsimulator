@@ -238,9 +238,12 @@ void main(){
   float shadow=landShadow(point,vec3(0.,1.,0.));
   float sunlight=(1.-shadow)*(1.-cloudShade(point));
   float exposure=max(0.,dot(n,sun)*.76+.24);
-  float rim=pow(max(0.,dot(p/max(.1,dist),sun)),5.)*scatter;
+  // Enhanced backlit subsurface translucency through foliage crowns.
+  float viewSun=max(0.,dot(p/max(.1,dist),sun));
+  float rim=pow(viewSun,4.2)*scatter+.16*pow(viewSun,6.)*(1.-pine*.35)*smoothstep(.25,.95,layer);
   vec3 sky=mix(vec3(.57,.67,.796),vec3(.534,.601,.77),warmth);
-  vec3 diffuse=sky*(.80+.20*n.y)+sunTint()*vec3(.69,.60,.44)*(exposure+rim)*sunlight*(1.-.74*rain);
+  vec3 sunLeaf=sunTint()*vec3(.69,.60,.44)*exposure+mix(vec3(.62,.72,.28),vec3(.96,.74,.32),warmth)*rim;
+  vec3 diffuse=sky*(.80+.20*n.y)+sunLeaf*sunlight*(1.-.74*rain);
   vec3 col=(tint*diffuse*occlusion+vec3(.012,.024,.044))*light;
   float settling=settledSnow(point,rain);
   if(settling>.035&&(layer>.26||spray>.5)){

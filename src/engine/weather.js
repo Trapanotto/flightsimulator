@@ -341,11 +341,16 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   float direct=exp(-tau);
   // Successive scattering orders broaden the forward lobe. Anisotropy
   // decreases while light penetrates further towards the cloud base.
+  // Dual-lobe Henyey-Greenstein phase function (sharp forward silver-lining
+  // plus gentle back-scatter) for crisp volumetric clouds in backlight.
+  float hg1=(1.-.72*.72)/(4.*3.14159*pow(max(.001,1.+.72*.72-1.44*mu),1.5));
+  float hg2=(1.-.28*.28)/(4.*3.14159*pow(max(.001,1.+.28*.28+.56*mu),1.5));
+  float phaseHG=mix(hg2,hg1,.72);
   float angle2=mu*mu;
-  float second=exp(-.515*tau)*(.49+.19*angle2);
+  float second=exp(-.515*tau)*(.49+.19*angle2+.22*phaseHG);
   float third=exp(-.201*tau)*(.208+.067*mu);
   float multiple=second+third+.093*exp(-.071*tau);
-  float edge=pow(mu,8.)*.32+pow(mu,65.)*1.42+pow(mu,480.)*2.28;
+  float edge=pow(mu,8.)*.34+pow(mu,65.)*1.48+pow(mu,480.)*2.32;
   float powder=1.-exp(-den*3.7);
   float above=clamp(height*1.35+.13,0.,1.);
 

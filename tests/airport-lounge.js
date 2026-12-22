@@ -27,7 +27,7 @@ const server = await createServer({
  `,
           ) +
           `
- import {apronStart as gateOrigin,localPosition as gatePos} from './apron.js'
+ import {apronStart as gateOrigin,localPosition as gatePos} from './world/apron.js'
  window.setupLounge=()=>{
    app.place=places.find(t=>t.name==='Zürich')
    app.start=1;app.reset();app.view=2;app.showcase.update=()=>{}

@@ -3,6 +3,7 @@ import { Districts } from './districts.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 import { vegetation, forestShader } from './forest.js'
 import { mesh, program, texture } from '../engine/gl.js'
+import { UploadBudget } from '../engine/upload-budget.js'
 import { spans, riverFrame } from './limmat.js'
 import { bridgeGeometry } from './bridges.js'
 import { Quays } from './quays.js'
@@ -74,6 +75,7 @@ export class Buildings {
     this.queue = []
     this.next = 0
     this.quays = null
+    this.uploads = new UploadBudget()
   }
   clear() {
     for (const tile of this.structures()) tile.dispose()
@@ -90,6 +92,7 @@ export class Buildings {
     this.queue = []
     this.next = 0
     this.quays = null
+    this.uploads.clear()
     this.id++
     this.worker?.terminate()
     this.worker = null
@@ -115,26 +118,36 @@ export class Buildings {
       this.failed.set(url, performance.now() + 120000)
     } else if (m.manifest) this.next = 0
     else {
-      const tile = m.instances
-        ? bound(vegetation(this.gl, m.instances), m.instances, 4)
-        : bound(mesh(this.gl, m.vertices, m.indices, [3, 4, 3]), m.vertices, 10)
-      const now = this.clock
-      const distance =
-        tile.radius && this.viewPosition
-          ? Math.max(0, Math.hypot(...sub(tile.mid, this.viewPosition)) - tile.radius)
-          : Infinity
-      this.tiles.set(
+      const id = this.id
+      const priority = this.urgent?.has(url) ? 0 : m.instances ? 5 : 2
+      this.uploads.push(
+        priority,
+        () => {
+          if (id !== this.id) return
+          const tile = m.instances
+            ? bound(vegetation(this.gl, m.instances), m.instances, 4)
+            : bound(mesh(this.gl, m.vertices, m.indices, [3, 4, 3]), m.vertices, 10)
+          const now = this.clock
+          const distance =
+            tile.radius && this.viewPosition
+              ? Math.max(0, Math.hypot(...sub(tile.mid, this.viewPosition)) - tile.radius)
+              : Infinity
+          this.tiles.set(
+            url,
+            Object.assign(tile, {
+              changed: now,
+              last: now,
+              wanted: true,
+              start: 0,
+              reveal: 0,
+              intro: m.instances ? 1380 : arrivalDuration(distance, this.scan?.motion[2] ?? 0),
+              buildings: m.count || 0,
+              collider: m.collider,
+            }),
+          )
+        },
+        undefined,
         url,
-        Object.assign(tile, {
-          changed: now,
-          last: now,
-          wanted: true,
-          start: 0,
-          reveal: 0,
-          intro: m.instances ? 1380 : arrivalDuration(distance, this.scan?.motion[2] ?? 0),
-          buildings: m.count || 0,
-          collider: m.collider,
-        }),
       )
     }
     this.pump()
@@ -182,6 +195,7 @@ export class Buildings {
     // A GPU stall or a background tab must not skip the entire fade.
     this.clock += Math.min(instant - this.prev, 70)
     this.prev = instant
+    this.uploads.drain(1.8, !settings.buildings || agl > 3100)
     const now = this.clock
     if (agl > 3100) {
       this.queue.length = 0

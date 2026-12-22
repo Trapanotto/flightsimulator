@@ -986,6 +986,7 @@ function render(ts) {
   const jumped = !replay && app.walk?.kind === 'jump'
   const ground = jumped ? app.walk.ground : f.ground
   const inMenu = app.state === 'home' || app.state === 'loading'
+  world.flush(inMenu || !world.ready, 2.2)
   world.select(
     cam,
     settings.quality,

@@ -925,8 +925,10 @@ void main(){
   vec3 environment=mix(vec3(.092,.148,.18),vec3(.86,.911,.989),smoothstep(-.14,.025,reflected.y));
   environment=mix(environment,vec3(.133,.359,.69),smoothstep(.0,.82,reflected.y));
   float ridge=.066+.17*noise3(vec3(reflected.xz*4.,.1))+.032*noise3(reflected*32.);
+  float snowPeak=smoothstep(.16,.24,reflected.y)*smoothstep(ridge-.01,ridge+.06,reflected.y);
   vec3 valley=mix(vec3(.065,.093,.091),vec3(.233,.295,.271),noise3(reflected*11.));
-  environment=mix(valley,environment,smoothstep(ridge-.014,ridge+.014,reflected.y));
+  vec3 massif=mix(valley,vec3(.78,.84,.92),snowPeak*.65);
+  environment=mix(massif,environment,smoothstep(ridge-.014,ridge+.014,reflected.y));
   float cloud=noise3(reflected*6.+vec3(0.,time*.003,0.));
   environment=mix(environment,vec3(.98,.943,.891),smoothstep(.47,.71,cloud)*smoothstep(.01,.25,reflected.y)*cover);
   // For reflections inside the view frustum, sample the resolved scenery

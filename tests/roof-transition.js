@@ -7,7 +7,7 @@ mkdirSync('.playwright', { recursive: true })
 // Render two copies of the actual distant layer, with a frozen camera, real
 // terrain and city tiles. Only the computation of roof coverage differs.
 const injection = `
-import {envelope} from './stream-city.js'
+import {envelope} from './world/stream-city.js'
 window.stageCity=([lng,lat,alt,heading,hour,q])=>{
   app.place={...places.find(t=>t.name==='Zürichsee'),lon:lng,lat,alt,heading}
   Object.assign(settings,{quality:q,hour,weather:1,wind:0,sound:false})
