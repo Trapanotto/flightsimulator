@@ -2,6 +2,7 @@ import { clamp, sub, dot } from '../engine/math.js'
 import { acousticScene } from './acoustic-scene.js'
 import { FlightMixer } from './acoustics.js'
 import { CalloutTracker, playCallout } from './callouts.js'
+import { playRadioTransmission } from './atc-radio.js'
 import { buildEngineLoop, loopFamilyFor } from './engine-loops.js'
 import processorURL from './acoustics.js?url'
 
@@ -256,6 +257,10 @@ export class EngineAudio {
       noise.start(t, wait * 2)
       noise.stop(t + span)
     }
+  }
+  radio(msg, s) {
+    if (!this.ctx || !this.out || !msg || !s?.sound || s.atc === false) return
+    playRadioTransmission(this.ctx, this.out, msg, clamp(s.callouts ?? 0.8))
   }
   update(f, s, mode, view, person, cam, targets, runway, brake = 0) {
     if (!this.ctx || !this.send) return

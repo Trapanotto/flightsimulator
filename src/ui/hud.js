@@ -456,6 +456,14 @@ export class Instruments {
       box(W / 2 - bw / 2, cy, bw, 32, 6, bg, border)
       txt(f.callout.text, W / 2, cy + 16, 13, white, 'center', 700)
     }
+    if (app.atc?.active && f.time < app.atc.active.until && s.atc !== false) {
+      const m = app.atc.active
+      const lineText = `${m.freq} ${m.station} · ${m.text}`
+      const maxW = Math.min(W - 68, Math.max(300, lineText.length * 6.5 + 32))
+      const y = H - 142
+      box(W / 2 - maxW / 2, y, maxW, 28, 6, '#081523e0', '#5ee1bb88')
+      txt(lineText.slice(0, 110), W / 2, y + 14, 11, teal, 'center', 600)
+    }
     if (app.drag?.steer) {
       const { x, y, dx, dy } = app.drag
       c.setTransform(scale, 0, 0, scale, 0, 0)

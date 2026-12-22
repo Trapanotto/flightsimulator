@@ -635,6 +635,7 @@ export function interfaceUI(app) {
       ['Fallschirmautomatik', 'Schirm in Bodennähe automatisch öffnen', 'autoChute'],
       ['Gebäude und Bäume', '3D-Gebäude im Tiefflug, Bäume ab Stufe Hoch', 'buildings'],
       ['Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound'],
+      ['ATC-Funk & ATIS', 'Turmfunk, Freigaben und Wetteransage · F6', 'atc'],
       ['Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning'],
       ['Flugverkehr', 'Simulierte Flüge in der Umgebung und auf der Karte', 'traffic'],
       ['Strassenverkehr', 'Autos, Busse, Lastwagen, Züge und Trams', 'roadTraffic'],

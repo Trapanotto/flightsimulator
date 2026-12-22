@@ -23,6 +23,7 @@ import { Airspace } from './world/airspace.js'
 import { Storm } from './engine/storm.js'
 import { weatherAt } from './engine/weather.js'
 import { Flight } from './flight/flight.js'
+import { AtcController } from './flight/atc.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
@@ -186,6 +187,8 @@ function reset() {
     $('error').hidden = true
   }
   storm.reset()
+  app.atc ??= new AtcController()
+  app.atc.reset()
   aircraft?.resetDamage()
   app.flight = new Flight(app.spec, spot, app.start)
   world.runway = runway(world.grid, app.place.airport)
@@ -414,6 +417,17 @@ function keyDown(e) {
   }
   if ($('panel').open || app.state !== 'flight' || e.ctrlKey || e.metaKey || e.altKey) return
   const code = e.code
+  if (code === 'F6' && !app.walk) {
+    e.preventDefault()
+    if (!e.repeat) {
+      const msg = app.atc?.request(app.flight, conditionsAt(app.flight.pos), world, app.flight.time)
+      if (msg) {
+        sound.radio(msg, settings)
+        notify(`${msg.freq} ${msg.station} · ${msg.text}`, 6500)
+      }
+    }
+    return
+  }
   if (code === 'F7' && !app.walk) {
     e.preventDefault()
     if (!e.repeat) cinematic()
@@ -1106,6 +1120,10 @@ function render(ts) {
     ui.logbook()
   }
   if (ts > audioTick) {
+    if (app.state === 'flight' && app.atc) {
+      const msg = app.atc.update(f, conditionsAt(f.pos), world, f.time)
+      if (msg) sound.radio(msg, settings)
+    }
     sound.update(
       f,
       conditionsAt(cam.pos),
