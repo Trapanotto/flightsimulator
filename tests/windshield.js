@@ -81,7 +81,7 @@ window.advance=(frames,b=false)=>{
   measure=b
   steps=frames
 }
-window.ready=()=>world.ready&&!!world.elevation(app.flight.pos)
+window.ready=()=>graphicsReady&&world.ready&&!!world.elevation(app.flight.pos)
 window.inspectGlass=()=>{
  const water=sky.windshield.water
  const w=water.wiper
@@ -91,7 +91,6 @@ window.inspectGlass=()=>{
 }
 window.stats=()=>({timings,cpuTimes})
 reset()
-requestAnimationFrame(render)
 `
 const server = await createServer({
   cacheDir: 'node_modules/.vite-windshield',
@@ -113,7 +112,7 @@ const server = await createServer({
         if (!id.endsWith('/src/main.js')) return
         assert.ok(src.includes('sky.overlay(uniforms, inside, f.speed, cockpit)'))
         return src
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, test)
+          .replace(/graphicsReady = true\s*$/, 'graphicsReady = true\n' + test)
           .replace(
             '  simulate(dt, ts)',
             `  if(app.state==='home')simulate(dt,ts)

@@ -194,7 +194,8 @@ vec4 cloudAtmosphere(vec3 base,vec3 p,vec4 mist,vec2 metres){
   float d=length(p);
   vec3 rd=p/max(.1,d);
   float valley=exp(-max(0.,p.y+eye.y-380.)/1670.);
-  float haze=d/visibility*(.97+1.16*valley);
+  float clearFactor=(1.-smoothstep(.05,.35,rain))*(1.-smoothstep(.35,.75,cover));
+  float haze=d/visibility*mix(.97+1.16*valley,.86+.98*valley,clearFactor);
   vec3 tint=mix(vec3(.403,.538,.683),vec3(.412,.46,.579),warmth);
   vec3 air=mix(tint*light,horizonColor(rd),.13+.87*smoothstep(0.,1.35,haze));
   air+=vec3(.16,.081,.034)*warmth*pow(max(0.,dot(rd,sun)),5.);
