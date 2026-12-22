@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groundSeeds } from '../src/ground-cover.js'
-import { fractureField } from '../src/terrain-material.js'
-import { shoreField } from '../src/shore-field.js'
+import { groundSeeds } from '../src/world/ground-cover.js'
+import { fractureField } from '../src/world/terrain-material.js'
+import { shoreField } from '../src/world/shore-field.js'
 
 function plane(x0, w) {
   const v = []

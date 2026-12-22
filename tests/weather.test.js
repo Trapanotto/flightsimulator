@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lighting, valleyWeather } from '../src/weather.js'
+import { lighting, valleyWeather } from '../src/engine/weather.js'
 
 test('Talnebel richtet sich nach Tageszeit, Wind und lokalem Talniveau', () => {
   const fog = (hour, wind, altitude = 424) => valleyWeather(2, hour, altitude, 2480, wind).inversion

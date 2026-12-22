@@ -1,5 +1,5 @@
-import { angle, clamp } from '../src/math.js'
-import { atDistance } from '../src/taxi.js'
+import { angle, clamp } from '../src/engine/math.js'
+import { atDistance } from '../src/flight/taxi.js'
 import { automaticInput } from './pilot.js'
 
 // Virtual test joystick. The same aircraft, switches, control rate limits,

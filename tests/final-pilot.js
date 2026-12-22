@@ -1,4 +1,4 @@
-import { clamp, angle } from '../src/math.js'
+import { clamp, angle } from '../src/engine/math.js'
 // Deterministic controller for integration tests. No teleportation or
 // direct aircraft state changes. Uses the same control axes as a player.
 export function flyFinal(f, strip, weather) {

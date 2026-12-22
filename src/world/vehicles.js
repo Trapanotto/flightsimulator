@@ -1,0 +1,415 @@
+import { program } from '../engine/gl.js'
+import { Shape } from '../aircraft/aircraft.js'
+import { landscapeGLSL } from '../engine/landlight.js'
+import { viewGLSL } from '../engine/sky.js'
+import { Mobility } from './routes.js'
+import { LocalLife } from './living-motion.js'
+import { lifeModels } from './living-models.js'
+import { landmarkModels } from './living-landmarks.js'
+import { Quays } from './quays.js'
+import { dot, sub } from '../engine/math.js'
+
+const glass = [0.075, 0.119, 0.162, 1],
+  paint = [1, 1, 1, 2],
+  white = [0.93, 0.948, 0.954],
+  tire = [0.047, 0.046, 0.052],
+  chrome = [0.456, 0.501, 0.547]
+const red = [0.963, 0.048, 0.014, 3],
+  lamps = [1, 0.941, 0.74, 3]
+// Cross-sections along the longitudinal axis. Local forward is -Z.
+function panels(g, sections, material, x = 0) {
+  const corners = [
+    [-1, 0.2],
+    [-0.86, 0],
+    [0.86, 0],
+    [1, 0.2],
+    [1, 0.84],
+    [0.85, 1],
+    [-0.85, 1],
+    [-1, 0.84],
+  ]
+  for (let i = 1; i < sections.length; i++) {
+    const a = sections[i - 1],
+      b = sections[i]
+    for (let side = 0; side < 8; side++) {
+      g.surface(
+        1,
+        1,
+        (u, v) => {
+          const c = corners[side],
+            e = corners[(side + 1) % 8]
+          const dx = c[0] + (e[0] - c[0]) * v,
+            h = c[1] + (e[1] - c[1]) * v
+          const [z, w, y, t] = a.map((val, k) => val + (b[k] - val) * u)
+          return [x + dx * w, y + h * (t - y), z]
+        },
+        material,
+      )
+    }
+  }
+}
+function box(g, x, y, z, w, h, d, c) {
+  const end = d * 0.5
+  panels(
+    g,
+    [
+      [z - end, 0, y + h * 0.5, y + h * 0.5],
+      [z - end, w * 0.5, y, y + h],
+      [z + end, w * 0.5, y, y + h],
+      [z + end, 0, y + h * 0.5, y + h * 0.5],
+    ],
+    c,
+    x,
+  )
+}
+function automobile(gl, van) {
+  const g = new Shape()
+  panels(
+    g,
+    [
+      [-2.32, 0.01, 0.51, 0.54],
+      [-2.24, 0.81, 0.214, 0.832],
+      [-1.22, 0.932, 0.171, 0.983],
+      [1.94, 0.938, 0.171, 0.959],
+      [2.251, 0.942, 0.241, 0.939],
+      [2.26, 0.01, 0.41, 0.44],
+    ],
+    paint,
+  )
+  panels(
+    g,
+    [
+      [-1.45, 0.81, 0.856, 0.919],
+      [-0.53, 0.731, 0.867, 1.515],
+      [1.14, 0.74, 0.866, 1.51],
+      [2.012, 0.83, 0.891, 0.916],
+    ],
+    glass,
+  )
+  box(g, 0, 1.478, 0.331, 1.45, 0.108, 1.793, paint)
+  box(g, 0, 0.362, -2.289, 1.063, 0.284, 0.065, tire)
+  if (van) {
+    box(g, 0, 0.674, 0.87, 1.892, 1.562, 2.815, paint)
+    box(g, 0, 1.16, 2.287, 1.39, 0.751, 0.032, glass)
+    box(g, 0, 0.868, 2.322, 0.04, 1.314, 0.037, tire)
+  }
+  box(g, 0, 0.291, 2.254, 1.77, 0.141, 0.068, tire)
+  box(g, 0, 0.451, 2.294, 0.472, 0.121, 0.034, white)
+  for (const side of [-1, 1]) {
+    for (const k of [-1.44, 1.382])
+      g.tube([side * 0.715, 0.326, k], [side * 0.969, 0.326, k], 0.335, tire, 0.335, 14)
+    for (const k of [-1.44, 1.382]) g.oval([side * 0.965, 0.326, k], [0.038, 0.219, 0.219], chrome, 12)
+    box(g, side * 0.729, 0.693, -2.236, 0.372, 0.142, 0.194, lamps)
+    box(g, side * 0.739, 0.687, 2.236, 0.318, 0.227, 0.119, red)
+    box(g, side * 0.795, 0.928, 0.377, 0.077, 0.526, 0.103, paint)
+    box(g, side * 0.93, 0.948, -0.686, 0.293, 0.135, 0.225, paint)
+    box(g, side * 0.935, 0.797, 0.231, 0.043, 0.029, 1.921, chrome)
+    for (const z of [-1.44, 1.382]) {
+      g.oval([side * 0.996, 0.326, z], [0.035, 0.135, 0.135], tire, 8)
+      g.oval([side * 1.027, 0.326, z], [0.013, 0.081, 0.081], chrome, 8)
+    }
+    if (van) box(g, side * 0.947, 1.442, 0.771, 0.044, 0.45, 1.524, glass)
+  }
+  return g.build(gl)
+}
+function ferry(gl) {
+  const g = new Shape()
+  panels(
+    g,
+    [
+      [-23, 0.1, 0.3, 2.66],
+      [-19, 2.86, -0.56, 2.514],
+      [-12, 4.74, -1.45, 2.19],
+      [14, 4.746, -1.45, 2.13],
+      [20, 3.909, -1.02, 2.15],
+      [20.02, 0, 1.04, 1.19],
+    ],
+    paint,
+  )
+  box(g, 0, 2.02, 0, 8.81, 0.418, 35.8, white)
+  for (const [y, z, d, w] of [
+    [2.4, 0.6, 32, 7.89],
+    [5.233, -1.21, 24, 7.138],
+    [8.062, -8.59, 5.38, 5.22],
+  ]) {
+    box(g, 0, y, z, w, 2.62, d, white)
+    box(g, 0, y + 0.791, z, w + 0.031, 1.282, d + 0.064, glass)
+    box(g, 0, y + 2.55, z, w + 0.594, 0.317, d + 0.67, white)
+    for (const sign of [-1, 1]) {
+      for (let k = -d * 0.5; k <= d * 0.5; k += 1.81)
+        box(g, sign * w * 0.5, y + 0.754, z + k, 0.131, 1.434, 0.098, white)
+      for (let k = 0; k < 5; k++)
+        box(
+          g,
+          -w * 0.499 + (k * w) / 4,
+          y + 0.665,
+          z + sign * (d * 0.5 + 0.076),
+          0.12,
+          1.509,
+          0.132,
+          white,
+        )
+    }
+  }
+  g.tube([0, 7, 2.4], [0, 11.93, 3.26], 1.342, [0.874, 0.171, 0.085], 1.177, 22)
+  g.tube([0, 11.93, 3.26], [0, 12.56, 3.41], 1.178, tire, 1.153, 22)
+  g.tube([0, 8, -3.4], [0, 15.1, -3.4], 0.21, chrome, 0.109)
+  box(g, 0, 13.28, -3.4, 3.62, 0.174, 0.25, white)
+  for (const s of [-1, 1]) {
+    g.oval([s * 3.722, 7.91, -11.71], [0.187, 0.207, 0.237], s > 0 ? [0.029, 1, 0.402, 3] : red, 12)
+    g.tube([s * 4.394, 3.395, -15.714], [s * 4.394, 3.395, 16.5], 0.052, white)
+    for (let z = -15; z <= 16; z += 2.43)
+      g.tube([s * 4.394, 2.24, z], [s * 4.394, 3.395, z], 0.05, white)
+  }
+  return g.build(gl)
+}
+
+const vertex =
+  viewGLSL +
+  `
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec4 material;
+uniform vec3 origin;
+uniform vec2 forward;
+uniform float scale;
+uniform vec2 attitude;
+flat out vec4 paint;
+out vec3 local,vpos,n;
+vec3 rotateVehicle(vec3 p){
+ p.xy=mat2(cos(attitude.y),sin(attitude.y),-sin(attitude.y),cos(attitude.y))*p.xy;
+ p.yz=mat2(cos(attitude.x),sin(attitude.x),-sin(attitude.x),cos(attitude.x))*p.yz;
+ return vec3(-forward.y*p.x-forward.x*p.z,p.y,forward.x*p.x-forward.y*p.z);
+}
+void main(){
+ local=pos;
+ n=rotateVehicle(normal);
+ vpos=origin+rotateVehicle(pos*scale)-eye;
+ vpos.y-=dot(vpos.xz,vpos.xz)/12742000.;
+ gl_Position=project(vpos,1.,99000.);
+ paint=material;
+}`
+const fragment =
+  viewGLSL +
+  landscapeGLSL +
+  `
+flat in vec4 paint;
+in vec3 local,vpos,n;
+uniform vec3 bodyColor;
+uniform float boat;
+out vec4 frag;
+void main(){
+ vec3 base=paint.a==2.?bodyColor:paint.rgb;
+ vec3 N=normalize(n);
+ if(dot(vpos,N)>0.)N=-N;
+ vec3 at=vpos+eye;
+ float occlusion=max(cloudShade(at)*.74,landShadow(at,N));
+ vec3 col=base*light*(.456+.144*N.y+.62*max(0.,dot(N,sun))*(1.-occlusion));
+ if(paint.a==2.){
+    vec3 ray=reflect(normalize(vpos),N);
+    float rim=pow(1.-clamp(dot(N,-normalize(vpos)),0.,1.),4.);
+    col+=airColor(ray)*(.072+rim*.26)+light*pow(max(0.,dot(sun,ray)),88.)*.71*(1.-occlusion);
+ }
+ if(boat<.5) col*=.58+.42*smoothstep(.04,.69,local.y);
+ if(paint.a==1.){
+    col+=airColor(reflect(normalize(vpos),N))*.264;
+    col+=boat*max(night,.65*dusk)*vec3(.94,.622,.287)*(.83+.15*sin(floor(local.z)*19.));
+ }
+ if(paint.a==3.)col+=paint.rgb*(.6+night*2.);
+ frag=vec4(atmosphere(col,vpos),1.);
+}`
+const waveVertex =
+  viewGLSL +
+  `
+uniform vec3 origin;
+uniform vec2 forward;
+uniform float scale;
+out vec2 st;
+void main(){
+ int i=gl_VertexID;
+ st=vec2((i&1)==1?1.:-1.,float(i/2)/16.);
+ vec2 across=vec2(-forward.y,forward.x);
+ vec3 p=origin+vec3(.0,.212,.0);
+ p.xz+=(across*st.x*(4.+st.y*43.)-forward*(st.y*164.-7.))*scale;
+ gl_Position=project(p-eye,1.,99000.);
+}`
+const waveFragment =
+  viewGLSL +
+  `
+in vec2 st;
+out vec4 frag;
+void main(){
+ float t=st.y;
+ float wave=noise3(vec3(st.x*12.,st.y*63.+time*1.8,time*.16));
+ float trail=abs(abs(st.x)-(.79+.12*sin(t*21.)+wave*.079));
+ float chop=.5+.5*cos(117.*t-6.8*time-22.*abs(st.x)+wave*4.);
+ float wash=exp(-abs(abs(st.x)-.23)*8.)*exp(-6.*t);
+ float alpha=exp(-trail*(10.+t*20.))*(.64+.36*chop)+.62*exp(-abs(st.x)*5.)+.7*wash;
+ vec3 color=vec3(.799,.964,1.)*light+vec3(.29,.36,.43)*night;
+ frag=vec4(color,alpha*(.34+.66*wave)*(1.-smoothstep(.14,1.,t))*smoothstep(.0,.067,t));
+}`
+const glowVertex =
+  viewGLSL +
+  `
+layout(location=0) in vec4 a;
+out vec3 tint;
+void main(){
+ vec3 p=a.xyz-eye;
+ gl_Position=project(p,1.,99000.);
+ gl_PointSize=clamp(4.+2875./max(1.,length(p)),3.,37.);
+ tint=a.w<0.?vec3(1.,.083,.036):a.w>1.?vec3(1.,.711,.394):vec3(.944,.926,.841);
+ if(a.w>2.5)tint=vec3(1.,.431,.037)*(.21+1.77*pow(max(0.,cos(time*9.1+a.w*12.)),6.));
+ tint*=max(night,dusk*.6)*(1.-smoothstep(2100.,4600.,length(p)));
+}`
+const glowFrag = `
+in vec3 tint;
+out vec4 frag;
+void main(){
+ float d=length(gl_PointCoord-.5);
+ frag=vec4(tint,exp(-10.*d)*1.45+.237*exp(-6.*d));
+}`
+const colors = [
+  [0.81, 0.829, 0.87],
+  [0.111, 0.146, 0.18],
+  [0.574, 0.607, 0.64],
+  [0.258, 0.299, 0.343],
+  [0.691, 0.071, 0.059],
+  [0.217, 0.359, 0.476],
+]
+export class SurfaceTraffic {
+  constructor(gl) {
+    this.gl = gl
+    this.network = new Mobility()
+    this.local = new LocalLife()
+    this.batches = new Quays(gl)
+    this.catalog = { ...lifeModels, ...landmarkModels }
+    this.objects = [automobile(gl, false), automobile(gl, true), ferry(gl)]
+    this.model = program(gl, vertex, fragment)
+    this.wake = program(gl, waveVertex, waveFragment)
+    this.flare = program(gl, glowVertex, glowFrag)
+    this.vao = gl.createVertexArray()
+    gl.bindVertexArray(this.vao)
+    this.vb = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
+    gl.bindVertexArray(null)
+  }
+  draw(world, cam, s, u) {
+    const gl = this.gl
+    this.network.update(world, cam, s, u.time)
+    const items = this.network.vehicles
+    const actors = this.local.update(world, cam, s, u, this.network)
+    const lights = [],
+      waves = []
+    this.cars = this.boats = 0
+    this.model.use(u)
+    for (const v of items) {
+      const { x, y, z, dx, dz, ship, visibility, seed } = v
+      const pos = [x, y, z]
+      const delta = sub(pos, cam.pos),
+        distance = Math.hypot(...delta)
+      if (dot(delta, cam.f) < distance * 0.23 - 55 || distance > (ship ? 5800 : 3650)) continue
+      const size = ship ? (seed < 0.61 ? 0.762 : 1.19) : 1
+      const scale = size * Math.min(1, visibility * 3)
+      if (scale < 0.012) continue
+      const place = { origin: pos, forward: [dx, dz], scale }
+      if (ship) {
+        waves.push(place)
+        this.boats++
+      } else this.cars++
+      const large = !ship && v.kind > 0 && seed > 0.77 && !v.bridge
+      if (large && distance < 1740) {
+        actors.push({
+          model: v.kind === 1 && seed > 0.87 ? 'bus' : 'lorry',
+          x,
+          y,
+          z,
+          cos: dx,
+          sin: dz,
+          tilt: v.tilt,
+          seed,
+          alpha: visibility,
+        })
+      } else if (ship || distance < 1740) {
+        const phase = u.time * 1.17 + seed * 22
+        if (ship) pos[1] += 0.097 * Math.sin(phase)
+        this.model.set(
+          'attitude',
+          ship ? [0.009 * Math.cos(phase), 0.016 * Math.sin(phase * 0.71)] : [v.tilt ?? 0, 0],
+        )
+        this.model.set('origin', pos)
+        this.model.set('forward', place.forward)
+        this.model.set('scale', scale)
+        this.model.set('boat', +ship)
+        this.model.set(
+          'bodyColor',
+          ship ? [0.064, 0.168, 0.248] : colors[Math.floor(seed * colors.length)],
+        )
+        this.objects[ship ? 2 : seed < 0.186 ? 1 : 0].draw()
+      }
+      if (Math.max(u.night, u.dusk) > 0.05) {
+        const front = dx * delta[0] + dz * delta[2] < 0
+        const along = ship ? 0 : (front ? 1 : -1) * (large ? 4.68 : 2.42)
+        if (!ship && !large && distance < 430)
+          actors.push({ model: 'lampBeam', x, y, z, cos: dx, sin: dz, tilt: v.tilt, alpha: visibility })
+        for (const b of [-1, 1]) {
+          const sx = ship ? 4.21 : 0.739
+          const loc = [
+            x + scale * (dx * along - dz * sx * b),
+            y + scale * (ship ? 6.477 : 0.779),
+            z + scale * (dz * along + dx * sx * b),
+          ]
+          lights.push(...loc, ship ? 2 : front ? 1 : -1)
+        }
+      }
+    }
+    const groups = {}
+    this.stats = {}
+    for (const a of actors) {
+      const { model, x, y, z, scale = 1, cos, sin, tilt = 0, phase = 0, seed = 0, alpha = 1 } = a
+      this.stats[model] = (this.stats[model] ?? 0) + 1
+      ;(groups[model] ??= []).push(
+        x,
+        y,
+        z,
+        scale,
+        cos,
+        sin,
+        tilt,
+        phase,
+        seed,
+        alpha,
+        +(model === 'walk'),
+        a.wind ?? 0,
+      )
+      if (model === 'follow' || model === 'tanker')
+        lights.push(x, y + (model === 'follow' ? 2.44 : 3.39), z, Math.PI + seed)
+      if (model === 'express' && seed === 0) lights.push(x + cos * 8.7, y + 1.7, z + sin * 8.7, 1)
+      if (model === 'tower') lights.push(x, y + 129.7, z, -1)
+    }
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    const mist = groups.jet
+    delete groups.jet
+    if (actors.length) this.batches.drawBatches(groups, u, false, this.catalog)
+    gl.depthMask(false)
+    if (mist) this.batches.drawBatches({ jet: mist }, u, false, this.catalog)
+    gl.bindVertexArray(null)
+    this.wake.use(u)
+    for (const place of waves) {
+      for (const k in place) this.wake.set(k, place[k])
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 34)
+    }
+    if (lights.length) {
+      this.flare.use(u)
+      gl.bindVertexArray(this.vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vb)
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lights), gl.STREAM_DRAW)
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE)
+      gl.drawArrays(gl.POINTS, 0, lights.length / 4)
+    }
+    gl.disable(gl.BLEND)
+    gl.depthMask(true)
+  }
+}

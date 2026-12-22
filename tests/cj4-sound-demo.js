@@ -2,12 +2,12 @@
 // AudioWorklet DSP as the live build. No browser, network or sound files.
 import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { FlightMixer } from '../src/acoustics.js'
-import { acousticScene } from '../src/acoustic-scene.js'
-import { Flight } from '../src/flight.js'
-import { fleet, launch, places } from '../src/data.js'
-import { seat } from '../src/cj4-layout.js'
-import { basis, add, orient, clamp } from '../src/math.js'
+import { FlightMixer } from '../src/audio/acoustics.js'
+import { acousticScene } from '../src/audio/acoustic-scene.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, launch, places } from '../src/flight/data.js'
+import { seat } from '../src/aircraft/cj4-layout.js'
+import { basis, add, orient, clamp } from '../src/engine/math.js'
 
 const f = new Flight(
   fleet.find((a) => a.id === 'jet'),

@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aircraftParts, ObstacleScene, pushback } from '../src/obstacles.js'
-import { solidBox, sweepBox, solid } from '../src/solid.js'
-import { basis, mul, add, dot, localGrid } from '../src/math.js'
-import { runway } from '../src/runway.js'
-import { apronPlan, apronStart, localPosition } from '../src/apron.js'
-import { Flight } from '../src/flight.js'
-import { fleet } from '../src/data.js'
-import { impactType } from '../src/impact.js'
-import { Walk } from '../src/walk.js'
+import { aircraftParts, ObstacleScene, pushback } from '../src/world/obstacles.js'
+import { solidBox, sweepBox, solid } from '../src/world/solid.js'
+import { basis, mul, add, dot, localGrid } from '../src/engine/math.js'
+import { runway } from '../src/world/runway.js'
+import { apronPlan, apronStart, localPosition } from '../src/world/apron.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet } from '../src/flight/data.js'
+import { impactType } from '../src/flight/impact.js'
+import { Walk } from '../src/flight/walk.js'
 const plane = (i = 0) => new Flight(fleet[i], { alt: 0, heading: 0 }, 1)
 test('Stetige Kollision mit dünner Fläche bei schneller Bewegung, Austritt bleibt frei', () => {
   const vertices = [

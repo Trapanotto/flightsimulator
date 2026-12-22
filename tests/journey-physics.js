@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { localGrid } from '../src/math.js'
-import { tour, departureSpot, Voyage } from '../src/voyage.js'
-import { launch, fleet } from '../src/data.js'
-import { Flight } from '../src/flight.js'
+import { localGrid } from '../src/engine/math.js'
+import { tour, departureSpot, Voyage } from '../src/flight/voyage.js'
+import { launch, fleet } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
 import { journeyInput } from './voyage-pilot.js'
-import { samplePath } from '../src/route-profile.js'
+import { samplePath } from '../src/ui/route-profile.js'
 const plan = { ...tour(), start: 1 }
 const spot = launch(departureSpot(plan), plan.start)
 const f = new Flight(fleet[0], spot, plan.start)

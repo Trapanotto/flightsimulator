@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { fleet, places, launch } from '../src/data.js'
-import { angle, dot } from '../src/math.js'
-import { balance, groundFactor } from '../src/rigid-flight.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, places, launch } from '../src/flight/data.js'
+import { angle, dot } from '../src/engine/math.js'
+import { balance, groundFactor } from '../src/flight/rigid-flight.js'
 import { slipTrial, trial } from './manual-flight-rates.js'
 
 const neutral = { yaw: 0, roll: 0, pitch: 0, trim: 0, power: 0, brake: 0 }

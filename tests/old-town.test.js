@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { towerAnchor, zurichTowers } from '../src/old-town.js'
-import { localGrid } from '../src/math.js'
-import { architecture } from '../src/architecture.js'
-import { places } from '../src/data.js'
+import { towerAnchor, zurichTowers } from '../src/world/old-town.js'
+import { localGrid } from '../src/engine/math.js'
+import { architecture } from '../src/world/architecture.js'
+import { places } from '../src/flight/data.js'
 
 test('Vier Kirchtürme bleiben beim Wechsel des Fluggebiets an ihrer Weltposition', () => {
   const origins = ['Limmat', 'Zürich', 'Zürichsee'].map((name) => places.find((p) => p.name === name))

@@ -26,11 +26,6 @@ p.on('console', (m) => {
 })
 p.setDefaultTimeout(15000)
 const key = (k) => p.keyboard.press(k)
-const hold = async (k, t) => {
-  await p.keyboard.down(k)
-  await p.waitForTimeout(t)
-  await p.keyboard.up(k)
-}
 const click = (selector) => p.locator(selector).first().click()
 const mode = (s) => p.locator('#scene[aria-label^="' + s + '"]').waitFor()
 const shot = (name) => p.screenshot({ path: '.playwright/' + name + '.jpg', quality: 94 })

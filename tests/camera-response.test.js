@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sampleView, historyWeight } from '../src/camera-response.js'
-import { cameraMatrix, basis, dot } from '../src/math.js'
+import { sampleView, historyWeight } from '../src/engine/camera-response.js'
+import { cameraMatrix, basis, dot } from '../src/engine/math.js'
 
 const view = cameraMatrix(basis(2.82, 0.38, 1.14))
 const u = { eye: [312, 2832, -1590], time: 3.01, pulse: 0, lens: [1.18, 0.61], view }

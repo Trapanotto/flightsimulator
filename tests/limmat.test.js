@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { localGrid, basis } from '../src/math.js'
-import { limmatChannel, spans, riverFrame, roadSurface, profile } from '../src/limmat.js'
-import { unpackRoutes, localRoute, routePoint } from '../src/routes.js'
-import { bridgeGeometry } from '../src/bridges.js'
-import { lakeContains, unpackLakes } from '../src/lakes.js'
-import { solid, collectTriangles, sweep } from '../src/solid.js'
+import { localGrid, basis } from '../src/engine/math.js'
+import { limmatChannel, spans, riverFrame, roadSurface, profile } from '../src/world/limmat.js'
+import { unpackRoutes, localRoute, routePoint } from '../src/world/routes.js'
+import { bridgeGeometry } from '../src/world/bridges.js'
+import { lakeContains, unpackLakes } from '../src/world/lakes.js'
+import { solid, collectTriangles, sweep } from '../src/world/solid.js'
 
 const grid = localGrid(8.5434, 47.3684)
 test('Spiegelung an der Münsterbrücke erweitert die Fahrfläche der grossen Fähren nicht', () => {

@@ -3,7 +3,7 @@
 // per step along the centreline, then smaller lateral steps over the paint.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-import { runwayShader } from '../src/runway.js'
+import { runwayShader } from '../src/world/runway.js'
 
 const browser = await chromium.launch({
   channel: 'msedge',

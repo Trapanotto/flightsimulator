@@ -4,9 +4,9 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { weatherAt } from '../src/weather.js'
-import { localGrid } from '../src/math.js'
-import { places } from '../src/data.js'
+import { weatherAt } from '../src/engine/weather.js'
+import { localGrid } from '../src/engine/math.js'
+import { places } from '../src/flight/data.js'
 const lake = places.find((p) => p.name === 'Brienzersee')
 const grid = localGrid(lake.lon, lake.lat)
 mkdirSync('.playwright', { recursive: true })

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { fleet } from '../src/data.js'
-import { localGrid } from '../src/math.js'
-import { bearing, course, ranges } from '../src/fms.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet } from '../src/flight/data.js'
+import { localGrid } from '../src/engine/math.js'
+import { bearing, course, ranges } from '../src/flight/fms.js'
 
 function scene(spec = fleet[0]) {
   const flight = new Flight(spec, { alt: 2200, heading: 40 }, 0)

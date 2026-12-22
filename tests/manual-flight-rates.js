@@ -1,6 +1,6 @@
-import { Flight } from '../src/flight.js'
-import { fleet, places } from '../src/data.js'
-import { DEG } from '../src/math.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, places } from '../src/flight/data.js'
+import { DEG } from '../src/engine/math.js'
 import { pathToFileURL } from 'node:url'
 
 const neutral = { pitch: 0, roll: 0, yaw: 0, brake: 0, power: 0, trim: 0 }

@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { fleet, places, launch } from '../src/data.js'
-import { basis, angle, dot, localGrid } from '../src/math.js'
-import { Cabin, Jumper } from '../src/people.js'
-import { lighting } from '../src/weather.js'
-import { lightsFor } from '../src/airfield.js'
-import { Showcase } from '../src/showcase.js'
-import { runway } from '../src/runway.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, places, launch } from '../src/flight/data.js'
+import { basis, angle, dot, localGrid } from '../src/engine/math.js'
+import { Cabin, Jumper } from '../src/flight/people.js'
+import { lighting } from '../src/engine/weather.js'
+import { lightsFor } from '../src/world/airfield.js'
+import { Showcase } from '../src/flight/showcase.js'
+import { runway } from '../src/world/runway.js'
 
 const dt = 1 / 120
 const calm = { assist: true, wind: 0, weather: 0 }

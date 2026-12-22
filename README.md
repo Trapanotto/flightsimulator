@@ -96,7 +96,7 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 **[Platzrunde ab Stand E5](docs/Platzrunde.md)** unter Startposition auswählen. Die TBM 960 startet in Zürich mit abgestelltem Motor. Vor dem Anlassen mit **U** aussteigen, mit **E** die Tür und Treppe bedienen und mit **U** wieder einsteigen. Nach dem Kaltstart mit **M** die Rollkarte öffnen und die Parkbremse mit **8** lösen. Mit **Z** die optionale Rollhilfe bis E1 einschalten und am Halt erneut **Z** drücken. Zum Übernehmen genügt ein Lenkeingriff. Der Weg führt zur Piste 16, über sechs Flugabschnitte zurück zum Einweiser und zur Auswertung am Stand. Mit **J** lassen sich die Hinweise und Bodenpfeile ausblenden.
 
-**[Vorfeldbetrieb](docs/Flugplatz.md)** in Zürich und Samedan mit je fünf animierten Personen und bremsenden Gepäckzügen. In der Aussenansicht werfen die Räder [Sprühwasser](docs/Gischt.jpg) auf. Beim trockenen Aufsetzen gibt es Rauch und Reifenspuren. Beim H125 wirbelt der Rotor bodennah Partikel auf. Beim Öffnen der Tür ändert sich die Akustik. [27 Sekunden Hörprobe](docs/Vorfeld-Klang.wav) aus dem Synthesizer des Simulators.
+**[Vorfeldbetrieb](docs/Flugplatz.md)** in Zürich und Samedan mit je fünf animierten Personen und bremsenden Gepäckzügen. In der Aussenansicht werfen die Räder [Sprühwasser](docs/Gischt.jpg) auf. Beim trockenen Aufsetzen gibt es Rauch und Reifenspuren. Beim H125 wirbelt der Rotor bodennah Partikel auf. Beim Öffnen der Tür ändert sich die Akustik. [27 Sekunden Hörprobe](docs/Vorfeld-Klang.mp3) aus dem Synthesizer des Simulators.
 
 ## Seit Version 0.5
 
@@ -118,7 +118,7 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 **Über den Wolken** die Jungfrau mit «Wolkentürme» oder für Kondensstreifen den Gotthard in 9’200 m Höhe mit dem A320 wählen. T schaltet auf ein anderes Flugzeug, M zeigt die Karte. Für Details am eigenen Flugzeug N wiederholt drücken. C führt zurück zur normalen Kamerawahl.
 
-**Ton** startet nach einer Benutzerinteraktion, sofern er aktiviert ist. O schaltet ihn im Flug um. Im Klangmischer lassen sich die Pegel anpassen. Die [Hörprobe mit fünf Flugzeugen](docs/Klangprobe.wav) zeigt die synthetischen Klänge für TBM, A320, Cessna, H125 und King Air.
+**Ton** startet nach einer Benutzerinteraktion, sofern er aktiviert ist. O schaltet ihn im Flug um. Im Klangmischer lassen sich die Pegel anpassen. Die [Hörprobe mit fünf Flugzeugen](docs/Klangprobe.mp3) zeigt die synthetischen Klänge für TBM, A320, Cessna, H125 und King Air.
 
 [Gebäude bei Tag](docs/Zuerich-Quartier.jpg) · [Zürichsee bei Nacht](docs/Zuerichsee-Nacht.jpg) · [Wolkentürme](docs/Wolkentuerme.jpg) · [Tragfläche](docs/Tragflaeche.jpg) · [Flugverkehr](docs/Kondensstreifen.jpg)
 

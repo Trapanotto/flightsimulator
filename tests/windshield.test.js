@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GlassWater, Wiper, blade, glassFlow, glassCapacity } from '../src/glass-water.js'
-import { basis } from '../src/math.js'
-import { fleet } from '../src/data.js'
-import { Shower } from '../src/weather-rain.js'
+import { GlassWater, Wiper, blade, glassFlow, glassCapacity } from '../src/engine/glass-water.js'
+import { basis } from '../src/engine/math.js'
+import { fleet } from '../src/flight/data.js'
+import { Shower } from '../src/engine/weather-rain.js'
 
 const still = glassFlow(basis(0), 0, 0)
 test('Wischer nur für ausgerüstete Modelle, Wechsel der fünf Stellungen', () => {

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Walk, accessible } from '../src/walk.js'
-import { Flight } from '../src/flight.js'
-import { fleet, places, launch } from '../src/data.js'
+import { Walk, accessible } from '../src/flight/walk.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, places, launch } from '../src/flight/data.js'
 
 test('Rundgang · Propeller, Flügel und Rumpf begrenzen die Bewegung', () => {
   const w = new Walk()

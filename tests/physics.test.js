@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { fleet, places, launch } from '../src/data.js'
-import { localGrid, step } from '../src/math.js'
-import { sampleTerrain, decodeTerrain } from '../src/quantized.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, places, launch } from '../src/flight/data.js'
+import { localGrid, step } from '../src/engine/math.js'
+import { sampleTerrain, decodeTerrain } from '../src/world/quantized.js'
 
 const input = { roll: 0, pitch: 0, yaw: 0, trim: 0, power: 0, brake: 0 }
 const settings = { assist: true, wind: 0, weather: 0 }
@@ -126,7 +126,7 @@ test('Live · Höhenkontrolle an drei Schweizer Flugplätzen', { skip: !process.
     assert.ok(Math.abs(height - alt) < 5, places[index].name + ' ' + height + ' m')
   }
 })
-import { runway, landingReport } from '../src/runway.js'
+import { runway, landingReport } from '../src/world/runway.js'
 test('Start und Anflug liegen bei allen Flugplätzen auf der Pistenachse', () => {
   for (const p of places) {
     for (const start of [1, 2]) {

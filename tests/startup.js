@@ -44,7 +44,7 @@ const server = await createServer({
             }
           `,
           )
-        if (!id.endsWith('/src/world.js')) return
+        if (!id.endsWith('/src/world/world.js')) return
         assert.ok(src.includes('await fetch(url,'))
         return (
           "import { replayFetch } from '/tests/route-fixture.js'\n" +

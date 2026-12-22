@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LiveWeather, observation, weatherURL } from '../src/live-weather.js'
-import { lighting, weatherAt } from '../src/weather.js'
+import { LiveWeather, observation, weatherURL } from '../src/world/live-weather.js'
+import { lighting, weatherAt } from '../src/engine/weather.js'
 
 const current = {
   time: '2026-12-13T12:15',

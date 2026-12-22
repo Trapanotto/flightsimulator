@@ -1,4 +1,4 @@
-import { FlightMixer } from '../src/acoustics.js'
+import { FlightMixer } from '../src/audio/acoustics.js'
 import { writeFileSync } from 'node:fs'
 const rate = 48000
 const frames = rate * 3

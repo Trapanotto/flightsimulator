@@ -29,7 +29,7 @@ const server = await createServer({
                 'if (window.assistLanding&&app.state==="flight") {for(let i=0;i<18;i++)simulate(.04,ts)}else simulate(dt,ts)\n  const replay',
               )
           )
-        if (id.endsWith('/src/world.js'))
+        if (id.endsWith('/src/world/world.js'))
           return (
             "import {replayFetch} from '/tests/route-fixture.js'\n" +
             src.replace('await fetch(url, options)', 'await replayFetch(url, options)')

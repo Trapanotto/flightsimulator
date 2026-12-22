@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tramCars, walkers, marina, floats } from '../src/quay-motion.js'
-import { spans, deckAt, waterLevel } from '../src/limmat.js'
+import { tramCars, walkers, marina, floats } from '../src/world/quay-motion.js'
+import { spans, deckAt, waterLevel } from '../src/world/limmat.js'
 
 function local(b, { x, z }) {
   x -= b.start[0]

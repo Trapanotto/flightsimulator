@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localGrid } from '../src/math.js'
-import { runway } from '../src/runway.js'
-import { airports } from '../src/data.js'
-import { apronPlan, apronStart, localPosition } from '../src/apron.js'
-import { guidance } from '../src/crew-motion.js'
-import { dockMessage, terminals, terminalSolids } from '../src/airport-terminal.js'
-import { airfieldSolids } from '../src/obstacles.js'
+import { localGrid } from '../src/engine/math.js'
+import { runway } from '../src/world/runway.js'
+import { airports } from '../src/flight/data.js'
+import { apronPlan, apronStart, localPosition } from '../src/world/apron.js'
+import { guidance } from '../src/world/crew-motion.js'
+import { dockMessage, terminals, terminalSolids } from '../src/world/airport-terminal.js'
+import { airfieldSolids } from '../src/world/obstacles.js'
 
 for (const code of ['LSZH', 'LSZS']) {
   const s = runway(localGrid(...airports[code].slice(2, 4)), code)

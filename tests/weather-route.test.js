@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { localGrid } from '../src/math.js'
-import { frontField, frontMotion, weatherAt } from '../src/weather-front.js'
-import { atlasCentre, atlasSize, atlasSpan } from '../src/front-atlas.js'
-import { valleyFloor } from '../src/valley-floor.js'
-import { lighting } from '../src/weather.js'
+import { localGrid } from '../src/engine/math.js'
+import { frontField, frontMotion, weatherAt } from '../src/engine/weather-front.js'
+import { atlasCentre, atlasSize, atlasSpan } from '../src/engine/front-atlas.js'
+import { valleyFloor } from '../src/engine/valley-floor.js'
+import { lighting } from '../src/engine/weather.js'
 
 const grid = localGrid(7.929, 46.714)
 const weather = { hour: 7.15, weather: 6, quality: 1, wind: 3 }

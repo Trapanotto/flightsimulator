@@ -141,8 +141,8 @@ try {
     writeFileSync('.playwright/sky-' + label + '.json', JSON.stringify(results, null, 2))
   }
   const check = await page.evaluate(async () => {
-    const { FrontAtlas, atlasSize } = await import('/src/front-atlas.js')
-    const { frontField } = await import('/src/weather-front.js')
+    const { FrontAtlas, atlasSize } = await import('/src/engine/front-atlas.js')
+    const { frontField } = await import('/src/engine/weather-front.js')
     const { checkAtlas } = await import('/tests/weather-map-check.js')
     return checkAtlas(FrontAtlas, frontField, atlasSize)
   })

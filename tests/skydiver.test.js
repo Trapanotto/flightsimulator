@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dot, sub } from '../src/math.js'
-import { jumpPose } from '../src/skydiver-pose.js'
+import { dot, sub } from '../src/engine/math.js'
+import { jumpPose } from '../src/flight/skydiver-pose.js'
 
 const distance = (a, b) => Math.hypot(...sub(a.pos, b.pos))
 test('Springer · fester Gelenkabstand und stetige Bewegung beim Öffnen und Kurvenflug', () => {

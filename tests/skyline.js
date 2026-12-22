@@ -80,7 +80,7 @@ const server = await createServer({
       name: 'moving-skyline',
       enforce: 'pre',
       transform(src, id) {
-        if (id.endsWith('/src/city.js')) {
+        if (id.endsWith('/src/world/city.js')) {
           assert.ok(src.includes('if (fading.length)'))
           return src
             .replaceAll('if (fading.length)', 'if (fading.length && !window.legacyDepth)')

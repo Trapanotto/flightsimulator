@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { architecture, buildingSeed } from '../src/architecture.js'
+import { architecture, buildingSeed } from '../src/world/architecture.js'
 import {
   cityHeight,
   retarget,
@@ -10,11 +10,11 @@ import {
   tilePriority,
   visibilityRange,
   updateRange,
-} from '../src/stream-city.js'
-import { Mobility, unpackRoutes } from '../src/routes.js'
-import { localGrid, basis } from '../src/math.js'
-import { unpackLakes, lakeContains } from '../src/lakes.js'
-import { lighting } from '../src/weather.js'
+} from '../src/world/stream-city.js'
+import { Mobility, unpackRoutes } from '../src/world/routes.js'
+import { localGrid, basis } from '../src/engine/math.js'
+import { unpackLakes, lakeContains } from '../src/world/lakes.js'
+import { lighting } from '../src/engine/weather.js'
 test('Gebäude behalten ihr Material beim Wechsel des lokalen Ursprungs', () => {
   function house(x, id) {
     return architecture(

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { fleet } from '../src/data.js'
-import { angle, RAD } from '../src/math.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet } from '../src/flight/data.js'
+import { angle, RAD } from '../src/engine/math.js'
 
 const idle = { roll: 0, pitch: 0, yaw: 0, power: 0, trim: 0, brake: 0 }
 function trip(assist = true, start = 0) {

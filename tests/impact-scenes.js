@@ -15,7 +15,7 @@ const server = await createServer({
       name: 'impact-fixture',
       enforce: 'pre',
       transform(src, id) {
-        if (id.endsWith('/src/world.js'))
+        if (id.endsWith('/src/world/world.js'))
           return (
             "import { replayFetch } from '/tests/route-fixture.js'\n" +
             src.replace('await fetch(url, options)', 'await replayFetch(url, options)')

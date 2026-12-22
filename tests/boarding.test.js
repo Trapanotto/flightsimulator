@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Boarding, boardingCamera, moveHatch, toggleHatch } from '../src/boarding.js'
-import { Flight } from '../src/flight.js'
-import { basis } from '../src/math.js'
-import { fleet, launch, places } from '../src/data.js'
+import { Boarding, boardingCamera, moveHatch, toggleHatch } from '../src/flight/boarding.js'
+import { Flight } from '../src/flight/flight.js'
+import { basis } from '../src/engine/math.js'
+import { fleet, launch, places } from '../src/flight/data.js'
 const make = () => new Flight(fleet[0], launch(places[2], 3), 3)
 function travel(f, from, to, rate = 60) {
   const path = new Boarding(f, from, to, from?.startYaw || 0, 0, 1)

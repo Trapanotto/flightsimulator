@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localGrid } from '../src/math.js'
-import { runway } from '../src/runway.js'
-import { airports } from '../src/data.js'
-import { apronPlan, apronStart, localPosition, crossings } from '../src/apron.js'
+import { localGrid } from '../src/engine/math.js'
+import { runway } from '../src/world/runway.js'
+import { airports } from '../src/flight/data.js'
+import { apronPlan, apronStart, localPosition, crossings } from '../src/world/apron.js'
 
 for (const code of ['LSZH', 'LSZS'])
   test(code + ' · Vorfeld, Rollwege, Haltepunkte und Standplatz', () => {

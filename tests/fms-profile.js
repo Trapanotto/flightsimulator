@@ -3,7 +3,7 @@ import { createServer } from 'vite'
 import { offline } from './offline.js'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { fleet } from '../src/data.js'
+import { fleet } from '../src/flight/data.js'
 assert.ok(offline.proxy, 'Use --profile for local-only cockpit checks')
 mkdirSync('.playwright', { recursive: true })
 const server = await createServer({
@@ -13,7 +13,7 @@ const server = await createServer({
       name: 'navigator-profile',
       enforce: 'pre',
       transform(src, id) {
-        if (id.endsWith('/src/world.js'))
+        if (id.endsWith('/src/world/world.js'))
           return (
             "import {replayFetch} from '/tests/route-fixture.js'\n" +
             src.replace('await fetch(url, options)', 'await replayFetch(url, options)')

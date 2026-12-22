@@ -1,11 +1,11 @@
 // Standalone render of the exact stereo worklet. The stages are an edited
 // sound demonstration, independent of rendering and of the Web Audio limiter.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { FlightMixer } from '../src/acoustics.js'
-import { acousticScene } from '../src/acoustic-scene.js'
-import { basis, add, orient } from '../src/math.js'
-import { Flight } from '../src/flight.js'
-import { fleet, launch, places } from '../src/data.js'
+import { FlightMixer } from '../src/audio/acoustics.js'
+import { acousticScene } from '../src/audio/acoustic-scene.js'
+import { basis, add, orient } from '../src/engine/math.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, launch, places } from '../src/flight/data.js'
 const rate = 48000,
   block = 128,
   total = 27 * rate

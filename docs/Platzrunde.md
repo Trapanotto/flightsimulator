@@ -26,7 +26,7 @@ Mit der **Daher TBM 960** unter [Startposition](E5-Auswahl.jpg) die Option **Pla
 
 ## Was sich im Spiel beobachten lässt
 
-[27 Sekunden Stereoton](Vorfeld-Klang.wav) verbinden Tür, Treppe, Hochlauf, Rollen, Fahrwerk, Klappen und eine nasse Landung. Die Montage verwendet die synthetischen Stimmen des Spielmixers vor dem abschliessenden Browser-Kompressor. Sie enthält keine Aufnahmen realer Flugzeuge.
+[27 Sekunden Stereoton](Vorfeld-Klang.mp3) verbinden Tür, Treppe, Hochlauf, Rollen, Fahrwerk, Klappen und eine nasse Landung. Die Montage verwendet die synthetischen Stimmen des Spielmixers vor dem abschliessenden Browser-Kompressor. Sie enthält keine Aufnahmen realer Flugzeuge.
 
 In der Aussenansicht sind [Sprühfahnen hinter dem A320](Gischt.jpg), [Reifenrauch beim trockenen Aufsetzen](Aufsetzen-Trocken.jpg) und [Rotorabwind beim H125](Rotorwind.jpg) zu sehen. Die Partikel reagieren auf Wind und Bewegung. Der Rotorwind bewegt noch keine einzelnen Grashalme. Auf der niedrigsten Grafikstufe wird die Tiefe der Bodenpartikel angenähert.
 

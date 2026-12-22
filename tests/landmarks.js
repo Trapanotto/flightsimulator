@@ -11,7 +11,7 @@ const server = await createServer({
       name: 'altstadt',
       enforce: 'pre',
       transform(src, id) {
-        if (id.endsWith('/src/city.js'))
+        if (id.endsWith('/src/world/city.js'))
           return src.replace(
             'collider: m.collider,',
             `collider:m.collider,

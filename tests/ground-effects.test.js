@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fleet, places } from '../src/data.js'
-import { Flight } from '../src/flight.js'
+import { fleet, places } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
 import {
   GroundWake,
   contacts,
@@ -11,10 +11,10 @@ import {
   dust,
   smoke,
   hardSurface,
-} from '../src/ground-wake.js'
-import { runway } from '../src/runway.js'
-import { localGrid } from '../src/math.js'
-import { localPosition } from '../src/apron.js'
+} from '../src/engine/ground-wake.js'
+import { runway } from '../src/world/runway.js'
+import { localGrid } from '../src/engine/math.js'
+import { localPosition } from '../src/world/apron.js'
 
 function testRoll(id = 'falcon', wet = false) {
   const f = new Flight(

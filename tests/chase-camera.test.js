@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { follow } from '../src/aerobatics.js'
-import { basis, dot, RAD } from '../src/math.js'
+import { follow } from '../src/flight/aerobatics.js'
+import { basis, dot, RAD } from '../src/engine/math.js'
 
 test('Verfolgerkamera neigt sich in Kurven und bleibt bei einer vollen Rolle nahe am Horizont', () => {
   for (const hz of [30, 60, 144]) {

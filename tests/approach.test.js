@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { airports } from '../src/data.js'
-import { apronFor, localPosition, apronStart } from '../src/apron.js'
-import { incompleteApproach, priorityTile, approachLOD, airportTiles } from '../src/approach.js'
-import { track, tour } from '../src/voyage.js'
-import { step } from '../src/math.js'
+import { airports } from '../src/flight/data.js'
+import { apronFor, localPosition, apronStart } from '../src/world/apron.js'
+import { incompleteApproach, priorityTile, approachLOD, airportTiles } from '../src/flight/approach.js'
+import { track, tour } from '../src/flight/voyage.js'
+import { step } from '../src/engine/math.js'
 const path = track(tour())
 const r = path.dest
 const arrival = { path, final: true }

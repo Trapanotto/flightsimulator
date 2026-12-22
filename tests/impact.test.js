@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Impact, impactType, strike } from '../src/impact.js'
-import { Flight } from '../src/flight.js'
-import { Shape } from '../src/aircraft.js'
-import { fleet, places } from '../src/data.js'
-import { dot, sub, orient } from '../src/math.js'
+import { Impact, impactType, strike } from '../src/flight/impact.js'
+import { Flight } from '../src/flight/flight.js'
+import { Shape } from '../src/aircraft/aircraft.js'
+import { fleet, places } from '../src/flight/data.js'
+import { dot, sub, orient } from '../src/engine/math.js'
 
 const flat = () => 420
 test('Flügelkontakt vor dem Rumpf und bei Schräglage', () => {

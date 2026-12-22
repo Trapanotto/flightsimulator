@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localGrid } from '../src/math.js'
-import { fleet, launch, places } from '../src/data.js'
-import { runway } from '../src/runway.js'
-import { Flight } from '../src/flight.js'
-import { Circuit } from '../src/circuit.js'
-import { TaxiRoute, atDistance } from '../src/taxi.js'
-import { localPosition } from '../src/apron.js'
+import { localGrid } from '../src/engine/math.js'
+import { fleet, launch, places } from '../src/flight/data.js'
+import { runway } from '../src/world/runway.js'
+import { Flight } from '../src/flight/flight.js'
+import { Circuit } from '../src/flight/circuit.js'
+import { TaxiRoute, atDistance } from '../src/flight/taxi.js'
+import { localPosition } from '../src/world/apron.js'
 
 const released = { brake: 0, power: 0, pitch: 0, yaw: 0, roll: 0, trim: 0 }
 function scene(code) {

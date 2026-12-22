@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fleet, places } from '../src/data.js'
-import { Flight } from '../src/flight.js'
-import { pilotInput, restoreControls } from '../src/flight-controls.js'
-import { Jumper } from '../src/people.js'
-import { RAD } from '../src/math.js'
+import { fleet, places } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
+import { pilotInput, restoreControls } from '../src/flight/flight-controls.js'
+import { Jumper } from '../src/flight/people.js'
+import { RAD } from '../src/engine/math.js'
 
 const calm = { assist: false, weather: 0, wind: 0 }
 const neutral = new Map()

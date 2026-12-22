@@ -17,15 +17,15 @@ const server = await createServer({
       name: 'arrival',
       enforce: 'pre',
       transform(src, file) {
-        if (file.endsWith('/src/world.js'))
+        if (file.endsWith('/src/world/world.js'))
           return src.replace('const streamOptions = {}', 'const streamOptions = { rate: 250 }')
-        if (earlier && file.endsWith('/src/stream-city.js'))
+        if (earlier && file.endsWith('/src/world/stream-city.js'))
           return src.replace(/t\.intro\s*\?\?\s*1380/, '1380')
-        if (earlier && file.endsWith('/src/city.js'))
+        if (earlier && file.endsWith('/src/world/city.js'))
           return src.replace(/const maxStep\s*=.*/, 'const maxStep=.08')
-        if (earlier && file.endsWith('/src/landlight.js'))
+        if (earlier && file.endsWith('/src/engine/landlight.js'))
           return src.replace('buildings?.transitioning ? 82 : 253', '253')
-        if (earlier && file.endsWith('/src/mirror.js'))
+        if (earlier && file.endsWith('/src/engine/mirror.js'))
           return src.replace('buildings?.transitioning ? 64 : 118', '118')
         if (!file.endsWith('/src/main.js')) return
         return (

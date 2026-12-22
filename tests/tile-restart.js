@@ -26,7 +26,7 @@ const server = await createServer({
             window.firstDraw=()=>({ready:startAreaReady,count:world.drawList.length,missing:world.missingImages,stats:world.stream.stats(),gl:gl.getError(),downloads:window.downloads.slice()})
           `,
           )
-        if (!id.endsWith('/src/world.js')) return
+        if (!id.endsWith('/src/world/world.js')) return
         return (
           "import {replayFetch} from '../tests/route-fixture.js'\n" +
           src.replace('await fetch(url, options)', `await window.fixture(replayFetch,url,options)`)
@@ -88,10 +88,10 @@ async function start(pass) {
       fromDisk: stats.diskHits,
       stored: stats.diskCount,
     })
-    await p.waitForFunction((count) => snapshot().stats.diskCount >= count, urls.length)
+    await p.waitForFunction((count) => window.snapshot().stats.diskCount >= count, urls.length)
     if (pass === 2) {
       const storage = await p.evaluate(async () => {
-        const { TileCache } = await import('./src/tile-cache.js')
+        const { TileCache } = await import('./src/world/tile-cache.js')
         const disk = new TileCache({ name: 'small', limit: 5, maxTiles: 2 })
         const url =
           'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/4326/10/12/'

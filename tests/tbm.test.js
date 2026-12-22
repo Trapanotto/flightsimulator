@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AircraftSystems } from '../src/systems.js'
-import { tbmControl, tbmKeys, leverPoint } from '../src/tbm.js'
-import { fleet } from '../src/data.js'
+import { AircraftSystems } from '../src/aircraft/systems.js'
+import { tbmControl, tbmKeys, leverPoint } from '../src/aircraft/tbm.js'
+import { fleet } from '../src/flight/data.js'
 
 function simulator(cold) {
   const s = new AircraftSystems(

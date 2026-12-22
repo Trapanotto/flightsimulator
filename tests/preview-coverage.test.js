@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { previewCoverage } from '../src/preview-coverage.js'
+import { previewCoverage } from '../src/flight/preview-coverage.js'
 
 const tile = (props = {}) => ({ gpu: {}, tex: {}, drawn: 120, photoTime: 240, ...props })
 const state = (roots, drawList = roots, missingImages = 0) => ({ roots, drawList, missingImages })

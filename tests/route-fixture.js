@@ -2,8 +2,8 @@
 // runway paths without a network or a warmed HTTP cache. A single cross section
 // is swept sideways from the nearest leg. This is NOT an actual map of the Alps.
 import { waitForLink } from './interruptions.js'
-import { clamp, mix } from '../src/math.js'
-import { tour, track } from '../src/voyage.js'
+import { clamp, mix } from '../src/engine/math.js'
+import { tour, track } from '../src/flight/voyage.js'
 import heights from './zurich-samedan.json'
 
 const route = track(tour())

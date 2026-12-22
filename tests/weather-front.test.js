@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { basis } from '../src/math.js'
-import { weatherAt, lighting } from '../src/weather.js'
-import { frontField, frontMotion, frontSun, bakeFront, fieldSize } from '../src/weather-front.js'
-import { Storm, stormCore } from '../src/storm.js'
+import { basis } from '../src/engine/math.js'
+import { weatherAt, lighting } from '../src/engine/weather.js'
+import { frontField, frontMotion, frontSun, bakeFront, fieldSize } from '../src/engine/weather-front.js'
+import { Storm, stormCore } from '../src/engine/storm.js'
 
 const weather = {
   weather: 6,

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { acousticScene } from '../src/acoustic-scene.js'
-import { FlightMixer } from '../src/acoustics.js'
-import { Flight } from '../src/flight.js'
-import { fleet, launch, places } from '../src/data.js'
-import { basis, add, orient } from '../src/math.js'
+import { acousticScene } from '../src/audio/acoustic-scene.js'
+import { FlightMixer } from '../src/audio/acoustics.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, launch, places } from '../src/flight/data.js'
+import { basis, add, orient } from '../src/engine/math.js'
 
 function sample(state, rate = 48000) {
   const mix = new FlightMixer(rate)

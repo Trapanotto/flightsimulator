@@ -13,7 +13,11 @@
     "cache-test": "node tests/tile-restart.js --profile",
     "detail-test": "node tests/mountain-render.js --profile && node tests/camera-render.js --profile && node tests/camera-render.js --profile --ldr && node tests/fms-profile.js --profile && node tests/living-profile.js --profile",
     "startup-test": "node tests/startup.js --profile",
-    "format": "prettier --write src tests index.html vite.config.js",
+    "format": "prettier --write src tests index.html vite.config.js eslint.config.js",
+    "format:check": "prettier --check src tests index.html vite.config.js eslint.config.js",
+    "lint": "eslint src tests scripts vite.config.js eslint.config.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "ci-smoke": "node tests/ci-smoke.js --profile",
     "verify": "npm test && npm run build && npm run smoke && npm run ui-test && npm run cockpit-test && npm run fleet-test && npm run explore-test && npm run impact-test && npm run lake-test && npm run cloud-test && npm run traffic-test && npm run airframe-test && npm run sound-test && npm run night-test",
     "cockpit-test": "node tests/falcon.js",
     "circuit-test": "node tests/browser-circuit.js",
@@ -66,8 +70,12 @@
     "weather-route-test": "node tests/weather-flight.js"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "playwright-core": "^1.66.0",
     "prettier": "^3.10.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.2"
   },
   "dependencies": {

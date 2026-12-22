@@ -20,8 +20,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build -- --base=/flightsimulator/
+      - run: npx playwright-core install chromium --with-deps
+      - run: npm run ci-smoke
+        env:
+          CI: '1'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

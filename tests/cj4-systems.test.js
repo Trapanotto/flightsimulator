@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fleet, places, launch } from '../src/data.js'
-import { Flight } from '../src/flight.js'
-import { pickCJ4, seat, targets } from '../src/cj4-layout.js'
-import { acousticScene } from '../src/acoustic-scene.js'
-import { FlightMixer } from '../src/acoustics.js'
-import { basis, add, orient, sub } from '../src/math.js'
-import { Shape } from '../src/aircraft.js'
-import { turbofan } from '../src/wing.js'
+import { fleet, places, launch } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
+import { pickCJ4, seat, targets } from '../src/aircraft/cj4-layout.js'
+import { acousticScene } from '../src/audio/acoustic-scene.js'
+import { FlightMixer } from '../src/audio/acoustics.js'
+import { basis, add, orient, sub } from '../src/engine/math.js'
+import { Shape } from '../src/aircraft/aircraft.js'
+import { turbofan } from '../src/aircraft/wing.js'
 
 const settings = { assist: true, wind: 0, weather: 0, motor: 1, environment: 0 }
 const neutral = { power: 0, roll: 0, yaw: 0, pitch: 0, trim: 0, brake: 0 }

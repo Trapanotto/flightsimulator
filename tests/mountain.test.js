@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cliffMesh, splitTerrainTile } from '../src/cliff-mesh.js'
-import { SnowCover, snowClimate } from '../src/snow-cover.js'
-import { architecture } from '../src/architecture.js'
-import { groundSeeds } from '../src/ground-cover.js'
+import { cliffMesh, splitTerrainTile } from '../src/world/cliff-mesh.js'
+import { SnowCover, snowClimate } from '../src/engine/snow-cover.js'
+import { architecture } from '../src/world/architecture.js'
+import { groundSeeds } from '../src/world/ground-cover.js'
 
 function wall() {
   const v = []

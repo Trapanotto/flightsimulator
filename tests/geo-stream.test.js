@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GeoStream } from '../src/geo-stream.js'
-import { lifetime, tileURL } from '../src/tile-cache.js'
+import { GeoStream } from '../src/world/geo-stream.js'
+import { lifetime, tileURL } from '../src/world/tile-cache.js'
 const next = () => new Promise((resolve) => setImmediate(resolve))
 
 const url = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/14/12525/333.terrain?v=1.43646.0'

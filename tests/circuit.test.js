@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeTerrain, sampleTerrain } from '../src/quantized.js'
-import { step } from '../src/math.js'
-import { Flight } from '../src/flight.js'
-import { fleet, places, launch } from '../src/data.js'
+import { decodeTerrain, sampleTerrain } from '../src/world/quantized.js'
+import { step } from '../src/engine/math.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet, places, launch } from '../src/flight/data.js'
 import { flightControls } from './pilot.js'
-import { localGrid } from '../src/math.js'
-import { runway } from '../src/runway.js'
-import { Circuit } from '../src/circuit.js'
+import { localGrid } from '../src/engine/math.js'
+import { runway } from '../src/world/runway.js'
+import { Circuit } from '../src/flight/circuit.js'
 const launchPoint = launch(places[2], 3)
 const grid = localGrid(launchPoint.lon, launchPoint.lat)
 function setup() {

@@ -1,49 +1,50 @@
-import { fmsHints } from './fms.js'
-import { instruments as fleetInstruments } from './fleet-systems.js'
-import { LandingRecorder } from './career.js'
-import { LiveWeather } from './live-weather.js'
-import { startPrograms, finishPrograms } from './gl.js'
-import { prepare, menuProgress, selectRegion, startupError } from './startup.js'
+import { fmsHints } from './flight/fms.js'
+import { instruments as fleetInstruments } from './aircraft/fleet-systems.js'
+import { LandingRecorder } from './flight/career.js'
+import { LiveWeather } from './world/live-weather.js'
+import { startPrograms, finishPrograms } from './engine/gl.js'
+import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
 import '@fontsource/barlow-condensed/latin-600.css'
-import { clamp, sub, add, mul, basis, orient, localGrid, damp } from './math.js'
-import { cj4Hints } from './cj4-systems.js'
-import { tbmHints } from './tbm.js'
-import { c172Hints } from './c172-systems.js'
-import { Buildings } from './city.js'
-import { ObstacleScene, pushback } from './obstacles.js'
-import { apronStart, localPosition } from './apron.js'
-import { World } from './world.js'
-import { detailViews, inspectCamera } from './inspection.js'
-import { Aircraft } from './aircraft.js'
-import { Atmosphere } from './sky.js'
-import { places, fleet, launch } from './data.js'
-import { SurfaceTraffic } from './vehicles.js'
-import { Traffic } from './traffic.js'
-import { Airspace } from './airspace.js'
-import { Storm } from './storm.js'
-import { weatherAt } from './weather.js'
-import { Flight } from './flight.js'
-import { pilotInput, restoreControls } from './flight-controls.js'
-import { interfaceUI, notify } from './ui.js'
-import { Impact, strike } from './impact.js'
-import { Plume } from './plume.js'
-import { GroundEffects } from './ground-effects.js'
-import { EngineAudio } from './audio.js'
-import { Instruments } from './hud.js'
-import { runway, landingReport } from './runway.js'
-import { Cockpit } from './cockpit.js'
-import { Circuit } from './circuit.js'
-import { Voyage, saveFlight, apronAircraft } from './voyage.js'
-import { TaxiGuide } from './taxi-guide.js'
-import { FieldLights } from './airfield.js'
-import { Cabin, Jumper } from './people.js'
-import { Interior } from './interior.js'
-import { Showcase } from './showcase.js'
-import { incompleteApproach } from './approach.js'
-import { follow } from './aerobatics.js'
-import { Walk } from './walk.js'
-import { Boarding, boardingCamera, moveHatch, toggleHatch } from './boarding.js'
-import { keyCommands, switches } from './systems.js'
+import { clamp, sub, add, mul, basis, orient, localGrid, damp } from './engine/math.js'
+import { cj4Hints } from './aircraft/cj4-systems.js'
+import { tbmHints } from './aircraft/tbm.js'
+import { c172Hints } from './aircraft/c172-systems.js'
+import { Buildings } from './world/city.js'
+import { ObstacleScene, pushback } from './world/obstacles.js'
+import { apronStart, localPosition } from './world/apron.js'
+import { World } from './world/world.js'
+import { detailViews, inspectCamera } from './flight/inspection.js'
+import { Aircraft } from './aircraft/aircraft.js'
+import { Atmosphere } from './engine/sky.js'
+import { places, fleet, launch } from './flight/data.js'
+import { SurfaceTraffic } from './world/vehicles.js'
+import { Traffic } from './world/traffic.js'
+import { Airspace } from './world/airspace.js'
+import { Storm } from './engine/storm.js'
+import { weatherAt } from './engine/weather.js'
+import { Flight } from './flight/flight.js'
+import { createSettings, saveSettings } from './ui/settings-store.js'
+import { pilotInput } from './flight/flight-controls.js'
+import { interfaceUI, notify } from './ui/ui.js'
+import { Impact, strike } from './flight/impact.js'
+import { Plume } from './engine/plume.js'
+import { GroundEffects } from './engine/ground-effects.js'
+import { EngineAudio } from './audio/audio.js'
+import { Instruments } from './ui/hud.js'
+import { runway, landingReport } from './world/runway.js'
+import { Cockpit } from './aircraft/cockpit.js'
+import { Circuit } from './flight/circuit.js'
+import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
+import { TaxiGuide } from './flight/taxi-guide.js'
+import { FieldLights } from './world/airfield.js'
+import { Cabin, Jumper } from './flight/people.js'
+import { Interior } from './aircraft/interior.js'
+import { Showcase } from './flight/showcase.js'
+import { incompleteApproach } from './flight/approach.js'
+import { follow } from './flight/aerobatics.js'
+import { Walk } from './flight/walk.js'
+import { Boarding, boardingCamera, moveHatch, toggleHatch } from './flight/boarding.js'
+import { keyCommands, switches } from './aircraft/systems.js'
 
 const $ = (id) => document.getElementById(id)
 const canvas = $('scene')
@@ -70,45 +71,7 @@ canvas.addEventListener('webglcontextlost', () => {
   else fault(message)
 })
 
-const settings = {
-  weather: 1,
-  frontOffset: 3,
-  frontEpoch: 0,
-  baseShift: 0,
-  cloudDepth: 1,
-  lightning: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  hour: 14.5,
-  quality: 1,
-  buildings: true,
-  traffic: true,
-  trails: true,
-  minimap: true,
-  roadTraffic: true,
-  ships: true,
-  ...restoreControls(),
-  get assist() {
-    return app.spec.id === 'heli' ? this.rotorAssist : this.wingAssist
-  },
-  set assist(active) {
-    if (app.spec.id === 'heli') this.rotorAssist = active
-    else this.wingAssist = active
-  },
-  wind: 0,
-  sound: true,
-  volume: 0.75,
-  motor: 1,
-  environment: 0.86,
-  economy: false,
-  debug: false,
-}
-const saved = 'alpine-flight-v1'
-try {
-  const prefs = JSON.parse(localStorage.getItem(saved))
-  if ([0, 1, 2].includes(prefs?.quality)) {
-    const { assist, ...current } = prefs
-    Object.assign(settings, current, restoreControls(prefs))
-  }
-} catch {}
+const settings = createSettings(() => app.spec.id)
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
 let aircraft, cockpit, buildings
@@ -201,49 +164,7 @@ let frames = 0,
   audioTick = 0,
   missingSince = 0
 function save() {
-  const {
-    quality,
-    economy,
-    wingAssist,
-    rotorAssist,
-    autoChute,
-    debug,
-    sound,
-    buildings,
-    lightning,
-    traffic,
-    trails,
-    minimap,
-    roadTraffic,
-    ships,
-    volume,
-    motor,
-    environment,
-  } = settings
-  try {
-    localStorage.setItem(
-      saved,
-      JSON.stringify({
-        quality,
-        economy,
-        wingAssist,
-        rotorAssist,
-        autoChute,
-        debug,
-        sound,
-        buildings,
-        lightning,
-        traffic,
-        trails,
-        minimap,
-        roadTraffic,
-        ships,
-        volume,
-        motor,
-        environment,
-      }),
-    )
-  } catch {}
+  saveSettings(settings)
 }
 function audio() {
   if (!settings.sound) return sound.mute()

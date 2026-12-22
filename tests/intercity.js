@@ -24,7 +24,7 @@ const server = await createServer({
       name: 'intercity',
       enforce: 'pre',
       transform(src, id) {
-        if (replay && id.endsWith('/src/world.js')) {
+        if (replay && id.endsWith('/src/world/world.js')) {
           assert.ok(src.includes('await fetch(url,'))
           return (
             "import {replayFetch} from '/tests/route-fixture.js'\n" +

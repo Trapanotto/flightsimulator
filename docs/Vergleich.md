@@ -44,7 +44,7 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 
 **Eine vollständige [Platzrunde in Zürich](Platzrunde.md)** führt vom Kaltstart am Stand E5 zur Piste 16 und nach dem Aufsetzen wieder zum Einweiser. Die beiden Flughäfen Zürich und Samedan haben bewegliches Personal. Die Fahrzeuge bremsen, wenn das Flugzeug sich nähert. Die Standplätze und Rollwege wurden im Spiel entworfen. Die erste Fassung dieser Runde enthielt noch keinen kreuzenden Platzverkehr.
 
-**Beim Kontakt mit der Piste** hängt der Effekt von der Nässe ab. Die Räder werfen bei Regen Gischt auf. Auf trockenem Asphalt entstehen beim Aufsetzen Rauch und kurze Gummispuren. Tür, Treppe, Fahrwerk, Klappen, Rollgeräusch und Bremsen sind in der [Klangprobe](Vorfeld-Klang.wav) zu hören.
+**Beim Kontakt mit der Piste** hängt der Effekt von der Nässe ab. Die Räder werfen bei Regen Gischt auf. Auf trockenem Asphalt entstehen beim Aufsetzen Rauch und kurze Gummispuren. Tür, Treppe, Fahrwerk, Klappen, Rollgeräusch und Bremsen sind in der [Klangprobe](Vorfeld-Klang.mp3) zu hören.
 
 ![Sprühfahnen im Regen](Gischt.jpg)
 
@@ -76,7 +76,7 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 | Fluggefühl | 120 Physikschritte pro Sekunde, Rollen und Loopings, abschaltbare Stabilisierung. Acht manuelle Flächenmodelle mit Trägheit, angeströmten Teilflächen, einseitigem Abriss, Schwerpunktänderung und Bodeneffekt | Überprüfte Flugleistungsdaten, reproduzierbares Trudeln, unabhängige Radkräfte und differenzierte Rotorphysik. |
 | Kabine und Boden | Freie Kamera im Innenraum, Rundgang, Absprung und steuerbarer Schirm | Geführtes Einsteigen ist bisher in der TBM und der Skyhawk möglich. Für alle Muster fehlen frei begehbare Treppen, Passagiere und bedienbare Prüfpunkte. Geladene Gebäudedetails blockieren den Weg. Bäume und ferne Ersatzgebäude bleiben ohne Kontakt. |
 | Betrieb | Zwei Platzrunden mit Einweiser und optionaler Rollhilfe, Übungsrunde, freie Flüge, neun Pisten, zwei gestaltete Vorfelder mit Rollwegen, Gepäckzügen und parkenden Maschinen, Karte, Ortssuche, simulierter Luft-, Strassen- und Schiffsverkehr | Weitere Flugplätze, dynamisch koordinierter Rollverkehr, Live-Verkehr und Funk. Ankunft und Abflug sind in den beiden Platzrunden festgelegt. |
-| Ton | Eigene [Stereosynthese](Klangprobe.wav) mit lastabhängigen Motoren, Luftschrauben, Rotor, Turbinen, Kabinendämpfung, Wind, Wetter, Rollgeräuschen, Mechanik, Übergang an der Tür und Vorbeiflug | Aufnahmen jedes Musters bei mehreren Drehzahlen und Lastzuständen, Reflexionen in engen Tälern, richtungsabhängige Schallausbreitung um Gebäude. |
+| Ton | Eigene [Stereosynthese](Klangprobe.mp3) mit lastabhängigen Motoren, Luftschrauben, Rotor, Turbinen, Kabinendämpfung, Wind, Wetter, Rollgeräuschen, Mechanik, Übergang an der Tür und Vorbeiflug | Aufnahmen jedes Musters bei mehreren Drehzahlen und Lastzuständen, Reflexionen in engen Tälern, richtungsabhängige Schallausbreitung um Gebäude. |
 
 Die [offizielle Funktionsübersicht](https://www.flightsimulator.com/microsoft-flight-simulator-2024/) beschreibt die deutlich ausführlichere Physik, Bordsysteme, Vorflugkontrollen und Flugplanung des Vergleichsprodukts. Diese Funktionen geben die Richtung für die Weiterentwicklung vor. Ein Anspruch auf identische Flugleistungen oder vergleichbare Systemtiefe besteht für den jetzigen Stand nicht.
 

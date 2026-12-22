@@ -28,12 +28,12 @@ try {
   )
   await page.goto(base + 'plot')
   await page.evaluate(async () => {
-    const { Atmosphere, viewGLSL } = await import('/src/sky.js')
-    const { vegetation, forestShader } = await import('/src/forest.js')
-    const { copseVertex, copseFragment } = await import('/src/district-shaders.js')
-    const { program, mesh, texture } = await import('/src/gl.js')
-    const { basis, cameraMatrix } = await import('/src/math.js')
-    const { lighting } = await import('/src/weather.js')
+    const { Atmosphere, viewGLSL } = await import('/src/engine/sky.js')
+    const { vegetation, forestShader } = await import('/src/world/forest.js')
+    const { copseVertex, copseFragment } = await import('/src/world/district-shaders.js')
+    const { program, mesh, texture } = await import('/src/engine/gl.js')
+    const { basis, cameraMatrix } = await import('/src/engine/math.js')
+    const { lighting } = await import('/src/engine/weather.js')
     const { massif } = await import('/tests/alpine-profile.js')
     const gl = document
       .querySelector('canvas')

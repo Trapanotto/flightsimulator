@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "WebWorker"]
+  },
+  "include": [
+    "src/engine/**/*.js",
+    "src/audio/**/*.js",
+    "src/flight/**/*.js",
+    "src/world/**/*.js",
+    "src/ui/settings-store.js",
+    "src/ui/controls-help.js",
+    "src/types.d.ts"
+  ]
+}

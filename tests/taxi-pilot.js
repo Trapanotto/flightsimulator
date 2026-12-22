@@ -1,7 +1,7 @@
 // Test-only driver. No assignments to aircraft state. Coordinates are
 // relative to the runway used in the game, in metres along and to the right.
-import { apronFor, apronStart } from '../src/apron.js'
-import { angle, clamp } from '../src/math.js'
+import { apronFor, apronStart } from '../src/world/apron.js'
+import { angle, clamp } from '../src/engine/math.js'
 export function taxiPilot(strip) {
   const l = apronFor(strip.code),
     s = apronStart(strip.code)

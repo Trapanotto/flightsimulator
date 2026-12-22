@@ -1,4 +1,4 @@
-import { clamp, angle } from '../src/math.js'
+import { clamp, angle } from '../src/engine/math.js'
 import { automaticInput } from './pilot.js'
 
 // Test joystick for the TBM. All control inputs go through the regular actuators.

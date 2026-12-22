@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-import { apronStart } from '../src/apron.js'
+import { apronStart } from '../src/world/apron.js'
 mkdirSync('.playwright', { recursive: true })
 const server = await createServer({
   cacheDir: 'node_modules/.vite-ramp',

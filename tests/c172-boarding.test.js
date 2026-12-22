@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { Boarding, boardingCamera, moveHatch, toggleHatch } from '../src/boarding.js'
-import { fleet, launch, places } from '../src/data.js'
-import { basis, sub, angle } from '../src/math.js'
-import { acousticScene } from '../src/acoustic-scene.js'
-import { skyhawkWalk } from '../src/walk.js'
-import { skySeat } from '../src/c172-cabin.js'
-import { station172, skin172 } from '../src/c172-airframe.js'
+import { Flight } from '../src/flight/flight.js'
+import { Boarding, boardingCamera, moveHatch, toggleHatch } from '../src/flight/boarding.js'
+import { fleet, launch, places } from '../src/flight/data.js'
+import { basis, sub, angle } from '../src/engine/math.js'
+import { acousticScene } from '../src/audio/acoustic-scene.js'
+import { skyhawkWalk } from '../src/flight/walk.js'
+import { skySeat } from '../src/aircraft/c172-cabin.js'
+import { station172, skin172 } from '../src/aircraft/c172-airframe.js'
 
 const flight = (start = 3) =>
   new Flight(

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dominantLake, mirrorView } from '../src/mirror.js'
-import { basis, cameraMatrix, sub } from '../src/math.js'
-import { shoreField, shoreMargin, shoalWidth } from '../src/shore-field.js'
+import { dominantLake, mirrorView } from '../src/engine/mirror.js'
+import { basis, cameraMatrix, sub } from '../src/engine/math.js'
+import { shoreField, shoreMargin, shoalWidth } from '../src/world/shore-field.js'
 
 test('Spiegelbild hält den Uferpunkt auch bei Rückenflug fest', () => {
   const map = (matrix, p) =>

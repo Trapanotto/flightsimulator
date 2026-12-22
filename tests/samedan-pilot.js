@@ -1,5 +1,5 @@
 import { fullPilot } from './full-pilot.js'
-import { clamp } from '../src/math.js'
+import { clamp } from '../src/engine/math.js'
 
 // Test joystick only. Preserve the normal six phases and all game controls.
 // Round out over the sloping 03 using the current radio height.

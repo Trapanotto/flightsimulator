@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fleet } from '../src/data.js'
-import { Flight } from '../src/flight.js'
+import { fleet } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
 import {
   at,
   fleetPanel,
@@ -10,8 +10,8 @@ import {
   hardware,
   pickFleet,
   powerGrip,
-} from '../src/fleet-panel.js'
-import { basis, dot, sub } from '../src/math.js'
+} from '../src/aircraft/fleet-panel.js'
+import { basis, dot, sub } from '../src/engine/math.js'
 
 for (const spec of fleet.filter((spec) => fleetPanel(spec.id))) {
   test(spec.id + ' · Schalter und Drehknöpfe aus drei Sitzpositionen erreichbar', () => {

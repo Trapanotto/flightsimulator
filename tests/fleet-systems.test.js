@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight } from '../src/flight.js'
-import { fleet } from '../src/data.js'
-import { instruments } from '../src/fleet-systems.js'
+import { Flight } from '../src/flight/flight.js'
+import { fleet } from '../src/flight/data.js'
+import { instruments } from '../src/aircraft/fleet-systems.js'
 
 const neutral = { pitch: 0, roll: 0, yaw: 0, power: 0, trim: 0, brake: 0 }
 const weather = { assist: true, wind: 0, weather: 0 }

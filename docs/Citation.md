@@ -47,7 +47,7 @@ Links siehst du die Fluglage und darunter die Kursskala. Der weisse Kasten links
 
 ![Mittelkonsole mit Doppelschubhebel, Rastmarkierungen, Steuerhörnern und Pedalen](cj4-console.jpg)
 
-[Hörprobe aus dem Simulator · 22 Sekunden Stereo, WAV](cj4-start.wav)
+[Hörprobe aus dem Simulator · 22 Sekunden Stereo, MP3](cj4-start.mp3)
 
 Mit Kopfhörern hörst du zuerst die linke Turbine. Nach fünf Sekunden kommt rechts die zweite hinzu. Bei zehn Sekunden schaltet die Demo links ab. Ab Sekunde 14 läuft die linke Seite erneut hoch. Zum Schluss steigen beide Drehzahlen unter Last. Die Hörprobe stammt aus den Simulationsschritten und demselben Stereomischer wie die Browserfassung. Sie enthält keine fremden Tonaufnahmen.
 

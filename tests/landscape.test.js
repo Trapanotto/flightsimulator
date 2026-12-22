@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CloudBudget } from '../src/cloud-budget.js'
-import { gradientVolume } from '../src/terrain-material.js'
-import { partitionForest, drawStands } from '../src/forest-batches.js'
-import { basis } from '../src/math.js'
+import { CloudBudget } from '../src/engine/cloud-budget.js'
+import { gradientVolume } from '../src/world/terrain-material.js'
+import { partitionForest, drawStands } from '../src/world/forest-batches.js'
+import { basis } from '../src/engine/math.js'
 
 test('Geländerelief bewahrt die Rauschwerte und die Ableitungen über alle sechs Ränder', () => {
   const src = Uint8Array.from(

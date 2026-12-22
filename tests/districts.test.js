@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localGrid, basis } from '../src/math.js'
+import { localGrid, basis } from '../src/engine/math.js'
 import {
   vectorIndex,
   vectorURL,
@@ -8,8 +8,8 @@ import {
   districts,
   StreamPace,
   districtLimits,
-} from '../src/district-grid.js'
-import { decodeFootprints, shells } from '../src/footprints.js'
+} from '../src/world/district-grid.js'
+import { decodeFootprints, shells } from '../src/world/footprints.js'
 function ring(a) {
   return a.map(([x, y]) => ({ x, y }))
 }

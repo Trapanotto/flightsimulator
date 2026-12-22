@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#121b28" />
     <title>Trapanotto Flight Simulator · Schweiz</title>
     <link rel="icon" href="/trapanotto.svg" />
-    <link rel="stylesheet" href="/src/style.css" />
-    <link rel="stylesheet" href="/src/startup.css" />
-    <link rel="stylesheet" href="/src/departures.css" />
-    <link rel="stylesheet" href="/src/flight-menu.css" />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+    <link rel="stylesheet" href="/src/ui/startup.css" />
+    <link rel="stylesheet" href="/src/ui/departures.css" />
+    <link rel="stylesheet" href="/src/ui/flight-menu.css" />
   </head>
   <body>
     <canvas hidden id="scene" aria-label="3D-Flugsimulator"></canvas>
@@ -224,7 +224,7 @@
       >© Daten: swisstopo, BAFU, BFE</a
     >
     <script type="module">
-      import { moduleError } from '/src/startup.js'
+      import { moduleError } from '/src/ui/startup.js'
       import('/src/main.js').catch(moduleError)
     </script>
   </body>

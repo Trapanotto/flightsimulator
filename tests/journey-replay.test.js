@@ -4,11 +4,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { tour, departureSpot, Voyage } from '../src/voyage.js'
-import { localGrid } from '../src/math.js'
-import { launch, fleet } from '../src/data.js'
-import { Flight } from '../src/flight.js'
-import { localPosition, apronStart } from '../src/apron.js'
+import { tour, departureSpot, Voyage } from '../src/flight/voyage.js'
+import { localGrid } from '../src/engine/math.js'
+import { launch, fleet } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
+import { localPosition, apronStart } from '../src/world/apron.js'
 import { journeyInput } from './voyage-pilot.js'
 
 test('TBM von E5 nach S5 über 601 gespeicherte Höhen, mit beiden Rollhalten und Abschalten', () => {

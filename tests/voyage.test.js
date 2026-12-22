@@ -10,11 +10,11 @@ import {
   journal,
   saveFlight,
   estimate,
-} from '../src/voyage.js'
-import { Flight } from '../src/flight.js'
-import { localGrid } from '../src/math.js'
-import { launch, fleet, airports } from '../src/data.js'
-import { balance, loading } from '../src/rigid-flight.js'
+} from '../src/flight/voyage.js'
+import { Flight } from '../src/flight/flight.js'
+import { localGrid } from '../src/engine/math.js'
+import { launch, fleet, airports } from '../src/flight/data.js'
+import { balance, loading } from '../src/flight/rigid-flight.js'
 
 function begin(plan = tour(), spec = fleet[0]) {
   const spot = launch(departureSpot(plan), plan.start)
@@ -121,7 +121,7 @@ test('Flugbuch behält die letzten 40 gültigen Flüge und toleriert fehlenden S
   }
 })
 test('Zürich bis Engadin mit echten Geländedreiecken', { skip: process.env.LIVE !== '1' }, async () => {
-  const { samplePath } = await import('../src/route-profile.js')
+  const { samplePath } = await import('../src/ui/route-profile.js')
   const path = track(tour())
   const samples = await samplePath(path, new AbortController().signal)
   assert.ok(samples.length >= 590)

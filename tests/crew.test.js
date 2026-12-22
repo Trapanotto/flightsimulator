@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apronStart, apronPlan, localPosition } from '../src/apron.js'
-import { airports } from '../src/data.js'
-import { runway } from '../src/runway.js'
-import { basis, localGrid } from '../src/math.js'
-import { GroundServices, aircraftNearStand, guidance, peopleAt } from '../src/crew-motion.js'
-import { jointCount, pose } from '../src/crew-model.js'
+import { apronStart, apronPlan, localPosition } from '../src/world/apron.js'
+import { airports } from '../src/flight/data.js'
+import { runway } from '../src/world/runway.js'
+import { basis, localGrid } from '../src/engine/math.js'
+import { GroundServices, aircraftNearStand, guidance, peopleAt } from '../src/world/crew-motion.js'
+import { jointCount, pose } from '../src/world/crew-model.js'
 
 for (const code of ['LSZH', 'LSZS']) {
   const s = runway(localGrid(...airports[code].slice(2, 4)), code)

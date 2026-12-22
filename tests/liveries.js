@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { offline } from './offline.js'
-import { fleet } from '../src/data.js'
+import { fleet } from '../src/flight/data.js'
 
 assert.ok(offline.proxy)
 mkdirSync('.playwright', { recursive: true })
@@ -43,9 +43,9 @@ try {
   )
   await page.goto(origin + '/review')
   await page.evaluate(async () => {
-    const { Aircraft } = await import('/src/aircraft.js')
-    const { basis, cameraMatrix, mul, sub, norm } = await import('/src/math.js')
-    const { fleet } = await import('/src/data.js')
+    const { Aircraft } = await import('/src/aircraft/aircraft.js')
+    const { basis, cameraMatrix, mul, sub, norm } = await import('/src/engine/math.js')
+    const { fleet } = await import('/src/flight/data.js')
     const gl = document
       .querySelector('canvas')
       .getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true })

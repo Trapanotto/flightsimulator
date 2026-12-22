@@ -1,4 +1,4 @@
-import { angle, clamp } from '../src/math.js'
+import { angle, clamp } from '../src/engine/math.js'
 export function flightControls(f, c, cmd) {
   const { altitude, direction } = c.guidance(f)
   const delta = angle(direction - f.heading)

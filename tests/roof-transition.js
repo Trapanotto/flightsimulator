@@ -81,7 +81,7 @@ const server = await createServer({
       name: 'roof-lab',
       enforce: 'pre',
       transform(src, id) {
-        if (id.endsWith('/src/district-shaders.js'))
+        if (id.endsWith('/src/world/district-shaders.js'))
           return src.replace(
             'alpha*=1.-smoothstep(.22,.98,mix(previous,sampleAt.b,atlasMix));',
             'if(atlasMix<0.)alpha*=1.-smoothstep(.27,.93,sampleAt.b);else alpha*=1.-smoothstep(.22,.98,mix(previous,sampleAt.b,atlasMix));',

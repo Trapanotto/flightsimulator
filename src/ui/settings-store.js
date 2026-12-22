@@ -1,0 +1,78 @@
+import { restoreControls } from '../flight/flight-controls.js'
+
+export const SETTINGS_KEY = 'alpine-flight-v1'
+
+const PERSISTED_KEYS = [
+  'quality',
+  'economy',
+  'wingAssist',
+  'rotorAssist',
+  'autoChute',
+  'debug',
+  'sound',
+  'buildings',
+  'lightning',
+  'traffic',
+  'trails',
+  'minimap',
+  'roadTraffic',
+  'ships',
+  'volume',
+  'motor',
+  'environment',
+]
+
+export function createSettings(getSpecId) {
+  const settings = {
+    weather: 1,
+    frontOffset: 3,
+    frontEpoch: 0,
+    baseShift: 0,
+    cloudDepth: 1,
+    lightning: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    hour: 14.5,
+    quality: 1,
+    buildings: true,
+    traffic: true,
+    trails: true,
+    minimap: true,
+    roadTraffic: true,
+    ships: true,
+    ...restoreControls(),
+    get assist() {
+      return getSpecId() === 'heli' ? this.rotorAssist : this.wingAssist
+    },
+    set assist(active) {
+      if (getSpecId() === 'heli') this.rotorAssist = active
+      else this.wingAssist = active
+    },
+    wind: 0,
+    sound: true,
+    volume: 0.75,
+    motor: 1,
+    environment: 0.86,
+    economy: false,
+    debug: false,
+  }
+  loadSettings(settings)
+  return settings
+}
+
+export function loadSettings(settings) {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(SETTINGS_KEY))
+    if ([0, 1, 2].includes(prefs?.quality)) {
+      const { assist: _assist, ...current } = prefs
+      Object.assign(settings, current, restoreControls(prefs))
+    }
+  } catch {}
+  return settings
+}
+
+export function saveSettings(settings) {
+  const payload = {}
+  for (const key of PERSISTED_KEYS) payload[key] = settings[key]
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload))
+  } catch {}
+}

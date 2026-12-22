@@ -46,7 +46,7 @@ Die [Platzrunde ab E5](docs/Platzrunde.md) verbindet den Rundgang, den Kaltstart
 
 ![Rückkehr zum beleuchteten Stand E5 in Zürich](docs/E5-Nacht.jpg)
 
-Zürich hat ein neu gestaltetes Empfangsgebäude mit Hangar. Je fünf Personen beleben die [Vorfelder in Zürich und Samedan](docs/Flugplatz.md). Die [Bodeneffekte](docs/Gischt.jpg) reagieren auf Geschwindigkeit, Nässe und Wind. Die [Hörprobe](docs/Vorfeld-Klang.wav) gibt die Türmechanik, die Drehzahl des Antriebs und den Übergang zur Aussenansicht wieder.
+Zürich hat ein neu gestaltetes Empfangsgebäude mit Hangar. Je fünf Personen beleben die [Vorfelder in Zürich und Samedan](docs/Flugplatz.md). Die [Bodeneffekte](docs/Gischt.jpg) reagieren auf Geschwindigkeit, Nässe und Wind. Die [Hörprobe](docs/Vorfeld-Klang.mp3) gibt die Türmechanik, die Drehzahl des Antriebs und den Übergang zur Aussenansicht wieder.
 
 **Prüfung der Version 0.6 am 12. Dezember 2026.** 93 Modultests einschliesslich der Live-Daten, der Produktionsbuild und die zwölf Standardprüfungen in Edge waren erfolgreich. Die vier [Flugprotokolle](docs/Platzrunde.md#prüfprotokoll) dokumentieren die Rückkehr nach rund 26,5 km bei Tag, Regen und Nacht. Der Testpilot steuert im beschleunigten Browserlauf. Unabhängig davon wurden die Bodenmannschaft in 14 Ansichten, der neue Empfang in sieben Ansichten sowie neun Szenen zu Bodeneffekten geprüft. Die Audioprüfung erfasst das Ausgangssignal im Browser. Ein vollständiger manueller Vergleich auf verschiedenen Rechnern bleibt offen.
 
@@ -88,7 +88,7 @@ Die [Messwerte](docs/Stadtflug.md) dokumentieren das Nachladen der Stadtmodelle.
 
 Im dritten Durchlauf trat ein langer Aussetzer auf. Seine Ursache bleibt offen. Die Zeit für die Übergänge läuft jetzt pro Bild maximal 70 ms weiter. Der Einblendwert pro Kachel ändert sich um höchstens acht Prozentpunkte pro Renderbild. Im letzten Durchlauf mit 1874 Bildintervallen erfasste die Prüfung 0 Sprünge von mehr als 16 Prozentpunkten zwischen zwei Stichproben. Die Prüfung erfasst den Übergang der Kachel, keine Pixelunterschiede der gesamten Szene. Ein erneuter Test mit leerem Browserprofil und begrenzter Bandbreite steht aus.
 
-[Anflug in 1440p](docs/Zuerich-Anflug.jpg) · [Ufer bei Tag](docs/Zuerichsee-Tag.jpg) · [Quartier im Tiefflug](docs/Zuerich-Quartier.jpg) · [Nacht](docs/Zuerichsee-Nacht.jpg) · [Wolkentürme](docs/Wolkentuerme.jpg) · [Verkehr](docs/Kondensstreifen.jpg) · [Hörprobe](docs/Klangprobe.wav)
+[Anflug in 1440p](docs/Zuerich-Anflug.jpg) · [Ufer bei Tag](docs/Zuerichsee-Tag.jpg) · [Quartier im Tiefflug](docs/Zuerich-Quartier.jpg) · [Nacht](docs/Zuerichsee-Nacht.jpg) · [Wolkentürme](docs/Wolkentuerme.jpg) · [Verkehr](docs/Kondensstreifen.jpg) · [Hörprobe](docs/Klangprobe.mp3)
 
 **Flugzeuge** im rechtwinkligen Blick auf die Markierung. Die Bildprüfung in Edge ergab auf der Tragfläche [283 × 283 Pixel](docs/Schweizerkreuz.jpg), am Seitenleitwerk 196 × 197 Pixel. Bei schrägem Blick verkürzt die Perspektive die sichtbaren Arme. [Tragfläche](docs/Tragflaeche.jpg) · [Fahrwerk](docs/Fahrwerk.jpg) · [Triebwerk](docs/Triebwerk.jpg)
 

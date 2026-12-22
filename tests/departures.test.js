@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { airports, places, launch } from '../src/data.js'
-import { customPlace, departureName, matches } from '../src/departures.js'
+import { airports, places, launch } from '../src/flight/data.js'
+import { customPlace, departureName, matches } from '../src/flight/departures.js'
 
 test('Startort · ICAO, Umlaute und Kombinationen werden lokal gefunden', () => {
   for (const text of ['Zürich', 'Zurich', 'ZUERICH', 'lszh', 'zur LSZH']) {

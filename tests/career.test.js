@@ -8,12 +8,12 @@ import {
   sortie,
   missionWeather,
   careerKey,
-} from '../src/career.js'
-import { launch, airports, fleet } from '../src/data.js'
-import { localGrid } from '../src/math.js'
-import { Flight } from '../src/flight.js'
-import { Voyage, tour, departureSpot } from '../src/voyage.js'
-import { runway } from '../src/runway.js'
+} from '../src/flight/career.js'
+import { launch, airports, fleet } from '../src/flight/data.js'
+import { localGrid } from '../src/engine/math.js'
+import { Flight } from '../src/flight/flight.js'
+import { Voyage, tour, departureSpot } from '../src/flight/voyage.js'
+import { runway } from '../src/world/runway.js'
 import { flyFinal } from './final-pilot.js'
 
 test('Seitenwind beim Aufsetzen bleibt bis zum Abbau durch die Bodenhaftung erhalten', () => {

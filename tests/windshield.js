@@ -101,7 +101,7 @@ const server = await createServer({
       name: 'offline-windshield',
       enforce: 'pre',
       transform(src, id) {
-        if (id.endsWith('/src/world.js')) {
+        if (id.endsWith('/src/world/world.js')) {
           assert.ok(src.includes('await fetch(url,'))
           return (
             "import {replayFetch} from '/tests/route-fixture.js'\n" +

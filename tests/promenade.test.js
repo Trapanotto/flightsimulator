@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { districtStyle } from '../src/street-windows.js'
-import { banks, shoreWalkers } from '../src/promenade.js'
-import { localGrid } from '../src/math.js'
-import { architecture } from '../src/architecture.js'
-import { arrivalDuration, envelope } from '../src/stream-city.js'
+import { districtStyle } from '../src/world/street-windows.js'
+import { banks, shoreWalkers } from '../src/world/promenade.js'
+import { localGrid } from '../src/engine/math.js'
+import { architecture } from '../src/world/architecture.js'
+import { arrivalDuration, envelope } from '../src/world/stream-city.js'
 test('Zürich, Bern und Luzern · Altstadtstile bleiben auch beim Streckenflug stabil', () => {
   for (const grid of [localGrid(8.54, 47.36), localGrid(9.8, 46.52)]) {
     for (const [lon, lat, kind] of [

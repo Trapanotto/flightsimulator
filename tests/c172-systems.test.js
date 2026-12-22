@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fleet, places } from '../src/data.js'
-import { Flight } from '../src/flight.js'
-import { AircraftSystems } from '../src/systems.js'
-import { targets, at, pick172 } from '../src/c172-layout.js'
-import { c172Hints } from '../src/c172-systems.js'
-import { sub, RAD } from '../src/math.js'
+import { fleet, places } from '../src/flight/data.js'
+import { Flight } from '../src/flight/flight.js'
+import { AircraftSystems } from '../src/aircraft/systems.js'
+import { targets, at, pick172 } from '../src/aircraft/c172-layout.js'
+import { c172Hints } from '../src/aircraft/c172-systems.js'
+import { sub, RAD } from '../src/engine/math.js'
 
 const spec = fleet.find((a) => a.id === 'sport')
 function panel(start = 3) {

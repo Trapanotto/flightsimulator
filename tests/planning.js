@@ -13,7 +13,7 @@ const server = await createServer({
       name: 'planner',
       enforce: 'pre',
       transform(src, id) {
-        if (profile && id.endsWith('/src/world.js')) {
+        if (profile && id.endsWith('/src/world/world.js')) {
           assert.ok(src.includes('await fetch(url,'))
           // Keep the normal request budget to expose competition between
           // foreground profile queries and background imagery.
@@ -75,8 +75,8 @@ try {
   console.log(await p.innerText('#terrainStatus'))
   if (cached) {
     const data = await p.evaluate(async () => {
-      const { track, tour } = await import('/src/voyage.js')
-      const { samplePath } = await import('/src/route-profile.js')
+      const { track, tour } = await import('/src/flight/voyage.js')
+      const { samplePath } = await import('/src/ui/route-profile.js')
       const samples = await samplePath(track(tour()), new AbortController().signal)
       return samples.map((p) => (p.h === null ? null : Math.round(p.h * 10) / 10))
     })
@@ -154,14 +154,14 @@ try {
   const replay = profile ? 'docs/Streckenflug-010.json' : '.playwright/journey-replay.json'
   if (cached && existsSync(replay)) {
     const previous = await p.evaluate(async () => {
-      const { bookKey } = await import('/src/voyage.js')
+      const { bookKey } = await import('/src/flight/voyage.js')
       return localStorage.getItem(bookKey)
     })
     try {
       assert.ok(
         await p.evaluate(
           async (record) => {
-            const { bookKey, saveFlight } = await import('/src/voyage.js')
+            const { bookKey, saveFlight } = await import('/src/flight/voyage.js')
             localStorage.removeItem(bookKey)
             return saveFlight(record)
           },
@@ -181,7 +181,7 @@ try {
       console.log('Flugbuch und Neuplanung mit Offline-Reise geprüft')
     } finally {
       await p.evaluate(async (prev) => {
-        const { bookKey } = await import('/src/voyage.js')
+        const { bookKey } = await import('/src/flight/voyage.js')
         if (prev === null) localStorage.removeItem(bookKey)
         else localStorage.setItem(bookKey, prev)
       }, previous)
@@ -192,7 +192,7 @@ try {
 } catch (e) {
   console.log(
     await p.evaluate(async () => {
-      const { stream } = await import('/src/world.js')
+      const { stream } = await import('/src/world/world.js')
       return {
         status: document.querySelector('#terrainStatus')?.innerText,
         stream: stream.stats(),

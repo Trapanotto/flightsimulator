@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { localGrid } from '../src/math.js'
-import { airports } from '../src/data.js'
+import { localGrid } from '../src/engine/math.js'
+import { airports } from '../src/flight/data.js'
 import {
   railway,
   railTrack,
@@ -12,11 +12,11 @@ import {
   LocalLife,
   monuments,
   pastures,
-} from '../src/living-motion.js'
-import { lifeModels } from '../src/living-models.js'
-import { landmarkModels } from '../src/living-landmarks.js'
-import { routePoint } from '../src/routes.js'
-import { runway } from '../src/runway.js'
+} from '../src/world/living-motion.js'
+import { lifeModels } from '../src/world/living-models.js'
+import { landmarkModels } from '../src/world/living-landmarks.js'
+import { routePoint } from '../src/world/routes.js'
+import { runway } from '../src/world/runway.js'
 
 const grid = localGrid(8.519, 47.3825)
 const daytime = {

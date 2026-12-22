@@ -40,9 +40,9 @@ try {
   })
   await page.goto(base + 'test-sky')
   await page.evaluate(async () => {
-    const { Atmosphere } = await import('/src/sky.js')
-    const { lighting } = await import('/src/weather.js')
-    const { basis, cameraMatrix } = await import('/src/math.js')
+    const { Atmosphere } = await import('/src/engine/sky.js')
+    const { lighting } = await import('/src/engine/weather.js')
+    const { basis, cameraMatrix } = await import('/src/engine/math.js')
     const gl = document
       .querySelector('canvas')
       .getContext('webgl2', { alpha: false, preserveDrawingBuffer: true })

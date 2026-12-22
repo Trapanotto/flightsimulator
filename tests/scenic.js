@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { scenicFlights } from '../src/scenic.js'
+import { scenicFlights } from '../src/world/scenic.js'
 mkdirSync('.playwright', { recursive: true })
 const thumbs = !!process.env.THUMBNAILS
 const server = await createServer({

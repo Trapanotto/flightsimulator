@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { airports, fleet } from '../src/data.js'
-import { Voyage, tour } from '../src/voyage.js'
-import { localPosition } from '../src/apron.js'
-import { atDistance } from '../src/taxi.js'
-import { taxiEstimate } from '../src/field-traffic-slots.js'
+import { airports, fleet } from '../src/flight/data.js'
+import { Voyage, tour } from '../src/flight/voyage.js'
+import { localPosition } from '../src/world/apron.js'
+import { atDistance } from '../src/flight/taxi.js'
+import { taxiEstimate } from '../src/world/field-traffic-slots.js'
 
 // Only simulation time and measured runway coordinates. No browser, tiles
 // or network are needed to exercise services and thresholds in isolation.
