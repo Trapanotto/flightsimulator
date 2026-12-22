@@ -1,4 +1,5 @@
 import { restoreControls } from '../flight/flight-controls.js'
+import { DEFAULT_KEYBINDS, DEFAULT_INPUT_CONFIG, normalizeKeybinds } from '../flight/gamepad.js'
 
 export const SETTINGS_KEY = 'alpine-flight-v1'
 
@@ -21,6 +22,12 @@ const PERSISTED_KEYS = [
   'motor',
   'environment',
   'callouts',
+  'atc',
+  'keybinds',
+  'gamepadDeadzone',
+  'gamepadSensitivity',
+  'invertPitch',
+  'invertYaw',
 ]
 
 export function createSettings(getSpecId) {
@@ -53,6 +60,12 @@ export function createSettings(getSpecId) {
     motor: 1,
     environment: 0.86,
     callouts: 0.9,
+    atc: true,
+    keybinds: { ...DEFAULT_KEYBINDS },
+    gamepadDeadzone: DEFAULT_INPUT_CONFIG.deadzone,
+    gamepadSensitivity: DEFAULT_INPUT_CONFIG.sensitivity,
+    invertPitch: DEFAULT_INPUT_CONFIG.invertPitch,
+    invertYaw: DEFAULT_INPUT_CONFIG.invertYaw,
     economy: false,
     debug: false,
   }
@@ -64,8 +77,9 @@ export function loadSettings(settings) {
   try {
     const prefs = JSON.parse(localStorage.getItem(SETTINGS_KEY))
     if ([0, 1, 2].includes(prefs?.quality)) {
-      const { assist: _assist, ...current } = prefs
+      const { assist: _assist, keybinds, ...current } = prefs
       Object.assign(settings, current, restoreControls(prefs))
+      settings.keybinds = normalizeKeybinds(keybinds)
     }
   } catch {}
   return settings

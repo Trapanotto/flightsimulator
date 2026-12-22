@@ -447,6 +447,15 @@ export class Instruments {
       box(W / 2 - 120, 90, 240, 34, 6, '#ae1528eb')
       txt(danger, W / 2, 107, 14)
     }
+    if (f.callout && f.time < f.callout.until) {
+      const cy = danger ? 132 : 90
+      const p = f.callout.priority ?? 1
+      const bg = p >= 3 ? '#ae1528eb' : p === 2 ? '#a8610eeb' : '#0a1525eb'
+      const border = p >= 3 ? '#ff9fa7c0' : p === 2 ? '#ffd27dc0' : '#69e5ffaa'
+      const bw = Math.max(132, f.callout.text.length * 13 + 38)
+      box(W / 2 - bw / 2, cy, bw, 32, 6, bg, border)
+      txt(f.callout.text, W / 2, cy + 16, 13, white, 'center', 700)
+    }
     if (app.drag?.steer) {
       const { x, y, dx, dy } = app.drag
       c.setTransform(scale, 0, 0, scale, 0, 0)

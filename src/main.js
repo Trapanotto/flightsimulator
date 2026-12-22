@@ -25,6 +25,7 @@ import { weatherAt } from './engine/weather.js'
 import { Flight } from './flight/flight.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
+import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
 import { Impact, strike } from './flight/impact.js'
 import { Plume } from './engine/plume.js'
@@ -648,8 +649,32 @@ canvas.addEventListener(
   },
   { passive: true },
 )
+const lastPad = { gear: false, flaps: false, camera: false, pause: false }
+function pollGamepad() {
+  const gp = readGamepadInput(navigator.getGamepads?.(), {
+    deadzone: settings.gamepadDeadzone,
+    sensitivity: settings.gamepadSensitivity,
+    invertPitch: settings.invertPitch,
+    invertYaw: settings.invertYaw,
+  })
+  if (!gp) {
+    lastPad.gear = lastPad.flaps = lastPad.camera = lastPad.pause = false
+    return null
+  }
+  if (app.state === 'flight' && !$('panel').open) {
+    if (gp.gear && !lastPad.gear && !app.walk && keyCommands.KeyG) operate(keyCommands.KeyG)
+    if (gp.flaps && !lastPad.flaps && !app.walk && keyCommands.KeyF) operate(keyCommands.KeyF)
+    if (gp.camera && !lastPad.camera) camera()
+    if (gp.pause && !lastPad.pause) ui.pause()
+  }
+  lastPad.gear = gp.gear
+  lastPad.flaps = gp.flaps
+  lastPad.camera = gp.camera
+  lastPad.pause = gp.pause
+  return gp
+}
 function input() {
-  return pilotInput(app.flight, keys, app.drag, settings.assist)
+  return pilotInput(app.flight, keys, app.drag, settings.assist, settings.keybinds, pollGamepad())
 }
 function finishImpact() {
   app.state = 'ended'

@@ -2,6 +2,12 @@ import { instruments } from '../aircraft/fleet-systems.js'
 import { careerControls } from './career-ui.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices } from './flight-menu.js'
 import { renderControlsHelp } from './controls-help.js'
+import {
+  DEFAULT_KEYBINDS,
+  DEFAULT_INPUT_CONFIG,
+  KEYBIND_LABELS,
+  detectGamepad,
+} from '../flight/gamepad.js'
 import { icon } from './icons.js'
 import { departureSpot, port, standAt, apronAircraft } from '../flight/voyage.js'
 import { switches } from '../aircraft/systems.js'
@@ -367,7 +373,17 @@ export function interfaceUI(app) {
       value.textContent = format(s[key])
       if (key === 'hour')
         for (const b of panel.querySelectorAll('.times button')) b.classList.remove('active')
-      if (['volume', 'motor', 'environment', 'callouts'].includes(key)) app.save()
+      if (
+        [
+          'volume',
+          'motor',
+          'environment',
+          'callouts',
+          'gamepadDeadzone',
+          'gamepadSensitivity',
+        ].includes(key)
+      )
+        app.save()
       refresh()
     }
   }
@@ -481,6 +497,90 @@ export function interfaceUI(app) {
     } else if (app.state === 'home') controls(close)
   }
   $('help').onclick = $('flightHelp').onclick = quickHelp
+  function inputSettings() {
+    open('Eingabe & Joystick', '', settings)
+    const pad = detectGamepad(navigator.getGamepads?.())
+    el(
+      'p',
+      'note',
+      panel,
+      pad
+        ? `Verbundenes Gerät: ${pad.id} (${pad.axesCount} Achsen, ${pad.buttonsCount} Tasten)`
+        : 'Kein Gamepad oder Joystick erkannt. Schliesse ein USB-/Bluetooth-Gerät an und drücke eine Taste.',
+    )
+    slider('Totzone (Deadzone)', 0.02, 0.25, 0.01, 'gamepadDeadzone', (x) => Math.round(x * 100) + ' %')
+    slider('Empfindlichkeit', 0.5, 1.8, 0.05, 'gamepadSensitivity', (x) => Math.round(x * 100) + ' %')
+    const toggles = el('div', 'stack', panel)
+    const toggleRow = (label, info, key) => {
+      const r = el('label', 'row', toggles),
+        t = el('span', '', r)
+      el('strong', '', t, label)
+      el('small', '', t, info)
+      const box = el('input', 'switch', r)
+      box.type = 'checkbox'
+      box.checked = !!s[key]
+      box.onchange = () => {
+        s[key] = box.checked
+        app.save()
+      }
+    }
+    toggleRow('Nickachse invertieren', 'Ziehen/Drücken auf dem Joystick umkehren', 'invertPitch')
+    toggleRow('Gierachse invertieren', 'Seitenruder-/Twist-Richtung umkehren', 'invertYaw')
+    el('h3', '', panel, 'Tastenbelegung')
+    el(
+      'p',
+      'note',
+      panel,
+      'Auf eine Taste klicken und dann die gewünschte neue Taste drücken (Esc bricht ab).',
+    )
+    const list = el('div', 'stack', panel)
+    let activeCleanup = null
+    for (const [key, label] of KEYBIND_LABELS) {
+      const row = el('div', 'row', list)
+      const text = el('span', '', row)
+      el('strong', '', text, label)
+      const btn = el('button', '', row, s.keybinds?.[key] ?? DEFAULT_KEYBINDS[key])
+      btn.onclick = () => {
+        activeCleanup?.()
+        btn.textContent = 'Taste drücken…'
+        const onKey = (ev) => {
+          ev.preventDefault()
+          ev.stopPropagation()
+          cleanup()
+          if (ev.code !== 'Escape') {
+            s.keybinds = { ...(s.keybinds ?? DEFAULT_KEYBINDS), [key]: ev.code }
+            app.save()
+          }
+          btn.textContent = s.keybinds?.[key] ?? DEFAULT_KEYBINDS[key]
+        }
+        const cleanup = () => {
+          window.removeEventListener('keydown', onKey, true)
+          activeCleanup = null
+        }
+        activeCleanup = cleanup
+        window.addEventListener('keydown', onKey, true)
+      }
+    }
+    action(panel, 'Standard wiederherstellen', () => {
+      activeCleanup?.()
+      s.keybinds = { ...DEFAULT_KEYBINDS }
+      s.gamepadDeadzone = DEFAULT_INPUT_CONFIG.deadzone
+      s.gamepadSensitivity = DEFAULT_INPUT_CONFIG.sensitivity
+      s.invertPitch = false
+      s.invertYaw = false
+      app.save()
+      inputSettings()
+    })
+    action(
+      panel,
+      'Fertig',
+      () => {
+        activeCleanup?.()
+        settings()
+      },
+      true,
+    )
+  }
   function controls(done) {
     const onBack = typeof done === 'function' ? done : app.state === 'home' ? settings : pause
     renderControlsHelp(panel, el, open, onBack)
@@ -555,6 +655,7 @@ export function interfaceUI(app) {
     }
     action(grid, 'Geodaten', () => network(settings))
     action(grid, 'Klangmischer', mixer)
+    action(grid, 'Eingabe & Joystick', inputSettings)
     action(grid, 'Steuerung anzeigen', controls)
     action(panel, 'Fertig', done, true)
   }
