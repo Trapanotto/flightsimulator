@@ -141,12 +141,12 @@ function door(m, _box) {
     y,
     z,
   ]
-  for (const [a, b, mat] of [
+  for (const [a, b, mat] of /** @type {any[]} */ ([
     [-1.209, -0.849, navy],
     [-0.849, -0.795, red],
     [-0.795, -0.708, cream],
     [-0.708, 0, red],
-  ]) {
+  ])) {
     m.surface(12, 18, (u, v) => p((u - 0.5) * 0.84, a + (b - a) * v), mat)
     m.surface(12, 18, (u, v) => p((u - 0.5) * 0.84, a + (b - a) * v, 0.037), shell)
   }
@@ -160,11 +160,11 @@ function door(m, _box) {
     m.tube(at(-0.781), at(-1.006), 0.017, trim)
     m.oval(at(-0.889), [0.024, 0.093, 0.024], black)
   }
-  for (const [r, mat, d] of [
+  for (const [r, mat, d] of /** @type {any[]} */ ([
     [0.258, navy, -0.004],
     [0.234, [0.074, 0.157, 0.247], -0.009],
     [0.241, navy, 0.048],
-  ]) {
+  ])) {
     m.surface(
       40,
       5,

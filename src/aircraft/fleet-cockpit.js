@@ -52,7 +52,7 @@ function plate(shape, p, buttons, solid) {
     const [, x, y, r] = dial
     const drive = fleetDrive(dial, slot)
     if (drive) {
-      dialDrive(shape, point(x, y, 0.0073), r * k, drive)
+      dialDrive(shape, point(x, y, 0.0073), r * k, /** @type {any} */ (drive))
       slot += drive.length - 1
     }
     const polar = (u, n) => [x + n * Math.cos(u * tau), y + n * Math.sin(u * tau)]

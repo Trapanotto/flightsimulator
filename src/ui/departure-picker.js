@@ -7,18 +7,19 @@ import { request } from '../world/world.js'
 // Browsing a category or typing a search never changes the flight. Only a
 // selection commits a new position and re-targets the terrain workers.
 export function departurePicker(app, choose, option) {
-  const root = document.querySelector('.departures')
-  const search = root.querySelector('input')
-  const tabs = root.querySelectorAll('[data-kind]')
-  const summary = root.querySelector('.departure-count')
-  const body = root.querySelector('.departure-body')
-  const grid = root.querySelector('.departure-list')
-  const result = root.querySelector('.departure-results')
-  const more = root.querySelector('.departure-search')
-  const tours = root.querySelector('.tour-grid')
+  const root = /** @type {HTMLElement} */ (document.querySelector('.departures'))
+  const search = /** @type {HTMLInputElement} */ (root.querySelector('input'))
+  const tabs = /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll('[data-kind]'))
+  const summary = /** @type {HTMLElement} */ (root.querySelector('.departure-count'))
+  const body = /** @type {HTMLElement} */ (root.querySelector('.departure-body'))
+  const grid = /** @type {HTMLElement} */ (root.querySelector('.departure-list'))
+  const result = /** @type {HTMLElement} */ (root.querySelector('.departure-results'))
+  const more = /** @type {HTMLButtonElement} */ (root.querySelector('.departure-search'))
+  const tours = /** @type {HTMLElement} */ (root.querySelector('.tour-grid'))
   let remote, selected
   let kind = 'area'
 
+  /** @returns {any[]} */
   function rows() {
     return [...grid.children, ...result.querySelectorAll('button'), ...tours.children]
   }
@@ -78,7 +79,8 @@ export function departurePicker(app, choose, option) {
     summary.textContent = count ? count + ' ' + nouns[kind][count === 1 ? 0 : 1] : 'Keine Treffer'
     tours.hidden = !touring
     grid.hidden = touring
-    for (const card of tours.children) card.hidden = !scenes.some((s) => s.key === card.dataset.scene)
+    for (const card of /** @type {any} */ (tours.children))
+      card.hidden = !scenes.some((s) => s.key === card.dataset.scene)
     if (!touring)
       for (const p of items) {
         const [, strip, , , , height] = airports[p.airport]
@@ -169,16 +171,20 @@ export function departurePicker(app, choose, option) {
     }
   }
   body.onkeydown = (e) => {
-    const list = e.target.parentElement
+    const target = /** @type {HTMLElement} */ (e.target)
+    const list = target.parentElement
     if (![grid, result, tours].includes(list)) return
-    const buttons = [...list.querySelectorAll('button:not([hidden])')]
+    const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (
+      list.querySelectorAll('button:not([hidden])')
+    )
+    const buttonList = [...buttons]
     const columns = list === grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1
     const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: columns, ArrowUp: -columns }[e.key]
     if (!offset) return
     e.preventDefault()
-    const index = buttons.indexOf(e.target) + offset
+    const index = buttonList.indexOf(/** @type {HTMLButtonElement} */ (target)) + offset
     if (index < 0) search.focus()
-    else buttons[index]?.focus()
+    else buttonList[index]?.focus()
   }
   return () => {
     if (app.state !== 'home') {
@@ -199,7 +205,7 @@ export function departurePicker(app, choose, option) {
     search.value = ''
     kind = app.start || app.plan ? 'port' : app.place.scene ? 'tour' : 'area'
     render()
-    const active = body.querySelector('.chosen')
+    const active = /** @type {HTMLElement | null} */ (body.querySelector('.chosen'))
     if (active) {
       if (active.offsetTop + active.offsetHeight > body.clientHeight || body.scrollTop > 0)
         body.scrollTop = Math.max(0, active.offsetTop - body.clientHeight + active.offsetHeight)

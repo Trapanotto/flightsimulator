@@ -42,12 +42,12 @@ export function dialDrive(shape, origin, radius, [slot, ...hands]) {
   }
   // Annular washer, knurled metal collet and central screw head.
   const hub = [origin[0], origin[1], origin[2] + hands.length * 0.00065]
-  for (const [h, r, next, mat] of [
+  for (const [h, r, next, mat] of /** @type {any[]} */ ([
     [0, 10, 9, [0.038, 0.042, 0.052]],
     [0.0005, 9, 7, brass],
     [0.001, 7, 2, [0.074, 0.078, 0.086]],
     [0.0015, 2, 0, brass],
-  ]) {
+  ])) {
     shape.tube(add(hub, [0, 0, h]), add(hub, [0, 0, h + 0.0005]), unit * r, mat, unit * next, 24)
   }
 }

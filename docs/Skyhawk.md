@@ -4,7 +4,7 @@
 
 Die Skyhawk hat einen linken Pilotensitz, zwei bewegliche Steuerhörner und ein analoges Brett mit 14 Rundinstrumenten. Die Szene entsteht aus eigener WebGL2-Geometrie und gezeichneten Skalen. Unter dem Blendschutz sitzen einzelne Fassungen mit gewölbten Deckgläsern. Die Kreisel laufen nach dem Motorstart an. Der Magnetkompass über dem Brett zeigt den Kurs bereits bei ausgeschalteter Batterie.
 
-![Skyhawk über dem Berner Oberland in einer Rechtskurve](c172-bank.jpg)
+![Skyhawk über dem Berner Oberland in einer Rechtskurve](c172-bank.webp)
 
 ## Kaltstart im Spiel
 
@@ -19,11 +19,11 @@ In der Flugauswahl die **Cessna 172 Skyhawk** und **Kaltstart** wählen. Die Che
 
 Die bekannten Tasten 1 bis 8 und F bleiben verfügbar. Zum Abstellen im Spiel anhalten, Gas auf Leerlauf, Parkbremse anziehen, Avionik ausschalten, Zündschloss anklicken, Mischung auf **CUT OFF** ziehen und die Batterie ausschalten.
 
-![Abgeschlossene Startcheckliste in Meiringen](c172-ready.jpg)
+![Abgeschlossene Startcheckliste in Meiringen](c172-ready.webp)
 
 ## Instrumente und Flugfunktionen
 
-![Sicht auf Instrumentenbrett, Funkgeräte und Züge](c172-day.jpg)
+![Sicht auf Instrumentenbrett, Funkgeräte und Züge](c172-day.webp)
 
 | Bereich              | Funktion im Simulator                                                                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ Die bekannten Tasten 1 bis 8 und F bleiben verfügbar. Zum Abstellen im Spiel an
 | Bordnetz             | ALT trennt den Generator von der Batterie. Beleuchtung, Funk, Anlasser und PITOT erhöhen die Last. Bei Unterspannung fällt der Funkblock aus.                                                                 |
 | Antrieb und Trimmung | Drehzahl, Öldruck, Temperatur und Unterdruck reagieren zeitversetzt. Der obere und untere Teil des Trimmrads ändern die Höhenrudertrimmung in entgegengesetzten Richtungen.                                   |
 
-![Warme Instrumentenbeleuchtung mit eingeschalteter Staurohrheizung](c172-night.jpg)
+![Warme Instrumentenbeleuchtung mit eingeschalteter Staurohrheizung](c172-night.webp)
 
 ## Modellgrenzen
 
@@ -53,7 +53,7 @@ Die Aufnahmen in Meiringen zeigen einen früheren Stand. Die Bilder der Instrume
 
 Beim Kaltstart lässt sich die Skyhawk sofort mit **U** verlassen. Im Spiel fährt die Kamera von der aktuellen Sitzposition zur linken Tür, blickt beim Absteigen zur festen Trittstufe und wendet sich draussen dem Flugzeug zu. In der Instrumentenansicht beginnt der Weg beim gewählten Blickwinkel. Bei laufendem Motor bietet **Umschalt + U** im Stand die Abkürzung zum Abstellen und Aussteigen.
 
-![Pilotentür und Einstieg mit Blick auf Instrumente, Pedale und Vordersitz](c172-boarding-quarter.jpg)
+![Pilotentür und Einstieg mit Blick auf Instrumente, Pedale und Vordersitz](c172-boarding-quarter.webp)
 
 | Wo                      | Bedienung                                                                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,19 +64,19 @@ Beim Kaltstart lässt sich die Skyhawk sofort mit **U** verlassen. Im Spiel fäh
 
 Die Stufe gehört zum Flugzeug und bleibt draussen fest montiert. Beim Übersteigen ertönt ein einzelner Tritt. Die Aufhängung des Türblatts liegt vor dem Sitz. Der Aussenlack folgt derselben Textur wie Rumpf und Nietreihen.
 
-![Geschlossene Tür mit fortlaufender Lackierung](c172-boarding-shut.jpg)
+![Geschlossene Tür mit fortlaufender Lackierung](c172-boarding-shut.webp)
 
 Im Rundgang werden die Anzeigen, Hebel, Schalter und Steuerhörner desselben Cockpits weitergezeichnet. Auf dem Bild bleibt der Motor im Leerlauf, die Avionik und das Instrumentenlicht sind eingeschaltet. Für die Mausbedienung mit **I** zum Pilotensitz zurückkehren.
 
-![Blick von der hinteren Sitzreihe auf das eingeschaltete Brett](c172-boarding-powered.jpg)
+![Blick von der hinteren Sitzreihe auf das eingeschaltete Brett](c172-boarding-powered.webp)
 
 Die Skyhawk hat vier Plätze. Die Kabinenansicht lässt rund 1,19 m Bewegung zwischen den Reihen zu. Gurte, Sitzschienen, Kartenfächer, Haltegriffe, Fensterkurbeln, Leselampen und Gepäckablage sind modelliert. Die Flugzeuggeometrie ist auf dieses simulierte Interieur abgestimmt.
 
-![Rücksitze mit Gurten und seitlichen Armlehnen](c172-boarding-rear.jpg)
+![Rücksitze mit Gurten und seitlichen Armlehnen](c172-boarding-rear.webp)
 
 Auch in der TBM 960 bleiben beim Gang nach vorne die drei lebenden Displays mit Karte, der Leistungshebel und die beiden Steuerhörner sichtbar.
 
-![TBM 960 aus der Kabine mit laufenden Anzeigen](tbm-boarding-powered-front.jpg)
+![TBM 960 aus der Kabine mit laufenden Anzeigen](tbm-boarding-powered-front.webp)
 
 ### Grenzen und Prüfung
 

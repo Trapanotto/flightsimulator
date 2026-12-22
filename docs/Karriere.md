@@ -4,7 +4,7 @@
 
 Im Hauptmenü öffnet der Pokal **Karriere**. Links siehst du deinen nächsten Auftrag, rechts das Flugzeug, die Wetterlage und das Ziel. Auch gesperrte Missionen kannst du bereits ansehen. Nach einer Mission erhältst du deine vorherige Freiflugauswahl zurück.
 
-![Auftragsauswahl mit der Cessna 172](Karriere.jpg)
+![Auftragsauswahl mit der Cessna 172](Karriere.webp)
 
 ## Der erste Versuch
 
@@ -12,7 +12,7 @@ Wähle **Erster Alleinflug** und **Mission starten**. Die Cessna beginnt 3,4 km 
 
 Nach dem Aufsetzen den Schub mit **S** zurücknehmen und mit **B** auf der Piste abbremsen. Die Auswertung öffnet sich unter 2 m/s. Die Geschwindigkeit quer zur Flugzeugachse bleibt beim Bodenkontakt zunächst erhalten und wird über die Haftung abgebaut. Solange die Tragflächen noch Auftrieb liefern oder die Räder hochdrehen, steht weniger Bremskraft zur Verfügung. Regen verringert die Bodenhaftung. Im stabilisierten Flug ergänzt der Bodeneffekt die Abfangphase.
 
-![Sinkrate, Mittellinie, Aufsetzpunkt und Zeitverlauf](Landeauswertung.jpg)
+![Sinkrate, Mittellinie, Aufsetzpunkt und Zeitverlauf](Landeauswertung.webp)
 
 **Anflug wiederholen** setzt die Maschine wieder vor die Schwelle. Der letzte Versuch und die persönliche Bestleistung erscheinen beim nächsten Abschluss. Die Auswertung gibt einen Hinweis zur grössten Abweichung. Über **Esc** kannst du einen Anflug auch vor dem Aufsetzen neu beginnen.
 
@@ -20,7 +20,7 @@ Nach dem Aufsetzen den Schub mit **S** zurücknehmen und mit **B** auf der Piste
 
 **3D-Wiederholung** zeigt das Flugzeug in der Spielwelt. Der Zeitregler reicht bis zu einer Minute vor und acht Sekunden nach dem ersten Radkontakt. Der Nullpunkt ist der Moment des Aufsetzens. Wähle Seitenansicht, Pistenrand, Verfolger oder Draufsicht. Die Wiedergabe läuft mit einem Viertel, der Hälfte, dem Einfachen oder dem Doppelten der ursprünglichen Geschwindigkeit.
 
-![Cessna beim Aufsetzen in der Seitenansicht der Wiederholung](Wiederholung.jpg)
+![Cessna beim Aufsetzen in der Seitenansicht der Wiederholung](Wiederholung.webp)
 
 Die Positionen und Steuerbewegungen des eigenen Flugzeugs werden interpoliert. Die übrige Welt wird aus ihrem aktuellen Zustand gezeichnet. Die Aufnahme bleibt bis zum nächsten Start oder Neustart im Arbeitsspeicher. Über **Auswertung** oder **Esc** gelangst du zur Wertung zurück. Mit **Weiterfliegen** setzt du den geparkten Flug fort.
 
@@ -49,7 +49,7 @@ Rang, Bestwert, letzter Wert und Anzahl erfolgreicher Abschlüsse bleiben lokal 
 
 | Zürich E5 bei Nacht | Samedan S5 im Abendlicht |
 | --- | --- |
-| ![Beleuchtetes Terminal in Zürich](Stand-E5.jpg) | ![Engadiner Terminal mit Turm und Einparktafel](Stand-S5.jpg) |
+| ![Beleuchtetes Terminal in Zürich](Stand-E5.webp) | ![Engadiner Terminal mit Turm und Einparktafel](Stand-S5.webp) |
 
 Die Plätze haben eigene Terminal- und Turmmodelle. Die Windsäcke reagieren auf den simulierten Wind. Beim Rollen auf die Haltelichter achten. Am Empfang zeigt die Einparktafel Richtung, Entfernung und das Stoppsignal des Einweisers.
 

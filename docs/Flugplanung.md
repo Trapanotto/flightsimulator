@@ -2,9 +2,9 @@
 
 Für einen ersten Flug die **Daher TBM 960** wählen. Im Startmenü **Flugplanung** öffnen und **Über die Alpen** einstellen. Die Route führt vom Zürichsee über Zugersee, Urnersee und mehrere Pässe ins Bergell. Nach dem Maloja folgt sie den Seen des Oberengadins bis zum Anflug auf Samedan. Für den schnellen Einstieg **In der Luft · Reisehöhe** wählen, dann **Flugplan übernehmen** und **Flug starten**.
 
-![Neun eigene Zwischenpunkte sowie Abflug und Anflug auf dem Schweizer Luftbild](Flugplanung.jpg)
+![Neun eigene Zwischenpunkte sowie Abflug und Anflug auf dem Schweizer Luftbild](Flugplanung.webp)
 
-[Auswahl mit übernommenem Plan](Reiseauswahl.jpg) · [Erste Flugminuten](Reiseflug.jpg) · [Karte im Flug](Streckenkarte.jpg)
+[Auswahl mit übernommenem Plan](Reiseauswahl.webp) · [Erste Flugminuten](Reiseflug.webp) · [Karte im Flug](Streckenkarte.webp)
 
 ## Eigene Strecke entwerfen
 
@@ -13,7 +13,7 @@ Die neun Flugplätze lassen sich zu 72 gerichteten Strecken kombinieren. Die vie
 | Vorschlag | Start und Ziel | Reisehöhe | Weg |
 | --- | --- | ---: | --- |
 | Über die Alpen | Zürich → Samedan | 3’950 m | Oberalp, Lukmanier, San Bernardino, Maloja |
-| [Seen des Mittellands](Mittelland.jpg) | Bern → Buochs | 2’450 m | Thun, Interlaken, Brienz, Sarnen |
+| [Seen des Mittellands](Mittelland.webp) | Bern → Buochs | 2’450 m | Thun, Interlaken, Brienz, Sarnen |
 | Genfersee und Wallis | Genf → Sion | 2’950 m | Nyon, Lausanne, Montreux, Aigle, Martigny |
 | Zug und Vierwaldstättersee | Zürich → Buochs | 2’250 m | Zürich, Zug, Luzern, Alpnach |
 
@@ -28,9 +28,9 @@ Die Schätzung von Dauer und Verbrauch nutzt Reisegeschwindigkeit, Kurs, eingest
 
 **M** zeigt die Flugkarte. **J** schaltet die Führung ein oder aus. **Y** pausiert einen geplanten Flug und öffnet die grosse Streckenkarte. Orange zeigt die bisherige Flugspur. Die Liste enthält die einzelnen Kurse und Entfernungen. Auf der rechten Seite stehen Reststrecke, Flugzeit und tatsächlicher Verbrauch im Spiel.
 
-![Flugspur im Anflug auf den Oberalp und noch 144 Kilometer bis zum Ziel](Oberalp-Karte.jpg)
+![Flugspur im Anflug auf den Oberalp und noch 144 Kilometer bis zum Ziel](Oberalp-Karte.webp)
 
-Mit **Direkt** überspringst du Zwischenpunkte. Mit **Ausweichplatz wählen** und **Umleiten** setzt du ab der aktuellen Position einen neuen Zielanflug. Die angebotenen Plätze sind nach Entfernung sortiert. Der Startplatz und das aktuelle Ziel sind ausgenommen. Position, Flugzeit, bisheriger Weg und Tankinhalt bleiben erhalten. Vor **Weiterfliegen** das neue Profil prüfen. [Umleitung nach Bern mit Lücken in den lokal verfügbaren Kartendaten](Umleitung.jpg). Die Führung liefert Sollkurs und Höhe. Die Maschine steuerst du selbst.
+Mit **Direkt** überspringst du Zwischenpunkte. Mit **Ausweichplatz wählen** und **Umleiten** setzt du ab der aktuellen Position einen neuen Zielanflug. Die angebotenen Plätze sind nach Entfernung sortiert. Der Startplatz und das aktuelle Ziel sind ausgenommen. Position, Flugzeit, bisheriger Weg und Tankinhalt bleiben erhalten. Vor **Weiterfliegen** das neue Profil prüfen. [Umleitung nach Bern mit Lücken in den lokal verfügbaren Kartendaten](Umleitung.webp). Die Führung liefert Sollkurs und Höhe. Die Maschine steuerst du selbst.
 
 ## Wenn die Piste noch lädt
 
@@ -46,13 +46,13 @@ Innerhalb von acht Kilometern lädt die Engine die letzten 1’920 m des Anflugs
 
 Bei aktiviertem [Flugverkehr](Platzverkehr.md) teilen sich die Maschinen auch auf geplanten Reisen die Piste. Bei rotem Signal an E1 oder S2 mit **Z** die Weiterfahrt vormerken. Nochmals **Z** oder manuelles Steuern hebt die Vormerkung auf. Die Uhrzeit der Ankunft und die Belegung bestimmen die Reihenfolge im Spiel. Die beiden separat wählbaren Platzrunden behalten ihren festen Übungsablauf.
 
-Der [Flug in Version 0.10](Geodaten.md#testflug-zürich-e5--samedan-s5-in-version-010) mit drei simulierten Datenunterbrechungen endete nach 212,77 km am Stand S5. Die Aufnahmen zeigen die [Querung bei S2](Reise-S2.jpg) und die [Ankunft](Reise-010.jpg).
+Der [Flug in Version 0.10](Geodaten.md#testflug-zürich-e5--samedan-s5-in-version-010) mit drei simulierten Datenunterbrechungen endete nach 212,77 km am Stand S5. Die Aufnahmen zeigen die [Querung bei S2](Reise-S2.webp) und die [Ankunft](Reise-010.webp).
 
 ## Flugbuch
 
 Über **Flugplanung → Flugbuch** erreichst du die letzten 40 abgeschlossenen Reisen dieses Browserprofils. **Erneut planen** lädt den gespeicherten Plan in den Editor. Die Flugzeugauswahl bleibt bei der aktuell gewählten Maschine. Das Löschen der Websitedaten entfernt das Flugbuch.
 
-[Beispiel aus dem isolierten Testprofil mit der lokal simulierten Reise](Flugbuch.jpg)
+[Beispiel aus dem isolierten Testprofil mit der lokal simulierten Reise](Flugbuch.webp)
 
 ## Prüfung von Version 0.9
 
@@ -72,12 +72,12 @@ Der [Flug in Version 0.10](Geodaten.md#testflug-zürich-e5--samedan-s5-in-versio
 
 **Durchgehend in Edge.** Mit `npm.cmd run journey-replay` lief die TBM vom Kaltstart am Stand E5 bis zum Eintrag ins Flugbuch am Stand S5. Der Testserver erzeugt für jede Kachel ein Dreiecksnetz aus dem Profil des jeweils nächstgelegenen Streckenabschnitts und liefert ein neutrales Raster als Textur. Ausserhalb der Linie ist die Landschaft konstruiert. Die Plätze sind eben, gestreamte Häuser und Bäume fehlen. Der reguläre Geländedecoder, die wechselnden Detailstufen, Kollisionen, die WebGL2-Darstellung und das Speichern im Spiel bleiben aktiv. Die Teststeuerung sendet Eingaben und die Simulationszeit ist beschleunigt. Der Test läuft in einem eigenen Browserprofil mit gesperrten externen Verbindungen.
 
-Im [Browserprotokoll](Browserflug-09.json) stehen 6’689 verarbeitete Testkacheln, kein Kachelfehler und kein WebGL-Fehler. Nach 53 min 01 s Simulationszeit, davon 43 min 27 s in der Luft, waren elf Ziele passiert und 112,83 Liter verbraucht. Die Maschine setzte mit 359 ft/min auf und hielt 0,73 m vom Standziel entfernt. [Automatisch gespeicherter Eintrag](Flugbuch-Testflug.jpg).
+Im [Browserprotokoll](Browserflug-09.json) stehen 6’689 verarbeitete Testkacheln, kein Kachelfehler und kein WebGL-Fehler. Nach 53 min 01 s Simulationszeit, davon 43 min 27 s in der Luft, waren elf Ziele passiert und 112,83 Liter verbraucht. Die Maschine setzte mit 359 ft/min auf und hielt 0,73 m vom Standziel entfernt. [Automatisch gespeicherter Eintrag](Flugbuch-Testflug.webp).
 
-![Auswertung des Browserflugs mit vereinfachtem Gelände](Ankunft-Testflug.jpg)
+![Auswertung des Browserflugs mit vereinfachtem Gelände](Ankunft-Testflug.webp)
 
 **Grenze der Live-Prüfung.** Im beschleunigten Durchlauf mit Geodaten erreichte die Maschine den Zielanflug. Ein Versuch überschoss das Ziel. Nach einer Korrektur an der Teststeuerung antwortete der Geodienst beim weiteren Versuch mit HTTP 403. Die Anwendung stellte gemäss den [Fair-Use-Vorgaben](https://docs.geo.admin.ch/get-started/overview.html#fair-use) weitere Abfragen ein. Mit dem verbliebenen groben Gelände setzte die TBM vor der Schwelle auf und erhielt keine erfolgreiche Landung. Im lokalen Browsercache fehlten ausserdem Startkacheln. Ein vollständig gestreamter Flug zwischen den beiden Ständen bleibt zu prüfen.
 
-**Wiederholung mit absichtlich verspäteter Kachel.** Nach der Live-Prüfung wurde die zusätzliche Pause im Endanflug eingebaut. Im [zweiten Offline-Browserlauf](Anflug-Verzoegerung.json) mit `npm.cmd run journey-replay -- --delay` hielt der Test die Höhenkachel an der Schwelle bis zum Erscheinen des Hinweises zurück. 1’797 m vor der Piste stoppte die Simulation bei einer Höhe von 1’842 m. Bis zur Freigabe blieben Zeit, Position und Höhe unverändert. Nach dem Fortsetzen beendete die TBM die Reise mit [elf passierten Wegpunkten und 0,73 m Abstand zum Standziel](Ankunft-Verzoegerung.jpg). Der Test umfasst eine einzelne Verzögerung. Eine dauerhaft ausbleibende Verbindung kann das Spiel weiterhin einschränken.
+**Wiederholung mit absichtlich verspäteter Kachel.** Nach der Live-Prüfung wurde die zusätzliche Pause im Endanflug eingebaut. Im [zweiten Offline-Browserlauf](Anflug-Verzoegerung.json) mit `npm.cmd run journey-replay -- --delay` hielt der Test die Höhenkachel an der Schwelle bis zum Erscheinen des Hinweises zurück. 1’797 m vor der Piste stoppte die Simulation bei einer Höhe von 1’842 m. Bis zur Freigabe blieben Zeit, Position und Höhe unverändert. Nach dem Fortsetzen beendete die TBM die Reise mit [elf passierten Wegpunkten und 0,73 m Abstand zum Standziel](Ankunft-Verzoegerung.webp). Der Test umfasst eine einzelne Verzögerung. Eine dauerhaft ausbleibende Verbindung kann das Spiel weiterhin einschränken.
 
 [Zurück zur Bedienung](../README.md) · [Qualitätsvergleich](Vergleich.md) · [Entwicklungsplan](../ENTWICKLUNGSPLAN.md)

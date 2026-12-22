@@ -28,7 +28,7 @@ export function replay(app, panel, result, open, back) {
   controls.innerHTML =
     '<button class="play"></button><input type="range" aria-label="Flugposition" step="0.01"><output></output><select aria-label="Kameraposition"><option>Seitenansicht</option><option>Am Pistenrand</option><option>Verfolger</option><option>Von oben</option></select><select aria-label="Abspieltempo"><option value=".25">0,25×</option><option value=".5" selected>0,5×</option><option value="1">1×</option><option value="2">2×</option></select><button class="action">Auswertung</button>'
   panel.append(controls)
-  const [play, seek, value, view, rate, exit] = controls.children
+  const [play, seek, value, view, rate, exit] = /** @type {any[]} */ ([...controls.children])
   const contact = result.trace.at(-1),
     strip = app.landing.rwy
   const frames = [...result.trace, ...result.roll]

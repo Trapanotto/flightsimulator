@@ -16,8 +16,8 @@
     "src/audio/**/*.js",
     "src/flight/**/*.js",
     "src/world/**/*.js",
-    "src/ui/settings-store.js",
-    "src/ui/controls-help.js",
+    "src/aircraft/**/*.js",
+    "src/ui/**/*.js",
     "src/types.d.ts"
   ]
 }

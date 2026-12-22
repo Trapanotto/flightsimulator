@@ -403,7 +403,10 @@ export class Cockpit {
     this.tex = texture(gl, this.display.canvas)
     this.texWidth = panelWidth
     this.texHeight = panelHeight
+    /** @type {any} */
     this.model = null
+    /** @type {any} */
+    this.navigator = null
     const pane = new Shape()
     pane.surface(
       22,

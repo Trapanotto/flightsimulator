@@ -4,7 +4,7 @@
 
 Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge, dem Rendercode und öffentlich dokumentierten Funktionen des Referenzprodukts. Es gab keinen direkten Parallelflug in einer installierten MSFS-Version. Wie überzeugend einzelne Effekte auf dem eigenen Rechner wirken, hängt auch von Grafikeinstellungen, Internetverbindung und Bildrate ab.
 
-![Seeüberflug in der aktuellen WebGL2-Version](Brienzersee.jpg)
+![Seeüberflug in der aktuellen WebGL2-Version](Brienzersee.webp)
 
 ## Fortschritte in Version 0.11
 
@@ -18,11 +18,11 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 | Situation | Was sich ausprobieren lässt | Was offenbleibt |
 | --- | --- | --- |
 | [Von Zürich nach Samedan](Flugplanung.md) | Neun Punkte auf der Karte ändern, Reisehöhe mit dem Gelände vergleichen, beladen und per **Y** im Flug umplanen. Nach dem Abstellen die tatsächliche Flugzeit und den Verbrauch abrufen. | Die automatische Routenführung zeigt Kurs und Höhe. Verfahren, Lufträume, Hindernisverzeichnis, Reserven und eine vollständige Leistungsrechnung fehlen. |
-| [Sicht vom Rücksitz](c172-boarding-rear.jpg) | In die [Cessna 172](Skyhawk.md) über den Tritt einsteigen. Am Instrumentenbrett vorbei zu den Gurten, Armlehnen und zum Gepäck schauen. In der [TBM](tbm-boarding-powered-front.jpg) bleiben die Instrumente auch aus der Kabine ablesbar. | Der Durchstieg ist geführt. Zu den sieben anderen Typen fehlen vergleichbare Übergänge und Cockpits. |
-| [Rückkehr ans Vorfeld](Platzverkehr.md) | Die ankommende Maschine rollt zum Stand. Ein [Schlepper](Platzverkehr-Schlepper.jpg) setzt die nächste Citation zurück. Das Flugzeug wartet auf die eigene TBM, fährt zur Piste und startet. | Je eine Ankunft und ein Abflug sind in den zwei Platzrunden vorgegeben. Eine gemeinsame Verkehrssteuerung für beliebige Reiseflüge fehlt. |
+| [Sicht vom Rücksitz](c172-boarding-rear.webp) | In die [Cessna 172](Skyhawk.md) über den Tritt einsteigen. Am Instrumentenbrett vorbei zu den Gurten, Armlehnen und zum Gepäck schauen. In der [TBM](tbm-boarding-powered-front.webp) bleiben die Instrumente auch aus der Kabine ablesbar. | Der Durchstieg ist geführt. Zu den sieben anderen Typen fehlen vergleichbare Übergänge und Cockpits. |
+| [Rückkehr ans Vorfeld](Platzverkehr.md) | Die ankommende Maschine rollt zum Stand. Ein [Schlepper](Platzverkehr-Schlepper.webp) setzt die nächste Citation zurück. Das Flugzeug wartet auf die eigene TBM, fährt zur Piste und startet. | Je eine Ankunft und ein Abflug sind in den zwei Platzrunden vorgegeben. Eine gemeinsame Verkehrssteuerung für beliebige Reiseflüge fehlt. |
 | [Frühflug im Engadin](Wetterfront.md) | Nebel über dem Talboden und Licht an Wolkenrändern direkt mit den Aufnahmen der Vorversion vergleichen. Die Front wiederholt sich auf längeren Flügen nicht mehr alle 36 km. | Die Wetterentwicklung ist simuliert. Bei den Leistungstests schwankte die GPU-Auslastung. Ein Geschwindigkeitsvergleich bei gleicher Last steht aus. |
 
-![Licht auf der Wolkenbasis über dem Oberengadin](Wolken-Engadin-v9.jpg)
+![Licht auf der Wolkenbasis über dem Oberengadin](Wolken-Engadin-v9.webp)
 
 **Was der Langstreckentest belegt.** In Edge gelangen mit [vereinfachtem Testgelände](Browserflug-09.json) Kaltstart, beide Rollhalte, elf Wegpunkte, Landung, Abstellen und Flugbucheintrag. Der Versuch mit durchgehendem Streaming erreichte den Anflug. Nach einer Zugriffsverweigerung des Geodienstes fehlte die nötige Bodenauflösung. Die [Prüfergebnisse](Flugplanung.md#prüfung-von-version-09) trennen die beiden Fälle.
 
@@ -30,18 +30,18 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 
 | Selbst ausprobieren | Unterschied zur vorigen Version | Grenze in Version 0.8 |
 | --- | --- | --- |
-| [Regenbogen über dem Brienzersee](Regenbogen.jpg) | Auf der [Wetterkarte](Regenkarte.jpg) dem Regenband entgegenfliegen. Am Rand des Schauers ändern sich Wind, Sicht, Niederschlag und Ton gemeinsam. | Die [Alpenfront](Wetterfront.md) ist synthetisch. Ihre Struktur wiederholt sich entlang der Feldachsen nach 36 km. |
+| [Regenbogen über dem Brienzersee](Regenbogen.webp) | Auf der [Wetterkarte](Regenkarte.webp) dem Regenband entgegenfliegen. Am Rand des Schauers ändern sich Wind, Sicht, Niederschlag und Ton gemeinsam. | Die [Alpenfront](Wetterfront.md) ist synthetisch. Ihre Struktur wiederholt sich entlang der Feldachsen nach 36 km. |
 | [Kaltstart in der Skyhawk](Skyhawk.md) | 14 Rundinstrumente, 47 anklickbare Bedienelemente, [Autopilot](Cockpit-Steuerung.md), drehzahlabhängiger Unterdruck und Beleuchtung bei schwacher Batterie. | Die Navigation nutzt eine vereinfachte Funkstation. Andere Flieger brauchen eigene Geräte, Stromkreise und Bedienabläufe. |
-| [Samedan am Rollhalt S2](S2-Tag.jpg) | Eine CJ4 landet und rollt von der Piste. Beim Start in Zürich kommt der [A320](E1-Airbus.jpg) vor der eigenen Maschine zum Zug. | Die [beiden Begegnungen](Platzverkehr.md) folgen festen Bahnen. Es fehlen mehrere konkurrierende Flugzeuge und ein Tower mit Funk. |
-| [Zürich bei Dämmerung](Abendlicht.jpg) | Auf den Brücken bewegen sich [Trams und Fussgänger](Tram.jpg). Unterhalb liegen [Boote](Stege.jpg). Gestaffeltes Nachladen verdeckt die Umgebung seltener schlagartig. | Der [Bildvergleich](Altstadt.md) isoliert den Fassadenwechsel. Bei schlechter Verbindung können Quartiere weiterhin zu spät eintreffen. |
+| [Samedan am Rollhalt S2](S2-Tag.webp) | Eine CJ4 landet und rollt von der Piste. Beim Start in Zürich kommt der [A320](E1-Airbus.webp) vor der eigenen Maschine zum Zug. | Die [beiden Begegnungen](Platzverkehr.md) folgen festen Bahnen. Es fehlen mehrere konkurrierende Flugzeuge und ein Tower mit Funk. |
+| [Zürich bei Dämmerung](Abendlicht.webp) | Auf den Brücken bewegen sich [Trams und Fussgänger](Tram.webp). Unterhalb liegen [Boote](Stege.webp). Gestaffeltes Nachladen verdeckt die Umgebung seltener schlagartig. | Der [Bildvergleich](Altstadt.md) isoliert den Fassadenwechsel. Bei schlechter Verbindung können Quartiere weiterhin zu spät eintreffen. |
 
-![Kurvenflug in der Skyhawk](c172-bank.jpg)
+![Kurvenflug in der Skyhawk](c172-bank.webp)
 
 ## Fortschritte in Version 0.7
 
-![Limmat mit Ufermauern, Münsterbrücke und Turmuhren](Limmat.jpg)
+![Limmat mit Ufermauern, Münsterbrücke und Turmuhren](Limmat.webp)
 
-**Stadtflug.** Vier Zürcher Kirchen tragen ortsspezifische Materialien, drei zeigen die Spielzeit. Die Münsterbrücke und die Quaibrücke werfen Schatten und sind Hindernisse. Unter der [Münsterbrücke](Muensterbruecke.jpg) sieht man Pfeiler, Bögen und Spiegelungen. Die Zahl gleichzeitig springender Bildpunkte beim Ausblenden der vereinfachten Gebäude ist im [isolierten Vergleich](Altstadt.md) deutlich kleiner. An einzelnen Kanten bleiben Wechsel sichtbar. Auch der Unterschied zwischen der gestalteten Altstadt und anderen Quartieren ist noch gross.
+**Stadtflug.** Vier Zürcher Kirchen tragen ortsspezifische Materialien, drei zeigen die Spielzeit. Die Münsterbrücke und die Quaibrücke werfen Schatten und sind Hindernisse. Unter der [Münsterbrücke](Muensterbruecke.webp) sieht man Pfeiler, Bögen und Spiegelungen. Die Zahl gleichzeitig springender Bildpunkte beim Ausblenden der vereinfachten Gebäude ist im [isolierten Vergleich](Altstadt.md) deutlich kleiner. An einzelnen Kanten bleiben Wechsel sichtbar. Auch der Unterschied zwischen der gestalteten Altstadt und anderen Quartieren ist noch gross.
 
 **Flug und Boden.** Die [Samedaner Platzrunde](Samedan.md) ergänzt Zürich um einen durchgehenden Talflug. Die TBM hält bei der Rückkehr vor der Pistenquerung. Wer selbst rangiert, kann [vor Hindernissen halten und zurückschieben](Hindernisse.md). Für den [manuellen Kunstflug](Flugdynamik.md) rechnet die Engine mit den Kräften auf vier Flügelabschnitten. Die Werte sind am Spielverhalten geprüft. Der Abgleich mit realen Messreihen steht aus.
 
@@ -53,17 +53,17 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 
 **Beim Kontakt mit der Piste** hängt der Effekt von der Nässe ab. Die Räder werfen bei Regen Gischt auf. Auf trockenem Asphalt entstehen beim Aufsetzen Rauch und kurze Gummispuren. Tür, Treppe, Fahrwerk, Klappen, Rollgeräusch und Bremsen sind in der [Klangprobe](Vorfeld-Klang.mp3) zu hören.
 
-![Sprühfahnen im Regen](Gischt.jpg)
+![Sprühfahnen im Regen](Gischt.webp)
 
 ## Fortschritte in Version 0.5
 
 **Zürichsee** · In der Entfernung bleiben Strassenzüge und grössere Gebäude als Silhouetten erhalten. Im Nahbereich ersetzt die Engine sie gleitend durch die vermessenen Modelle. Ein [Vergleich von zwölf Anflügen](Stadtflug.md) stellt leere und gefüllte Caches sowie verschiedene Netzbedingungen gegenüber. Der neue Tiefenpuffer auf Hoch und Ultra verhindert, dass ein ausblendendes Ersatzdach die bereits geladene Fassade dahinter weiter verdeckt.
 
-![Flug vom See zur Zürcher Innenstadt](Zuerich-Fernsicht.jpg)
+![Flug vom See zur Zürcher Innenstadt](Zuerich-Fernsicht.webp)
 
 **Am Boden** · In Zürich und Samedan lässt sich die TBM [am Standplatz](Flugplatz.md) starten. Ausserhalb des Cockpits sind Tür, Treppe und sechs Sitze sichtbar. Die Steuerhörner, der Leistungshebel, das elektrische System und die [Bildschirmseiten](Flotte.md#daher-tbm-960) sind für dieses Flugzeug ausgearbeitet. Beim Wechsel in die Sitzansicht lädt das Spiel weiterhin ein eigenes Modell.
 
-![Morgendlicher Nebel über dem Engadin](Samedan-Nebel.jpg)
+![Morgendlicher Nebel über dem Engadin](Samedan-Nebel.webp)
 
 ## Bild und Umgebung
 

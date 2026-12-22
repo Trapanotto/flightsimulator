@@ -2,9 +2,9 @@
 
 Mit **F8** öffnest du im Flug die Geodatenanzeige. Sie ist auch über **Esc → Geodaten** und die Einstellungen erreichbar. Während der Pause bleibt die Maschine stehen. Der Ladevorgang und die Anzeige laufen weiter. Bei einer geplanten Reise zeigt die Karte die Zielpiste, die Position der Maschine und die benötigten Geländekacheln. Grün bedeutet geladen, Orange markiert eine Lücke. Die Belegung der Piste durch andere Flugzeuge wird separat angezeigt.
 
-| [Eine Kachel fehlt](Daten-Samedan-Luecke.jpg) | [Alle sechs Kacheln sind geladen](Daten-Samedan-Bereit.jpg) |
+| [Eine Kachel fehlt](Daten-Samedan-Luecke.webp) | [Alle sechs Kacheln sind geladen](Daten-Samedan-Bereit.webp) |
 | --- | --- |
-| ![Piste 03 mit fünf von sechs Kacheln](Daten-Samedan-Luecke.jpg) | ![Grüne Abdeckung in Samedan](Daten-Samedan-Bereit.jpg) |
+| ![Piste 03 mit fünf von sechs Kacheln](Daten-Samedan-Luecke.webp) | ![Grüne Abdeckung in Samedan](Daten-Samedan-Bereit.webp) |
 
 **Wenn das Spiel im Endanflug pausiert**, prüfe zuerst die Karte. Sobald der fehlende Abschnitt grün ist, schliesse die Anzeige und wähle **Weiterfliegen**. Bei einer längeren Störung lässt sich über **Streckenkarte** das Ziel wechseln. Auch nach erfolgreichem Nachladen bleibt die Simulation bis zur Eingabe angehalten.
 
@@ -40,8 +40,8 @@ Ein Physikschritt dauert 1/120 Sekunde. Die Messung enthält die normale Sinkbew
 
 Von 6’686 geladenen Höhenkacheln fiel keine dauerhaft aus. Das lokale Testprofil liefert für 911 Anfragen nach Stadtinhalten und eine Anfrage nach Geländemetadaten absichtlich HTTP 404. Diese 912 Antworten erscheinen im Fehlerzähler. Der Lauf belegt weder die Qualität der Luftbilder noch die Ladezeit des echten Geodienstes. Der vollständige Flug mit Live-Daten steht nach einer früheren Sperre mit HTTP 403 noch aus.
 
-| [Rollhalt in Zürich](Daten-Zuerich.jpg) | [Querung in Samedan](Reise-S2.jpg) | [Ankunft](Reise-010.jpg) |
+| [Rollhalt in Zürich](Daten-Zuerich.webp) | [Querung in Samedan](Reise-S2.webp) | [Ankunft](Reise-010.webp) |
 | --- | --- | --- |
-| ![Anflugkarte in Zürich](Daten-Zuerich.jpg) | ![Platzverkehr bei S2](Reise-S2.jpg) | ![Auswertung am Stand S5](Reise-010.jpg) |
+| ![Anflugkarte in Zürich](Daten-Zuerich.webp) | ![Platzverkehr bei S2](Reise-S2.webp) | ![Auswertung am Stand S5](Reise-010.webp) |
 
 Die TBM passierte alle elf Wegpunkte. Über 212,77 km verbrauchte sie 113,68 Liter. In Zürich und Samedan fanden je drei simulierte Flugbewegungen statt. An den Halten wartete die Maschine 51 und 45 Sekunden. Sie setzte mit 360 ft/min auf und stand am Ende 0,73 m vom vorgesehenen Standpunkt entfernt. Die Werte bilden diesen einzelnen Testflug ab.

@@ -528,7 +528,7 @@ export function planner({ app, panel, open, back, apply, live }) {
             const d = Math.hypot(x - flight.pos[0], z - flight.pos[2])
             return [id, id + ' · ' + name + ' · ' + km(d), d]
           })
-          .sort((a, b) => a[2] - b[2])
+          .sort((a, b) => Number(a[2]) - Number(b[2]))
         select(
           picker,
           [['', 'Ausweichplatz wählen'], ...choices],

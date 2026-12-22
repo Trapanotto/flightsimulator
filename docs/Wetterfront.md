@@ -1,10 +1,10 @@
 # Die Alpenfront am Brienzersee
 
-Wähle in den Fluggebieten unter **Szenen mit Wetter und Tageszeit** die Szene **Regenbogen**. Die Maschine beginnt 194 m über dem Brienzersee mit Blick nach Ostnordost. Um 18 Uhr steht die Sonne im Rücken. Vor dem rechten Hang ziehen Schauer über den See. Mit **M** lässt sich das Regenband auf der [Flugkarte](Regenkarte.jpg) verfolgen. Blau steht für leichten Regen, Dunkelrot für den stärksten Niederschlag. Die Karte zeigt den Regen am Boden. In der Kopfzeile stehen der Wind und die Sicht am Flugzeug.
+Wähle in den Fluggebieten unter **Szenen mit Wetter und Tageszeit** die Szene **Regenbogen**. Die Maschine beginnt 194 m über dem Brienzersee mit Blick nach Ostnordost. Um 18 Uhr steht die Sonne im Rücken. Vor dem rechten Hang ziehen Schauer über den See. Mit **M** lässt sich das Regenband auf der [Flugkarte](Regenkarte.webp) verfolgen. Blau steht für leichten Regen, Dunkelrot für den stärksten Niederschlag. Die Karte zeigt den Regen am Boden. In der Kopfzeile stehen der Wind und die Sicht am Flugzeug.
 
-![Abendlicht und Regenbogen über dem Brienzersee](Front-Regenbogen.jpg)
+![Abendlicht und Regenbogen über dem Brienzersee](Front-Regenbogen.webp)
 
-Für einen eigenen Flug wähle unter **Wetter & Zeit** die **Alpenfront**. Der [Regler **Front bei Flugbeginn**](Wetterwahl.jpg) verschiebt die Wetterlage bis 12 km westlich oder östlich. Westwind beschleunigt die Bewegung. Wer sofort Regen möchte, setzt den Regler auf **Am Start**. Blitze lassen sich in den Einstellungen abschalten. Die sechs bisherigen Wetterlagen bleiben separat wählbar.
+Für einen eigenen Flug wähle unter **Wetter & Zeit** die **Alpenfront**. Der [Regler **Front bei Flugbeginn**](Wetterwahl.webp) verschiebt die Wetterlage bis 12 km westlich oder östlich. Westwind beschleunigt die Bewegung. Wer sofort Regen möchte, setzt den Regler auf **Am Start**. Blitze lassen sich in den Einstellungen abschalten. Die sechs bisherigen Wetterlagen bleiben separat wählbar.
 
 ## Vom trockenen Ufer durch den Schauer
 
@@ -12,7 +12,7 @@ Die folgenden Ansichten zeigen den Brienzersee bei 16.15 Uhr, Westwind 3 m/s und
 
 | Anflug | Im Regenkern | Hinter der Front |
 | --- | --- | --- |
-| [![Trockenes Ufer und Schauer voraus](Front-Anflug.jpg)](Front-Anflug.jpg) | [![Regen während der Durchquerung](Front-Kern.jpg)](Front-Kern.jpg) | [![Sonnenlicht und Spiegelung hinter dem Regenband](Front-Aufklaren.jpg)](Front-Aufklaren.jpg) |
+| [![Trockenes Ufer und Schauer voraus](Front-Anflug.webp)](Front-Anflug.webp) | [![Regen während der Durchquerung](Front-Kern.webp)](Front-Kern.webp) | [![Sonnenlicht und Spiegelung hinter dem Regenband](Front-Aufklaren.webp)](Front-Aufklaren.webp) |
 
 | Strecke | Regenstärke | Westwind | Vertikalwind | Lokale Sichtweite |
 | ---: | ---: | ---: | ---: | ---: |
@@ -24,7 +24,7 @@ Die folgenden Ansichten zeigen den Brienzersee bei 16.15 Uhr, Westwind 3 m/s und
 
 Die Prozentangabe bezeichnet die Stärke im Simulationsmodell. Die lokale Sichtweite beschreibt die Dichte der Luft am Flugzeug. Ein sonnenbeschienener Hang kann am Rand eines schmalen Schauers auch aus grösserer Entfernung sichtbar bleiben. Der Renderer summiert die Abschwächung entlang jeder Blickrichtung bis zum nächsten Hindernis oder zur Wolke.
 
-![Regenvorhang am Hang und Nebel im Tal](Front-Wolkenwand.jpg)
+![Regenvorhang am Hang und Nebel im Tal](Front-Wolkenwand.webp)
 
 ## Wenn die Kamera stehen bleibt
 
@@ -32,7 +32,7 @@ Für das zweite Bildpaar blieb die Kamera auf 760 m mit Kurs 255°. Die Front be
 
 | Zu Beginn | Nach 303 Sekunden |
 | --- | --- |
-| [![Blick nach Westen vor dem Eintreffen des Regens](Front-Vorher.jpg)](Front-Vorher.jpg) | [![Blick vom selben Standort im Schauer](Front-Nachher.jpg)](Front-Nachher.jpg) |
+| [![Blick nach Westen vor dem Eintreffen des Regens](Front-Vorher.webp)](Front-Vorher.webp) | [![Blick vom selben Standort im Schauer](Front-Nachher.webp)](Front-Nachher.webp) |
 
 ## Wie die Effekte zusammenhängen
 
@@ -53,10 +53,10 @@ Der Nebel orientiert sich an **31 Pegeln von Schweizer Seen und 9 Flugplatzhöhe
 
 | Ansicht | 0.8 | 0.9 |
 | --- | --- | --- |
-| Oberengadin um 7.09 Uhr | [![Trockener Talboden über der alten Nebelgrenze](Wolken-Engadin-v8.jpg)](Wolken-Engadin-v8.jpg) | [![Morgennebel über dem Talboden](Wolken-Engadin-v9.jpg)](Wolken-Engadin-v9.jpg) |
-| Berner Alpen am Nachmittag | [![Wolken bisher](Wolken-Tag-v8.jpg)](Wolken-Tag-v8.jpg) | [![Wolkentürme mit stärker sichtbaren Schatten](Wolken-Tag-v9.jpg)](Wolken-Tag-v9.jpg) |
-| Abendlicht um 19.15 Uhr | [![Früheres Abendlicht](Wolken-Abend-v8.jpg)](Wolken-Abend-v8.jpg) | [![Abendlicht an der Wolkenbasis](Wolken-Abend-v9.jpg)](Wolken-Abend-v9.jpg) |
-| Nach Sonnenuntergang um 20.30 Uhr | [![Dämmerung bisher](Wolken-Daemmerung-v8.jpg)](Wolken-Daemmerung-v8.jpg) | [![Restlicht am westlichen Horizont](Wolken-Daemmerung-v9.jpg)](Wolken-Daemmerung-v9.jpg) |
+| Oberengadin um 7.09 Uhr | [![Trockener Talboden über der alten Nebelgrenze](Wolken-Engadin-v8.webp)](Wolken-Engadin-v8.webp) | [![Morgennebel über dem Talboden](Wolken-Engadin-v9.webp)](Wolken-Engadin-v9.webp) |
+| Berner Alpen am Nachmittag | [![Wolken bisher](Wolken-Tag-v8.webp)](Wolken-Tag-v8.webp) | [![Wolkentürme mit stärker sichtbaren Schatten](Wolken-Tag-v9.webp)](Wolken-Tag-v9.webp) |
+| Abendlicht um 19.15 Uhr | [![Früheres Abendlicht](Wolken-Abend-v8.webp)](Wolken-Abend-v8.webp) | [![Abendlicht an der Wolkenbasis](Wolken-Abend-v9.webp)](Wolken-Abend-v9.webp) |
+| Nach Sonnenuntergang um 20.30 Uhr | [![Dämmerung bisher](Wolken-Daemmerung-v8.webp)](Wolken-Daemmerung-v8.webp) | [![Restlicht am westlichen Horizont](Wolken-Daemmerung-v9.webp)](Wolken-Daemmerung-v9.webp) |
 
 Die Bildpaare stammen aus demselben automatisierten Edge-Test mit festem Bezugspunkt am Brienzersee. Für den Vergleich im Engadin setzt der Test die Kamera direkt ans Ziel. Die Aufnahmen dokumentieren einzelne Standorte. Die Abdeckung zwischen den Standorten prüft ein separater numerischer Test über 430 km.
 

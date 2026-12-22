@@ -14,7 +14,9 @@ import { switches } from '../aircraft/systems.js'
 import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
+/** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
+/** @type {HTMLDialogElement} */
 const panel = $('panel')
 function el(tag, cls, parent, text) {
   const child = document.createElement(tag)
@@ -82,7 +84,8 @@ export function interfaceUI(app) {
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (anchor && !panel.contains(event.target) && !anchor.contains(event.target)) close()
+      const target = /** @type {Node | null} */ (event.target)
+      if (anchor && !panel.contains(target) && !anchor.contains(target)) close()
     },
     true,
   )
@@ -117,7 +120,7 @@ export function interfaceUI(app) {
       event.key === '/' &&
       !event.ctrlKey &&
       !event.metaKey &&
-      !event.target.matches('input,select,textarea')
+      !(/** @type {Element | null} */ (event.target)?.matches('input,select,textarea'))
     ) {
       event.preventDefault()
       if (anchor) close()
@@ -214,7 +217,9 @@ export function interfaceUI(app) {
     const menu = app.state === 'home' || launching
     $('hangar').hidden = !menu
     $('hangar').toggleAttribute('data-launching', launching)
-    for (const section of document.querySelectorAll('#hangar header,.flight-setup,.launchbar .field'))
+    for (const section of /** @type {NodeListOf<HTMLElement>} */ (
+      document.querySelectorAll('#hangar header,.flight-setup,.launchbar .field')
+    ))
       section.inert = launching
     $('fly').title = launching ? 'Abbrechen (Esc)' : 'Flug starten (Strg + Eingabe)'
     $('fly').querySelector('span').textContent = launching ? 'Abbrechen' : 'Flug starten'
@@ -390,7 +395,11 @@ export function interfaceUI(app) {
   function weather() {
     const last = panel.querySelector('.weather-list') && panel.contains(document.activeElement)
     const scroll = last ? panel.scrollTop : 0
-    const focused = last ? [...panel.querySelectorAll('button')].indexOf(document.activeElement) : -1
+    const focused = last
+      ? [...panel.querySelectorAll('button')].indexOf(
+          /** @type {HTMLButtonElement} */ (document.activeElement),
+        )
+      : -1
     const done = pause
     open('Wetter & Zeit', 'preview', done)
     const grid = el('div', 'choices weather-list', panel)
@@ -963,18 +972,23 @@ export function interfaceUI(app) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     if (anchor !== field) field.click()
-    else (panel.querySelector('.chosen') || panel.querySelector('.option'))?.focus()
+    else
+      /** @type {HTMLElement | null} */ (
+        panel.querySelector('.chosen') || panel.querySelector('.option')
+      )?.focus()
   }
   field.onclick = () => {
     if (anchor === field) return close()
     position()
-    const current = panel.querySelector('.chosen') || panel.querySelector('.option')
+    const current = /** @type {HTMLElement | null} */ (
+      panel.querySelector('.chosen') || panel.querySelector('.option')
+    )
     current?.focus({ preventScroll: true })
     current?.scrollIntoView({ block: 'nearest' })
   }
   $('menu-hour').oninput = (e) => {
     if (anchor) close()
-    s.hour = +e.target.value
+    s.hour = +(/** @type {HTMLInputElement} */ (e.target).value)
     refresh()
   }
   $('fly').onclick = () => (app.state === 'loading' ? home() : restart())

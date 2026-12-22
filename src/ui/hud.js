@@ -16,6 +16,8 @@ export class Instruments {
     this.canvas = canvas
     this.ctx = canvas.getContext('2d')
     this.maps = new Map()
+    this.cells = null
+    this.minimap = null
   }
   draw(app, _cam) {
     const { canvas, ctx: c } = this
@@ -212,16 +214,19 @@ export class Instruments {
       const trip = app.plan && app.circuit.visible && !app.circuit.result ? app.circuit : null
       c.setLineDash([6, 5])
       if (trip) {
-        const points = trip.path.pts.map((p) => [
-          cx + ((p.lon - lon) / d) * sx,
-          cy + ((lat - p.lat) / d) * sy,
-        ])
+        const points = trip.path.pts.map(
+          (p) =>
+            /** @type {[number, number]} */ ([
+              cx + ((p.lon - lon) / d) * sx,
+              cy + ((lat - p.lat) / d) * sy,
+            ]),
+        )
         for (let i = 1; i < points.length; i++) line(...points[i - 1], ...points[i], '#16254a', 2)
         c.setLineDash([])
-        line(cx, cy, ...points[trip.index + 1], '#ad036f', 3)
+        line(cx, cy, points[trip.index + 1][0], points[trip.index + 1][1], '#ad036f', 3)
         for (let i = 1; i < points.length - 1; i++) {
-          circle(...points[i], 9, i === trip.index + 1 ? '#ad036f' : '#101d34', white, 1)
-          txt(i, ...points[i], 10)
+          circle(points[i][0], points[i][1], 9, i === trip.index + 1 ? '#ad036f' : '#101d34', white, 1)
+          txt(i, points[i][0], points[i][1], 10)
         }
       } else line(cx, cy, tx, ty, '#9c136b', 2.2)
       c.setLineDash([])

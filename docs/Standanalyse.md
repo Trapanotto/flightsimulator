@@ -6,11 +6,11 @@
 
 **Am stärksten ist der Simulator beim Alpenflug im Abendlicht und in einer vollständigen TBM-Platzrunde.** In geringer Höhe, beim Wechsel des Flugzeugtyps und nach einem freien Anflug fällt das Erlebnis deutlich ab. Für den angestrebten AAA-Eindruck zählt, ob die Qualität vom ersten Klick bis zum Abstellen der Maschine hält. Das gelingt bisher nur in einzelnen Kombinationen.
 
-[Menü ansehen](Hauptmenue.jpg) · [Messung](#performance-im-browser) · [Entwicklungsplan](#empfohlene-reihenfolge)
+[Menü ansehen](Hauptmenue.webp) · [Messung](#performance-im-browser) · [Entwicklungsplan](#empfohlene-reihenfolge)
 
-| [Interlaken im Abendlicht](Trapanotto-Alpenflug.jpg) | [Tiefflug über Zürich](Limmat-Flug.jpg) |
+| [Interlaken im Abendlicht](Trapanotto-Alpenflug.webp) | [Tiefflug über Zürich](Limmat-Flug.webp) |
 | --- | --- |
-| ![Blick auf die Gipfel und das Tal](Trapanotto-Alpenflug.jpg) | ![Dächer und Fassaden entlang der Limmat](Limmat-Flug.jpg) |
+| ![Blick auf die Gipfel und das Tal](Trapanotto-Alpenflug.webp) | ![Dächer und Fassaden entlang der Limmat](Limmat-Flug.webp) |
 
 Die beiden Bilder sind frühere Aufnahmen aus dem Spiel mit Schweizer Geodaten. Die aktuelle Menüillustration dient als gestalterische Referenz. Sie ist kein Bild aus dem Flug.
 
@@ -18,7 +18,7 @@ Die beiden Bilder sind frühere Aufnahmen aus dem Spiel mit Schweizer Geodaten. 
 
 | Bereich | Was trägt | Wo der nächste Schritt am meisten bringt |
 | --- | --- | --- |
-| Landschaft und Licht | Im [Alpenpanorama](Trapanotto-Alpenflug.jpg) geben die gestaffelten Bergketten, Lichtkanten und der Dunst ein gutes Gefühl für Distanz. | In den steilen Hängen wirken die Luftbilder stellenweise gedehnt. Die Bäume am Talboden ergeben aus der Ferne ein punktartiges Muster. Fels und Schnee nach Hangneigung ergänzen und die Baumkronen in der Entfernung zu einer geschlossenen Waldfläche zusammenführen. |
+| Landschaft und Licht | Im [Alpenpanorama](Trapanotto-Alpenflug.webp) geben die gestaffelten Bergketten, Lichtkanten und der Dunst ein gutes Gefühl für Distanz. | In den steilen Hängen wirken die Luftbilder stellenweise gedehnt. Die Bäume am Talboden ergeben aus der Ferne ein punktartiges Muster. Fels und Schnee nach Hangneigung ergänzen und die Baumkronen in der Entfernung zu einer geschlossenen Waldfläche zusammenführen. |
 | Wolken und Wasser | Die Wolkentürme vermitteln beim Durchflug räumliche Tiefe. Die [Alpenfront](Wetterfront.md) verändert die Sicht entlang der Strecke. Seen spiegeln auf Hoch und Ultra Teile der Szene. | Die Wolkenunterseiten wirken im Gegenlicht stellenweise ähnlich rund und weich. Bei einem Kameraschwenk den Bildverlauf auf Streifen, Nachzieher und Sprünge an der Uferkante prüfen. Zuerst die zeitliche Stabilität verbessern, danach zusätzliche Details zuschalten. |
 | Städte und Flugplätze | [Zürcher Altstadt](Altstadt.md), beleuchtete Fenster, Verkehr und die Vorfelder in Zürich und Samedan geben der Welt einen lokalen Charakter. | Aus geringer Höhe fallen wiederholte Dachfarben und Übergänge von Häusern zum Boden auf. Die neun Flugplätze haben je eine definierte Bahn. Für Zürich und Samedan Rollwege, Bodenmarkierungen und Platzverkehr auch ausserhalb der geführten Abläufe konsistent machen. |
 | Modelle und Interaktion | Neun Flugzeuge mit erkennbaren Silhouetten. Die TBM 960, Cessna 172 und Citation CJ4 haben eigene Systeme und Instrumente. Die TBM und die Cessna zeigen den Einstieg über Treppe oder Tür. | Bei sechs Mustern bleibt mehr Bedienung im gemeinsamen System. Im Menü pro Flugzeug kenntlich machen, welche Funktionen verfügbar sind. Als nächstes einen Typ vom Rundgang bis zum Herunterfahren vervollständigen. |
@@ -74,7 +74,7 @@ Nach der Einführung des GPU-Upload-Budgets (`src/engine/upload-budget.js`), ver
 
 ## Was mit dieser Version erledigt ist
 
-- [Startort, Flugzeug und Wetter & Zeit](Hauptmenue.jpg) sind auf dem Desktop parallel bedienbar. Auf schmalen Geräten folgt eine gemeinsame Scrollansicht. Die Startleiste bleibt sichtbar. Sieben Wetterbilder stammen aus der eigenen Engine, Livewetter hat ein eigenes Feld.
+- [Startort, Flugzeug und Wetter & Zeit](Hauptmenue.webp) sind auf dem Desktop parallel bedienbar. Auf schmalen Geräten folgt eine gemeinsame Scrollansicht. Die Startleiste bleibt sichtbar. Sieben Wetterbilder stammen aus der eigenen Engine, Livewetter hat ein eigenes Feld.
 - Änderungen an der Startposition behalten einen aktiven Flugplan. Ein bewusst gewählter anderer Ort oder eine Szene wechselt mit Hinweis zum Freiflug.
 - Bei 125 % Skalierung verglich die [Instrumentenanzeige](../src/ui/hud.js) eine ganzzahlige Pufferbreite mit einem Bruchwert. Im Test führte das bei unveränderter Fenstergrösse zu 120 neuen Breitenzuweisungen in 120 Bildern. Nach der Korrektur waren es null. Aus dieser Korrektur allein lässt sich kein bestimmter Gewinn an Bildern pro Sekunde ableiten.
 

@@ -2,14 +2,14 @@
 
 Beim Rollen mit weniger als 4,5 m/s (knapp 9 kt) stoppt das Flugzeug vor einem erkannten Hindernis. Der Hinweis nennt die getroffene Stelle. Zum Zurückschieben Schub auf Leerlauf nehmen, ganz anhalten, die Parkbremse mit **8** lösen und **Umschalt + B** halten. Dabei mit **A** und **D** lenken. Loslassen beendet die Bewegung. Beim H125 steht diese Funktion nicht zur Verfügung.
 
-![Halt vor dem Empfang in Zürich](Hindernis-Halt.jpg)
+![Halt vor dem Empfang in Zürich](Hindernis-Halt.webp)
 
 ## Was einen Kontakt auslöst
 
 - Bei den neun Flugzeugen bewegen sich vereinfachte Körper für Rumpf, Tragflächen, Leitwerk und je nach Muster Fahrwerk, Propeller, Rotor oder Triebwerke mit der Fluglage. Eine Flügelspitze kann anschlagen, obwohl die Nase frei bleibt.
 - Die Engine prüft die Bewegung zwischen zwei Physikschritten gegen nahe Dreiecke. Diese stammen bei Häusern aus dem gestreamten Detailmodell. Die sichtbaren Bögen, Pfeiler und Decks der beiden [Zürcher Brücken](Altstadt.md) gehören dazu. Im Rundgang blockieren Wände den direkten Weg.
 - Auf dem Vorfeld stehen eigene Kollisionskörper für Empfang, Hangar, Masten, Schilder, abgestellte Maschinen und Gepäckzüge. Bei Bodenpersonal hat der Halt Vorrang. Bewegte Objekte werden pro Bild erfasst.
-- Ein schneller Aufprall löst die Schadensermittlung aus. Die Normale der getroffenen Fläche beeinflusst die erste Bewegung der Fragmente. Die Auswertung nennt Bauteil und Hindernis. [Beispiel einer Auswertung](Hindernis-Kontakt.jpg).
+- Ein schneller Aufprall löst die Schadensermittlung aus. Die Normale der getroffenen Fläche beeinflusst die erste Bewegung der Fragmente. Die Auswertung nennt Bauteil und Hindernis. [Beispiel einer Auswertung](Hindernis-Kontakt.webp).
 
 ## Wo die Grenzen liegen
 

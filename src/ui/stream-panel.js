@@ -201,7 +201,8 @@ export function streamPanel(app, panel, done) {
     bar.style.background = col
     row.innerHTML = '<span></span><strong></strong>'
     row.firstChild.textContent = label
-    row.firstChild.style.setProperty('--marker', col)
+    const first = /** @type {HTMLElement} */ (row.firstChild)
+    first.style.setProperty('--marker', col)
     get('.link-split').append(bar)
     get('.link-groups').append(row)
     return { key, row, bar }

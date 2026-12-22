@@ -9,6 +9,7 @@ export const screens = [43, 525, 1007],
 export const seat = [-0.367, 1.13, -5.41]
 export const at = (x, y, z = 0) => [(x - 373) * 0.001, -0.152 - y * 0.001, -0.909 + z * 0.001]
 export const columns = [292, 1188]
+/** @type {any[]} */
 export const rockers = [
   [64, 'master', 'BAT'],
   [121, 'avionics', 'AVIO'],
@@ -20,10 +21,12 @@ export const rockers = [
   [612, 'landing', 'LDG'],
   [666, 'panel', 'INST'],
 ]
+/** @type {any[]} */
 export const starters = [
   [382, 'cj4-l-start'],
   [426, 'cj4-r-start'],
 ]
+/** @type {any[]} */
 export const buttons = [
   [555, 33, 'cj4-sync', 'SYNC', 54],
   [625, 33, 'cj4-timer', 'TMR', 54],
@@ -38,6 +41,7 @@ export const buttons = [
   [1150, 397, 'cj4-check', 'LIST', 59],
   [1325, 399, 'cj4-com-swap', 'XFR', 46],
 ]
+/** @type {any[]} */
 export const knobs = [
   [184, 35, 'baro', 'BARO'],
   [313, 35, 'hdg', 'HDG'],
@@ -62,6 +66,7 @@ export function isOn(s, id) {
   return cmd === 'gen' ? e.generator : cmd === 'fuel' ? e.fuel : e.state !== 'off'
 }
 export function targets(s, t, gear = true) {
+  /** @type {any[]} */
   const list = [
     ...rockers.map(([x, id]) => [x, 401, 16, id, 25, 36]),
     ...starters.map(([x, id]) => [x, 402, 12, id, 22, 30]),

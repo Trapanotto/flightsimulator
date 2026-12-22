@@ -105,12 +105,12 @@ function cabin(m, plinth) {
     for (let j = 0; j < 10; j++) {
       const a = j / 10,
         b = (j + 1) / 10
-      for (const [d, z, r, mat] of [
+      for (const [d, z, r, mat] of /** @type {any[]} */ ([
         [0, 0, 0.034, cream],
         [-0.019, -0.024, 0.017, black],
         [0.024, 0.021, 0.012, rubber],
         [-0.032, 0.006, 0.003, umber],
-      ]) {
+      ])) {
         m.tube(post(a, d, z), post(b, d, z), r, mat, r, 16)
       }
       if (j % 3 === 1) m.oval(post(a, -0.023, 0.025), [0.004, 0.004, 0.004], nickel, 10)
@@ -220,7 +220,7 @@ function panel(m, plinth) {
       (u, v) => uv(x + (u - 0.5) * (w - 1), y + (v - 0.5) * (h - 1)),
     )
   }
-  for (const [x, y, id] of encoderKeys) {
+  for (const [x, y, id] of /** @type {Array<[number, number, string]>} */ (encoderKeys)) {
     barrel(m, at(x, y, 3), 0.01, 0.005, metal)
     knurl(m, at(x, y, 14), 0.008, 0.012, graphite)
     m.tube(at(x - 3.4, y, 16), at(x + 3.4, y, 16), 0.00078, white)

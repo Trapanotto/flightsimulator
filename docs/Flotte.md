@@ -8,17 +8,17 @@ Mit `npm.cmd run livery-test -- --previews` rendert die Engine zusätzlich alle 
 
 | Daher TBM 960 | Cessna 172 Skyhawk | Cessna Citation CJ4 Gen3 |
 | --- | --- | --- |
-| ![HB-FLX](Lack-falcon.jpg)<br>Karminrot und Perlmutt | ![HB-LUX](Lack-sport.jpg)<br>Kobaltblau und Weiss | ![HB-MER](Lack-jet.jpg)<br>Saphirblau und Gold |
+| ![HB-FLX](Lack-falcon.webp)<br>Karminrot und Perlmutt | ![HB-LUX](Lack-sport.webp)<br>Kobaltblau und Weiss | ![HB-MER](Lack-jet.webp)<br>Saphirblau und Gold |
 
 | Airbus H125 | Schleicher ASK 21 B | Airbus A320-200 |
 | --- | --- | --- |
-| ![HB-SAR](Lack-heli.jpg)<br>Safrangelb und Graphit | ![HB-3108](Lack-sail.jpg)<br>Türkis und Weiss | ![HB-ALP](Lack-liner.jpg)<br>Petrol und Mint |
+| ![HB-SAR](Lack-heli.webp)<br>Safrangelb und Graphit | ![HB-3108](Lack-sail.webp)<br>Türkis und Weiss | ![HB-ALP](Lack-liner.webp)<br>Petrol und Mint |
 
 | Beechcraft King Air 360 | Aviat Pitts S-2C | EXTRA 330LX |
 | --- | --- | --- |
-| ![HB-CPR](Lack-twin.jpg)<br>Flaschengrün und Gold | ![HB-IBX](Lack-bi.jpg)<br>Orange und Cremeweiss | ![HB-XRA](Lack-extra.jpg)<br>Violett und Magenta |
+| ![HB-CPR](Lack-twin.webp)<br>Flaschengrün und Gold | ![HB-IBX](Lack-bi.webp)<br>Orange und Cremeweiss | ![HB-XRA](Lack-extra.webp)<br>Violett und Magenta |
 
-[Auswahl im Spiel](Trapanotto-Auswahl.jpg) · [Frontscheibe der TBM 960](Trapanotto-Frontscheibe.jpg) · [Flug mit Minimap](Trapanotto-Minimap.jpg)
+[Auswahl im Spiel](Trapanotto-Auswahl.webp) · [Frontscheibe der TBM 960](Trapanotto-Frontscheibe.webp) · [Flug mit Minimap](Trapanotto-Minimap.webp)
 
 ## Flugzeugtypen
 
@@ -46,7 +46,7 @@ Die TBM hat eine eigene dreiteilige Anzeigetafel und Mittelkonsole. Die [Cessna 
 
 Der [Hersteller](https://www.tbm.aero/page/tbm960) beschreibt die Einhebelbedienung und den elektronisch geregelten Fünfblattpropeller mit maximal 1’925 U/min. Diese Merkmale dienen im Spiel als Vorbild. Die Instrumentengrafik, die Hebelkennlinie, das Bordnetz und die Schalterlogik sind eigene Entwürfe. Flugleistungen, Temperaturen und Systemgrenzen sind für das Spiel angenähert.
 
-![Mittleres Triebwerksdisplay, Fluglage und Schalter](TBM-Antrieb.jpg)
+![Mittleres Triebwerksdisplay, Fluglage und Schalter](TBM-Antrieb.webp)
 
 In der Instrumentenansicht mit **V** schaltet ein Klick unter dem mittleren Bildschirm zwischen vier Seiten um.
 
@@ -57,11 +57,11 @@ In der Instrumentenansicht mit **V** schaltet ein Klick unter dem mittleren Bild
 | ELEC | Stromversorgung, Batteriespannung, Ladung und Stromfluss. Auf GEN klicken, um zwischen Generatorautomatik und Batteriebetrieb zu wechseln. |
 | CHECK | Aktive Checkliste mit den noch offenen Schritten |
 
-![Batteriebetrieb bei abgeschaltetem Generator](TBM-Bordnetz.jpg)
+![Batteriebetrieb bei abgeschaltetem Generator](TBM-Bordnetz.webp)
 
 Mit **Umschalt + V** zur Mittelkonsole blicken und den Griff mit gedrückter linker Maustaste nach vorn oder zurück ziehen. **V** kehrt zur Instrumententafel zurück. Die Propellerdrehzahl folgt dem Hebel verzögert. Die Bewegung der Luftschraube, die Anzeige und der Motorklang verwenden dieselbe Drehzahl.
 
-![Leistungshebel und Steuerhörner](TBM-Mittelkonsole.jpg)
+![Leistungshebel und Steuerhörner](TBM-Mittelkonsole.webp)
 
 ## Zum Ausprobieren
 

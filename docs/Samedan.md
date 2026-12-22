@@ -29,12 +29,12 @@ Die Kurven sind enger als in Zürich. Im Testflug lagen die Geschwindigkeiten vo
 
 - Mit **S** die Leistung reduzieren und mit **B** auf unter 22 kt abbremsen. Klappen und Landescheinwerfer gemäss **K** zurückstellen.
 - Die Route führt nach rechts über **S3** zum parallelen Rollweg. Wer länger ausrollt, erhält einen Weg über **S4**. **Z** schaltet die Rollhilfe für die Rückkehr ein.
-- Bei **S2** vor der Piste anhalten. Mit [Flugverkehr](Platzverkehr.md) landet eine CJ4 von links. Die [Rollkarte](S2-Rollkarte.jpg) zeigt ihre Position. Mit **Z** kannst du die Weiterfahrt in Richtung **P** vormerken. Die Rollhilfe wartet auf die grüne Freigabe. Manuelles Steuern, Bremsen und Leistungseingaben lösen die Rollhilfe.
+- Bei **S2** vor der Piste anhalten. Mit [Flugverkehr](Platzverkehr.md) landet eine CJ4 von links. Die [Rollkarte](S2-Rollkarte.webp) zeigt ihre Position. Mit **Z** kannst du die Weiterfahrt in Richtung **P** vormerken. Die Rollhilfe wartet auf die grüne Freigabe. Manuelles Steuern, Bremsen und Leistungseingaben lösen die Rollhilfe.
 - Die gekreuzten Leuchtstäbe des Einweisers markieren den Halt. Parkbremse setzen und die Abschaltcheckliste abschliessen. Die Auswertung erscheint nach dem Abstellen. Über **Zum Rundgang** lässt sich das Vorfeld erkunden.
 
-![Endanflug auf die Piste 03](S5-Anflug.jpg)
+![Endanflug auf die Piste 03](S5-Anflug.webp)
 
-[Talflug](S5-Tal.jpg) · [Pistenquerung im Regen](S5-Karte.jpg) · [Nachtanflug](S5-Nacht.jpg) · [Zurück am Stand](S5-Stand.jpg)
+[Talflug](S5-Tal.webp) · [Pistenquerung im Regen](S5-Karte.webp) · [Nachtanflug](S5-Nacht.webp) · [Zurück am Stand](S5-Stand.webp)
 
 ## Reproduzierbare Prüfungen
 

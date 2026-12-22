@@ -4,6 +4,7 @@ export const width = 1100,
   height = 420,
   atlasHeight = 475
 export const at = (x, y, z = 0) => [(x - 281) * 0.001, -0.158 - y * 0.001, -0.735 + z * 0.001]
+/** @type {any[]} */
 export const dials = [
   [165, 78, 49, 'speed'],
   [281, 78, 49, 'horizon'],
@@ -20,6 +21,7 @@ export const dials = [
   [943, 77, 43, 'clock'],
   [1035, 77, 37, 'vacuum'],
 ]
+/** @type {any[]} */
 export const rockers = [
   [191, 'c172-alt', 'ALT'],
   [217, 'master', 'BAT'],
@@ -29,6 +31,7 @@ export const rockers = [
   [388, 'c172-pitot', 'PITOT'],
   [426, 'panel', 'INST'],
 ]
+/** @type {any[]} */
 export const pairs = [
   [358, 118, 'baro-minus'],
   [436, 118, 'baro-plus'],
@@ -37,11 +40,13 @@ export const pairs = [
   [472, 118, 'obs-minus'],
   [546, 118, 'obs-plus'],
 ]
+/** @type {any[]} */
 export const radios = [
   [90, 'com'],
   [151, 'nav'],
 ]
 // Shared by the panel engraving, physical buttons and ray intersections.
+/** @type {any[]} */
 export const pilotKeys = [
   ['ap', 'AP'],
   ['track', 'HDG'],
@@ -56,12 +61,14 @@ export const encoderKeys = [
   [586, 202, 'c172-rate-minus'],
   [741, 202, 'c172-rate-plus'],
 ]
+/** @type {any[]} */
 export const xpdrKeys = Array.from({ length: 8 }, (_, n) => [
   603 + n * 16,
   269,
   'c172-code-' + n,
   '' + n,
 ])
+/** @type {any[]} */
 export const feedKeys = [
   [872, 262, 'c172-feed-left', 'LEFT', -1],
   [930, 262, 'c172-feed-both', 'BOTH', 0],

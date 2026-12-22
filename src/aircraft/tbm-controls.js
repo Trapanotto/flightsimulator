@@ -32,13 +32,13 @@ function pedestalMaterial(gl) {
   canvas.height = 812
   const c = canvas.getContext('2d')
   const g = c.createLinearGradient(0, 0, 584, 0)
-  for (const [k, col] of [
+  for (const [k, col] of /** @type {Array<[number, string]>} */ ([
     [0, '#171a20'],
     [0.14, '#36393e'],
     [0.5, '#27292d'],
     [0.86, '#36393e'],
     [1, '#171a20'],
-  ])
+  ]))
     g.addColorStop(k, col)
   c.fillStyle = g
   c.fillRect(0, 0, 584, 812)

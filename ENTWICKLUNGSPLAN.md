@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.11** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktopbrowser mit eigener WebGL2-Engine. Nach der Modularisierung, CI-Härtung, dem Grafik- und Streaming-Ausbau sowie entkoppelten Radkräften und Hybrid-Audio liegt der Fokus der nächsten Schritte auf tieferen Cockpitsystemen, WebP-Screenshots und weiterem `checkJs`-Ausbau.
+Trapanotto Flight Simulator **0.12** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktopbrowser mit eigener WebGL2-Engine. Alle sechs `src/`-Domänen laufen nun mit vollständigem `checkJs` (0 Fehler), alle 198 Dokumentations-Screenshots liegen als WebP vor, und Steuerung, Funkverkehr sowie Nachtbeleuchtung wurden spürbar ausgebaut.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.11 (Dezember 2026)
+## Stand der Version 0.12 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| Joystick & Tastenbelegung | Web Gamepad API (`src/flight/gamepad.js`) mit Totzone, kubischer Empfindlichkeitskurve, Achsen-Invertierung, HOTAS-Schubachse und Edge-Trigger-Tasten (Fahrwerk, Klappen, Kamera, Pause). Frei belegbare Tasten im neuen Menü **«Eingabe & Joystick»** (`src/ui/ui.js`), persistent gespeichert (`src/ui/settings-store.js`). |
+| HUD-Callouts | Aktive GPWS- und Funkhöhenmesser-Callouts (`PULL UP`, `STALL`, `MINIMUMS`, `RETARD`, `BANK ANGLE`, `LANDING GEAR`, `500..10`) erscheinen farblich abgestuft unter dem Kompass im HUD (`src/ui/hud.js`). |
+| Schweizer ATC-Funk & ATIS | Synthetischer Turmfunk für alle neun Schweizer Plätze (`src/flight/atc.js`) mit automatischen Phasenfreigaben (Rollen, Start, Radarkontakt, Anflug, Landung, Durchstarten, Aufsetzen), wetterabhängigem ATIS (QNH, Wind, Himmel) und VHF-Rauschen/Sprachausgabe (`src/audio/atc-radio.js`). Manueller Abruf jederzeit per **`F6`**. |
+| Nachtlicht & Atmosphäre | Zweizoniger Nacht-Landelichtkegel (enger Fernstrahl bis 230 m + breites Rollfeld-Flutlicht bis 120 m, verstärkt bei Nacht und Nässe) in `src/engine/ground-light.js`. Etwas klarere Fernsicht bei Schönwetter in `src/engine/weather.js`. Doppel-Gamma-Fix im AgX-Punchy-Tonemapping (`src/engine/camera-response.js`). |
+| Repo & Typsicherheit | Alle 198 `docs/*.jpg` nach WebP konvertiert (**67,01 MB → 22,45 MB, −66,5 %**). `checkJs` in `tsconfig.json` auf **alle** sechs `src/`-Domänen ausgeweitet (`engine/`, `world/`, `flight/`, `aircraft/`, `audio/`, `ui/` — **0 Fehler**). Veraltete Test-Injektion in `tests/windshield.js` repariert (GPU-Median **0,097 ms**). |
+| CI & Pages-Sicherheit | `tests/ci-smoke.js` prüft unter SwiftShader sowohl den Offline-Flugtest (Leistung-Profil) als auch das gebaute `dist/`-Bundle auf fehlerfreies Laden ohne `SyntaxError` oder HTTP-4xx/5xx. |
+
+## Rückblick auf Version 0.11 (Dezember 2026)
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |
@@ -34,13 +45,13 @@ Trapanotto Flight Simulator **0.11** (Dezember 2026) ist ein Schweizer Flugsimul
 
 Die [Flugplanung](docs/Flugplanung.md) verbindet Start, Streckenflug, Umleitung, Anflug und Abstellen. Die vier Vorschläge lassen sich mit bis zu 24 eigenen Zwischenpunkten pro Strecke ändern. Ein lokales Flugbuch enthält die letzten 40 abgeschlossenen Reisen. Für die TBM stehen in Zürich und Samedan Rollwege bis zum Stand zur Verfügung.
 
-![Geplanter Alpenflug mit Oberalp, Lukmanier und Maloja](docs/Flugplanung.jpg)
+![Geplanter Alpenflug mit Oberalp, Lukmanier und Maloja](docs/Flugplanung.webp)
 
 Die [Skyhawk](docs/Skyhawk.md) hat eine bewegliche Tür und einen geführten Einstieg über den Tritt. TBM und Skyhawk behalten ihre Anzeigen in der Kabine. In beiden [Platzrunden](docs/Platzverkehr.md) teilen sich zwei Maschinen, die eigene TBM und ein Schlepper das Vorfeld. Die [Alpenfront](docs/Wetterfront.md) bewegt sich über ein grösseres Gebiet und bezieht die örtliche Talhöhe ein.
 
 **Prüfungen vom 12. Dezember 2026.** Im abschliessenden lokalen Lauf bestanden 170 Tests. Fünf Live-Tests waren deaktiviert. Build und Formatprüfung gelangen. In Edge erreichte die TBM mit [vereinfachtem Testgelände](docs/Browserflug-09.json) nach 212,77 km und elf Wegpunkten den Stand S5 mit 0,73 m Abstand zum Zielpunkt. Der Browser speicherte die Ankunft im Flugbuch. Im getrennten [Physiktest](docs/Reiseflug-09.json) ergaben sich 212,78 km und ebenfalls 0,73 m. Weitere Browserprüfungen deckten beide Einstiege, die Wetterübergänge und die zwei Platzrunden jeweils bei Tag und Nacht ab.
 
-**Offene Prüfung.** Ein früherer Lauf mit 169 bestandenen Tests einschliesslich Live-Daten endete im anschliessenden Browser-Starttest mit einer Zeitüberschreitung. Die vollständige Prüfreihe blieb offen. Beim beschleunigten Langstreckentest mit Streaming antwortete der Geodienst im Verlauf mit HTTP 403. Die Anfragen wurden gestoppt. Mit dem verfügbaren groben Höhenmodell setzte die TBM vor der Schwelle auf. Seit dem Vorfall werden die ersten Pistenkacheln priorisiert. Im [Test mit verspäteter Kachel](docs/Anflug-Verzoegerung.json) pausierte das Spiel 1’797 m vor der Schwelle und setzte den Flug nach dem Nachladen fort. Der erfolgreiche [Offline-Testflug](docs/Ankunft-Testflug.jpg) lässt keine Aussage zur Zuverlässigkeit der Live-Ankunft zu.
+**Offene Prüfung.** Ein früherer Lauf mit 169 bestandenen Tests einschliesslich Live-Daten endete im anschliessenden Browser-Starttest mit einer Zeitüberschreitung. Die vollständige Prüfreihe blieb offen. Beim beschleunigten Langstreckentest mit Streaming antwortete der Geodienst im Verlauf mit HTTP 403. Die Anfragen wurden gestoppt. Mit dem verfügbaren groben Höhenmodell setzte die TBM vor der Schwelle auf. Seit dem Vorfall werden die ersten Pistenkacheln priorisiert. Im [Test mit verspäteter Kachel](docs/Anflug-Verzoegerung.json) pausierte das Spiel 1’797 m vor der Schwelle und setzte den Flug nach dem Nachladen fort. Der erfolgreiche [Offline-Testflug](docs/Ankunft-Testflug.webp) lässt keine Aussage zur Zuverlässigkeit der Live-Ankunft zu.
 
 [Zu den nächsten Ausbaustufen](#nächste-ausbaustufen)
 
@@ -48,9 +59,9 @@ Die [Skyhawk](docs/Skyhawk.md) hat eine bewegliche Tür und einen geführten Ein
 
 Die [Skyhawk](docs/Skyhawk.md) hat einen Pilotensitz mit 14 Rundinstrumenten, eigenen Bedienelementen und einem simulierten Bordnetz. Bei der TBM begegnet man in den beiden [Platzrunden](docs/Platzverkehr.md) einer landenden Maschine. Am Rollhalt lässt sich die Weiterfahrt vormerken. Die KI räumt die Piste oder startet bei einem Konflikt durch.
 
-![Landende Citation vor der TBM am Rollhalt in Samedan](docs/S2-Tag.jpg)
+![Landende Citation vor der TBM am Rollhalt in Samedan](docs/S2-Tag.webp)
 
-Die [Alpenfront](docs/Wetterfront.md) verbindet lokal wechselnden Niederschlag, Wolken, Wind, Sicht, Ton und einen Regenbogen. Die [drei Szenen](docs/Flugideen.jpg) bringen den Piloten unmittelbar zum See, über die Altstadt oder ins Engadin. [Trams, Fussgänger und Boote](docs/Altstadt.md) beleben die Zürcher Limmat. Die Gebäude blenden über dem bereits sichtbaren Stadtbild ein.
+Die [Alpenfront](docs/Wetterfront.md) verbindet lokal wechselnden Niederschlag, Wolken, Wind, Sicht, Ton und einen Regenbogen. Die [drei Szenen](docs/Flugideen.webp) bringen den Piloten unmittelbar zum See, über die Altstadt oder ins Engadin. [Trams, Fussgänger und Boote](docs/Altstadt.md) beleben die Zürcher Limmat. Die Gebäude blenden über dem bereits sichtbaren Stadtbild ein.
 
 **Prüfungen vom 12. Dezember 2026.** 149 bestandene Modultests einschliesslich Live-Geodaten, Produktionsbuild, zwölf Standardprüfungen in Edge und Formatprüfung. Beim 180°-Schwenk blieben 210 von 210 erfassten Kacheln geladen. Die zusätzlichen Tests decken 14 Zürcher Stadtansichten, die [Fassaden im Anflug](docs/Fassadenwechsel.json), beide Cockpits, 16 Wetteransichten, den Durchflug der Front, Wetterkarte und Szenenauswahl ab. Die TBM kehrte beim [Nachtflug in Zürich](docs/E5-Nacht-08.json) und bei allen drei [Flügen in Samedan](docs/Samedan.md) mit 0,72 bis 0,73 m Abstand zum Zielpunkt an den Stand zurück. Die Platzrunden sind automatisierte und zeitlich beschleunigte Flüge.
 
@@ -70,15 +81,15 @@ Beim [Flug über Zürich](docs/Altstadt.md) sind vier Kirchen, die Limmat und zw
 
 Die [Platzrunde ab E5](docs/Platzrunde.md) verbindet den Rundgang, den Kaltstart, gut zwei Kilometer Rollweg, sechs Flugabschnitte, die Landung, das Einweisen und das Abstellen. Die mit **Z** zuschaltbare Rollhilfe hält vor der Piste und übergibt bei einem Lenkeingriff. Karte, Cockpit und Bodenpfeile verwenden denselben Weg.
 
-![Rückkehr zum beleuchteten Stand E5 in Zürich](docs/E5-Nacht.jpg)
+![Rückkehr zum beleuchteten Stand E5 in Zürich](docs/E5-Nacht.webp)
 
-Zürich hat ein neu gestaltetes Empfangsgebäude mit Hangar. Je fünf Personen beleben die [Vorfelder in Zürich und Samedan](docs/Flugplatz.md). Die [Bodeneffekte](docs/Gischt.jpg) reagieren auf Geschwindigkeit, Nässe und Wind. Die [Hörprobe](docs/Vorfeld-Klang.mp3) gibt die Türmechanik, die Drehzahl des Antriebs und den Übergang zur Aussenansicht wieder.
+Zürich hat ein neu gestaltetes Empfangsgebäude mit Hangar. Je fünf Personen beleben die [Vorfelder in Zürich und Samedan](docs/Flugplatz.md). Die [Bodeneffekte](docs/Gischt.webp) reagieren auf Geschwindigkeit, Nässe und Wind. Die [Hörprobe](docs/Vorfeld-Klang.mp3) gibt die Türmechanik, die Drehzahl des Antriebs und den Übergang zur Aussenansicht wieder.
 
 **Prüfung der Version 0.6 am 12. Dezember 2026.** 93 Modultests einschliesslich der Live-Daten, der Produktionsbuild und die zwölf Standardprüfungen in Edge waren erfolgreich. Die vier [Flugprotokolle](docs/Platzrunde.md#prüfprotokoll) dokumentieren die Rückkehr nach rund 26,5 km bei Tag, Regen und Nacht. Der Testpilot steuert im beschleunigten Browserlauf. Unabhängig davon wurden die Bodenmannschaft in 14 Ansichten, der neue Empfang in sieben Ansichten sowie neun Szenen zu Bodeneffekten geprüft. Die Audioprüfung erfasst das Ausgangssignal im Browser. Ein vollständiger manueller Vergleich auf verschiedenen Rechnern bleibt offen.
 
 ## Frühere Messungen für Version 0.5
 
-Vier Bereiche sind seit 0.4 weitergekommen. Die [Stadtansicht](docs/Stadtflug.md) verbindet Luftbilder und detaillierte Häuser über vereinfachte Gebäude. Die [TBM 960](docs/Flotte.md#daher-tbm-960) hat drei Bildschirme, einen ziehbaren Leistungshebel, ein simuliertes Bordnetz und einen animierten Einstieg. In [Zürich und Samedan](docs/Flugplatz.md) lässt sich der Flug am Standplatz beginnen. Eine tiefe zweite Wolkenschicht, überarbeitete Wolkenunterseiten und [Talnebel](docs/Samedan-Nebel.jpg) verändern den Eindruck im Engadin.
+Vier Bereiche sind seit 0.4 weitergekommen. Die [Stadtansicht](docs/Stadtflug.md) verbindet Luftbilder und detaillierte Häuser über vereinfachte Gebäude. Die [TBM 960](docs/Flotte.md#daher-tbm-960) hat drei Bildschirme, einen ziehbaren Leistungshebel, ein simuliertes Bordnetz und einen animierten Einstieg. In [Zürich und Samedan](docs/Flugplatz.md) lässt sich der Flug am Standplatz beginnen. Eine tiefe zweite Wolkenschicht, überarbeitete Wolkenunterseiten und [Talnebel](docs/Samedan-Nebel.webp) verändern den Eindruck im Engadin.
 
 Die Gesamtprüfung hat 72 Modultests mit Live-Daten, den Produktionsbuild und zwölf Browserprüfungen bestanden. Auf dem Testserver erreichte die TBM ab Standplatz in Zürich nach 2’097,1 m und in Samedan nach 168,0 m die Pistenmittellinie. Die getrennt gestartete Übungsrunde führte in Zürich durch sechs Wegpunkte zur Landung mit 561 ft/min und zum Abstellen. Die beiden Strecken sind seit 0.6 zu einer durchgehenden Runde in Zürich verbunden.
 
@@ -114,28 +125,27 @@ Die [Messwerte](docs/Stadtflug.md) dokumentieren das Nachladen der Stadtmodelle.
 
 Im dritten Durchlauf trat ein langer Aussetzer auf. Seine Ursache bleibt offen. Die Zeit für die Übergänge läuft jetzt pro Bild maximal 70 ms weiter. Der Einblendwert pro Kachel ändert sich um höchstens acht Prozentpunkte pro Renderbild. Im letzten Durchlauf mit 1874 Bildintervallen erfasste die Prüfung 0 Sprünge von mehr als 16 Prozentpunkten zwischen zwei Stichproben. Die Prüfung erfasst den Übergang der Kachel, keine Pixelunterschiede der gesamten Szene. Ein erneuter Test mit leerem Browserprofil und begrenzter Bandbreite steht aus.
 
-[Anflug in 1440p](docs/Zuerich-Anflug.jpg) · [Ufer bei Tag](docs/Zuerichsee-Tag.jpg) · [Quartier im Tiefflug](docs/Zuerich-Quartier.jpg) · [Nacht](docs/Zuerichsee-Nacht.jpg) · [Wolkentürme](docs/Wolkentuerme.jpg) · [Verkehr](docs/Kondensstreifen.jpg) · [Hörprobe](docs/Klangprobe.mp3)
+[Anflug in 1440p](docs/Zuerich-Anflug.webp) · [Ufer bei Tag](docs/Zuerichsee-Tag.webp) · [Quartier im Tiefflug](docs/Zuerich-Quartier.webp) · [Nacht](docs/Zuerichsee-Nacht.webp) · [Wolkentürme](docs/Wolkentuerme.webp) · [Verkehr](docs/Kondensstreifen.webp) · [Hörprobe](docs/Klangprobe.mp3)
 
-**Flugzeuge** im rechtwinkligen Blick auf die Markierung. Die Bildprüfung in Edge ergab auf der Tragfläche [283 × 283 Pixel](docs/Schweizerkreuz.jpg), am Seitenleitwerk 196 × 197 Pixel. Bei schrägem Blick verkürzt die Perspektive die sichtbaren Arme. [Tragfläche](docs/Tragflaeche.jpg) · [Fahrwerk](docs/Fahrwerk.jpg) · [Triebwerk](docs/Triebwerk.jpg)
+**Flugzeuge** im rechtwinkligen Blick auf die Markierung. Die Bildprüfung in Edge ergab auf der Tragfläche [283 × 283 Pixel](docs/Schweizerkreuz.webp), am Seitenleitwerk 196 × 197 Pixel. Bei schrägem Blick verkürzt die Perspektive die sichtbaren Arme. [Tragfläche](docs/Tragflaeche.webp) · [Fahrwerk](docs/Fahrwerk.webp) · [Triebwerk](docs/Triebwerk.webp)
 
 **Funktionsprüfung** mit 57 erfolgreichen Modultests einschliesslich der Live-Prüfungen, Produktionsbuild und zwölf Browserprüfungen. Die zusätzliche Szenenfolge prüfte 13 Kombinationen aus Höhe, Ort, Wetter und Qualitätsstufe. Die beschleunigte Übungsrunde erreichte alle sechs Wegpunkte, die Auswertung und das Abstellen. Der aufgezeichnete Durchlauf ergab eine Sinkrate von 572 ft/min und einen auf 0,0 m gerundeten Abstand von der Mittellinie. Der letzte Eingriff an der Fernsicht wurde anschliessend mit Modultests, Build und erneutem Zürichsee-Test geprüft.
 
 **Prüfablauf** mit `$env:LIVE='1'` und `npm.cmd run verify`. Die Szenenfolge über dem Brienzersee läuft separat mit `npm.cmd run scenery-test`. Für das Nachladen im schnellen Tiefflug gibt es `$env:FLYOVER='1'` und `npm.cmd run night-test`. Ergebnisse und Bilddateien entstehen lokal, die Flugsteuerung für die Messfahrten ist nur auf dem Testserver aktiv.
 
-[Auswahl](docs/Interlaken.jpg) · [Seeüberflug](docs/Brienzersee.jpg) · [Kabine](docs/Kabine.jpg) · [Fallschirm](docs/Fallschirm.jpg) · [Aufprall](docs/Aufprall.jpg) · [Endanflug](docs/Endanflug.jpg) · [Abgestellt](docs/Abgestellt.jpg)
+[Auswahl](docs/Interlaken.webp) · [Seeüberflug](docs/Brienzersee.webp) · [Kabine](docs/Kabine.webp) · [Fallschirm](docs/Fallschirm.webp) · [Aufprall](docs/Aufprall.webp) · [Endanflug](docs/Endanflug.webp) · [Abgestellt](docs/Abgestellt.webp)
 
 ## Nächste Ausbaustufen
 
-Schlanke Roadmap für verbleibende Punkte nach Version 0.11. Jede Stufe endet mit reproduzierbaren Tests und Offline-Messwerten.
+Schlanke Roadmap für verbleibende Punkte nach Version 0.12.
 
 | Priorität | Arbeit | Kriterium für die Abnahme |
 | --- | --- | --- |
-| 1 · Medien & WebP | Künftige Dokumentations-Screenshots im WebP-Format ablegen und ältere grosse JPGs schrittweise ersetzen. | Deutlich kleinerer `docs/`-Fussabdruck bei gleicher visueller Qualität. |
-| 2 · Typsicherheit | `checkJs` in `tsconfig.json` schrittweise von den Kerndomänen auf das gesamte `src/aircraft/`- und `src/ui/`-Verzeichnis ausweiten. | `npm run typecheck` fehlerfrei ohne `@ts-nocheck`. |
-| 3 · Systemtiefe | Eigenständige Bordsysteme, Checklisten und Einstiege für die übrigen sechs Muster über TBM, Skyhawk und CJ4 hinaus. | Konsistente Stromkreise, Schalter und Warnlampen je Flugzeugtyp. |
-| 4 · Flugbetrieb & Funk | Dynamische Rollfreigaben, Funkverkehr (ATC) und mehrere konkurrierende KI-Flüge jenseits der beiden festen Platzrunden. | Mehrere Maschinen teilen sich Pisten mit Warten, Durchstarten und Weiterrollen. |
-| 5 · Wetter & Live-Daten | Unabhängige regionale Wetterzellen, dichteres Talnebelmodell und optionaler Live-Verkehr mit sauberem Offline-Fallback. | Durchgehende Flüge über mehrere Täler ohne abrupte Sichtwechsel oder Aussetzer. |
-| 6 · Steuerung & Tests | Frei belegbare Tasten, kalibrierbare Joystick-/Pedalachsen und Reparatur der veralteten `tests/windshield.js`-Injektion. | Vollständige Eingabekalibrierung und fehlerfreie Durchläufe aller Zusatztests. |
+| 1 · Systemtiefe | Eigenständige Bordsysteme, Checklisten und Einstiege für die übrigen sechs Muster über TBM, Skyhawk und CJ4 hinaus. | Konsistente Stromkreise, Schalter und Warnlampen je Flugzeugtyp. |
+| 2 · Multi-Traffic-ATC | Mehrere konkurrierende KI-Flüge mit dynamischen Rollfreigaben, Warteschleifen und Staffelungen jenseits der beiden festen Platzrunden. | Zwei+ KI-Maschinen teilen sich Pisten mit Warten, Durchstarten und Weiterrollen. |
+| 3 · Wetter & Live-Daten | Unabhängige regionale Wetterzellen, dichteres Talnebelmodell und optionaler Live-Verkehr mit sauberem Offline-Fallback. | Durchgehende Flüge über mehrere Täler ohne abrupte Sichtwechsel oder Aussetzer. |
+| 4 · Audio-Proben | Aufnahmen je Antrieb und Lastzustand als optionale Samples über den bestehenden Stereo-Loop-Layern sowie Tal-Reflexionen. | Hörbare akustische Kulisse zwischen Vorfeld, Cockpit und engem Alpental. |
+| 5 · Strikteres TypeScript | Schrittweiser Übergang auf `strictNullChecks` / `.ts` in den Kernmodulen. | `npm run typecheck` fehlerfrei mit schärferen Prüfregeln. |
 
 ### Qualitätsmessung über alle Stufen
 
@@ -164,19 +174,19 @@ Der Renderer verwendet WebGL2 direkt. Der Geländedienst, die Luftbilder und die
 Die fünf Schritte der Version 0.1 sind in der lokalen Fassung umgesetzt. Der damalige Prüflauf mit aktiviertem Live-Test bestand aus 23 Modultests, dem Produktionsbuild und zwei Browserdurchläufen in Microsoft Edge. Die folgenden Ergebnisse beziehen sich auf diese Testläufe.
 
 1. Die Kachelwerte an den Startpositionen lagen in Zürich bei 422,15 m, in Samedan bei 1706,97 m und in Bern bei 509,04 m. Die Abweichungen von den gerundeten Vergleichshöhen blieben unter zwei Metern. Alle acht Flugmodelle hielten einen simulierten Reiseflug von 60 Sekunden durch.
-2. Die Geometrietests prüften die Achsen aller neun Pisten. Die Landetests deckten ein sanftes Aufsetzen, Bremsen, zu hohe Sinkrate und fehlendes Fahrwerk ab. Der Browserdurchlauf zeigte [Abheben in Zürich](docs/Zuerich.jpg) und separat den Beginn des Landeanflugs. Die Aufsetzprüfung erfolgte im Physiktest.
+2. Die Geometrietests prüften die Achsen aller neun Pisten. Die Landetests deckten ein sanftes Aufsetzen, Bremsen, zu hohe Sinkrate und fehlendes Fahrwerk ab. Der Browserdurchlauf zeigte [Abheben in Zürich](docs/Zuerich.webp) und separat den Beginn des Landeanflugs. Die Aufsetzprüfung erfolgte im Physiktest.
 3. Die optionale Nahbereichsdarstellung umfasst Gebäude sowie ab der Stufe Hoch auch instanzierte Bäume. Im Starttest von Version 0.1 wurden 66 Gebäude- und 62 Vegetationskacheln angefordert. Der Test reagiert auch auf Dekodierfehler. Das reale Datenvolumen hängt von Sicht, Flughöhe und Zwischenspeicher ab.
 4. Die Browserprüfungen umfassten die acht Modelle, Kameras, Instrumente, Karte, Wetterwechsel, die Ortssuche, Pause, den Wechsel des Fluggebiets und eine simulierte HTTP-403-Antwort. Nach einer solchen Antwort stoppt das Programm weitere Dienstanfragen.
 5. Die [Anleitung](README.md), der Doppelklick-Start unter Windows, der Produktionsbuild in `dist` und die Tests unter `tests` liegen im Projekt.
 
 ### Version 0.2 · Falke T6 und Übungsrunde Zürich
 
-Der Falke T6 ist das erste Referenzflugzeug. Im [3D-Cockpit](docs/Cockpit.jpg) kann der Pilot den Kopf bewegen und die Instrumente näher betrachten. Zehn Schalter und ein Regler lassen sich anklicken. Die Simulation koppelt die Motorleistung an den Hochlauf und die Treibstoffversorgung. Steuerflächen, Klappen, Fahrwerk und Federbeine bewegen sich am Aussenmodell. Der [Kaltstart](docs/Kaltstart.jpg) und die Checklisten stehen auf allen neun ausgewählten Pisten zur Verfügung.
+Der Falke T6 ist das erste Referenzflugzeug. Im [3D-Cockpit](docs/Cockpit.webp) kann der Pilot den Kopf bewegen und die Instrumente näher betrachten. Zehn Schalter und ein Regler lassen sich anklicken. Die Simulation koppelt die Motorleistung an den Hochlauf und die Treibstoffversorgung. Steuerflächen, Klappen, Fahrwerk und Federbeine bewegen sich am Aussenmodell. Der [Kaltstart](docs/Kaltstart.webp) und die Checklisten stehen auf allen neun ausgewählten Pisten zur Verfügung.
 
-Die fiktive Zürcher Übungsrunde führt in sechs Abschnitten zurück zur Piste 16. Karte und Fluginstrumente zeigen die Ziele. Die Software bewertet das Aufsetzen und wartet anschliessend auf das Abstellen. Die Runde startet und endet auf der Piste. Im Cockpit ist der Blickpunkt an den Sitz gebunden. Mit U wechselt man zum [Rundgang am Boden](docs/Rundgang.jpg). Der freie Bereich ist auf 24 m um den abgestellten Falke begrenzt. Ein durchgehendes Einsteigen und Parkpositionen auf dem Vorfeld bleiben offen.
+Die fiktive Zürcher Übungsrunde führt in sechs Abschnitten zurück zur Piste 16. Karte und Fluginstrumente zeigen die Ziele. Die Software bewertet das Aufsetzen und wartet anschliessend auf das Abstellen. Die Runde startet und endet auf der Piste. Im Cockpit ist der Blickpunkt an den Sitz gebunden. Mit U wechselt man zum [Rundgang am Boden](docs/Rundgang.webp). Der freie Bereich ist auf 24 m um den abgestellten Falke begrenzt. Ein durchgehendes Einsteigen und Parkpositionen auf dem Vorfeld bleiben offen.
 
 Der Prüflauf mit `$env:LIVE='1'` und `npm.cmd run verify` umfasste 28 bestandene Modultests, den Produktionsbuild und drei erfolgreiche Browserdurchläufe in Edge.
 
 - Der Physiktest führt die vollständige Runde mit simulierten Steuereingaben auf einer Ebene und mit dem Höhenprofil aus elf echten Geländekacheln durch. Im zweiten Durchlauf setzte der Falke 392 m hinter der Schwelle mit 509 ft/min auf. Beide Durchläufe endeten nach dem Abbremsen mit gesetzter Parkbremse und ausgeschaltetem Motor. Der Test prüft auch, dass ein vorzeitiges Aufsetzen keinen Erfolg auslöst.
 - Der Cockpittest prüft die Auswahl der Übung, die Wegpunktanzeige, den Rundgang, die Schalter mit der Maus, den Hochlauf, die Checkliste, den Massstab der Cockpitkarte, die Fahrwerksperre am Boden, das Abheben und die Pause.
-- Der separate Test `npm.cmd run circuit-test` hat eine durchgehend gerenderte Runde im Browser mit gestreamtem Gelände absolviert. Ein Testprogramm erzeugt Steuereingaben und beschleunigt die Zeit. Im ersten erfolgreichen Durchlauf zeigte die Auswertung 568 ft/min und gerundet 0,0 m Abstand von der Mittellinie. [Endanflug](docs/Endanflug.jpg) und [Abstellen](docs/Abgestellt.jpg) wurden im Browser aufgenommen. Die Messung ist keine Leistungsprüfung in Echtzeit.
+- Der separate Test `npm.cmd run circuit-test` hat eine durchgehend gerenderte Runde im Browser mit gestreamtem Gelände absolviert. Ein Testprogramm erzeugt Steuereingaben und beschleunigt die Zeit. Im ersten erfolgreichen Durchlauf zeigte die Auswertung 568 ft/min und gerundet 0,0 m Abstand von der Mittellinie. [Endanflug](docs/Endanflug.webp) und [Abstellen](docs/Abgestellt.webp) wurden im Browser aufgenommen. Die Messung ist keine Leistungsprüfung in Echtzeit.

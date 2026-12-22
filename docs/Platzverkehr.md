@@ -33,9 +33,9 @@ Bei eingeschaltetem **Flugverkehr** teilst du dir die Piste in den beiden vollst
 | **S5 · Samedan** | Auf dem Rückweg bei S2 vor der Piste 03 | Die Citation CJ4 **HB-MER** kommt von links, setzt auf und bremst vor deiner TBM ab. | Sie biegt bei S3 ab. Sobald die Piste frei ist, kannst du sie in Richtung P queren und dem Einweiser zu S5 folgen. |
 | **E5 · Zürich**  | Auf dem Hinweg bei E1 vor der Piste 16  | Der A320 **HB-ALP** fliegt von rechts über die Schwelle und setzt weiter vorne auf.  | Sobald der A320 über E3 abgerollt ist, kannst du dich auf die 16 ausrichten.                                       |
 
-![Landung vor der wartenden TBM in Zürich](E1-Airbus.jpg)
+![Landung vor der wartenden TBM in Zürich](E1-Airbus.webp)
 
-[Zürich bei Nacht](E1-Nacht.jpg) · [Samedan am Tag](S2-Tag.jpg) · [Samedan bei Nacht](S2-Nacht.jpg) · [Rollkarte am Halt S2](S2-Rollkarte.jpg)
+[Zürich bei Nacht](E1-Nacht.webp) · [Samedan am Tag](S2-Tag.webp) · [Samedan bei Nacht](S2-Nacht.webp) · [Rollkarte am Halt S2](S2-Rollkarte.webp)
 
 ## Am Rollhalt
 
@@ -50,7 +50,7 @@ Die Zeit läuft mit der Simulation. Pausen lassen die Maschinen und die Restzeit
 
 Mit **M** öffnest du die Rollkarte. Die eigene TBM ist blau, der ankommende Verkehr bei belegter Piste rot und nach der Freigabe grün. Die abfliegende Citation ist orange. Grau steht für am Stand geparkte Flugzeuge. Kurze gestrichelte Linien zeigen in der Nähe den nächsten Abschnitt der Fahrt.
 
-![Beide Flugzeuge auf der Rollkarte bei der Rückkehr nach S5](Platzverkehr-Karte.jpg)
+![Beide Flugzeuge auf der Rollkarte bei der Rückkehr nach S5](Platzverkehr-Karte.webp)
 
 **Samedan** · Nach dem Halt bei S2 rollt deine TBM über P zum Einweiser an S5. Auf der rechten Seite steht die weiss-goldene **HB-SUN**. Ein Schlepper schiebt sie rückwärts aus S6. Die Maschine wartet, bis der Schlepper den Weg geräumt und die TBM die gemeinsame Rollgasse verlassen hat. Sie rollt über P zur 03 und hält vor dem Aufrollen nochmals an. Die zuvor gelandete dunkelblaue **HB-MER** nähert sich von der anderen Seite über den parallelen Rollweg. Falls nötig wartet sie vor S2, bis die zweite Citation abgehoben hat, und fährt dann zum Stand S7.
 
@@ -58,9 +58,9 @@ Mit **M** öffnest du die Rollkarte. Die eigene TBM ist blau, der ankommende Ver
 
 Wähle nach der Auswertung **Zum Rundgang**, um den weiteren Betrieb zu beobachten. Die Zeit in der Auswertung zählt als Pause. In Samedan kannst du beim Rundgang den Start der zweiten Citation und das Einbiegen der ersten nach S7 beobachten.
 
-![Schlepper mit Citation beim Pushback](Platzverkehr-Schlepper.jpg)
+![Schlepper mit Citation beim Pushback](Platzverkehr-Schlepper.webp)
 
-[Abflug ab Piste 03](Platzverkehr-Start.jpg) · [E7 am Tag](Platzverkehr-E7.jpg) · [S7 am Tag](Platzverkehr-S7.jpg) · [Abflug bei Nacht](Platzverkehr-Nacht.jpg)
+[Abflug ab Piste 03](Platzverkehr-Start.webp) · [E7 am Tag](Platzverkehr-E7.webp) · [S7 am Tag](Platzverkehr-S7.webp) · [Abflug bei Nacht](Platzverkehr-Nacht.webp)
 
 ## Darstellung und Grenzen
 

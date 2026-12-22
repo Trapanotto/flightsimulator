@@ -17,7 +17,7 @@ Gemessen wird die horizontale Entfernung zur Kachelmitte bei der ersten Registri
 
 **Trapanotto Flight Simulator 0.5, 12. Dezember 2026.** Die wichtigste Verbesserung ist die dritte Ebene zwischen Luftbild und detailreichem Haus. Bei langsamer Verbindung ist schon eine dreidimensionale Stadt vorhanden, während die aufwendigeren Dächer und Fassaden eintreffen.
 
-![Zürich über dem See](Zuerich-Fernsicht.jpg)
+![Zürich über dem See](Zuerich-Fernsicht.webp)
 
 ## Was noch auffällt
 
@@ -49,7 +49,7 @@ In allen zwölf Tests blieben die 2’060 bereits vollständig eingeblendeten De
 - **Erhalten** vergleicht unmittelbar nach dem Schwenk den Einblendungszustand und die Identität aller Detailkacheln, die davor über 99 Prozent erreicht hatten. Der Wert `abrupt` in den Rohdaten zählt Sprünge des Einblendungswerts von mehr als 0,081 in einem Bild. In dieser Serie gab es keinen solchen Sprung.
 - **P95** ist das 95. Perzentil der Bildintervalle aus `requestAnimationFrame`. Die Datenmenge umfasst die im Messzeitraum abgeschlossenen Antworten der Geodienste einschliesslich Gelände und Luftbildern. Die letzte Spalte setzt Edge-Treffer im Festplattencache zu allen erfassten Geodatenantworten ins Verhältnis. Beim Szenenwechsel können noch laufende Anfragen abbrechen.
 
-![Bern von Süden](Bern-Fernsicht.jpg)
+![Bern von Süden](Bern-Fernsicht.webp)
 
 ## Wie der Übergang funktioniert
 
@@ -57,6 +57,6 @@ Die Engine lädt [Vektorkacheln des Bundes](https://docs.geo.admin.ch/visualize-
 
 Im Nahbereich übernimmt die Engine die [3D-Daten von swisstopo](https://docs.geo.admin.ch/). Eine von oben berechnete Textur verzeichnet Geländehöhe und Deckung durch detailliertere Dächer. Auf Hoch und Ultra erhalten beide Ebenen separate Tiefenpuffer. Dadurch verhindert ein fast ausgeblendetes Dach den Wechsel zum vermessenen Modell nicht mehr. Das Profil Leistung nutzt einen einfacheren gemeinsamen Tiefenpuffer. Kontur- und Farbänderungen sind insbesondere bei steilen Dächern, fehlenden Höhen und unterschiedlichen Datenständen weiterhin möglich.
 
-![Samedan und das Engadin](Samedan-Fernsicht.jpg)
+![Samedan und das Engadin](Samedan-Fernsicht.webp)
 
 [Rohdaten der zwölf Testflüge](Stadtflug-Messwerte.json) · [Vergleich mit Microsoft Flight Simulator 2024](Vergleich.md) · [Entwicklungsplan](../ENTWICKLUNGSPLAN.md)

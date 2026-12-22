@@ -301,6 +301,7 @@ export class Interior {
     this.shader = program(gl, vert, frag)
     this.body = new Skydiver(gl)
     this.canopy = new Parachute(gl)
+    this.lounge = null
   }
   draw(app, cam, uniforms, dir, cockpit, ts) {
     const person = app.walk

@@ -20,15 +20,15 @@ Alle Bilder stammen aus dem isolierten WebGL2-Test mit vereinfachtem Gelände, n
 
 | Vor dem Wischen | Beim ersten Hub |
 | --- | --- |
-| ![A320 mit Regentropfen, Wischer ausgeschaltet](Scheibe-Regen.jpg) | ![Wischblatt und teilweise gesäuberte Scheibe](Scheibe-Hub.jpg) |
+| ![A320 mit Regentropfen, Wischer ausgeschaltet](Scheibe-Regen.webp) | ![Wischblatt und teilweise gesäuberte Scheibe](Scheibe-Hub.webp) |
 | **Am Wendepunkt** | **Nach dem Rücklauf** |
-| ![Wasser bleibt ausserhalb des Wischbereichs stehen](Scheibe-Frei.jpg) | ![Wischblatt wieder geparkt, neue Tropfen sammeln sich](Scheibe-Nachlauf.jpg) |
+| ![Wasser bleibt ausserhalb des Wischbereichs stehen](Scheibe-Frei.webp) | ![Wischblatt wieder geparkt, neue Tropfen sammeln sich](Scheibe-Nachlauf.webp) |
 
 Beim A320 sank die Zahl der grösseren Tropfen im mittleren Frontbereich vom ersten bis zum dritten Bild von 934 auf 505. Nach dem Rücklauf lagen trotz anhaltendem Regen erst 540 Tropfen im Messbereich. Darin enthalten sind die Randbereiche neben dem Wischbogen. Die Zählung erfasst die einzeln simulierten Tropfen. Der feine Sprühfilm wird zusätzlich per Shader erzeugt.
 
 ## Fahrtwind und Licht
 
-![TBM 960 mit nach oben auslaufenden Tropfen im Testanflug](Scheibe-Fahrtwind.jpg)
+![TBM 960 mit nach oben auslaufenden Tropfen im Testanflug](Scheibe-Fahrtwind.webp)
 
 Bei der stehenden Maschine lief das Wasser im Mittel mit rund 2 cm/s nach unten. Im vorgegebenen Testanflug mit 123 m/s bewegten sich die grösseren Tropfen im Mittel mit rund 11 cm/s nach oben. Diese spezielle Geschwindigkeit dient dem Grafiktest. Diese gemessenen Werte beschreiben das Modell im Spiel.
 
@@ -36,9 +36,9 @@ Bei Nacht streut der Wasserfilm helle Lichtpunkte der Piste. Im Lichtkegel vor d
 
 | Landescheinwerfer ein | Landescheinwerfer aus |
 | --- | --- |
-| ![A320 im Regen mit beleuchteten Tropfen](Scheibe-Nacht.jpg) | ![Gleiche Perspektive ohne Landescheinwerfer](Scheibe-Ohne-Licht.jpg) |
+| ![A320 im Regen mit beleuchteten Tropfen](Scheibe-Nacht.webp) | ![Gleiche Perspektive ohne Landescheinwerfer](Scheibe-Ohne-Licht.webp) |
 
-Weitere Ansichten zeigen den [H125 in der Alpenfront](Scheibe-H125.jpg), die [King Air in der Dämmerung](Scheibe-KingAir.jpg), die [Cessna 172](Scheibe-Skyhawk.jpg) und die [seitliche Sicht nach einer Kopfbewegung](Scheibe-Seite.jpg).
+Weitere Ansichten zeigen den [H125 in der Alpenfront](Scheibe-H125.webp), die [King Air in der Dämmerung](Scheibe-KingAir.webp), die [Cessna 172](Scheibe-Skyhawk.webp) und die [seitliche Sicht nach einer Kopfbewegung](Scheibe-Seite.webp).
 
 ## Umsetzung und Grenzen
 

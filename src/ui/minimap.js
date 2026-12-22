@@ -67,6 +67,14 @@ function background(network, grid, lon, lat, scale) {
   return chart
 }
 export class MiniMap {
+  constructor() {
+    this.grid = null
+    this.scale = null
+    this.tiles = null
+    this.lon = 0
+    this.lat = 0
+    this.own = null
+  }
   draw(c, app, width, height, { box, line, txt, circle }) {
     const f = app.flight,
       grid = app.world.grid,

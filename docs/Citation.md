@@ -2,7 +2,7 @@
 
 Wähle **Cessna Citation CJ4 Gen3** und **Kaltstart**. Der linke Sitz öffnet sich mit ausgeschalteten Anzeigen und angezogener Parkbremse. **V** vergrössert die Instrumente. Mit **K** kannst du die Checkliste ein- und ausblenden. Halte die Maus über einen Schalter, um seine Funktion zu sehen.
 
-![Startbereite CJ4 mit Fluglage links, beiden Triebwerken in der Mitte und Piste 16 in Zürich rechts](cj4-ready.jpg)
+![Startbereite CJ4 mit Fluglage links, beiden Triebwerken in der Mitte und Piste 16 in Zürich rechts](cj4-ready.webp)
 
 ## Beide Triebwerke mit der Maus starten
 
@@ -12,7 +12,7 @@ Wähle **Cessna Citation CJ4 Gen3** und **Kaltstart**. Der linke Sitz öffnet si
 4. Schalte **AVIO**, **NAV** und **LDG** ein. **INST** beleuchtet die Beschriftungen bei Nacht.
 5. Klicke **FLAP** einmal an. Sobald die Klappen auf Stufe 1 stehen und beide Seiten **RUN** zeigen, löse den roten Griff **PARK**. Mit **W** erhöhst du den Schub, mit **S** verringerst du ihn.
 
-![Links läuft der Fan mit 23,4 Prozent, rechts zündet gerade das zweite Triebwerk](cj4-ignition.jpg)
+![Links läuft der Fan mit 23,4 Prozent, rechts zündet gerade das zweite Triebwerk](cj4-ignition.webp)
 
 **Mit der Tastatur** öffnet **1** die Stromversorgung. **2** schaltet beide Kraftstoffventile gemeinsam. Drücke **3** einmal und warte rund neun Sekunden. Die automatische Startfolge startet erst links, dann rechts. Anschliessend folgen **4**, **5**, **6**, **F** und **8**. Mit **7** schaltest du das Instrumentenlicht ein.
 
@@ -30,7 +30,7 @@ Bei einem Drehknopf verringert ein Klick auf die linke Hälfte den Wert, ein Kli
 
 Links siehst du die Fluglage und darunter die Kursskala. Der weisse Kasten links zeigt die geschätzte angezeigte Fluggeschwindigkeit **IAS** in Knoten. **TAS** unten links gibt die wahre Fluggeschwindigkeit an. Die Höhe neben dem Horizont ist in Fuss angegeben. **RA** ist der Abstand zum Boden, **FPM** die Steig- oder Sinkrate in Fuss pro Minute.
 
-![Rechtskurve über dem vereinfachten Testgelände mit geneigtem Horizont und gedrehten Steuerhörnern](cj4-bank.jpg)
+![Rechtskurve über dem vereinfachten Testgelände mit geneigtem Horizont und gedrehten Steuerhörnern](cj4-bank.webp)
 
 ## Karte, Strom und Funk
 
@@ -39,13 +39,13 @@ Links siehst du die Fluglage und darunter die Kursskala. Der weisse Kasten links
 - **LIST** zeigt die Checkliste für die aktuelle Flugphase. Der nächste offene Punkt ist markiert.
 - **COM 1** verstellt die blaue Standby-Frequenz in Schritten von 25 kHz. **XFR** tauscht sie mit der grünen aktiven Frequenz. Die Frequenzwahl ist lokal simuliert.
 
-![Beide Generatoren getrennt, negative Stromstärke und Leistungsaufnahme auf der rechten Anzeige](cj4-electric.jpg)
+![Beide Generatoren getrennt, negative Stromstärke und Leistungsaufnahme auf der rechten Anzeige](cj4-electric.webp)
 
 ## Schub und Klang
 
 **Umschalt + V** richtet den Blick auf die Mittelkonsole. Ziehe die beiden gekoppelten Schubhebel mit der linken Maustaste nach oben oder unten. Mit **V** kehrst du zum Brett zurück, **R** setzt den Sitz zurück.
 
-![Mittelkonsole mit Doppelschubhebel, Rastmarkierungen, Steuerhörnern und Pedalen](cj4-console.jpg)
+![Mittelkonsole mit Doppelschubhebel, Rastmarkierungen, Steuerhörnern und Pedalen](cj4-console.webp)
 
 [Hörprobe aus dem Simulator · 22 Sekunden Stereo, MP3](cj4-start.mp3)
 
@@ -55,7 +55,7 @@ Mit Kopfhörern hörst du zuerst die linke Turbine. Nach fünf Sekunden kommt re
 
 Ziehe die Hebel mit **S** in den Leerlauf. Bremse mit **B** bis zum Stillstand, setze **PARK** und fahre die Klappen ein. Schalte **AVIO** aus. Drücke **L** und **R** zum Abstellen der jeweiligen Seite, schliesse beide Kraftstoffventile und schalte **BAT** aus. Für einen erneuten Start muss die jeweilige Kerndrehzahl auf höchstens 12 Prozent gesunken sein.
 
-![Beleuchtetes Cockpit der CJ4 bei Nacht](cj4-night.jpg)
+![Beleuchtetes Cockpit der CJ4 bei Nacht](cj4-night.webp)
 
 ## Einordnung und Prüfung
 

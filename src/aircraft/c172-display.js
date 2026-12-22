@@ -184,8 +184,9 @@ function plate(c, s) {
     text(label, x, 284, id === 'avionics' ? 6.5 : 8)
     text('OFF', x, 345, 6.8, steel)
   }
-  for (const [x, y, id] of pulls) shadow(c, x + 3, y + 6, id === 'parking' ? 20 : 23)
-  for (const [x, txt] of [
+  for (const [x, y, id] of /** @type {any[]} */ (pulls))
+    shadow(c, x + 3, y + 6, id === 'parking' ? 20 : 23)
+  for (const [x, txt] of /** @type {Array<[number, string]>} */ ([
     [48, 'PARK BRAKE'],
     [119, 'IGNITION'],
     [205, 'MASTER'],
@@ -194,7 +195,7 @@ function plate(c, s) {
     [529, 'THROTTLE'],
     [604, 'MIXTURE'],
     [657, 'FLAPS'],
-  ]) {
+  ])) {
     text(txt, x, x >= 600 ? 288 : x >= 514 || x === 48 ? 282 : 270, 8.3)
   }
   for (const [x, txt] of [
@@ -241,11 +242,11 @@ function plate(c, s) {
     text(label, x, y - 17, 6.5, ivory)
     shadow(c, x + 1, y + 2, 11)
   }
-  for (const [x, label] of [
+  for (const [x, label] of /** @type {Array<[number, string]>} */ ([
     [128, 'FLIGHT CONTROLS  —  FREE & CORRECT'],
     [415, 'FUEL    /    CHECK SELECTOR  &  QUANTITY'],
     [926, 'TRAPANOTTO FLIGHT SIMULATOR'],
-  ]) {
+  ])) {
     box(x - 92, 379, 184, 19, 2, ink, '#777876')
     text(label, x, 389, 7.7, ivory)
   }
@@ -256,7 +257,8 @@ function instrument(c, kind, f, settings, nav, drives) {
     a = s.c172,
     live = s.master && a.volts > 18
   const { text, disk, band, line, box, rot, grad } = pen(c)
-  const offset = (deg, r) => [r * Math.sin(deg * RAD), -r * Math.cos(deg * RAD)]
+  const offset = (deg, r) =>
+    /** @type {[number, number]} */ ([r * Math.sin(deg * RAD), -r * Math.cos(deg * RAD)])
   const tick = (deg, r, R, col = white, w = 2) => line(...offset(deg, r), ...offset(deg, R), col, w)
   const label = (str, deg, r, size = 16, col = white) => text(str, ...offset(deg, r), size, col)
   const needle = (deg, len = 86, color = white, thick = 4, tail = 21) => {

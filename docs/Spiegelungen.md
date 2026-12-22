@@ -8,10 +8,10 @@ Die Aufnahmen stammen direkt aus Edge bei gleicher Kamera, Uhrzeit, Wettervorgab
 
 | Vorher | Jetzt |
 | --- | --- |
-| [![Brienzersee unter Wolken, vorher](See-Wolken-06.jpg)](See-Wolken-06.jpg) | [![Tiefes Wolkenband vor den Bergen, Hoch](See-Wolken-07.jpg)](See-Wolken-07.jpg) |
-| [![Morgenlicht, vorher](See-Morgen-06.jpg)](See-Morgen-06.jpg) | [![Morgennebel über dem Brienzersee, Hoch](See-Morgen-07.jpg)](See-Morgen-07.jpg) |
-| [![Flachwasser, vorher](See-Ufer-06.jpg)](See-Ufer-06.jpg) | [![Ufer und Häuser am Brienzersee, Hoch](See-Ufer-07.jpg)](See-Ufer-07.jpg) |
-| [![Zürich bei Nacht, vorher](See-Nacht-06.jpg)](See-Nacht-06.jpg) | [![Fenster und Wolken über dem Zürichsee, Ultra](See-Nacht-07.jpg)](See-Nacht-07.jpg) |
+| [![Brienzersee unter Wolken, vorher](See-Wolken-06.webp)](See-Wolken-06.webp) | [![Tiefes Wolkenband vor den Bergen, Hoch](See-Wolken-07.webp)](See-Wolken-07.webp) |
+| [![Morgenlicht, vorher](See-Morgen-06.webp)](See-Morgen-06.webp) | [![Morgennebel über dem Brienzersee, Hoch](See-Morgen-07.webp)](See-Morgen-07.webp) |
+| [![Flachwasser, vorher](See-Ufer-06.webp)](See-Ufer-06.webp) | [![Ufer und Häuser am Brienzersee, Hoch](See-Ufer-07.webp)](See-Ufer-07.webp) |
+| [![Zürich bei Nacht, vorher](See-Nacht-06.webp)](See-Nacht-06.webp) | [![Fenster und Wolken über dem Zürichsee, Ultra](See-Nacht-07.webp)](See-Nacht-07.webp) |
 
 ## Was die Szene berechnet
 

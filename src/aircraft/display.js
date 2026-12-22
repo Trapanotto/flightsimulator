@@ -112,10 +112,10 @@ function flightDisplay(c, f, settings, route) {
   c.fill()
   c.restore()
   for (const side of [-1, 1]) {
-    for (const [col, weight] of [
+    for (const [col, weight] of /** @type {Array<[string, number]>} */ ([
       ['#191515', 9],
       [amber, 5],
-    ]) {
+    ])) {
       line(side * 17, 0, side * 70, 0, col, weight)
       line(side * 17, 0, side * 17, 14, col, weight)
     }
@@ -266,6 +266,9 @@ export class CockpitDisplay {
     this.canvas = document.createElement('canvas')
     this.canvas.width = panelWidth
     this.canvas.height = panelHeight
+    this.fleet = null
+    this.citation = null
+    this.skyhawk = null
     this.ctx = this.canvas.getContext('2d', { alpha: false })
     this.plate = document.createElement('canvas')
     this.plate.width = panelWidth
@@ -333,11 +336,17 @@ export class CockpitDisplay {
       c.setLineDash([6, 4])
       points.forEach(([x, y], i) => {
         if (!route.plan || i < points.length - 1)
-          line(x, y, ...points[(i + 1) % points.length], '#152044', 2.7)
+          line(
+            x,
+            y,
+            .../** @type {[number, number]} */ (points[(i + 1) % points.length]),
+            '#152044',
+            2.7,
+          )
       })
       c.setLineDash([])
       if (route.index !== points.length - 1 || route.guidance(f).distance > 0)
-        line(cx, cy, ...points[route.index], '#ab006a', 4)
+        line(cx, cy, .../** @type {[number, number]} */ (points[route.index]), '#ab006a', 4)
       points.forEach(([x, y], i) => {
         disk(x, y, 10, W)
         disk(x, y, 8.5, i === route.index ? '#ab006a' : '#122338')

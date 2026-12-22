@@ -169,23 +169,23 @@ function surround(m, block) {
       const x = 160 + i * 10
       m.tube(p(x, -34, -11), p(x, -34, -118), 0.0024, black)
     }
-    for (const [x, y, r, paint] of [
+    for (const [x, y, r, paint] of /** @type {any[]} */ ([
       [761, 8, 41, grey],
       [738, 2, 12, stone],
       [740, 21, 5, darkAlloy],
-    ]) {
+    ])) {
       m.tube(p(x, y, -124), p(x + 34, y, 1010), r * 0.001, paint)
     }
     const post = (k, d = 0, dz = 0) =>
       p(713 - 167 * k - 27 * k * k + d, -9 - 431 * k, -134 + 637 * k + dz)
-    for (const [x, z, r, paint] of [
+    for (const [x, z, r, paint] of /** @type {any[]} */ ([
       [0, 0, 0.049, grey],
       [17, -21, 0.046, black],
       [-32, 26, 0.012, stone],
       [-38, 11, 0.009, rubber],
       [36, 24, 0.014, cream],
       [28, 42, 0.004, piping],
-    ]) {
+    ])) {
       m.surface(
         18,
         24,

@@ -82,6 +82,7 @@ export class Turboprop {
 }
 export const tbmScreens = [253, 720, 1187]
 export const tbmModes = ['map', 'engine', 'air', 'electric', 'check']
+/** @type {any[]} */
 export const tbmKeys = [
   // x,y,w,h in the central 410 × 242 display. Shared render and ray targets.
   [10, 177, 88, 53, 'tbm-bleed'],

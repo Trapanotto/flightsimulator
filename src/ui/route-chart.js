@@ -63,6 +63,7 @@ export class Chart {
   constructor(canvas, opt) {
     this.canvas = canvas
     this.opt = opt
+    this.pin = null
     this.grid = localGrid(8.3, 46.8)
     this.tiles = new Map()
     this.controller = new AbortController()

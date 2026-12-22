@@ -4,13 +4,13 @@
 
 In der **Skyhawk** und der **Citation CJ4** kannst du die Werte direkt am Drehknopf mit dem Mausrad ändern. Das funktioniert beispielsweise an der Druckreferenz und der Kursmarke. Abseits der Regler zoomst du weiter wie gewohnt. **Umschalt + Mausrad** verschiebt die Sitzposition.
 
-![Kaltstart mit türkisfarbener Markierung an der roten BAT-Wippe](c172-cold.jpg)
+![Kaltstart mit türkisfarbener Markierung an der roten BAT-Wippe](c172-cold.webp)
 
 ## Erste Kurve mit der Cessna 172
 
 Wähle **Interlaken**, **Cessna 172**, **Klar** und **In der Luft**. Wechsle nach dem Start mit **C** und **V** zu den Instrumenten. Der Autopilot sitzt ganz oben am Funkblock. Die rote Wippe **ALT** unten links schaltet den Generator.
 
-![Skyhawk mit aktiver Kursführung und vorgemerkter Zielhöhe](c172-automatic.jpg)
+![Skyhawk mit aktiver Kursführung und vorgemerkter Zielhöhe](c172-automatic.webp)
 
 1. **SYNC** setzt die orange Kursmarke auf deine Flugrichtung. **AP** aktiviert die Servos, richtet die Flügel waagrecht aus und hält die angezeigte Höhe. **HDG** aktiviert die Kursführung.
 2. Drehe am Knopf rechts unter dem Kurskreisel zwei Schritte nach oben. Die Marke wandert um 10 Grad. Beobachte, wie sich die Steuerhörner bewegen und die Maschine vor dem neuen Kurs aus der Kurve rollt.

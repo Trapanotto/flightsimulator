@@ -8,7 +8,7 @@ Für kleine Korrekturen tippe im manuellen Flug die Pfeiltaste kurz an. Mit län
 
 Die folgenden Werte beschreiben ausschliesslich das Spiel. Die Parameter sind für ein glaubwürdiges Fluggefühl abgestimmt. Sie eignen sich weder für reale Flugplanung noch für Flugausbildung.
 
-[EXTRA in der Rolle](EXTRA-Rolle.jpg) · [Rückenlage im Looping](EXTRA-Looping.jpg)
+[EXTRA in der Rolle](EXTRA-Rolle.webp) · [Rückenlage im Looping](EXTRA-Looping.webp)
 
 ## Was die Simulation berechnet
 

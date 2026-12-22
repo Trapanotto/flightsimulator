@@ -396,7 +396,7 @@ function map(c, t, app) {
       text(number, tx + 13, ty, 12, white)
     } else {
       arc(u, v, 7, 0, PI * 2, aqua, 1.5)
-      const a = heading * RAD,
+      const a = Number(heading) * RAD,
         dx = 6 * Math.sin(a),
         dy = 6 * Math.cos(a)
       line(u - dx, v + dy, u + dx, v - dy, aqua, 2)
@@ -668,7 +668,7 @@ export class CitationDisplay {
     this.canvas = document.createElement('canvas')
     this.canvas.width = width * 2
     this.canvas.height = height * 2
-    this.base = this.canvas.cloneNode()
+    this.base = /** @type {HTMLCanvasElement} */ (this.canvas.cloneNode())
     this.c = this.canvas.getContext('2d', { alpha: false })
     this.t = tools(this.c)
     this.c.scale(2, 2)

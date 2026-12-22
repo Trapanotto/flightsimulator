@@ -137,7 +137,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
       const name = node(b, 'span', '')
       node(name, 'strong', '', m.title)
       node(name, 'small', '', type[m.kind] + ' · ' + airports[m.code][0])
-      const locked = m.need > career.total
+      const locked = Number(m.need) > career.total
       const tag = node(
         b,
         'span',
@@ -150,7 +150,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
       )
       if (m === selected) select(m, b)
     }
-    const next = ranks.find(([n]) => n > career.total)
+    const next = ranks.find(([n]) => Number(n) > career.total)
     node(
       panel,
       'div',
