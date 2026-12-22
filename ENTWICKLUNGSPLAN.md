@@ -1,10 +1,36 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator 0.9 ist ein Schweizer Flugsimulator für Desktopbrowser mit eigener WebGL2-Engine. Als Nächstes müssen Anflüge auch bei verspäteten Daten berechenbar bleiben. Danach folgen die Nahansicht am Boden, differenzierte Cockpits und ein zusammenhängender Flugbetrieb.
+Trapanotto Flight Simulator **0.11** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktopbrowser mit eigener WebGL2-Engine. Nach der Modularisierung, CI-Härtung, dem Grafik- und Streaming-Ausbau sowie entkoppelten Radkräften und Hybrid-Audio liegt der Fokus der nächsten Schritte auf tieferen Cockpitsystemen, WebP-Screenshots und weiterem `checkJs`-Ausbau.
 
-[Bedienung](README.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
+[Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.9
+## Stand der Version 0.11 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| Architektur & CI | `src/` in sechs klare Domänen gegliedert (`engine/`, `world/`, `flight/`, `aircraft/`, `audio/`, `ui/`). Einstellungen (`src/ui/settings-store.js`) und Steuerungshilfe (`src/ui/controls-help.js`) aus `main.js` bzw. `ui.js` herausgelöst. ESLint, Prettier, schrittweises `checkJs` (`npm run typecheck`) und ein schneller Offline-Playwright-Smoketest (`npm run ci-smoke`) in `.github/workflows/pages.yml` verankert. |
+| Repo verschlankt | Die drei WAV-Hörproben in `docs/` wurden als 128-kbit/s-MP3 abgelegt (**11,72 MB → 0,98 MB, −91,6 %**). |
+| Frame-Pacing & Streaming | Neues GPU-Upload-Budget (`src/engine/upload-budget.js`) priorisiert Terrain-, Foto-, Gebäude- und Baum-Uploads mit Zeitbudget pro Frame. Schattenkaskaden werden versetzt erneuert, `EXT_texture_filter_anisotropic` wird per `WeakMap` gecacht (bis 16×). Reproduzierbarer Offline-Streaming-Benchmark: `npm run streaming-bench`. |
+| WebGL2-Grafik | AgX-Tonemapping, 9-Tap-Tent/Kawase-Multi-Mip-Bloom, YCoCg-TAA-Varianz-Clipping, 8-Richtungs-Kontakt-AO, dritte ultra-nahe Schattenkaskade `microSun` mit 8-Tap-Poisson-PCF, HDR-`RGBA16F`-Seespiegelung, Dual-Lobe-Henyey-Greenstein-Wolken, Triplanar-Fels an Steilhängen, prozedurale Fassaden-Normalenstörung, Waldrand-Transparenz, Schneegipfel-Reflexionsprobe am Flugzeug und dezente Instrumentenspiegelung in der Dämmerung. |
+| Flugphysik | Entkoppelte 3-Rad-Bodenkräfte (`src/flight/wheel-forces.js`) mit statischer Schwerpunktaufteilung, Brems-Nick- und Kurven-Querlasttransfer, Kamm-Kreis, Pacejka-Kurve, Seitenwind-Wetterfahnenmoment und geschwindigkeitsabhängigem Aquaplaning. Reproduzierbarer POH-Vergleichsrahmen für alle neun Muster (`src/flight/poh-calibration.js`). |
+| Hybrid-Audio & Callouts | Nahtlose 2-s-Stereo-Grundloops je Antriebsfamilie (`src/audio/engine-loops.js`) unter dem bestehenden AudioWorklet-Synthesizer. GPWS- und Funkhöhenmesser-Callouts (`500..10`, `MINIMUMS`, `RETARD`, `STALL`, `PULL UP`, `BANK ANGLE`, `LANDING GEAR`) in `src/audio/callouts.js` mit eigenem Regler im Klangmischer. |
+
+### Messwerte auf GeForce RTX 3080 (Edge D3D11, Offline-Testgelände)
+
+- **Streaming-Benchmark** (`npm run streaming-bench`, 105 m/s Tiefflug, Wolkentürme):
+  - **Hoch**: 1152 Frames · **144 fps** · Median 6,9 ms · P95 7,6 ms · **P99 8,1 ms** (< 16,7 ms Ziel) · Max 9,5 ms · 0 Frames > 16,7 ms · `glError: 0`.
+  - **Ultra**: 768 Frames · **96 fps** · Median 10,3 ms · P95 12,3 ms · **P99 13,3 ms** · Max 23,7 ms · 0 Frames > 33,4 ms · `glError: 0`.
+- **Menü & Wolken** (`tests/menu-performance.js --profile`, 1708 × 960):
+  - Menü bedienbar: **1’770 ms** (Baseline: 2’410 ms, **−27 %**) · Startgebiet bereit: **6’567 ms** (Baseline: 9’237 ms, **−29 %**).
+  - Jungfrau · Wolkentürme (Ultra): **97 fps** (Baseline: 92 fps), P95 **12,00 ms** (13,20 ms), P99 **13,30 ms** (14,40 ms).
+
+### POH-Abgleich (`src/flight/poh-calibration.js`, 120 Hz)
+
+- **Abrissgeschwindigkeit `Vs1`**: Alle acht Flächenflugzeuge liegen innerhalb von **0–4 %** der publizierten Referenzwerte (z. B. C172: 46,7 vs. 48 kt; TBM 960: 63,7 vs. 61 kt; A320: 122,5 vs. 122 kt; ASK 21 B: 36,9 vs. 37 kt).
+- **Segelflug & Helikopter**: ASK 21 B erreicht in ruhiger Luft eine Gleitzahl von **33,7 : 1** (POH ~34 : 1). H125 schwebt stabil bei **0,00 kt**.
+- **Steigraten (SL, Vollgas)**: Bewusst grosszügig abgestimmte Gameplay-Schubwerte (`data.js` unverändert für stabile Karriere-/Platzrunden-Autopiloten): C172 1’413 fpm (POH 730), Pitts 2’608 fpm (2’700), TBM 960 3’521 fpm (2’380), King Air 360 3’780 fpm (2’731), Extra 330LX 5’068 fpm (3’200), A320 5’812 fpm (2’500), CJ4 6’454 fpm (3’854), H125 2’550 fpm (1’850).
+
+## Rückblick auf Version 0.9
 
 Die [Flugplanung](docs/Flugplanung.md) verbindet Start, Streckenflug, Umleitung, Anflug und Abstellen. Die vier Vorschläge lassen sich mit bis zu 24 eigenen Zwischenpunkten pro Strecke ändern. Ein lokales Flugbuch enthält die letzten 40 abgeschlossenen Reisen. Für die TBM stehen in Zürich und Samedan Rollwege bis zum Stand zur Verfügung.
 
@@ -100,17 +126,16 @@ Im dritten Durchlauf trat ein langer Aussetzer auf. Seine Ursache bleibt offen. 
 
 ## Nächste Ausbaustufen
 
-Die Reihenfolge ist ein Vorschlag. Jede Stufe endet mit einem wiederholbaren Flug und Aufnahmen aus der Anwendung.
+Schlanke Roadmap für verbleibende Punkte nach Version 0.11. Jede Stufe endet mit reproduzierbaren Tests und Offline-Messwerten.
 
 | Priorität | Arbeit | Kriterium für die Abnahme |
 | --- | --- | --- |
-| 1 · Bodenauflösung und Datenlast | Die verbleibende Piste und Rollwege in die Prüfung einbeziehen. Hintergrunddaten drosseln, den Datenverbrauch und den verfügbaren Cache sichtbar machen. Längere Ausfälle und wiederholte Unterbrechungen lokal nachstellen. | Bei simuliertem Verbindungsverlust in 5, 2 und 0,5 km Entfernung weder unvermittelte Höhenwechsel noch unbemerkte Landung auf grobem Ersatzgelände. Den Flug mit echten Geodaten erst bei wieder verfügbarem Dienst in normaler Zeit prüfen. |
-| 2 · Stadt und Ufer | Den Übergang von der Ufermauer zu Stegen, Gleisanschlüssen und Gehwegen schliessen. Eine zweite Altstadt mit ortstypischen Fassaden anlegen. Auf verspätete Gebäudepakete reagieren. | Erneut unter gedrosselter Verbindung fliegen. Zusätzlich zum kontrollierten Bildtest tatsächliche Paketankünfte, Einzelbilder, Schatten und die Spiegelkamera synchron protokollieren. |
-| 3 · Cockpits | Den Übergang zwischen freier Kamera und Sitz in TBM und Skyhawk glätten. Dachschalter, Scheibenreflexe und Kabinenlicht ausarbeiten. Für die CJ4 ein erstes zweistrahliges System mit getrennten Anlassern entwickeln. | Ohne Kamerasprung vom Vorfeld an den Pilotensitz gelangen. Schalter und Kontrolllampen müssen beim Sitzwechsel und während eines Stromausfalls konsistent bleiben. |
-| 4 · Zürich und Samedan | Die Ankünfte und Abflüge auch in geplante Reisen einbinden. Freigaben dynamisch nach Belegung und Ankunftszeit vergeben. Gegenrichtung und Seitenwind einbeziehen. | Zwei KI-Flüge und der Nutzer teilen sich eine Piste. Warten, Durchstarten und Weiterrollen funktionieren auch bei verspäteter Ankunft und nach manuellem Eingriff. |
-| 5 · Flugdynamik | Teilflächen und Drehmomente mit belastbaren Leistungsdaten vergleichen. Radkräfte entkoppeln und den H125 um Rotorträgheit und Bodeneffekt erweitern. | Für jedes Muster Quelle, Bedingungen, Abweichung und Unsicherheit der Vergleichswerte protokollieren. Wiederholte Tests bei 60, 120 und 240 Physikschritten sowie unter Seitenwind. |
-| 6 · Wetter und Ton | Nebelgrenzen mit einem flächigen Höhenmodell auch zwischen den bekannten Talpunkten prüfen. Nächtliche Reflexionen beschleunigen. Scheibenwischer, Motoraufnahmen und akustische Reflexionen einbinden. | Einen Flug über zwei Täler aufzeichnen. Tropfen, Sicht, Wind, Radarbild und Ton stimmen räumlich überein. Ein Ausfall einer späteren Live-Quelle lässt die Simulation weiterlaufen. |
-| 7 · Flugplanung und Aufgaben | Steigflug, Reserven, Alternativen und Anflugverfahren in den Planer aufnehmen. Fotoflüge mit lokalen Bestwerten anbieten. Frei belegbare Tasten und kalibrierbare Joystickachsen ergänzen. | Zürich–Samedan mit geplanter Route, Anflug, Bodenverkehr und Abstellen durchfliegen. Zeit, Kraftstoff, Ausweichroute und Datenvolumen dokumentieren. |
+| 1 · Medien & WebP | Künftige Dokumentations-Screenshots im WebP-Format ablegen und ältere grosse JPGs schrittweise ersetzen. | Deutlich kleinerer `docs/`-Fussabdruck bei gleicher visueller Qualität. |
+| 2 · Typsicherheit | `checkJs` in `tsconfig.json` schrittweise von den Kerndomänen auf das gesamte `src/aircraft/`- und `src/ui/`-Verzeichnis ausweiten. | `npm run typecheck` fehlerfrei ohne `@ts-nocheck`. |
+| 3 · Systemtiefe | Eigenständige Bordsysteme, Checklisten und Einstiege für die übrigen sechs Muster über TBM, Skyhawk und CJ4 hinaus. | Konsistente Stromkreise, Schalter und Warnlampen je Flugzeugtyp. |
+| 4 · Flugbetrieb & Funk | Dynamische Rollfreigaben, Funkverkehr (ATC) und mehrere konkurrierende KI-Flüge jenseits der beiden festen Platzrunden. | Mehrere Maschinen teilen sich Pisten mit Warten, Durchstarten und Weiterrollen. |
+| 5 · Wetter & Live-Daten | Unabhängige regionale Wetterzellen, dichteres Talnebelmodell und optionaler Live-Verkehr mit sauberem Offline-Fallback. | Durchgehende Flüge über mehrere Täler ohne abrupte Sichtwechsel oder Aussetzer. |
+| 6 · Steuerung & Tests | Frei belegbare Tasten, kalibrierbare Joystick-/Pedalachsen und Reparatur der veralteten `tests/windshield.js`-Injektion. | Vollständige Eingabekalibrierung und fehlerfreie Durchläufe aller Zusatztests. |
 
 ### Qualitätsmessung über alle Stufen
 

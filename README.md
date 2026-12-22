@@ -235,14 +235,16 @@ Das HUD zeigt Geschwindigkeit und Höhe in Knoten und Fuss. Im Cockpit der ASK 2
 
 ## Aufbau
 
-- `src/world.js`, `quantized.js` und `decode.worker.js` wählen sichtbare Kacheln aus, dekodieren das Höhenmodell und interpolieren Bodenhöhen. Ein gröberes Netz bleibt sichtbar, bis die benötigten Unterkacheln bereitstehen.
-- `src/gl.js`, `sky.js`, `aircraft.js` und `runway.js` implementieren WebGL2-Rendering, Shader, Flugzeugmodelle, Wolken, Flugzeugschatten und Pisten.
-- `src/city.js`, `city.worker.js` und `forest.js` verarbeiten 3D-Tiles, die enthaltenen glTF-Daten und Bauminstanzen. Die externe Draco-Bibliothek dient der Mesh-Dekompression. Das Rendering verwendet weder CesiumJS noch Three.js.
-- `src/flight.js` simuliert Bewegung in Schritten von 1/120 Sekunde. `data.js` enthält die Leistungsprofile und Startorte. `main.js` verbindet Eingaben, Physik und Kameras. `hud.js`, `ui.js` und `audio.js` übernehmen Instrumente, Menüs und synthetische Geräusche.
-- `src/cockpit.js` erzeugt die 3D-Kabine und berechnet die Maustreffer im Raum. `display.js` zeichnet die Instrumente als dynamische Textur. `systems.js` simuliert Schalter, Motor, Verbrauch und Federung. `circuit.js` verwaltet Flugabschnitte und Auswertung. `walk.js` bewegt die Kamera in einem an die Spannweite angepassten Radius um die abgestellte Maschine.
-- `src/aerobatics.js`, `people.js`, `interior.js` und `showcase.js` steuern Fluglage, Kabine, Sprung und Filmkamera. Die Figur und den Schirm zeichnen `skydiver.js` und `parachute.js`. `impact.js` und `plume.js` simulieren Aufprall, Bruchstücke und Partikel. `weather.js` und `optics.js` berechnen Wolken, Licht und Reflexionen.
+Die Quellen unter `src/` sind in sechs Domänen gegliedert:
 
-«Leistung» verringert Auflösung und Sichtweite und deaktiviert Bäume. «Ultra» erhöht die Detailstufe und die Anzahl sichtbarer Kacheln. «Flugdaten» blendet Bildrate, Geländestufe und Kachelzahlen ein. Der Klangmischer regelt die Lautstärke im Spiel. Grafik-, Ton- und Helfereinstellungen werden lokal gespeichert.
+- `src/engine/` — WebGL2-Kern, Shader, AgX/Bloom/TAA/Kontakt-AO, Schattenkaskaden (`landlight.js`), HDR-Seespiegelung (`mirror.js`), Wolken (`weather.js`), Upload-Budget (`upload-budget.js`) und Mathe-Hilfen.
+- `src/world/` — Kachel-Streaming, Höhenmodell (`world.js`, `quantized.js`, `decode.worker.js`), 3D-Gebäude (`city.js`, `city.worker.js`, `facades.js`), Wald (`forest.js`), Terrain-Material, Verkehr, Tiere und Vorfelder.
+- `src/flight/` — Flugphysik mit 120 Hz (`flight.js`, `rigid-flight.js`, `aerobatics.js`), entkoppelte 3-Rad-Bodenkräfte (`wheel-forces.js`), POH-Referenzabgleich (`poh-calibration.js`), Routenplanung (`voyage.js`), Platzrunden und Flottendaten (`data.js`).
+- `src/aircraft/` — 3D-Modelle, Fahrwerke (`undercarriage.js`), Bordsysteme und dedizierte Cockpits für TBM 960, Cessna 172, Citation CJ4 und weitere Muster.
+- `src/audio/` — AudioWorklet-Synthese (`acoustics.js`), Stereo-Grundloops (`engine-loops.js`), räumliche Akustik (`acoustic-scene.js`) und Cockpit-Callouts (`callouts.js`).
+- `src/ui/` — HUD (`hud.js`), Menüs (`ui.js`), persistente Einstellungen (`settings-store.js`), Steuerungshilfe (`controls-help.js`) und Kartenansichten. `src/main.js` verbindet Eingaben, Physik, Welt und Renderer.
+
+«Leistung» verringert Auflösung und Sichtweite und deaktiviert Bäume. «Ultra» erhöht die Detailstufe und die Anzahl sichtbarer Kacheln. «Flugdaten» blendet Bildrate, Geländestufe und Kachelzahlen ein. Der Klangmischer regelt Gesamtlautstärke, Triebwerke, Umgebung sowie **Cockpit-Callouts & Warnungen** getrennt. Grafik-, Ton- und Helfereinstellungen werden lokal gespeichert.
 
 ### Streaming und Darstellung
 
@@ -275,6 +277,11 @@ Weitere Prüfungen lassen sich einzeln starten.
 
 | Befehl | Prüfumfang |
 | --- | --- |
+| `npm.cmd run format:check` | Prüft Code-Formatierung mit Prettier |
+| `npm.cmd run lint` | Prüft statische Code-Qualität mit ESLint |
+| `npm.cmd run typecheck` | Schrittweise TypeScript-Typprüfung (`checkJs`) für Kerndomänen |
+| `npm.cmd run ci-smoke` | Schneller Offline-Playwright-Smoketest auf lokalem Testgelände (Teil der CI) |
+| `npm.cmd run streaming-bench` | Reproduzierbarer Offline-Streaming-Benchmark (105 m/s Tiefflug, Hoch & Ultra, P99-Ziel < 16,7 ms auf Hoch) |
 | `npm.cmd run livery-test` | 3D-Aufnahmen der neun Modelle von beiden Seiten, der Tragflächen und der TBM-Verglasung ohne externe Verbindungen |
 | `node tests/runway-paint.js` | Kontrast und zeitliche Stabilität der Pistenmarkierungen in WebGL2 über 60 Bewegungsschritte |
 | `node tests/cloud-render.js` | Elf Himmelsansichten mit drei Qualitätsstufen, Messung der Wolkendeckung und Bildstabilität |

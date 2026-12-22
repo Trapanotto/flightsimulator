@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { CalloutTracker, CALLOUT_ALTITUDES } from '../src/audio/callouts.js'
+import { buildEngineLoop, loopFamilyFor } from '../src/audio/engine-loops.js'
+import { fleet } from '../src/flight/data.js'
+
+const byId = (id) => fleet.find((s) => s.id === id)
+const flightState = (id, overrides = {}) => ({
+  spec: byId(id),
+  pos: [0, 200, 0],
+  ground: 0,
+  vs: -3,
+  roll: 0,
+  throttle: 0.4,
+  gear: true,
+  gearPos: 1,
+  stall: false,
+  crashed: false,
+  onGround: false,
+  time: 0,
+  systems: { master: true, avionics: true },
+  ...overrides,
+})
+
+test('HybridAudio · all five stereo propulsion loops are bounded, audible, and seamless', () => {
+  const families = ['piston', 'prop', 'fan', 'rotor', 'air']
+  for (const family of families) {
+    const loop = buildEngineLoop(family, 24000)
+    assert.equal(loop.left.length, 48000, `${family} length should be 2.0 s @ 24 kHz`)
+    assert.equal(loop.right.length, 48000)
+    assert.ok(loop.baseHz > 0)
+
+    let peak = 0
+    let sumSq = 0
+    for (let i = 0; i < loop.left.length; i++) {
+      const l = loop.left[i]
+      const r = loop.right[i]
+      assert.ok(Number.isFinite(l) && Number.isFinite(r))
+      peak = Math.max(peak, Math.abs(l), Math.abs(r))
+      sumSq += l * l + r * r
+    }
+    const rms = Math.sqrt(sumSq / (loop.left.length * 2))
+    assert.ok(peak <= 1.0, `${family} peak ${peak.toFixed(3)} exceeds 1.0`)
+    assert.ok(rms > 0.04, `${family} RMS ${rms.toFixed(4)} is too quiet`)
+
+    const jumpL = Math.abs(loop.left[0] - loop.left[loop.left.length - 1])
+    const jumpR = Math.abs(loop.right[0] - loop.right[loop.right.length - 1])
+    assert.ok(jumpL < 0.05, `${family} left loop discontinuity ${jumpL.toFixed(4)}`)
+    assert.ok(jumpR < 0.05, `${family} right loop discontinuity ${jumpR.toFixed(4)}`)
+  }
+  assert.equal(loopFamilyFor('falcon'), 'prop')
+  assert.equal(loopFamilyFor('sport'), 'piston')
+  assert.equal(loopFamilyFor('liner'), 'fan')
+  assert.equal(loopFamilyFor('heli'), 'rotor')
+  assert.equal(loopFamilyFor('sail'), 'air')
+})
+
+test('Callouts · descent sequence fires 500..10, MINIMUMS, RETARD, and re-arms on go-around', () => {
+  const tracker = new CalloutTracker()
+  const f = flightState('liner', { pos: [0, 300, 0], throttle: 0.25, vs: -3.5 })
+  const seen = []
+  const mPerFt = 0.3048
+  // Descend smoothly from 650 ft AGL to 5 ft AGL.
+  for (let ft = 650; ft >= 5; ft -= 10) {
+    f.time += 0.3
+    f.pos[1] = f.spec.clearance + ft * mPerFt
+    const ev = tracker.update(f, f.time)
+    if (ev) seen.push(ev.text)
+  }
+  for (const alt of CALLOUT_ALTITUDES) {
+    if (alt === 200) assert.ok(seen.includes('MINIMUMS'), 'expected MINIMUMS at 200 ft')
+    else if (alt === 20) assert.ok(seen.includes('RETARD'), 'expected RETARD at 20 ft for A320')
+    else assert.ok(seen.includes(String(alt)), `missing altitude callout ${alt}`)
+  }
+
+  // Climb back above 580 ft to re-arm, then descend through 500 ft again.
+  f.pos[1] = f.spec.clearance + 600 * mPerFt
+  f.vs = 4
+  f.time += 5
+  tracker.update(f, f.time)
+
+  f.vs = -3
+  f.pos[1] = f.spec.clearance + 495 * mPerFt
+  f.time += 1
+  const rearmed = tracker.update(f, f.time)
+  assert.equal(rearmed?.text, '500', 'expected 500 callout to re-arm on climb')
+})
+
+test('Callouts · STALL, PULL UP, BANK ANGLE suppression, and LANDING GEAR rules', () => {
+  const tracker = new CalloutTracker()
+  // Stall fires even with avionics off (master on), then respects 2.4 s cooldown.
+  const f = flightState('sport', {
+    pos: [0, 400, 0],
+    stall: true,
+    systems: { master: true, avionics: false },
+  })
+  assert.equal(tracker.update(f, 1.0)?.id, 'stall')
+  assert.equal(tracker.update(f, 2.0), null, 'stall cooldown active')
+  assert.equal(tracker.update(f, 3.6)?.id, 'stall', 'stall fires again after cooldown')
+
+  // Master off suppresses all callouts.
+  f.systems.master = false
+  assert.equal(tracker.update(f, 10.0), null)
+
+  // PULL UP on steep sink near terrain.
+  const sink = flightState('falcon', { pos: [0, 220, 0], vs: -12, time: 0 })
+  assert.equal(tracker.update(sink, 1.0)?.id, 'pullup')
+
+  // BANK ANGLE fires on falcon > 38 deg below 1500 ft, suppressed on extra/bi.
+  const bankFalcon = flightState('falcon', { pos: [0, 200, 0], roll: 0.78, vs: 0 })
+  assert.equal(tracker.update(bankFalcon, 5.0)?.id, 'bank')
+
+  const bankExtra = flightState('extra', { pos: [0, 200, 0], roll: 0.95, vs: 0 })
+  assert.equal(tracker.update(bankExtra, 5.0), null, 'aerobatic aircraft suppress BANK ANGLE')
+
+  // LANDING GEAR warning when retract aircraft descends low with gear up and low power.
+  const gear = flightState('jet', {
+    pos: [0, 100, 0],
+    gear: false,
+    gearPos: 0,
+    throttle: 0.15,
+    vs: -3,
+  })
+  assert.equal(tracker.update(gear, 5.0)?.id, 'gear')
+})

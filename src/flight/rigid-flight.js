@@ -1,4 +1,5 @@
 import { add, angle, basis, clamp, cross, dot, mix, mul, norm } from '../engine/math.js'
+import { stepWheelForces } from './wheel-forces.js'
 
 // Original gameplay profiles. The inertia radii and aerodynamic derivatives
 // are tuning parameters, not measurements for use on aircraft. Body axes
@@ -104,22 +105,10 @@ export function groundFactor(height, span) {
 // Ground forces in the unassisted mode. The contact patch shares grip
 // between braking and turning. Unloading the tyres reduces side force.
 export function wheelTurn(f, dt, target, brake, settings) {
-  const wet = settings.airMass?.wet ?? +[3, 5].includes(settings.weather)
-  const load = clamp(1 - 0.59 * f.load, 0.12, 1)
-  const grip = (5.9 - 2.3 * wet) * load * Math.sqrt(1 - 0.79 * brake * brake)
-  const gain = clamp(f.speed / 3)
-  const wind =
-    settings.wind *
-    ((settings.live?.axis[0] ?? 1) * Math.cos(f.heading) +
-      (settings.live?.axis[1] ?? 0.17) * Math.sin(f.heading))
-  const sideWind = 0.0016 * wind * Math.abs(wind) * gain
-  const authority = (1.22 * grip) / Math.max(1, f.speed)
-  const command = clamp(target, -authority, authority)
-  f.yawRate += (command - f.yawRate) * (1 - Math.exp(-dt * (5.1 + f.speed * 0.033)))
-  const lateralForce = clamp(-f.wheelSlip * 8, -grip, grip)
-  f.wheelSlip =
-    clamp(f.wheelSlip + dt * (sideWind - f.yawRate * f.speed + lateralForce), -3.8, 3.8) * gain
-  if (f.speed < 0.1 || f.systems.parking) f.yawRate = f.wheelSlip = 0
+  const res = stepWheelForces(f, dt, target, brake, settings)
+  f.yawRate = res.yawRate
+  f.wheelSlip = res.wheelSlip
+  f.wheels = res.wheels
   return f.yawRate
 }
 function begin(f, profile, density) {

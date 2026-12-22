@@ -2,7 +2,7 @@
 
 13. Dezember 2026 · WebGL2 · Schwerpunkt Gaming-PC mit Tastatur und Maus
 
-> Diese Analyse beschreibt den Stand vor dem Karriere-Update. [Inzwischen umgesetzte Funktionen, Bilder und Messwerte](Karriere.md) · [Cockpit-Steuerung](Cockpit-Steuerung.md)
+> **Stand 0.11 (Dezember 2026):** Diese Praxisanalyse stammt ursprünglich aus dem Stand vor dem Karriere-Update. Inzwischen wurden zusätzlich Domänenstruktur (`src/engine/`, `world/`, `flight/`, `aircraft/`, `audio/`, `ui/`), ESLint/Prettier/`checkJs`/CI-Smoketest, `UploadBudget` + Streaming-Benchmark, AgX/Multi-Mip-Bloom/YCoCg-TAA/Kontakt-AO/3. Schattenkaskade/`RGBA16F`-Seespiegelung, entkoppelte 3-Rad-Bodenkräfte, POH-Abgleich sowie Hybrid-Engine-Loops und Cockpit-Callouts umgesetzt. [Aktueller Entwicklungsplan](../ENTWICKLUNGSPLAN.md) · [Karriere](Karriere.md) · [Cockpit-Steuerung](Cockpit-Steuerung.md)
 
 **Am stärksten ist der Simulator beim Alpenflug im Abendlicht und in einer vollständigen TBM-Platzrunde.** In geringer Höhe, beim Wechsel des Flugzeugtyps und nach einem freien Anflug fällt das Erlebnis deutlich ab. Für den angestrebten AAA-Eindruck zählt, ob die Qualität vom ersten Klick bis zum Abstellen der Maschine hält. Das gelingt bisher nur in einzelnen Kombinationen.
 
@@ -34,7 +34,7 @@ Die beiden Bilder sind frühere Aufnahmen aus dem Spiel mit Schweizer Geodaten. 
 
 Über **Anflug wiederholen** beginnt der nächste Versuch mit derselben Beladung, demselben Wind und derselben Sicht. Der Vergleich mit dem vorherigen Versuch zeigt unmittelbar, was die Korrektur bewirkt hat. Erst danach kommt eine Variante mit Seitenwind oder Dämmerung. Freiflug und Flugbuch bleiben unabhängig davon nutzbar.
 
-[Flight](../src/flight.js) erfasst Position und Vertikalgeschwindigkeit beim Aufsetzen. [Voyage](../src/voyage.js) berechnet bereits die Position relativ zur Piste und die Sinkrate. Für die Übung fehlen vor allem der wiederherstellbare Startzustand, die Rückmeldung und der lokale Vergleich. Diese Übung ist ein Vorschlag.
+[Flight](../src/flight/flight.js) erfasst Position und Vertikalgeschwindigkeit beim Aufsetzen. [Voyage](../src/flight/voyage.js) berechnet bereits die Position relativ zur Piste und die Sinkrate. Für die Übung fehlen vor allem der wiederherstellbare Startzustand, die Rückmeldung und der lokale Vergleich. Diese Übung ist ein Vorschlag.
 
 ## Performance im Browser
 
@@ -60,11 +60,23 @@ Als Nächstes die Rechenzeit für die Wolken separat messen und die gleichen Kam
 
 **Grenzen der Messung.** Lokaler Vite-Entwicklungsserver, vereinfachtes Höhenprofil und Testtexturen. Die echten Luftbilder, eine dicht bebaute Stadt und das Live-Netz fehlen. Livewetter wurde mit einer Testantwort geprüft. Nach einer früheren Zugriffsverweigerung wurden keine neuen Anfragen an den Geodienst für diese Tests gestartet. Die Messung zählt Browser-Bildaufrufe. Rund 144 Bilder pro Sekunde entsprechen hier einer beobachteten Obergrenze. Über die reine GPU-Zeit oder die Auslastungsreserve bei 4K sagen diese Zahlen wenig aus.
 
+### v0.11 Vergleichsmessung (RTX 3080, Offline-Testgelände)
+
+Nach der Einführung des GPU-Upload-Budgets (`src/engine/upload-budget.js`), versetzter Schattenkaskaden und gecachter Anisotropie (bis 16×) zeigt der Vergleich gegen die Baseline (`24dfd60`) deutlich schnellere Ladezeiten und ruhigeres Frame-Pacing:
+
+| Messung | Baseline (`24dfd60`) | Stand 0.11 |
+| --- | ---: | ---: |
+| Menü bedienbar | 2’410 ms | **1’770 ms** (−27 %) |
+| Startgebiet bereit | 9’237 ms | **6’567 ms** (−29 %) |
+| Jungfrau · Wolkentürme (Ultra) | 92 fps · P95 13,20 ms · P99 14,40 ms | **97 fps · P95 12,00 ms · P99 13,30 ms** |
+| Streaming-Bench · Hoch (105 m/s) | — | **144 fps · Median 6,9 ms · P99 8,1 ms** (0 > 16,7 ms) |
+| Streaming-Bench · Ultra (105 m/s) | — | **96 fps · Median 10,3 ms · P99 13,3 ms** (0 > 33,4 ms) |
+
 ## Was mit dieser Version erledigt ist
 
 - [Startort, Flugzeug und Wetter & Zeit](Hauptmenue.jpg) sind auf dem Desktop parallel bedienbar. Auf schmalen Geräten folgt eine gemeinsame Scrollansicht. Die Startleiste bleibt sichtbar. Sieben Wetterbilder stammen aus der eigenen Engine, Livewetter hat ein eigenes Feld.
 - Änderungen an der Startposition behalten einen aktiven Flugplan. Ein bewusst gewählter anderer Ort oder eine Szene wechselt mit Hinweis zum Freiflug.
-- Bei 125 % Skalierung verglich die [Instrumentenanzeige](../src/hud.js) eine ganzzahlige Pufferbreite mit einem Bruchwert. Im Test führte das bei unveränderter Fenstergrösse zu 120 neuen Breitenzuweisungen in 120 Bildern. Nach der Korrektur waren es null. Aus dieser Korrektur allein lässt sich kein bestimmter Gewinn an Bildern pro Sekunde ableiten.
+- Bei 125 % Skalierung verglich die [Instrumentenanzeige](../src/ui/hud.js) eine ganzzahlige Pufferbreite mit einem Bruchwert. Im Test führte das bei unveränderter Fenstergrösse zu 120 neuen Breitenzuweisungen in 120 Bildern. Nach der Korrektur waren es null. Aus dieser Korrektur allein lässt sich kein bestimmter Gewinn an Bildern pro Sekunde ableiten.
 
 ## Empfohlene Reihenfolge
 

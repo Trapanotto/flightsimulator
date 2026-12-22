@@ -33,6 +33,8 @@ export class Flight {
     this.spin = 0
     this.wheelAngle = 0
     this.wheelSpeed = this.wheelSlip = 0
+    this.wheels = null
+    this.callout = null
     this.wheelRadius = gearLayout(spec).r
     if (spec.id === 'heli') {
       this.flaps = 0
@@ -274,6 +276,7 @@ export class Flight {
         this.attitude = this.path = null
         this.dynamics = null
         this.beta = this.yawRate = 0
+        this.wheels = null
         this.landed = true
         this.onGround = true
       }

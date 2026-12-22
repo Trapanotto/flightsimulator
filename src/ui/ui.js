@@ -367,7 +367,7 @@ export function interfaceUI(app) {
       value.textContent = format(s[key])
       if (key === 'hour')
         for (const b of panel.querySelectorAll('.times button')) b.classList.remove('active')
-      if (['volume', 'motor', 'environment'].includes(key)) app.save()
+      if (['volume', 'motor', 'environment', 'callouts'].includes(key)) app.save()
       refresh()
     }
   }
@@ -491,6 +491,7 @@ export function interfaceUI(app) {
       ['Gesamtlautstärke', 'volume'],
       ['Eigene Triebwerke', 'motor'],
       ['Wind, Wetter und Flugverkehr', 'environment'],
+      ['Cockpit-Callouts & Warnungen', 'callouts'],
     ]) {
       slider(label, 0, 1, 0.01, key, (x) => Math.round(x * 100) + ' %')
     }

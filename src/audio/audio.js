@@ -1,9 +1,18 @@
 import { clamp, sub, dot } from '../engine/math.js'
 import { acousticScene } from './acoustic-scene.js'
 import { FlightMixer } from './acoustics.js'
+import { CalloutTracker, playCallout } from './callouts.js'
+import { buildEngineLoop, loopFamilyFor } from './engine-loops.js'
 import processorURL from './acoustics.js?url'
 
 export class EngineAudio {
+  constructor() {
+    this.callouts = new CalloutTracker()
+    /** @type {Map<string, AudioBuffer>} */
+    this.loopBuffers = new Map()
+    /** @type {{ family: string, src: AudioBufferSourceNode, gain: GainNode, filter: BiquadFilterNode } | null} */
+    this.loopVoice = null
+  }
   async start() {
     if (this.ctx) {
       await this.ctx.resume()
@@ -60,6 +69,42 @@ export class EngineAudio {
   mute() {
     if (!this.ctx) return
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
+    if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
+  }
+  ensureLoop(family) {
+    const ctx = this.ctx
+    if (!ctx) return null
+    if (this.loopVoice?.family === family) return this.loopVoice
+    if (this.loopVoice) {
+      try {
+        this.loopVoice.src.stop()
+      } catch {}
+      this.loopVoice.src.disconnect()
+      this.loopVoice.filter.disconnect()
+      this.loopVoice.gain.disconnect()
+      this.loopVoice = null
+    }
+    let buf = this.loopBuffers.get(family)
+    if (!buf) {
+      const rate = Math.min(24000, ctx.sampleRate || 24000)
+      const data = buildEngineLoop(family, rate)
+      buf = ctx.createBuffer(2, data.left.length, rate)
+      buf.getChannelData(0).set(data.left)
+      buf.getChannelData(1).set(data.right)
+      this.loopBuffers.set(family, buf)
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 1800
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    src.connect(filter).connect(gain).connect(this.out)
+    src.start()
+    this.loopVoice = { family, src, gain, filter }
+    return this.loopVoice
   }
   passing() {
     const ctx = this.ctx
@@ -223,6 +268,7 @@ export class EngineAudio {
     if (!active) {
       this.last = null
       this.traffic.id = null
+      if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, t, 0.05)
       return
     }
     const cabin = person?.kind === 'cabin',
@@ -231,8 +277,49 @@ export class EngineAudio {
     const prev = this.last
     const { state, next } = acousticScene(f, s, view, person, cam, runway, brake, playing ? prev : null)
     const inside = state.inside > 0.5
+    // Hybrid sample layer blended beneath the real-time AudioWorklet synth.
+    const family = loopFamilyFor(f.spec.id)
+    const loop = this.ensureLoop(family)
+    if (loop) {
+      const power = clamp(state.power ?? f.throttle ?? 0)
+      const spool = f.wreck ? 0 : clamp(state.spool ?? 0)
+      const pitchBase =
+        family === 'rotor'
+          ? 0.92 + 0.1 * power
+          : family === 'air'
+            ? 0.65 + clamp(state.air ?? 0) * 0.9
+            : family === 'fan'
+              ? 0.62 + power * 0.85
+              : 0.58 + power * 0.92
+      loop.src.playbackRate.setTargetAtTime(
+        clamp(pitchBase * Math.max(0.4, spool || 1), 0.35, 2.2),
+        t,
+        0.08,
+      )
+      loop.filter.frequency.setTargetAtTime(
+        inside ? (family === 'air' ? 1400 : 820 + 680 * power) : 3400 + 2200 * power,
+        t,
+        0.09,
+      )
+      const level =
+        family === 'air'
+          ? clamp(state.air ?? 0) * (s.environment ?? 0.86) * 0.16
+          : clamp(s.motor ?? 1) * clamp(state.distance ?? 1) * spool * (0.14 + 0.14 * power)
+      loop.gain.gain.setTargetAtTime(playing ? level : 0, t, 0.08)
+    }
     this.flyby(cam, targets, state.inside - 0.84 * state.leak)
     this.send(state)
+    // Cockpit GPWS & radio-altimeter callouts.
+    const calloutLevel = typeof s.callouts === 'number' ? s.callouts : s.callouts === false ? 0 : 0.9
+    if (playing && inside && calloutLevel > 0.01) {
+      const event = this.callouts.update(f, f.time)
+      if (event) {
+        f.callout = { text: event.text, priority: event.priority, until: f.time + 2.1 }
+        playCallout(this.ctx, this.out, event, calloutLevel)
+      }
+    } else if (!playing) {
+      this.callouts.reset()
+    }
     const foot = person && (walk || cabin) ? Math.floor(person.phase / Math.PI) : null
     if (playing && prev?.flight === f) {
       if (foot !== null && prev.foot !== null && prev.foot !== foot) {

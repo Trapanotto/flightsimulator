@@ -20,6 +20,7 @@ const PERSISTED_KEYS = [
   'volume',
   'motor',
   'environment',
+  'callouts',
 ]
 
 export function createSettings(getSpecId) {
@@ -51,6 +52,7 @@ export function createSettings(getSpecId) {
     volume: 0.75,
     motor: 1,
     environment: 0.86,
+    callouts: 0.9,
     economy: false,
     debug: false,
   }
