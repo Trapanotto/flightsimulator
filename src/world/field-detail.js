@@ -61,7 +61,7 @@ out vec4 frag;
 void main(){
  vec3 n=normalize(N);
  float shadow=max(landShadow(p+eye,n),cloudShade(p+eye));
- vec3 lightColor=light*(vec3(.55,.61,.72)+sunTint()*.67*max(.0,dot(sun,n))*(1.-shadow));
+ vec3 lightColor=light*(vec3(.55,.61,.72)*skyRatio(n)+sunTint()*.67*max(.0,dot(sun,n))*(1.-shadow));
  frag=vec4(atmosphere(lightColor*col,p),1.);
 }`
 

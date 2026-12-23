@@ -50,6 +50,7 @@ out vec2 bounds;
 out vec3 p;
 flat out vec2 style;
 out float elevation;
+flat out vec4 roofPhoto;
 void main(){
  vec2 centre=district.xy+packedXZ.zw*(district.zw/4096.);
  vec2 tc=.5+.5*(centre-atlas.xy)*atlas.z;
@@ -67,6 +68,7 @@ void main(){
    return;
  }
  style=vec2(seed,alpha);
+ roofPhoto=photoRoof(centre,centre,13.);
  bounds=packedXZ.xy/4096.;
  vec2 surface=district.xy+bounds*district.zw;
  // The height sample belongs to the whole footprint. Cap the slope correction
@@ -81,6 +83,7 @@ in vec2 bounds;
 in vec3 p;
 flat in vec2 style;
 in float elevation;
+flat in vec4 roofPhoto;
 uniform vec2 viewport;
 uniform sampler2D skyMap,rangeMap;
 out vec4 frag;
@@ -92,8 +95,9 @@ void main(){
  float seed=style.x,t=fract(seed*63.17);
  float roof=step(.65,abs(n.y));
  vec3 pos=p+eye;
- vec3 roofTone=t<.29?vec3(.505,.26,.168):t<.48?vec3(.401,.257,.196):t<.72?vec3(.304,.319,.333):vec3(.483,.463,.427);
- vec3 base=mix(vec3(.451,.432,.392),vec3(.803,.768,.691),seed);
+ vec3 roofTone=t<.29?vec3(.402,.307,.259):t<.48?vec3(.392,.351,.319):t<.72?vec3(.316,.312,.311):vec3(.455,.442,.42);
+ roofTone=mix(roofTone,roofPhoto.rgb,.92*roofPhoto.a);
+ vec3 base=mix(vec3(.63,.606,.561),vec3(.872,.849,.795),seed);
  float floorNo=elevation*.316;
  float column=(abs(n.x)>abs(n.z)?pos.z:pos.x)*.329+seed;
  vec2 cell=vec2(column,floorNo);
@@ -101,9 +105,10 @@ void main(){
  float near=1.-smoothstep(1080.,3030.,d);
  float glass=(1.-step(.253,max(uv.x,uv.y)))*near;
  base*=.876+.101*near-.353*glass;
- vec3 col=mix(base,roofTone,roof)*(.846+.23*fract(seed*184.231));
+ vec3 col=mix(base*1.04,roofTone*.84,roof)*(.88+.2*fract(seed*184.231));
  float direct=max(0.,dot(n,sun))*(1.-.77*cloudShade(pos));
- col*=light*(vec3(.477,.501,.554)+vec3(.605,.57,.514)*direct);
+ vec3 bounce=vec3(.25,.232,.198)*(1.-roof)*(1.-.77*cloudShade(pos))*(1.-.6*rain);
+ col*=light*(vec3(.477,.501,.554)*skyRatio(n)+vec3(.605,.57,.514)*direct+bounce);
  col*=.815+.185*smoothstep(-1.,6.,elevation);
  if(roof<.5&&dusk>.01){
    float h=fract(sin(dot(floor(cell)+seed,vec2(32.861,9.84)))*721.364);
@@ -148,18 +153,17 @@ void main(){
  }
  vec2 toEye=normalize(eye.xz-centre);
  crown=corners[gl_VertexID%6];
- float fir=step(.773-.666*smoothstep(540.,1680.,ground),fract(id*8.347));
+ float stand=standTone(centre);
+ float fir=step(fract(id*8.347),coniferShare(ground,stand));
+ float larch=fir*step(1.-larchShare(ground,stand),fract(id*31.71));
  float w=tree.z*(.232+.116*fract(id*23.33)-fir*.048);
  vec2 xz=centre+vec2(toEye.y,-toEye.x)*w*crown.x;
  p=vec3(xz.x,ground+tree.z*(.534+crown.y*.47),xz.y)-eye;
  p.y-=dot(p.xz,p.xz)/12742000.;
  // Keep distant tree colours within the exposure of their near meshes.
  // A stand shares a tint so unrelated bright dots never pepper the hills.
- float stand=.5+.26*sin(dot(centre,vec2(.017,.009)))+.22*sin(dot(centre,vec2(-.026,.035)));
  float variety=.63*stand+.37*fract(id*77.33);
- vec3 leaves=mix(vec3(.123,.182,.109),vec3(.216,.258,.142),variety);
- vec3 needles=mix(vec3(.079,.132,.104),vec3(.119,.178,.138),variety);
- shade=mix(leaves,needles,fir)*light;
+ shade=crownColor(fir,larch,variety)*light;
  traits=vec3(fir,alpha,id);
  gl_Position=project(p,1.,99000.);
 }`
@@ -180,6 +184,6 @@ void main(){
  float alpha=traits.y*coverage;
  if(alpha<.024)discard;
  float diffuse=.89+.206*crown.y+.34*leaves+.18*dot(normalize(vec3(crown,.53)),view*sun);
- vec3 col=shade*diffuse+vec3(.01,.017,.029)*light;
+ vec3 col=shade*diffuse*skyRatio(normalize(vec3(0.,.8,0.)-.6*normalize(p)))+vec3(.01,.017,.029)*light;
  frag=vec4(atmosphere(col,p),alpha);
 }`

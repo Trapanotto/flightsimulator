@@ -1,4 +1,5 @@
 import { keyMap } from './flight-menu.js'
+import { handheld } from '../engine/pacing.js'
 
 export function renderControlsHelp(panel, el, open, onBack) {
   open('Steuerung', 'key-guide', onBack)
@@ -8,7 +9,10 @@ export function renderControlsHelp(panel, el, open, onBack) {
   query.setAttribute('aria-label', 'Steuerung durchsuchen')
   const groups = el('div', 'key-groups', panel)
   const rows = []
-  for (const [title, bindings] of Object.entries(keyMap)) {
+  const sections = Object.entries(keyMap)
+  // The first section is for touch screens. With a keyboard it comes last.
+  if (!handheld()) sections.push(sections.shift())
+  for (const [title, bindings] of sections) {
     const group = el('section', '', groups)
     el('h3', '', group, title)
     const table = el('div', 'keys', group)

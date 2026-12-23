@@ -1,3 +1,4 @@
+import { levelThrottle } from './performance.js'
 import { airports, pad } from './data.js'
 import { localGrid, clamp, DEG } from '../engine/math.js'
 import { runway } from '../world/runway.js'
@@ -179,7 +180,10 @@ export function estimate(plan, spec, route, wind = 0) {
       0,
     ) / 3600
   const load = (payloadMax[spec.id] * plan.payload) / 100
-  const need = hours * flow * (0.132 + 0.868 * (spec.id === 'heli' ? 0.54 : 0.61))
+  const need =
+    hours *
+    flow *
+    (0.132 + 0.868 * (spec.id === 'heli' ? 0.54 : levelThrottle(spec, speed, plan.level ?? 2500)))
   return { hours, need, load, capacity, litres: (capacity * plan.fuel) / 100, speed }
 }
 export function departureSpot(plan) {

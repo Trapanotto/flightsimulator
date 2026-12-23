@@ -5,7 +5,23 @@ import { dash960, controls960 } from './tbm-controls.js'
 import { tbmControl, leverPoint, leverAngle, leverPivot } from './tbm.js'
 import { Shape } from './aircraft.js'
 import { program, texture } from '../engine/gl.js'
-import { PI, add, sub, mul, orient, basis, clamp, damp, cameraMatrix, dot } from '../engine/math.js'
+import { skyFillGLSL } from '../engine/environment.js'
+import { materialsGLSL } from '../engine/materials.js'
+import { nearRange } from '../engine/optics.js'
+import { steadyView } from '../engine/camera-response.js'
+import {
+  PI,
+  add,
+  sub,
+  mul,
+  orient,
+  basis,
+  clamp,
+  damp,
+  cameraMatrix,
+  modelMatrix,
+  dot,
+} from '../engine/math.js'
 import { skySeat } from './c172-cabin.js'
 import { CockpitDisplay, panelWidth, panelHeight, buttonY, switchX } from './display.js'
 import { switches } from './systems.js'
@@ -124,6 +140,53 @@ in vec2 uv;
 in vec3 N,ray,localPoint;
 in vec4 material;
 out vec4 frag;
+uniform vec3 sun;
+uniform float light,warmth;
+uniform mat3 airframe;
+${skyFillGLSL}${materialsGLSL}
+// Does the sun reach this point through the windscreen or a side window?
+float sunbeam(vec3 p){
+  vec3 s=sunlight;
+  if(s.y<.02)return 0.;
+  float roof=skyhawk>.5?.3:.36,wall=skyhawk>.5?.56:.66,front=skyhawk>.5?-.42:-.36;
+  float up=max(0.,roof-p.y)/s.y;
+  float side=(wall-abs(p.x)*sign(p.x*s.x+1e-6))/max(.001,abs(s.x));
+  vec3 q=p+s*min(up,max(0.,side));
+  float soft=.02+.03*min(up,2.);
+  float ahead=1.-smoothstep(front-soft,front+soft,q.z);
+  float window=smoothstep(-.12-soft,-.12+soft,q.y)*step(side,up)*smoothstep(-.62,-.55,q.z);
+  // The posts beside the windscreen throw two narrow shadows.
+  float post=smoothstep(.02,.05,abs(abs(q.x)-wall+.06+.35*max(0.,q.y)));
+  return max(ahead*(q.z<-.55?post:1.),window);
+}
+// Glass above and ahead, dark trim below and behind.
+float glazed(vec3 ray){
+  float level=smoothstep(-.12,.16,ray.y)*(1.-.82*smoothstep(.55,.85,ray.y));
+  return .06+.94*level*mix(.45,1.,smoothstep(.35,-.25,ray.z));
+}
+vec3 furnished(vec3 base,vec3 n,vec3 dir,float rough,float metal,float layer,float scale,float depth){
+  vec4 r=relief(localPoint,n,layer,scale);
+  n=normalize(n+depth*r.xyz);
+  rough=clamp(steadyRoughness(n,rough*(1.+r.w)),.07,1.);
+  vec3 ray=reflect(dir,n);
+  // The skylight comes from a slanted opening in front of the pilot.
+  float facing=.5+.5*dot(n,normalize(vec3(0.,.72,-.42)));
+  float well=.3+.7*smoothstep(-1.,-.2,localPoint.y);
+  vec3 fill=skyFill(airframe*normalize(n+vec3(0.,.9,-.5)));
+  fill*=fill*(.12+.5*facing*facing)*well;
+  Surface s=surfaceOf(base,n,rough,metal,sunbeam(localPoint));
+  s.ao=well;
+  float seen=mix(glazed(ray),.4,rough*rough);
+  // Where no window is mirrored, the metal shows the lit cabin itself.
+  vec3 room=surroundings(airframe*ray,rough)*seen+fill*.62*(1.-seen);
+  return sqrt(illuminate(s,dir,fill,room,vec3(0.),sunlight,sunEnergy()));
+}
+// Screens emit their own light. The film curve would otherwise turn their
+// white into the grey of a printed label.
+vec3 emitted(vec3 c){
+  if(environmentPower<.5)return c;
+  return max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.12)*1.17);
+}
 float grainAt(vec3 p){
   p=fract(floor(p)*vec3(.1031,.103,.0973));
   p+=dot(p,p.yzx+33.33);
@@ -190,14 +253,14 @@ void main(){
     vec3 base=texture(display,uv).rgb;
     float sky=smoothstep(-.24,.55,reflect(dir,n).y+.17*dir.x);
     if(material.a>9.5){
-      col=base*citation+vec3(.037,.055,.074)*sky*brightness*(.54+rim);
+      col=emitted(base)*citation+vec3(.037,.055,.074)*sky*brightness*(.54+rim);
       col+=.15*brightness*pow(spec,210.);
     }else{
       float lit=smoothstep(.2,.48,max(max(base.r,base.g),base.b)-min(min(base.r,base.b),base.g));
       float ink=smoothstep(.32,.69,base.g);
       vec3 paper=base*vec3(.98,1.,1.035)*(.105+.86*brightness);
       paper+=base*ink*vec3(.74,.59,.38)*lamps*(1.-.72*brightness);
-      col=mix(paper,base*citation,lit);
+      col=mix(paper,emitted(base)*citation,lit);
     }
   }else if(material.a>7.5){
     col*=.48+.71*lamps+.19*brightness;
@@ -209,6 +272,7 @@ void main(){
     float bounce=.081+brightness*(.6+.18*n.y+.17*max(0.,dot(n,sunlight)));
     col=col*(bounce*ao*(1.+.052*w)+lamps*spill*vec3(1.,.68,.39));
     col+=brightness*(.075*rim+.145*pow(spec,31.));
+    if(environmentPower>.5)col=furnished(material.rgb,n,dir,.9,0.,3.,5.,.5)+material.rgb*lamps*spill*vec3(1.,.68,.39);
   }else if(material.a>4.5){
     vec2 mm=uv*vec2(1100.,475.);
     bool glass=material.a>5.5;
@@ -223,7 +287,7 @@ void main(){
     col=base*(light+panelLight*(glass?.71+.32*ink:.24+.57*ink+.09*pool));
     bool monitor=mm.x>816.&&mm.x<1066.&&mm.y>156.&&mm.y<239.;
     bool pilotDisplay=mm.x>595.&&mm.x<726.&&mm.y>12.&&mm.y<31.;
-    if(radio>.5&&(monitor||pilotDisplay))col=mix(col,base,.95);
+    if(radio>.5&&(monitor||pilotDisplay))col=mix(col,emitted(base),.95);
     if(glass){
       float sky=smoothstep(-.16,.32,reflect(dir,n).y+.23*dir.x);
       col+=vec3(.061,.077,.092)*brightness*sky*(.25+.75*rim);
@@ -245,7 +309,7 @@ void main(){
     bool glass=px.y>66.&&px.y<330.&&((px.x>229.&&px.x<670.)||(px.x>770.&&px.x<1211.));
     if(tbm>.5)glass=px.y>60.&&px.y<302.&&abs(mod(px.x-19.5,467.)-233.5)<205.;
     vec3 base=texture(display,uv).rgb;
-    col=glass?base*(1.-.06*lamps)+.015*max(0.,dir.x):base*(brightness*.83+.14+.17*lamps);
+    col=glass?emitted(base)*(1.-.06*lamps)+.015*max(0.,dir.x):base*(brightness*.83+.14+.17*lamps);
     col+=vec3(.024,.027,.039)*max(0.,.7-ray.y);
   }else{
     float metal=step(2.6,material.a);
@@ -265,17 +329,40 @@ void main(){
     // Low warm lights under the panel and a cool fill from the canopy.
     float foot=exp(-11.*abs(localPoint.y+.81)-6.*abs(abs(localPoint.x)-.19));
     col+=foot*(vec3(.11,.061,.023)*lamps+vec3(.047,.053,.065)*brightness);
+    if(environmentPower>.5){
+      // Moulded, leather-grained trim against brushed and turned metal.
+      float shine=max(material.r,max(material.g,material.b))-min(material.r,min(material.g,material.b));
+      float knob=smoothstep(.22,.5,shine);
+      float rough=metal>.5?.3:mix(.62,.38,knob);
+      vec3 base=material.rgb*(1.+.3*buff);
+      col=furnished(base,n,dir,rough,metal,metal>.5?1.:2.,metal>.5?6.:11.,metal>.5?.12:.13*(1.-knob));
+      vec3 glow=material.rgb*lamps*(vec3(.36,.19,.077)*diffuse+vec3(.16,.08,.03)*max(0.,-dir.y))*(1.-.7*brightness);
+      col+=glow+foot*vec3(.11,.061,.023)*lamps;
+    }
   }
   bool lens=(material.a>5.5&&material.a<6.5)||(material.a>9.5&&material.a<10.5)||(material.a>11.5&&material.a<13.5);
   if(lens){
     float mask=1.-smoothstep(.23,.77,max(col.r,max(col.g,col.b)));
     float edge=smoothstep(.033,.23,1.-abs(dot(n,dir)));
     float band=exp(-133.*pow(abs(mirror.x-.47*mirror.y+.41),2.));
-    col+=mask*(skyLight*(.09+.085*edge)+brightness*(vec3(.039,.043,.052)*band+.024*grain));
+    if(environmentPower>.5){
+      // Cover glass: the dial below plus the mirror image of the windows.
+      float f=.04+.96*pow(1.-clamp(abs(dot(n,dir)),0.,1.),5.);
+      vec3 seen=surroundings(airframe*mirror,.1)*glazed(mirror);
+      float hot=min(30.,microfacets(max(0.,dot(n,sunlight)),max(.03,abs(dot(n,dir))),max(0.,dot(n,normalize(sunlight-dir))),.1));
+      col=sqrt(max(vec3(0.),col*col)+f*(seen+sunEnergy()*sunbeam(localPoint)*hot*max(0.,dot(n,sunlight))));
+    }else col+=mask*(skyLight*(.09+.085*edge)+brightness*(vec3(.039,.043,.052)*band+.024*grain));
   }else if(abs(material.a-11.)<.5 || abs(material.a-9.)<.5 || abs(material.a-5.)<.5){
     float stripe=exp(-9.*abs(localPoint.x-.51*localPoint.y-.14));
     float wear=grainAt(localPoint*vec3(73.,1082.,115.));
     col*=.9+.11*grain+.095*stripe;
+    if(environmentPower>.5){
+      // Printed aluminium plates take the same daylight as the trim.
+      vec3 plate=furnished(vec3(.5),n,dir,.55,0.,0.,3.,.1)/.5;
+      float ink=smoothstep(.2,.5,max(col.r,max(col.g,col.b)));
+      col=mix(col*clamp(plate/max(.05,brightness*.9),.45,1.7),col,max(1.-brightness,.35*ink));
+      wear=0.;stripe*=.3;
+    }
     col+=brightness*(.015*grain+.036*stripe*vec3(1.,.816,.617)+.024*smoothstep(.955,1.,wear));
   }
   frag=vec4(col,1.);
@@ -595,7 +682,14 @@ export class Cockpit {
     const head = visitor
       ? sub(local(sub(visitor.pos, f.pos)), s.c172 ? skySeat : [0, 0.982, -0.89])
       : this.head
-    if (!visitor && !s.c172) gl.clear(gl.DEPTH_BUFFER_BIT)
+    // The seated cockpit lies in front of everything else. Its own share of
+    // the depth range keeps wings and scenery behind it available to later
+    // passes. A cleared buffer does the same without a second picture.
+    const seated = !visitor && !s.c172
+    if (seated) {
+      if (uniforms.reflectionPass) gl.depthRange(0, nearRange)
+      else gl.clear(gl.DEPTH_BUFFER_BIT)
+    }
     gl.enable(gl.DEPTH_TEST)
     if (!visitor && (s.fms?.open || s.fms?.direct)) s.fms.bind(app)
     this.refresh(app, ts)
@@ -616,7 +710,9 @@ export class Cockpit {
       rotation: identity,
       head,
       visiting: +!!(visitor || s.c172),
-      view: cameraMatrix(cam),
+      ...uniforms,
+      airframe: modelMatrix(dir),
+      view: steadyView(cameraMatrix(cam), [cam.tan * cam.aspect, cam.tan], uniforms),
       lens: [cam.tan * cam.aspect, cam.tan],
       sunlight: [dot(dir.r, uniforms.sun), dot(dir.u, uniforms.sun), -dot(dir.f, uniforms.sun)],
       brightness: uniforms.light,
@@ -628,7 +724,7 @@ export class Cockpit {
     })
     if (!visitor) {
       gl.enable(gl.BLEND)
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
       gl.depthMask(false)
       this.glass.draw()
       gl.depthMask(true)

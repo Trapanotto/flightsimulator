@@ -1,4 +1,5 @@
 import { basis, angle, add, cross, mul, norm, clamp, damp } from '../engine/math.js'
+import { density, engines, thrust } from './performance.js'
 import { rigidFlight } from './rigid-flight.js'
 
 const g = 9.81
@@ -30,7 +31,7 @@ export function aerobatics(f, dt, input, assist, turbulence) {
   const a = f.spec
   const b = f.path ?? basis(f.heading, f.gamma, f.roll)
   const v = Math.max(4, f.speed)
-  const rho = Math.exp(-Math.max(0, f.pos[1]) / 9200)
+  const rho = density(f.pos[1])
   const q = rho * (v / a.stall) ** 2
   const authority = clamp(v / (a.stall * 1.12), 0.06, 1)
   const trimLift = assist && Math.abs(input.pitch) < 0.18 ? b.u[1] : 1
@@ -67,20 +68,18 @@ export function aerobatics(f, dt, input, assist, turbulence) {
   f.roll = Math.atan2(-r[1], roof[1])
   f.pitch = Math.asin(clamp(nose[1], -1, 1))
   f.gamma = Math.asin(clamp(direction[1], -1, 1))
-  const drive = a.thrust * f.systems.power * rho ** 0.55 * clamp(1.26 - (0.65 * v) / a.cruise, 0.2, 1.2)
-  const ref = ((0.84 * a.cruise) / a.stall) ** 2
-  const drag0 =
-    a.id === 'sail' ? 0.0058 : Math.max(0.011, ((a.thrust * 0.61 * 0.715) / g - 0.062 / ref) / ref)
+  const drive = thrust(a, f.systems.power, v, rho)
+  const { cd0, induced } = engines[a.id]
   const drag =
     g *
     (q *
-      (drag0 +
+      (cd0 +
         flap * 0.039 +
         (a.retract ? f.gearPos * 0.009 : 0) +
         separation * 0.23 +
         input.brake * 0.048) +
-      ((a.id === 'sail' ? 0.027 : 0.062) * f.load ** 2) / Math.max(0.16, q))
-  f.speed = clamp(f.speed + dt * (drive - drag - g * direction[1]), 3, a.cruise * 1.62)
+      (induced * f.load ** 2) / Math.max(0.16, q))
+  f.speed = clamp(f.speed + dt * (drive - drag - g * direction[1]), 3, a.limit * 1.6)
   f.vs = f.speed * direction[1] + turbulence * 3
 }
 

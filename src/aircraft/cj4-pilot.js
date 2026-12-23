@@ -4,13 +4,13 @@ import { angle, clamp, damp, RAD } from '../engine/math.js'
 // flown by hand. Engaging AP couples the same guidance to the physical yoke.
 const ft = 3.28084
 const fpm = 60 * ft
-const indicated = (f) => f.pos[1] * ft + (f.systems.cj4.baro - 1013) * 27
+const indicated = (f) => f.systems.cj4.altitude(f.pos[1] * ft)
 const safeFlight = (f) => {
   if (!f.systems.screens) return 'Avionik ohne Strom'
   if (f.onGround) return 'Am Boden gesperrt'
   if (f.systems.cj4.engines.some((e) => e.state !== 'run')) return 'Beide Triebwerke prüfen'
   if (f.pos[1] - f.ground < 100) return 'Zu wenig Bodenabstand'
-  if (f.stall || f.speed * Math.exp(-f.pos[1] / 18400) < f.spec.stall * 1.16) return 'Fahrt zu gering'
+  if (f.stall || f.indicated < f.spec.stall * 1.16) return 'Fahrt zu gering'
   if (Math.abs(f.roll) > 0.81 || Math.abs(f.pitch) > 0.46) return 'Fluglage prüfen'
   return ''
 }

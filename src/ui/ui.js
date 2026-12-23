@@ -8,6 +8,7 @@ import {
   KEYBIND_LABELS,
   detectGamepad,
 } from '../flight/gamepad.js'
+import { touchText } from './touch.js'
 import { icon } from './icons.js'
 import { departureSpot, port, standAt, apronAircraft } from '../flight/voyage.js'
 import { switches } from '../aircraft/systems.js'
@@ -44,7 +45,7 @@ export const notify = (() => {
   let timer
   return (s, ms = 2400) => {
     clearTimeout(timer)
-    $('toast').textContent = s
+    $('toast').textContent = s && document.body.classList.contains('touch-ui') ? touchText(s) : s
     $('toast').hidden = !s
     timer = setTimeout(() => ($('toast').hidden = true), ms)
   }
@@ -213,6 +214,7 @@ export function interfaceUI(app) {
     $('sound').ariaLabel = $('sound').title
     $('flightSound').innerHTML = $('sound').innerHTML
     $('flightSound').ariaLabel = $('flightSound').title = $('sound').title + ' (O)'
+    document.body.classList.toggle('touch-ui', !!s.touch)
     const launching = app.state === 'loading'
     const menu = app.state === 'home' || launching
     $('hangar').hidden = !menu
@@ -646,6 +648,9 @@ export function interfaceUI(app) {
       ['Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound'],
       ['ATC-Funk & ATIS', 'Turmfunk, Freigaben und Wetteransage · F6', 'atc'],
       ['Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning'],
+      ['Auflösung anpassen', 'Weniger Bildpunkte, wenn das Gerät zu langsam ist', 'adaptive'],
+      ['Touch-Steuerung', 'Schubhebel, Knüppel und Tasten auf dem Bildschirm', 'touch'],
+      ['Bewegungsunschärfe', 'Kurze Belichtung wie bei einer Filmkamera', 'motionBlur'],
       ['Flugverkehr', 'Simulierte Flüge in der Umgebung und auf der Karte', 'traffic'],
       ['Strassenverkehr', 'Autos, Busse, Lastwagen, Züge und Trams', 'roadTraffic'],
       ['Schiffsverkehr', 'Passagierschiffe und Boote an der Limmat', 'ships'],
@@ -1077,14 +1082,14 @@ export function interfaceUI(app) {
     box.hidden = !show
     if (!show) return
     const { title, items } = app.circuit?.checklist(f) ?? f.systems.checklist(f, app.start === 2)
-    const signature = JSON.stringify([title, items, app.circuit?.phase])
+    const signature = JSON.stringify([title, items, app.circuit?.phase, s.touch])
     if (previousChecklist === signature && previousFlight === f) return
     previousFlight = f
     previousChecklist = signature
     box.replaceChildren()
     const head = el('div', 'checkhead', box)
     el('strong', '', head, title)
-    const close = el('button', '', head, 'K ×')
+    const close = el('button', '', head, s.touch ? '×' : 'K ×')
     close.ariaLabel = 'Checkliste ausblenden'
     close.onclick = () => {
       app.checklist = false
@@ -1095,7 +1100,7 @@ export function interfaceUI(app) {
       const row = el('div', done ? 'checked' : i === next ? 'current' : '', box)
       el('span', '', row, text)
       const control = panelControls.find((b) => b.id === id)
-      const key = control?.label || switches.find((s) => s[0] === id)?.[3] || id
+      const key = s.touch ? '›' : control?.label || switches.find((s) => s[0] === id)?.[3] || id
       if (
         i === next &&
         (control || switches.some((sw) => sw[0] === id)) &&
@@ -1115,15 +1120,17 @@ export function interfaceUI(app) {
         'strong',
         'done',
         box,
-        f.onGround
-          ? f.systems.wentFlying
-            ? 'Geparkt · Motor aus'
-            : app.circuit?.taxi
-              ? 'Rollbereit · A / D lenken'
-              : 'Startbereit · W für Schub'
-          : title === 'Landeanflug'
-            ? 'Landekonfiguration bereit'
-            : 'Reiseflug',
+        (s.touch ? touchText : String)(
+          f.onGround
+            ? f.systems.wentFlying
+              ? 'Geparkt · Motor aus'
+              : app.circuit?.taxi
+                ? 'Rollbereit · A / D lenken'
+                : 'Startbereit · W für Schub'
+            : title === 'Landeanflug'
+              ? 'Landekonfiguration bereit'
+              : 'Reiseflug',
+        ),
       )
   }
   return { refresh, pause, end, resume, controls, checklist, logbook, chart, network, career }

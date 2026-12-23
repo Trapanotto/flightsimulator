@@ -1,6 +1,7 @@
 import { markingsGLSL } from '../aircraft/markings.js'
 import { program } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { createPlane } from '../aircraft/aircraft.js'
 import { sub, dot, modelMatrix } from '../engine/math.js'
 
@@ -42,11 +43,13 @@ void main(){
 const planeFragment =
   visibilityGLSL +
   markingsGLSL +
+  materialsGLSL +
   `
 in vec3 n,ray,airframe;
 in vec4 paint;
 in vec2 uv;
 uniform sampler2D skin;
+uniform mat3 rotation;
 uniform float phase;
 out vec4 frag;
 void main(){
@@ -61,6 +64,15 @@ void main(){
  float sunlit=max(dot(normal,sun),0.);
  vec3 col=base*(vec3(.43,.49,.57)+sunTint()*.74*sunlit)*light;
  col+=sunTint()*pow(max(0.,dot(sun,beam)),138.)*.96;
+ if(environmentPower>.5){
+  float kind=round(paint.a);
+  bool pane=kind==1.||(kind==2.&&uv.y<.25&&cockpitShape.x>.5&&windshield(airframe)<.015);
+  float metal=float(kind==3.),rough=pane?.08:kind==2.?.34:metal>.5?.3:.7;
+  vec3 facing=grained(rotation,airframe,normal,metal>.5?1.:0.,.7,.08,rough);
+  Surface s=surfaceOf(pane?vec3(.03,.06,.09):base,facing,rough,metal,1.-.8*cloudShade(ray+eye));
+  s.coat=float(pane||kind==2.);
+  col=pbr(s,normalize(ray));
+ }
  if(round(paint.a)==5.)col+=vec3(2.,.12,.07)*step(.87,fract(time*.95+phase));
  if(round(paint.a)==7.)col+=paint.rgb;
  frag=vec4(atmosphere(col,ray),seen);
@@ -163,6 +175,12 @@ export class Airspace {
       this.aircraft.set('offset', delta)
       this.aircraft.set('phase', a.wake.seed * 0.211)
       model.body.draw()
+      u.movers?.push({
+        id: a,
+        pose: modelMatrix(a.dir),
+        pos: a.pos.slice(),
+        draw: () => model.body.draw(),
+      })
       this.visible++
     }
     gl.depthMask(false)

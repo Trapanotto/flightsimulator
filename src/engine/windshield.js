@@ -1,5 +1,6 @@
 import { program } from './gl.js'
 import { cameraMatrix, clamp } from './math.js'
+import { steadyView } from './camera-response.js'
 import { glassCapacity, GlassWater, blade, glassFlow, sweepResolution } from './glass-water.js'
 
 // Unfolded pane coordinates in metres. Beyond each windscreen post the
@@ -295,16 +296,19 @@ export class Windshield {
       wet.wiper.step(dt, u.rain, !!f.systems.master)
     }
   }
-  upload() {
+  upload(hdr) {
     const { gl, water, data } = this
     const width = gl.drawingBufferWidth,
       height = gl.drawingBufferHeight
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.behind)
-    if (width !== this.width || height !== this.height) {
+    if (width !== this.width || height !== this.height || hdr !== this.hdr) {
+      this.hdr = hdr
       this.width = width
       this.height = height
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, width, height, 0, gl.RGB, gl.UNSIGNED_BYTE, null)
+      if (hdr)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, width, height, 0, gl.RGB, gl.UNSIGNED_BYTE, null)
     }
     // main.js requests an opaque canvas. RGB8 is compatible with its
     // colour buffer even when ANGLE internally uses an RGBX surface.
@@ -337,14 +341,14 @@ export class Windshield {
     const frame = {
       ...u,
       head: cockpit.head,
-      cabin: cameraMatrix(cockpit.cam),
+      cabin: steadyView(cameraMatrix(cockpit.cam), u.lens, u),
       rig: [blade.x, blade.y, blade.root, blade.tip],
       profile: this.profile,
       panel: +!!s.panel,
       landing: +!!s.landing,
     }
     if (water.count) {
-      this.upload()
+      this.upload(u.hdrSky)
       this.film.use({
         ...frame,
         behind: 0,

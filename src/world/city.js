@@ -1,5 +1,6 @@
 import { RoofDepth } from './roof-depth.js'
 import { Districts } from './districts.js'
+import { PhotoAtlas, photoGLSL } from './photo-atlas.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 import { vegetation, forestShader } from './forest.js'
 import { mesh, program, texture } from '../engine/gl.js'
@@ -11,6 +12,7 @@ import { solid } from './solid.js'
 import { numerals } from './old-town.js'
 import { request } from './world.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 
 import { dot, sub } from '../engine/math.js'
 
@@ -50,15 +52,17 @@ import {
   arrivalDuration,
   visibilityRange,
   updateRange,
+  smooth,
 } from './stream-city.js'
 const rangeForBridges = (q) => Math.min(2600, ranges[q])
 const vert = viewGLSL + buildingVertex
-const frag = viewGLSL + landscapeGLSL + buildingFragment
+const frag = viewGLSL + landscapeGLSL + materialsGLSL + photoGLSL + buildingFragment
 
 export class Buildings {
   constructor(gl) {
     this.gl = gl
     this.dials = texture(gl, numerals())
+    this.photos = new PhotoAtlas(gl)
     this.distant = new Districts(gl)
     this.roofDepth = new RoofDepth(gl)
     this.shader = program(gl, vert, frag)
@@ -83,6 +87,7 @@ export class Buildings {
     this.tiles.clear()
     this.transitioning = false
     this.distant.clear()
+    this.photos.clear()
     this.failed.clear()
     this.grid = null
     this.scan = null
@@ -291,16 +296,21 @@ export class Buildings {
       }
     }
     this.distant.prepare(world, cam, q, agl, motion, now, this.tiles)
+    this.photos.prepare(world, cam, q)
+    // Timber chalets are typical of the Bernese Oberland and the Valais.
+    // Houses in the Engadin have thick, pale rendered walls.
+    const [lon] = world.grid.geo(cam.pos)
+    this.timber = 1 - 0.86 * smooth((lon - 9.35) / 0.25)
   }
   draw(cam, uniforms, q, mirror = false, target = null) {
+    uniforms = { ...uniforms, ...this.photos.uniforms, timberShare: this.timber ?? 1 }
     const houses = [],
       trees = []
     const range = ranges[q]
     for (const tile of this.structures()) {
-      if (mirror && tile.trees) continue
       if (tile.reveal <= 0.003 || !visible(tile, cam)) continue
       const dist = Math.hypot(tile.mid[0] - cam.pos[0], tile.mid[2] - cam.pos[2]) - tile.radius
-      if (dist > (tile.trees ? range * 0.69 : tile.range)) continue
+      if (dist > (tile.trees ? range * (mirror ? 0.42 : 0.69) : tile.range)) continue
       if (!tile.trees) houses.push(tile)
       else if (q) trees.push(tile)
     }
@@ -352,12 +362,13 @@ export class Buildings {
     if (trees.length) {
       this.forest.use(uniforms)
       this.forest.set('urbanRange', range * 0.69)
-      const detailRange = q === 2 ? 710 : 365
+      // Ripples hide single boughs: the reflection only needs closed crowns.
+      const detailRange = mirror ? 1 : q === 2 ? 710 : 365
       this.forest.set('detailRange', detailRange)
       for (const tile of trees) {
-        const far = Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > detailRange
+        const far = mirror || Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > detailRange
         this.forest.set('reveal', tile.reveal)
-        tile.draw(far, cam, range * 0.69, detailRange)
+        tile.draw(far, cam, range * (mirror ? 0.42 : 0.69), detailRange)
       }
     }
     // Keep riverside pedestrians and trees in the underlay as well.

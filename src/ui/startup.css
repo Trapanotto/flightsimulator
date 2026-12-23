@@ -46,9 +46,9 @@
 }
 #startup progress {
   appearance: none;
-  width: clamp(80px, 10vw, 195px);
+  width: clamp(120px, 15vw, 280px);
   border: 0;
-  height: 3px;
+  height: 6px;
   border-radius: 3px;
   overflow: hidden;
   background: #ffffff42;
@@ -63,6 +63,13 @@
 #startup progress::-moz-progress-bar {
   background: currentColor;
 }
+#startup .percent {
+  min-width: 3.2em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#startup[data-state='ready'] .percent,
+#startup[data-state='warning'] .percent,
 #startup[data-state='ready'] progress,
 #startup[data-state='warning'] progress {
   display: none;
@@ -100,7 +107,7 @@
     font-size: 10px;
   }
   #startup progress {
-    width: 36px;
+    width: 84px;
   }
   #startup {
     max-width: calc(100% - 167px);

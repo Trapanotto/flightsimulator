@@ -34,6 +34,8 @@ try {
   await page.evaluate(async () => {
     const { Atmosphere, viewGLSL } = await import('/src/engine/sky.js')
     const { landscapeGLSL } = await import('/src/engine/landlight.js')
+    const { materialsGLSL } = await import('/src/engine/materials.js')
+    const { photoGLSL } = await import('/src/world/photo-atlas.js')
     const { vegetation, forestShader } = await import('/src/world/forest.js')
     const { buildingVertex, buildingDepth, buildingFragment } = await import('/src/world/facades.js')
     const { architecture } = await import('/src/world/architecture.js')
@@ -47,7 +49,11 @@ try {
       .getContext('webgl2', { alpha: false, preserveDrawingBuffer: true })
     const sky = new Atmosphere(gl),
       forest = forestShader(gl)
-    const building = program(gl, viewGLSL + buildingVertex, viewGLSL + landscapeGLSL + buildingFragment)
+    const building = program(
+      gl,
+      viewGLSL + buildingVertex,
+      viewGLSL + landscapeGLSL + materialsGLSL + photoGLSL + buildingFragment,
+    )
     const depth = program(gl, viewGLSL + buildingVertex, viewGLSL + buildingDepth)
     const pixel = (r, g, b) => texture(gl, new ImageData(new Uint8ClampedArray([r, g, b, 255]), 1, 1))
     const grass = pixel(88, 113, 59),
@@ -190,6 +196,7 @@ try {
         clipLevel: -12000,
         detailRange: 365,
       }
+      sky.environment.update({}, u, 0, scene, false)
       for (let i = 0; i < 4; i++) sky.layers.render({ ...u, frame: i }, 592, 333, scene)
       const row = new Uint8Array(1184 * 4)
       function render() {

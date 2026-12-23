@@ -31,10 +31,9 @@ function turbine(running, demand, jet) {
 }
 
 export class TwinTurbines extends FleetBus {
-  constructor(s, start) {
+  constructor(s, start, demand) {
     super(s)
     this.jet = s.spec.id === 'liner'
-    const demand = start === 0 ? 0.61 : start === 2 ? 0.27 : 0
     this.engines = [turbine(s.running, demand, this.jet), turbine(s.running, demand, this.jet)]
     this.dials = this.jet ? ['speed'] : ['prop']
     this.toggles = this.jet ? ['ice', 'packs', 'spoilers'] : ['ice', 'sync', 'condition', 'damper']
@@ -146,7 +145,7 @@ export class TwinTurbines extends FleetBus {
     )
       this.autothrust = false
     if (this.autothrust) {
-      const ias = f.speed * knots * Math.exp(-Math.max(0, f.pos[1]) / 18400)
+      const ias = f.indicated * knots
       const target = clamp(0.58 + (this.speed - ias) * 0.045 + f.gamma * 2)
       f.throttle += clamp(target - f.throttle, -dt * 0.22, dt * 0.19)
     }
@@ -196,7 +195,7 @@ export class TwinTurbines extends FleetBus {
         const atIdle = this.condition ? 1360 : 1010
         const windmill = e.feather ? 0 : clamp(f.speed * 9, 0, 1220)
         const rpm = run
-          ? Math.min(this.prop, atIdle + Math.sqrt(demand) * 920) + (i && !this.sync ? 17 : 0)
+          ? Math.min(this.prop, atIdle + Math.sqrt(demand) * 1150) + (i && !this.sync ? 17 : 0)
           : windmill
         e.rpm = damp(e.rpm, rpm, run ? 2.1 : 0.6, dt)
       }

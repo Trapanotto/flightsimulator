@@ -161,9 +161,12 @@ test('A320 · Automatische Radbremsen und Umkehrschub wirken nur beim Ausrollen'
 test('King Air · Giermoment, Windmühle, Segelstellung und Propellerregler', () => {
   const { m, s, f, press, tick, rotate } = scene('twin')
   assert.match(press('featherL'), /läuft/)
+  const half = f.throttle / 2
   press('engL')
   tick(4)
-  assert.ok(s.power < 0.32 && s.power > 0.28 && m.yaw < 0 && f.heading < 0 && m.brake > 0.01)
+  assert.ok(
+    s.power < half * 1.05 && s.power > half * 0.92 && m.yaw < 0 && f.heading < 0 && m.brake > 0.01,
+  )
   press('featherL')
   tick(7)
   assert.ok(m.engines[0].rpm < 40 && m.brake === 0)
@@ -171,7 +174,7 @@ test('King Air · Giermoment, Windmühle, Segelstellung und Propellerregler', ()
   rotate('prop', -8)
   tick(4)
   assert.equal(m.prop, 1450)
-  assert.ok(m.engines[1].rpm < 1453 && s.power < 0.29)
+  assert.ok(m.engines[1].rpm < 1453 && s.power < half * 0.95)
 })
 test('H125 · Pedale drehen die Zelle, Rückwärts- und Seitwärtsflug verändern die Flugbahn', () => {
   const { f, m, tick } = scene('heli')

@@ -1,3 +1,4 @@
+import { indicatedAltitude, standard } from '../flight/pressure.js'
 import { clamp, damp } from '../engine/math.js'
 import { CitationPilot } from './cj4-pilot.js'
 
@@ -95,8 +96,7 @@ function spin(e, sys, f, dt) {
   e.generating = sys.master && e.generator && running(e)
 }
 export class CitationSystems {
-  constructor(start) {
-    const t = start === 0 ? 0.61 : start === 2 ? 0.27 : 0
+  constructor(start, t) {
     this.engines = [nacelle(start === 3, t), nacelle(start === 3, t)]
     this.volts = start === 3 ? 0 : 28.2
     this.charge = 1
@@ -106,7 +106,7 @@ export class CitationSystems {
     this.page = 'nav'
     this.hdg = 0
     this.alt = 10000
-    this.baro = 1013
+    this.baro = this.qnh = standard
     this.brightness = 1
     this.com = [118700, 121500]
     this.pilot = new CitationPilot()
@@ -125,6 +125,9 @@ export class CitationSystems {
     s.spool = (clamp(l.n2 / core(0)) + clamp(r.n2 / core(0))) * 0.5
     s.temperature = Math.max(l.itt, r.itt)
     this.yaw = (l.power - r.power) * 0.21
+  }
+  altitude(feet) {
+    return indicatedAltitude(feet, this.baro, this.qnh)
   }
   step(dt, s, f) {
     const list = this.engines
@@ -236,7 +239,7 @@ export class CitationSystems {
         break
       case 'sync':
         this.hdg = (Math.round((f.heading * 180) / Math.PI) + 360) % 360
-        this.alt = Math.round((f.pos[1] * 3.28084 + (this.baro - 1013) * 27) / 100) * 100
+        this.alt = Math.round(this.altitude(f.pos[1] * 3.28084) / 100) * 100
         if (this.pilot.armed) this.pilot.arm(f)
         break
       case 'timer':

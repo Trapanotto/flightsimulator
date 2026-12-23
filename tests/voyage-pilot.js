@@ -44,7 +44,7 @@ export function journeyInput(app, manual) {
           9.3,
         )
   const acceleration = clamp((vs - f.vs) * 1.15, -5, 5)
-  const q = Math.exp(-f.pos[1] / 9200) * (f.speed / 33) ** 2
+  const q = Math.exp(-f.pos[1] / 9200) * (f.speed / f.spec.stall) ** 2
   const pitch = clamp(
     (acceleration / f.speed + (2.7 * (1 / Math.cos(f.roll) - 1 + acceleration / 9.81)) / (4.25 * q)) /
       0.75,

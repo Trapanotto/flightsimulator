@@ -3,9 +3,11 @@ import { instruments as fleetInstruments } from './aircraft/fleet-systems.js'
 import { LandingRecorder } from './flight/career.js'
 import { LiveWeather } from './world/live-weather.js'
 import { startPrograms, finishPrograms } from './engine/gl.js'
+import { TouchControls } from './ui/touch.js'
+import { Pacer, handheld, renderScale } from './engine/pacing.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
 import '@fontsource/barlow-condensed/latin-600.css'
-import { clamp, sub, add, mul, basis, orient, localGrid, damp } from './engine/math.js'
+import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } from './engine/math.js'
 import { cj4Hints } from './aircraft/cj4-systems.js'
 import { tbmHints } from './aircraft/tbm.js'
 import { c172Hints } from './aircraft/c172-systems.js'
@@ -73,6 +75,8 @@ canvas.addEventListener('webglcontextlost', () => {
   else fault(message)
 })
 
+const pacer = new Pacer()
+const mobile = handheld()
 const settings = createSettings(() => app.spec.id)
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
@@ -152,6 +156,16 @@ const app = {
   audio,
 }
 const ui = interfaceUI(app)
+const touch = new TouchControls(app, {
+  keys,
+  bindings: () => settings.keybinds,
+  press(code) {
+    if (code[0] === '#') return operate(code.slice(1))
+    const held = keys.has(code)
+    keyDown({ code, key: code.replace('Key', ''), preventDefault() {} })
+    if (!held) keys.delete(code)
+  },
+})
 let now = 0,
   last = 0,
   accumulator = 0,
@@ -230,6 +244,7 @@ function reset() {
 }
 function release() {
   keys.clear()
+  touch.release()
   app.drag = null
   setHover(null)
 }
@@ -591,7 +606,28 @@ window.addEventListener('blur', () => {
   if (app.state === 'flight') ui.pause()
 })
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+// Two fingers on the scenery zoom like the mouse wheel.
+const fingers = new Map()
+let pinch = null
+function spread() {
+  const [a, b] = [...fingers.values()]
+  return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))
+}
+for (const type of ['pointerup', 'pointercancel'])
+  canvas.addEventListener(type, (/** @type {PointerEvent} */ e) => {
+    fingers.delete(e.pointerId)
+    if (!fingers.size) pinch = null
+  })
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') {
+    fingers.set(e.pointerId, [e.clientX, e.clientY])
+    if (fingers.size === 2) {
+      app.drag = null
+      setHover(null)
+      pinch = { zoom, reach: spread() }
+    }
+    if (fingers.size > 1) return
+  }
   if ((e.button !== 0 && e.button !== 2) || app.drag) return
   if (app.state !== 'flight') return
   const id = pick(e)
@@ -614,12 +650,25 @@ canvas.addEventListener('pointerdown', (e) => {
     y: e.clientY,
     dx: 0,
     dy: 0,
-    steer: e.button === 0 && app.state === 'flight' && !seat && !app.walk,
+    steer:
+      e.button === 0 &&
+      app.state === 'flight' &&
+      !seat &&
+      !app.walk &&
+      !(settings.touch && e.pointerType === 'touch'),
     yaw,
     tilt,
   }
 })
 canvas.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, [e.clientX, e.clientY])
+    if (pinch) {
+      if (fingers.size > 1)
+        zoom = clamp((pinch.zoom * pinch.reach) / Math.max(20, spread()), 0.61, 1.77)
+      return
+    }
+  }
   const d = app.drag
   if (!d) return setHover(pick(e), e.clientX, e.clientY)
   if (d.lever !== undefined) {
@@ -688,7 +737,8 @@ function pollGamepad() {
   return gp
 }
 function input() {
-  return pilotInput(app.flight, keys, app.drag, settings.assist, settings.keybinds, pollGamepad())
+  const drag = app.drag?.steer ? app.drag : (touch.drag ?? app.drag)
+  return pilotInput(app.flight, keys, drag, settings.assist, settings.keybinds, pollGamepad())
 }
 function finishImpact() {
   app.state = 'ended'
@@ -989,8 +1039,14 @@ function cameras(aspect, dt) {
   return { cam, dir }
 }
 let nextMenuUpdate = 0
+let pacedQuality = -1
 function render(ts) {
   const dt = clamp((ts - last) * 0.001, 0.001, 0.1)
+  if (pacedQuality !== settings.quality || !settings.adaptive) pacer.reset()
+  else if (app.state === 'flight') pacer.frame(ts - last)
+  else pacer.restart()
+  pacedQuality = settings.quality
+  touch.update(ts)
   last = ts
   const menu = app.state === 'home' || app.state === 'loading'
   if (!menu && app.state !== 'paused' && app.state !== 'ended') now += dt
@@ -1005,7 +1061,14 @@ function render(ts) {
     frameStart = ts
     frames = 0
   }
-  const scale = Math.min(devicePixelRatio, [1440, 2240, 3840][settings.quality] / innerWidth)
+  const scale = renderScale({
+    width: innerWidth,
+    height: innerHeight,
+    density: devicePixelRatio,
+    quality: settings.quality,
+    mobile,
+    pace: pacer.scale,
+  })
   const w = Math.max(1, Math.round(innerWidth * scale)),
     h = Math.max(1, Math.round(innerHeight * scale))
   if (canvas.width !== w || canvas.height !== h) {
@@ -1078,18 +1141,17 @@ function render(ts) {
     groundEffects.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
     taxiGuide.draw(app, uniforms)
   }
-  sky.optics.finish(uniforms, settings.quality)
-  if (replay) {
-    aircraft.draw(f, dir, cam, uniforms, false)
-    sky.overlay(uniforms, false, f.speed, cockpit)
-    requestAnimationFrame(render)
-    return
-  }
-  const inside = app.view === 1
-  const cabinVisit = hasBoarding(f) && app.walk && !jumped
+  // Whoever is falling carries the camera, otherwise the aircraft does.
+  uniforms.own = jumped
+    ? { pose: modelMatrix(basis(app.walk.heading, 0, app.walk.bank)), pos: app.walk.pos.slice() }
+    : { pose: modelMatrix(dir), pos: f.pos.slice() }
+  sky.optics.resolve(uniforms, settings.quality)
+  const inside = !replay && app.view === 1
+  const cabinVisit = !replay && hasBoarding(f) && app.walk && !jumped
   f.visit172 = f.spec.id === 'sport' && !!cabinVisit
   f.cabinView = cabinVisit && (app.walk.transfer ? app.walk.inside : app.walk.kind === 'cabin')
   if (
+    replay ||
     app.view === 0 ||
     app.view === 4 ||
     app.view === 5 ||
@@ -1100,11 +1162,17 @@ function render(ts) {
     (jumped && (!f.crashed || f.wreck) && Math.hypot(...sub(f.pos, cam.pos)) < 390)
   )
     aircraft.draw(f, dir, cam, uniforms, inside)
-  groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
-  if (f.wreck) plume.draw(f.wreck, cam, uniforms, settings.quality)
+  if (!replay)
+    groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
+  if (f.wreck && !replay) plume.draw(f.wreck, cam, uniforms, settings.quality)
   sky.overlay(uniforms, inside, f.speed, cockpit)
-  if (app.walk) interior.draw(app, cam, uniforms, dir, cockpit, ts)
+  if (app.walk && !replay) interior.draw(app, cam, uniforms, dir, cockpit, ts)
   if (inside) cockpit.draw(app, uniforms, dir, ts)
+  sky.optics.finish(uniforms, settings.quality)
+  if (replay) {
+    requestAnimationFrame(render)
+    return
+  }
   instruments.draw(app, cam)
   ui.checklist()
   ui.career.update(ts)
@@ -1181,14 +1249,17 @@ $('hangar').inert = false
 // batch of scene shaders. All batches yield to input and to the tile queue.
 await prepare(0.05)
 startPrograms(gl)
+// The largest programs go first: the driver compiles them in parallel while
+// the models are being built here.
+const sky = new Atmosphere(gl)
+await prepare(0.08)
+buildings = new Buildings(gl)
+await prepare(0.12)
 aircraft = new Aircraft(gl)
 await prepare(0.18)
-const sky = new Atmosphere(gl)
-await prepare(0.33)
-buildings = new Buildings(gl)
 cockpit = new Cockpit(gl)
 const interior = new Interior(gl)
-await prepare(0.54)
+await prepare(0.22)
 const lights = new FieldLights(gl)
 const flightObstacles = new ObstacleScene(),
   footObstacles = new ObstacleScene()
@@ -1197,7 +1268,7 @@ const street = new SurfaceTraffic(gl)
 const airspace = new Airspace(gl)
 const plume = new Plume(gl)
 const groundEffects = new GroundEffects(gl)
-await finishPrograms(gl, (ready, total) => prepare(0.68 + (0.31 * ready) / total))
+await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total))
 await prepare(1, 'Startgebiet wird geladen')
 if (app.state === 'loading') launchTime = performance.now()
 graphicsReady = true

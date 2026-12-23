@@ -1,5 +1,7 @@
 import { Shape } from '../aircraft/aircraft.js'
 import { program } from '../engine/gl.js'
+import { skyFillGLSL } from '../engine/environment.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { PI, add, basis, cameraMatrix, clamp, mix, modelMatrix, orient, sub } from '../engine/math.js'
 import { jumpPose } from './skydiver-pose.js'
 
@@ -33,7 +35,7 @@ void main(){
   P=rotation*(bone*local+origin)+offset;
   N=rotation*bone*n;
   vec3 p=view*P;
-  gl_Position=vec4(p.xy/lens,1.0001*p.z-.05,p.z);
+  gl_Position=vec4(p.xy/lens,1.000175*p.z-.070006,p.z);
   pigment=paint.w==4.?vec4(paint.rgb,1.):paint;
 }`
 const fragment = `
@@ -42,7 +44,8 @@ flat in vec4 pigment;
 out vec4 frag;
 uniform vec3 sun,torso,head,pack;
 uniform float light,warmth,occlusion;
-float proximity(vec3 d,vec3 n,float r){
+uniform mat3 rotation,bone;
+${skyFillGLSL}${materialsGLSL}float proximity(vec3 d,vec3 n,float r){
   float h=dot(d,d);
   return clamp(dot(n,d)*inversesqrt(h+.001)+.15,0.,1.)*min(1.,r*r/(h+.003));
 }
@@ -81,6 +84,17 @@ void main(){
     color+=(.046+.135*fresnel)*env*day;
     color+=warm*light*(cloth>.5?.124*pow(sa,17.):.45*pow(sa,75.));
     color+=vec3(.26,.34,.43)*fresnel*(.49+.36*n.y)*day;
+  }
+  if(environmentPower>.5){
+    // Woven suits, lacquered helmets, bare buckles and the mirrored visor.
+    bool visor=kind>2.5,metal=kind>1.5&&!visor;
+    float rough=visor?.07:metal?.3:cloth>.5?.86:.36;
+    vec3 facing=n;
+    if(!visor)facing=grained(rotation*bone,Q,n,cloth>.5?3.:0.,cloth>.5?9.:2.,cloth>.5?.4:.06,rough);
+    Surface s=surfaceOf(visor?vec3(.5,.36,.18):tint,facing,rough,visor||metal?1.:0.,1.);
+    s.coat=visor||(kind>.5&&!metal)?1.:0.;
+    s.ao=clamp(ao,0.,1.);
+    color=pbr(s,dir);
   }
   frag=vec4(color,1.);
 }`
@@ -586,7 +600,8 @@ export class Skydiver {
     const center = (p) => add(offset, orient(rotation, add(pose.torso.pos, orient(pose.torso, p))))
     shader.use({
       rotation: modelMatrix(rotation),
-      view: cameraMatrix(cam),
+      ...uniforms,
+      view: uniforms.view ?? cameraMatrix(cam),
       offset,
       lens: [cam.tan * cam.aspect, cam.tan],
       light: uniforms.light,

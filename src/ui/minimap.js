@@ -166,7 +166,7 @@ export class MiniMap {
     box(-120, 81, 240, 28, 0, '#081523')
     txt(code, -108, 95, 12, '#fa91de', 'left', 720)
     txt((Math.hypot(px(lng), py(lt)) / scale / 1000).toFixed(1) + ' km', -52, 95, 12, '#eff8ff', 'left')
-    txt('M   Karte', 106, 95, 11, '#9cc6d8', 'right')
+    if (!app.settings.touch) txt('M   Karte', 106, 95, 11, '#9cc6d8', 'right')
     c.restore()
   }
 }

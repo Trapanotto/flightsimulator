@@ -14,6 +14,7 @@ Die folgenden Bilder stammen direkt aus dem WebGL2-Renderer. Für jede Aufnahme 
 
 - **Gebirge** – Breite Erosionsrinnen und Gesteinsschichten strukturieren die Hänge aus der Entfernung. Im Tiefflug kommen kleinere Bruchflächen hinzu. Der Shader blendet sie abhängig von der Bodenfläche eines Pixels aus. Eisrisse folgen der Neigung und setzen nur auf hoch gelegenen, schneebedeckten Flächen ein.
 - **Wald und Wiesen** – Die Höhe und der lokale Bestand beeinflussen Wuchsform und Farbe. Helle Wiesen in den Tallagen erhalten stellenweise Mähspuren. Wind bewegt das Gras. Das feinste Gras und die Steine liegen auf den Dreiecken des geladenen Geländes. Die zusätzliche Geometrie erscheint bei mittlerer Qualität bis 26 Meter und bei hoher Qualität bis 39 Meter ab Kachelstufe 15. Auf niedriger Qualität entfällt sie.
+- **Äste und Laub** – Nahe Bäume bestehen aus gewölbten Zweigflächen. Ihre Textur (`foliage-atlas.js`) zeichnet die Engine beim Start selbst. Die Mipmaps erhalten die Deckung der Nadeln, damit Kronen in der Ferne nicht ausdünnen. Entfernte Bäume verwenden dieselbe Textur auf einer einfachen Hülle. Die Stufe Leistung zeichnet keine Bäume.
 - **Seen** – Der bestehende Uferabstand erfasst ab Kachelstufe 14 zusätzlich die Landseite. Die feuchte Zone reagiert auf den Wellenschlag. Das zusätzliche Feld verwendet denselben Speicherkanal wie die Wassertiefe am Rand.
 
 ## Prüfung und Grenzen

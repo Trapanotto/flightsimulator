@@ -1,9 +1,24 @@
 import { program } from './gl.js'
 import { sub, clamp } from './math.js'
+import {
+  blockPass,
+  blurPass,
+  halfDepth,
+  moverFragment,
+  moverVertex,
+  occlusionFilter,
+  occlusionPass,
+  rigidMotion,
+  still,
+  temporalPass,
+  turn,
+  velocityPass,
+  worldMotion,
+} from './temporal.js'
 
 // One stratified 2D pattern, balanced about the centre of the pixel.
-// Move geometry in clip space. Text, canopy glass and aircraft are drawn
-// after this pass and never inherit the subpixel displacement.
+// Move geometry in clip space. The aircraft and the cockpit follow the same
+// pattern, otherwise they could not share the temporal filter.
 const sequence = [
   [1, -3],
   [-1, 3],
@@ -23,6 +38,9 @@ export function sampleView(view, lens, viewport, phase) {
   }
   return result
 }
+// View matrix for objects that bring their own camera, such as the cockpit.
+export const steadyView = (view, lens, u) =>
+  u.subpixel == null ? view : sampleView(view, lens, u.viewport, u.subpixel)
 export function historyWeight(prev, u, key) {
   if (
     !prev ||
@@ -36,58 +54,12 @@ export function historyWeight(prev, u, key) {
     return 0
   let delta = 0
   for (let i = 0; i < 9; i++) delta += (prev.view[i] - u.view[i]) ** 2
-  return 0.84 * clamp(1 - delta * 10)
+  return 0.9 * clamp(1 - delta * 6)
 }
 
-// Accumulate tightly clipped history. Log depth travels in the fourth
-// channel so the new sample can reject revealed surfaces at silhouettes.
-export const temporalGLSL = `
-uniform highp sampler2D previousWorld,scattering;
-uniform mat3 lastBasis;
-uniform vec2 lastLens;
-uniform vec3 eyeStep;
-uniform float retainWorld,airPower;
-vec3 rgbToYCoCg(vec3 c){
- return vec3(
-  .25*c.r+.5*c.g+.25*c.b,
-  .5*c.r-.5*c.b,
-  -.25*c.r+.5*c.g-.25*c.b
- );
-}
-vec3 yCoCgToRgb(vec3 c){
- float t=c.x-c.z;
- return vec3(t+c.y,c.x+c.z,t-c.y);
-}
-vec3 temporal(vec3 c,vec3 subject,vec2 tc,float z,float water,vec3 lo,vec3 hi){
- if(retainWorld<=0.||z>93000.||water>.45)return c;
- vec3 prev=lastBasis*(subject+eyeStep);
- vec2 coord=.5+.5*prev.xy/(lastLens*max(.5,prev.z));
- vec2 edge=abs(coord-.5);
- if(prev.z<1.||max(edge.x,edge.y)>.499)return c;
- vec4 old=textureLod(previousWorld,coord,0.);
- float error=abs(log2(1.+prev.z)-17.*old.a);
- float match=1.-smoothstep(.043,.18,error);
- // Reduce history in motion. Luminous vehicles and changing cloud shadows
- // should not leave a trail even when the background has a similar depth.
- float displacement=length((coord-tc)*viewport);
- float motion=1.-.62*smoothstep(2.,36.,displacement);
- float diff=abs(luma(c)-luma(old.rgb));
- float preserve=1.-.85*smoothstep(.052,.29,diff);
- // YCoCg variance clipping shrinks the history box around the local mean/spread
- // to suppress ghosting during fast rolls and camera sweeps.
- vec3 yMean=lo;
- vec3 yStd=max(hi,vec3(.008));
- vec3 yCur=rgbToYCoCg(c);
- vec3 yOld=rgbToYCoCg(old.rgb);
- float gamma=mix(1.35,.95,smoothstep(1.,24.,displacement));
- vec3 yLo=min(yCur,yMean-gamma*yStd);
- vec3 yHi=max(yCur,yMean+gamma*yStd);
- vec3 centre=.5*(yLo+yHi);
- vec3 extent=(yOld-centre)/max(.5*(yHi-yLo),vec3(.006));
- float scale=max(1.,max(abs(extent.r),max(abs(extent.g),abs(extent.b))));
- vec3 clipped=max(vec3(0.),yCoCgToRgb(centre+(yOld-centre)/scale));
- return mix(c,clipped,retainWorld*motion*preserve*match*(1.-water));
-}
+export const airLightGLSL = `
+uniform highp sampler2D scattering;
+uniform float airPower;
 vec3 shaftLight(vec3 c,vec2 tc,vec3 ray,float depth){
  if(airPower<=0.)return c;
  vec4 haze=textureLod(scattering,tc,0.);
@@ -147,25 +119,54 @@ void main(){
  frag=vec4(integral,0.,log2(1.+z)/17.);
 }`
 
-// Log-average metering and the low-frequency highlight lobe share a
-// pyramid. Its last level is read by a 1x1 exposure pass entirely on GPU.
+// Log-average metering and the light scattered in the lens share a pyramid.
+// Its last level is read by a 1x1 exposure pass entirely on GPU. Weighting
+// by brightness keeps a single glint from pulsing in the wide levels. Only
+// the landscape is metered, so that a dark cockpit cannot bleach the view.
 const extract = `
-uniform highp sampler2D source;
+uniform highp sampler2D source,landscape;
 uniform vec2 pixel;
 uniform float night;
 in vec2 uv;out vec4 frag;
 void main(){
  vec2 tc=.5+.5*uv;
- vec3 a=texture(source,tc+pixel).rgb;
- vec3 b=texture(source,tc-pixel).rgb;
- vec3 c=texture(source,tc+vec2(-pixel.x,pixel.y)).rgb;
- vec3 d=texture(source,tc+vec2(pixel.x,-pixel.y)).rgb;
- vec3 avg=.25*(a+b+c+d);
- vec3 peak=max(max(a,b),max(c,d));
- float Y=dot(avg,vec3(.2126,.7152,.0722));
- float cutoff=mix(.76,.41,night);
- vec3 glow=mix(avg,peak,.36);
- frag=vec4(max(glow-vec3(cutoff),0.),clamp((log2(.015+Y*Y)+6.5)/8.,0.,1.));
+ vec3 sum=vec3(0.);
+ float total=0.;
+ for(int i=0;i<5;i++){
+   vec2 o=i==4?vec2(0.):vec2(i<2?-1.:1.,i%2==0?-1.:1.);
+   vec3 c=min(textureLod(source,tc+o*pixel,0.).rgb,vec3(5.));
+   c*=c;
+   float w=(i==4?2.:1.)/(1.+max(c.r,max(c.g,c.b)));
+   sum+=c*w;total+=w;
+ }
+ vec3 c=sum/total;
+ float peak=max(c.r,max(c.g,c.b));
+ float knee=mix(.52,.12,night);
+ float over=max(0.,peak-knee);
+ c*=over*over/(over+.35)/max(.001,peak);
+ float Y=dot(textureLod(landscape,tc,0.).rgb,vec3(.2126,.7152,.0722));
+ frag=vec4(c,clamp((log2(.015+Y*Y)+6.5)/8.,0.,1.));
+}`
+// Walk back up the pyramid. Each level adds its own, narrower halo.
+const spread = `
+uniform highp sampler2D pyramid,wider;
+uniform float level,share,first;
+in vec2 uv;out vec4 frag;
+vec3 tent(highp sampler2D map,vec2 tc,float lod){
+ vec2 o=1./vec2(textureSize(map,int(lod)));
+ vec3 c=textureLod(map,tc,lod).rgb*4.;
+ for(int i=0;i<4;i++){
+   vec2 k=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.);
+   vec2 e=vec2(i<2?-1.:1.,i%2==0?-1.:1.);
+   c+=2.*textureLod(map,tc+k*o,lod).rgb+textureLod(map,tc+e*o,lod).rgb;
+ }
+ return c/16.;
+}
+void main(){
+ vec2 tc=.5+.5*uv;
+ vec3 c=share*tent(pyramid,tc,level);
+ if(first<.5)c+=tent(wider,tc,0.);
+ frag=vec4(c,1.);
 }`
 const meter = `
 uniform highp sampler2D pyramid,priorMeter;
@@ -175,8 +176,8 @@ void main(){
  float avg=textureLod(pyramid,vec2(.5),15.).a*8.-6.5;
  // Bright snow should stay white, with headroom for fine ridges and
  // direct reflections. A dark valley can retain its actual black level.
- float base=mix(-2.54,-5.19,night);
- float ev=clamp((base-avg)*.23,-.57,.52);
+ float base=mix(-2.3,-5.19,night);
+ float ev=clamp((base-avg)*mix(.3,.23,night),-.57,mix(.74,.52,night));
  float before=textureLod(priorMeter,vec2(.5),0.).x*2.-1.;
  float speed=ev<before?3.2:1.21;
  float weight=max(resetMeter,1.-exp(-adapt*speed));
@@ -184,23 +185,9 @@ void main(){
 }`
 const develop = `
 in vec2 uv;
-uniform highp sampler2D source,pyramid,meterMap;
+uniform highp sampler2D source,halo,meterMap;
 uniform float night;
 out vec4 frag;
-vec3 bloom(vec2 tc,float level){
- vec2 off=1./vec2(textureSize(pyramid,int(level)));
- // 9-tap tent/Dual-Kawase style filter for smooth haloes without box artifacts.
- vec3 c=textureLod(pyramid,tc,level).rgb*4.;
- c+=textureLod(pyramid,tc+vec2(off.x,0.),level).rgb*2.;
- c+=textureLod(pyramid,tc-vec2(off.x,0.),level).rgb*2.;
- c+=textureLod(pyramid,tc+vec2(0.,off.y),level).rgb*2.;
- c+=textureLod(pyramid,tc-vec2(0.,off.y),level).rgb*2.;
- c+=textureLod(pyramid,tc+off,level).rgb;
- c+=textureLod(pyramid,tc-off,level).rgb;
- c+=textureLod(pyramid,tc+vec2(off.x,-off.y),level).rgb;
- c+=textureLod(pyramid,tc+vec2(-off.x,off.y),level).rgb;
- return c*(1./16.);
-}
 vec3 agxContrast(vec3 x){
  vec3 x2=x*x;
  vec3 x4=x2*x2;
@@ -234,8 +221,10 @@ void main(){
  // Existing material outputs follow a display response. Undo it before
  // combining light levels, then develop with AgX filmic tonemapping.
  vec3 radiance=base*base;
- vec3 glow=.34*bloom(tc,1.)+.26*bloom(tc,2.)+.19*bloom(tc,3.)+.13*bloom(tc,4.)+.08*bloom(tc,5.);
- radiance+=glow*mix(.18,.31,night);
+ vec3 glow=textureLod(halo,tc,0.).rgb;
+ radiance+=glow*mix(.11,.3,night);
+ // Natural light fall-off towards the corners of a wide lens.
+ radiance*=1.-.075*dot(uv,uv);
  vec3 linearLit=max(vec3(0.),radiance*exp2(ev));
  // Single-gamma baseline display color with luminance shoulder to preserve hue.
  vec3 rawDisp=sqrt(linearLit);
@@ -257,6 +246,9 @@ void main(){
  float band=dot(base-.25*blur,vec3(.2126,.7152,.0722));
  float relief=clamp(.26*band,-.021,.021);
  float toe=smoothstep(.008,.16,y)*(1.-smoothstep(.28,.67,y));
+ // On a clear day the whole sky fills the shade. Open it up without
+ // lifting black or flattening the sunlit half of the picture.
+ x*=1.+.46*(1.-night)*(1.-smoothstep(.03,.44,y));
  x=mix(vec3(y),x,1.06)+relief-.014*toe*(1.-night);
  // Saturated emitters have a near-white core, whereas reflected
  // highlights and the edges of a cloud retain the source colour.
@@ -266,24 +258,40 @@ void main(){
  frag=vec4(clamp(x,vec3(0.),vec3(1.))+d/255.,1.);
 }`
 
+const bloomLevels = [0.3, 0.26, 0.2, 0.14, 0.1]
 export class CameraResponse {
   constructor(gl, full, common) {
     this.gl = gl
     this.hdr = !!gl.getExtension('EXT_color_buffer_float')
     this.air = program(gl, full, common + airVolume)
     this.extract = program(gl, full, extract)
+    this.spread = program(gl, full, spread)
     this.meter = program(gl, full, meter)
     this.develop = program(gl, full, develop)
+    // Without float targets there is no room for depth or velocity. The
+    // filter then derives the camera movement from the depth buffers.
+    this.temporal = program(gl, full, temporalPass(this.hdr))
+    if (this.hdr) {
+      this.half = program(gl, full, halfDepth)
+      this.occlusion = program(gl, full, occlusionPass)
+      this.smooth = program(gl, full, occlusionFilter)
+      this.velocity = program(gl, full, velocityPass)
+      this.mover = program(gl, moverVertex, moverFragment)
+      this.block = program(gl, full, blockPass)
+      this.blur = program(gl, full, blurPass)
+    }
     this.index = 0
     this.frame = gl.createFramebuffer()
+    this.moverFrame = gl.createFramebuffer()
     this.textures = new Map()
+    this.places = new Map()
   }
   bind(unit, texture) {
     const gl = this.gl
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, texture)
   }
-  target(name, w, h, hdr = this.hdr, mip = false) {
+  target(name, w, h, hdr = this.hdr, mip = false, format = null) {
     const gl = this.gl
     let entry = this.textures.get(name)
     if (!entry) {
@@ -295,17 +303,22 @@ export class CameraResponse {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        hdr ? gl.RGBA16F : gl.RGBA8,
-        w,
-        h,
-        0,
-        gl.RGBA,
-        hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
-        null,
-      )
+      if (format) {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, null)
+      } else
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          hdr ? gl.RGBA16F : gl.RGBA8,
+          w,
+          h,
+          0,
+          gl.RGBA,
+          hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+          null,
+        )
       entry.w = w
       entry.h = h
     }
@@ -330,6 +343,7 @@ export class CameraResponse {
       for (const target of this.textures.values()) gl.deleteTexture(target.tex)
       this.textures.clear()
     }
+    this.places.clear()
     this.previous = null
     this.weight = 0
   }
@@ -338,51 +352,200 @@ export class CameraResponse {
     this.weight = weight
     this.key = key
     this.view = u.view
-    u.view = sampleView(this.view, u.lens, u.viewport, u.frame)
+    this.jittered = sampleView(this.view, u.lens, u.viewport, u.frame)
+    u.view = this.jittered
+    u.subpixel = u.frame
+    u.movers = []
   }
-  process(shading, u, q) {
-    const gl = this.gl
+  // Water, reflections and light shafts of the landscape.
+  world(shading, u, q, lit) {
     const [w, h] = u.viewport
-    const i = this.index,
-      j = 1 - i
-    const prev = this.previous
     const factor = q === 2 ? 3 : 4
     const air = this.target('air', Math.ceil(w / factor), Math.ceil(h / factor), false)
-    const history = this.target('scene' + j, w, h)
-    const result = this.target('scene' + i, w, h)
-    const bloom = this.target(
-      'bloom',
-      Math.max(32, Math.ceil(w / 4)),
-      Math.max(32, Math.ceil(h / 4)),
-      this.hdr,
-      true,
-    )
-    const old = this.target('ev' + j, 1, 1)
-    const exposure = this.target('ev' + i, 1, 1)
     const power =
       u.light * (1 - u.night) * (1 - 0.81 * u.rain) * (0.35 + 0.65 * Math.max(u.warmth, u.cover))
+    const shafts = power > 0.025 && !!u.shadowPass
     u.view = this.view
-    if (power > 0.025 && u.shadowPass)
-      this.draw(air, this.air, { ...u, depthMap: 7, sampleCount: q === 2 ? 20 : 12 })
+    if (shafts) this.draw(air, this.air, { ...u, depthMap: 7, sampleCount: q === 2 ? 20 : 12 })
     this.bind(25, air.tex)
-    this.bind(26, history.tex)
-    this.draw(result, shading, {
+    this.draw({ tex: lit, w, h }, shading, {
       ...u,
       sceneMap: 6,
       depthMap: 7,
       traceSteps: q === 2 ? 39 : 25,
-      airPower: power > 0.025 && u.shadowPass ? power : 0,
+      airPower: shafts ? power : 0,
       scattering: 25,
-      previousWorld: 26,
-      lastBasis: prev?.view ?? u.view,
-      lastLens: prev?.lens ?? u.lens,
-      eyeStep: prev ? sub(u.eye, prev.eye) : [0, 0, 0],
-      retainWorld: this.weight,
+    })
+  }
+  // Movement of everything that does not stand still in the landscape.
+  movers(target, u, prev, depth) {
+    const gl = this.gl,
+      seen = new Map()
+    const list = u.movers ?? []
+    if (list.length) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.moverFrame)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.tex, 0)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0)
+      gl.enable(gl.DEPTH_TEST)
+      gl.depthMask(false)
+      gl.enable(gl.POLYGON_OFFSET_FILL)
+      gl.polygonOffset(-1, -2)
+      this.mover.use({
+        nearMap: 11,
+        view: this.jittered,
+        lastView: prev?.view ?? u.view,
+        lens: u.lens,
+        lastLens: prev?.lens ?? u.lens,
+      })
+      for (const m of list) {
+        const old = this.places.get(m.id)
+        seen.set(m.id, m)
+        if (!old || !prev || Math.hypot(...sub(m.pos, old.pos)) > 30) continue
+        this.mover.set('pose', m.pose)
+        this.mover.set('lastPose', old.pose)
+        this.mover.set('place', sub(m.pos, u.eye))
+        this.mover.set('lastPlace', sub(old.pos, prev.eye))
+        m.draw()
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL)
+      gl.depthMask(true)
+      gl.disable(gl.DEPTH_TEST)
+      gl.bindVertexArray(null)
+    }
+    this.places = seen
+  }
+  present(u, q, lit, depth, own) {
+    const [w, h] = u.viewport
+    const i = this.index,
+      j = 1 - i
+    const prev = this.previous
+    const history = this.target('scene' + j, w, h)
+    const result = this.target('scene' + i, w, h)
+    const lens = { lens: u.lens, lastLens: prev?.lens ?? u.lens }
+    const now = { view: u.view, eye: u.eye, ...own }
+    const ground = prev ? worldMotion(now, prev) : still
+    const near = prev?.pose && own?.pose ? rigidMotion(now, prev) : still
+    const motion = {
+      ...lens,
+      depthMap: 7,
+      nearMap: 11,
+      worldTurn: ground.turn,
+      worldShift: ground.shift,
+      nearTurn: near.turn,
+      nearShift: near.shift,
+    }
+    const day = clamp(u.light * (1 - u.night) * (1 - 0.75 * u.rain) * (1 - 0.55 * u.cover))
+    const dt = prev ? u.time - prev.time : 0
+    let velocity
+    if (this.hdr) {
+      const hw = Math.ceil(w / 2),
+        hh = Math.ceil(h / 2)
+      const half = this.target('half', hw, hh, true, false, 'depth')
+      const raw = this.target('shade0', hw, hh, false),
+        shade = this.target('shade1', hw, hh, false)
+      this.draw(half, this.half, { depthMap: 7, nearMap: 11 })
+      this.bind(25, half.tex)
+      this.draw(raw, this.occlusion, {
+        halfMap: 25,
+        lens: u.lens,
+        extent: [hw, hh],
+        lamp: turn(u.view, u.sun),
+        slices: q === 2 ? 3 : 2,
+        marches: q === 2 ? 10 : 7,
+        phase: u.frame % 8,
+        day,
+      })
+      this.bind(26, raw.tex)
+      this.draw(shade, this.smooth, { halfMap: 25, source: 26 })
+      this.bind(27, shade.tex)
+      velocity = this.target('velocity', w, h)
+      this.draw(velocity, this.velocity, motion)
+      this.movers(velocity, u, prev, depth)
+      this.bind(28, velocity.tex)
+    }
+    this.bind(4, lit)
+    this.bind(26, history.tex)
+    this.draw(result, this.temporal, {
+      ...motion,
+      litMap: 4,
+      historyMap: 26,
+      halfMap: 25,
+      shadeMap: 27,
+      motionMap: 28,
+      extent: [w, h],
+      retain: this.weight,
+      shading: +this.hdr,
+      day,
     })
     this.bind(26, result.tex)
-    this.draw(bloom, this.extract, { source: 26, night: u.night, pixel: [0.9 / w, 0.9 / h] })
-    this.bind(27, bloom.tex)
+    let picture = result
+    if (velocity && u.motionBlur && dt > 0.0005 && this.weight > 0) {
+      // Half of a 60 Hz frame, whatever the actual frame rate.
+      const share = clamp(0.0083 / dt, 0, 1) * 0.5
+      const pace = [w * share, h * share]
+      const bw = Math.ceil(w / 20),
+        bh = Math.ceil(h / 20)
+      const a = this.target('block0', bw, bh),
+        b = this.target('block1', bw, bh)
+      this.draw(a, this.block, { motionMap: 28, pace, spreadBlocks: 0 })
+      this.bind(27, a.tex)
+      this.draw(b, this.block, { motionMap: 27, pace, spreadBlocks: 1 })
+      this.bind(27, b.tex)
+      picture = this.target('exposed', w, h)
+      this.draw(picture, this.blur, {
+        source: 26,
+        motionMap: 28,
+        blockMap: 27,
+        pace,
+        extent: [w, h],
+        taps: q === 2 ? 12 : 8,
+        phase: u.frame % 8,
+      })
+      this.bind(26, picture.tex)
+    }
+    this.finish(u, picture, prev, i, j)
+    this.previous = {
+      view: u.view,
+      eye: u.eye.slice(),
+      lens: u.lens,
+      time: u.time,
+      key: this.key,
+      pulse: u.pulse,
+      pose: own?.pose,
+      pos: own?.pos,
+    }
+    this.index = j
+  }
+  // Scattering in the lens, exposure and film response.
+  finish(u, picture, prev, i, j) {
+    const gl = this.gl
+    const [w, h] = u.viewport
+    const bw = Math.max(64, Math.ceil(w / 4)),
+      bh = Math.max(64, Math.ceil(h / 4))
+    const pyramid = this.target('bloom', bw, bh, this.hdr, true)
+    const old = this.target('ev' + j, 1, 1)
+    const exposure = this.target('ev' + i, 1, 1)
+    this.draw(pyramid, this.extract, {
+      source: 26,
+      landscape: 6,
+      night: u.night,
+      pixel: [1 / w, 1 / h],
+    })
+    this.bind(27, pyramid.tex)
     gl.generateMipmap(gl.TEXTURE_2D)
+    let wider = null
+    for (let level = bloomLevels.length - 1; level >= 0; level--) {
+      const next = this.target('halo' + level, Math.max(1, bw >> level), Math.max(1, bh >> level))
+      if (wider) this.bind(28, wider.tex)
+      this.draw(next, this.spread, {
+        pyramid: 27,
+        wider: 28,
+        level,
+        share: bloomLevels[level],
+        first: +!wider,
+      })
+      wider = next
+    }
     this.bind(28, old.tex)
     this.draw(exposure, this.meter, {
       pyramid: 27,
@@ -392,19 +555,12 @@ export class CameraResponse {
       adapt: prev ? clamp(u.time - prev.time, 0, 0.1) : 0,
     })
     this.bind(28, exposure.tex)
+    this.bind(27, wider.tex)
+    this.bind(26, picture.tex)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, w, h)
-    this.develop.use({ source: 26, pyramid: 27, meterMap: 28, night: u.night })
+    this.develop.use({ source: 26, halo: 27, meterMap: 28, night: u.night })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.activeTexture(gl.TEXTURE0)
-    this.previous = {
-      view: u.view,
-      eye: u.eye.slice(),
-      lens: u.lens,
-      time: u.time,
-      key: this.key,
-      pulse: u.pulse,
-    }
-    this.index = j
   }
 }

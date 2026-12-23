@@ -44,7 +44,11 @@ for (const assist of [true, false]) {
       press('arm')
       assert.equal(pilot.selected, 5300)
       assert.ok(pilot.armed && pilot.vs === 400)
+      // The autopilot flies pitch only. The pilot adds power for the climb.
+      const cruise = f.throttle
+      f.throttle = 1
       step(100)
+      f.throttle = cruise
       assert.ok(pilot.enabled && !pilot.armed && pilot.mode === 'ALT')
       assert.ok(Math.abs(f.pos[1] * 3.28084 - 5300) < 5)
       for (let i = 0; i < 7; i++) press('level-minus')
@@ -53,7 +57,7 @@ for (const assist of [true, false]) {
       step(100)
       assert.ok(Math.abs(f.pos[1] * 3.28084 - 4600) < 5)
       assert.ok(pilot.enabled && !pilot.armed && pilot.mode === 'ALT')
-      assert.equal(f.throttle, 0.61)
+      assert.equal(f.throttle, cruise)
       step(0.25, { ...idle, pitch: 0.9 })
       assert.ok(!pilot.enabled && f.systems.pitch > 0.65)
       assert.match(pilot.takeAlert(), /Manuelle Steuerung/)

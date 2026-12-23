@@ -206,7 +206,10 @@ vec4 cloudAtmosphere(vec3 base,vec3 p,vec4 mist,vec2 metres){
   air=mix(air,vec3(.19,.32,.505)+forward*vec3(.59,.22,.076),glow*.78*(1.-smoothstep(.7,1.45,haze)));
   haze+=glow*basin*(1.-exp(-d*.00015))*.66;
   float coverage=mist.a*smoothstep(metres.x,max(metres.x+185.,2.*metres.y-metres.x),d);
-  vec3 result=mix(mix(base,air,1.-exp(-haze)),mist.rgb,coverage);
+  // Clear air scatters blue out of the view first: far snow turns warm and
+  // far forest blue. Droplets in poor visibility treat all colours alike.
+  vec3 loss=mix(vec3(1.),vec3(.83,1.,1.22),clearFactor);
+  vec3 result=mix(mix(base,air,1.-exp(-haze*loss)),mist.rgb,coverage);
   // Stop at the cloud surface instead of putting a second fog layer
   // between an opaque cloud and the terrain it hides.
   float travel=mix(d,min(d,metres.y),coverage);
@@ -355,8 +358,8 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   float powder=1.-exp(-den*3.7);
   float above=clamp(height*1.35+.13,0.,1.);
 
-  vec3 low=mix(vec3(.027,.059,.116),vec3(.039,.041,.108),warmth);
-  vec3 high=mix(vec3(.15,.238,.384),vec3(.181,.136,.283),warmth);
+  vec3 low=mix(vec3(.027,.059,.116),vec3(.036,.048,.084),warmth);
+  vec3 high=mix(vec3(.15,.238,.384),vec3(.165,.182,.258),warmth);
   vec3 ambient=mix(low,high,above)*(.57+.43*multiple);
   // Thin sun-facing skirts receive light through the edge. The same
   // optical depths attenuate it in a thick, shadowed core.
@@ -376,11 +379,11 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   vec3 skylight=vec3(.05,.086,.156)*skyPath*(.22+.78*above);
   vec3 bounce=mix(vec3(.039,.038,.026),vec3(.081,.105,.148),smoothstep(1900.,3800.,cloudLayer.x));
   vec3 radiance=(ambient+skylight+bounce*multiple*(1.-above))*(1.-.41*columnRain)+solar*brightness;
-  radiance+=vec3(.052,.029,.106)*glow*(1.-direct)+silver*solar*.54;
+  radiance+=vec3(.040,.036,.060)*glow*(1.-direct)+silver*solar*.54;
   radiance*=1.-dusk*.31-storm*.14;
   float side=smoothstep(-.27,.6,dot(sun,normalize(p-eye)));
   float evening=warmth*(1.-night)*(1.-columnRain);
-  radiance*=mix(vec3(1.),mix(vec3(.407,.723,1.28),vec3(1.5,1.09,.785),side),evening);
+  radiance*=mix(vec3(1.),mix(vec3(.84,.86,.98),vec3(1.42,1.09,.80),side),evening);
   radiance+=vec3(.89,.271,.071)*evening*direct*side*side;
   // Convert from radiance to display colour with a soft shoulder.
   vec3 col=pow(1.-exp(-radiance*1.56),vec3(.58));

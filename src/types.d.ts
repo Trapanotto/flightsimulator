@@ -22,6 +22,7 @@ export interface AircraftSpec {
   span: number
   cruise: number
   stall: number
+  limit: number
   thrust: number
   agility: number
   clearance: number

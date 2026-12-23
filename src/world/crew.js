@@ -1,5 +1,6 @@
 import { program } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { localPosition } from './apron.js'
 import { crewMesh, jointCount, pose } from './crew-model.js'
 import { aircraftNearStand, GroundServices, guidance, peopleAt } from './crew-motion.js'
@@ -48,6 +49,7 @@ const vertex =
  }`
 const fragment =
   viewGLSL +
+  materialsGLSL +
   `
  uniform float crewShadow,marshal,actorIndex;
  uniform vec3 lamp,aircraft;
@@ -78,6 +80,13 @@ const fragment =
    float ao=.71+.29*smoothstep(.0,.65,localHeight);
    vec3 illumination=vec3(daylight)+sunTint()*(direct*light*.674)+vec3(1.,.858,.69)*(landing*.52+.168*dusk);
    vec3 col=base*illumination*ao*(.956+.082*rough)+.064*rim;
+   if(environmentPower>.5){
+     float finish=code==2.||code==5.?.3:.88;
+     vec4 weave=relief(body,normal,3.,3.);
+     Surface s=surfaceOf(base,normalize(normal+.35*weave.xyz*step(.5,finish)),finish,0.,1.-cloudShade(p+eye));
+     s.ao=ao;
+     col=pbr(s,v)+base*vec3(1.,.858,.69)*(landing*.52+.168*dusk);
+   }
    if(code==1.||code==3.)col+=base*(dusk*.283+.042);
    if(code==2.)col+=vec3(.73,.84,.96)*(dusk*.38+glint*.47+landing*.74);
    if(code==5.)col+=vec3(.139,.241,.327)*(.27+rim)+glint*.92;

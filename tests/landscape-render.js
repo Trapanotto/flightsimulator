@@ -40,7 +40,8 @@ try {
       .getContext('webgl2', { alpha: false, preserveDrawingBuffer: true })
     const sky = new Atmosphere(gl),
       forest = forestShader(gl)
-    program(gl, viewGLSL + copseVertex, viewGLSL + copseFragment)
+    const { speciesGLSL } = await import('/src/world/forest-species.js')
+    program(gl, viewGLSL + speciesGLSL + copseVertex, viewGLSL + copseFragment)
     const pixel = (r, g, b) => texture(gl, new ImageData(new Uint8ClampedArray([r, g, b, 255]), 1, 1))
     const grass = pixel(85, 117, 49),
       rock = pixel(112, 107, 109),
@@ -139,6 +140,7 @@ try {
         strip: [-10000, 0, 1, 0],
         dimensions: [2000, 35],
       }
+      sky.environment.update({}, u, 0, 'plot', false)
       for (let i = 0; i < 5; i++)
         sky.layers.render({ ...u, frame: i }, i < 3 ? 480 : 392, i < 3 ? 270 : 220, 'plot')
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)

@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/ui/startup.css" />
     <link rel="stylesheet" href="/src/ui/departures.css" />
     <link rel="stylesheet" href="/src/ui/flight-menu.css" />
+    <link rel="stylesheet" href="/src/ui/touch.css" />
   </head>
   <body>
     <canvas hidden id="scene" aria-label="3D-Flugsimulator"></canvas>
@@ -167,7 +168,8 @@
         </button>
       </div>
       <div id="startup">
-        <progress max="100" value="0" aria-label="Startgebiet laden"></progress>
+        <progress max="100" value="0" aria-label="Simulator laden"></progress>
+        <b class="percent" aria-hidden="true">0 %</b>
         <span role="status">Simulator wird vorbereitet</span>
       </div>
     </main>

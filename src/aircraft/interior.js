@@ -1,6 +1,9 @@
 import { Skydiver } from '../flight/skydiver.js'
 import { Parachute } from '../flight/parachute.js'
 import { program } from '../engine/gl.js'
+import { skyFillGLSL } from '../engine/environment.js'
+import { materialsGLSL } from '../engine/materials.js'
+import { steadyView } from '../engine/camera-response.js'
 import { Shape } from './aircraft.js'
 import { createLounge, drawLounge } from './tbm-cabin.js'
 import { PI, basis, cameraMatrix, modelMatrix, add, dot, mul } from '../engine/math.js'
@@ -23,7 +26,7 @@ void main(){
   localPoint=v;
   P=rotation*v+offset;
   vec3 p=view*P;
-  gl_Position=vec4(p.xy/lens,1.0001*p.z-.05,p.z);
+  gl_Position=vec4(p.xy/lens,1.000175*p.z-.070006,p.z);
   if(inflation < -1.5) gl_Position=vec4(p.xy/lens, ((400.+.035)*p.z-2.*.035*400.)/(400.-.035),p.z);
   N=rotation*normal;
   albedo=paint;uv=coords;
@@ -37,6 +40,9 @@ uniform vec3 room;
 flat in vec4 albedo;
 in vec2 uv;
 out vec4 frag;
+uniform float light,warmth;
+uniform mat3 airframe;
+${skyFillGLSL}${materialsGLSL}
 void main(){
   if(room.x<-.5){
     // Clip the lining to the pressure vessel when looking in from outside.
@@ -53,7 +59,7 @@ void main(){
   weave+=dot(weave,weave.zxy+31.12);
   float fabric=fract((weave.x+weave.y)*weave.z);
   vec3 color=albedo.rgb*(.32+.38*brightness+.16*n.y+.23*l*brightness)*(.98+.042*fabric);
-  color+=vec3(.81,.92,1.)*(.083*edge+.064*sheen);
+  if(environmentPower<.5)color+=vec3(.81,.92,1.)*(.083*edge+.064*sheen);
   if(room.x>.1){
     vec3 q=localPoint;
     float side=abs(q.x);
@@ -81,9 +87,25 @@ void main(){
     if(level<.009) color+=vec3(.047,.069,.101)*(.32+fabric)*exp(-11.*side*side);
 
   }
+  if(environmentPower>.5){
+    // Daylight enters through the windows only: scale the probe by the share
+    // of glass and let trim, leather and carpet keep their own gloss.
+    bool metal=albedo.a==3.;
+    float soft=step(albedo.b,.41);
+    float rough=metal?.3:soft>.5?.62:.5;
+    vec4 r=relief(localPoint,n,metal?1.:soft>.5?2.:3.,metal?2.:3.4);
+    vec3 facing=normalize(n+(metal?.1:.3)*r.xyz);
+    rough=clamp(steadyRoughness(facing,rough*(1.+r.w)),.08,1.);
+    vec3 f0=metal?albedo.rgb*albedo.rgb:vec3(.04);
+    vec2 ab=splitSum(clamp(-dot(facing,dir),.03,1.),rough);
+    vec3 mirror=airframe*reflect(dir,facing);
+    float glass=room.x>.1?.16+.3*smoothstep(-.1,.5,1.-abs(reflect(dir,facing).y)):.42;
+    color*=1.+.5*dot(r.xyz,vec3(.4,.8,.3));
+    if(metal)color*=.35;
+    color=sqrt(color*color+(f0*ab.x+ab.y)*surroundings(mirror,rough)*glass);
+  }else if(albedo.a==3.)color+=vec3(.42,.47,.54)*(.38*edge+.92*sheen);
   if(albedo.a==1.)color=albedo.rgb;
   if(albedo.a==2.)color=texture(instruments,uv).rgb;
-  if(albedo.a==3.)color+=vec3(.42,.47,.54)*(.38*edge+.92*sheen);
   frag=vec4(color,1.);
 }`
 const slate = [0.096, 0.128, 0.177],
@@ -323,18 +345,21 @@ export class Interior {
       this.id = app.spec.id
     }
     if (inside) cockpit.refresh(app, ts)
-    gl.clear(gl.DEPTH_BUFFER_BIT)
+    if (!uniforms.reflectionPass) gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
     if (!inside) {
       const anchors = this.body.draw(person, cam, uniforms)
       if (person.inflation > 0.001) this.canopy.draw(person, cam, uniforms, anchors)
       return
     }
+    const lens = [cam.tan * cam.aspect, cam.tan]
     shader.use({
-      view: cameraMatrix(person.local),
+      ...uniforms,
+      view: steadyView(cameraMatrix(person.local), lens, uniforms),
+      airframe: modelMatrix(dir),
       rotation: modelMatrix(basis(0)),
       offset: mul(person.pos, -1),
-      lens: [cam.tan * cam.aspect, cam.tan],
+      lens,
       instruments: 0,
       sun: [dot(uniforms.sun, dir.r), dot(uniforms.sun, dir.u), -dot(uniforms.sun, dir.f)],
       room: [person.width, person.height, person.pitch],

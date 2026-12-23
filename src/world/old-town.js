@@ -90,7 +90,7 @@ vec3 dial(vec3 stone,vec2 p, float aa, float isWhite,vec3 ambient){
  col=mix(col,gold,1.-smoothstep(.026,.039+aa,r));
  return mix(col,stone,smoothstep(1.064-aa,1.08+aa,r));
 }
-vec3 oldTown(vec3 n,vec3 q,float type,vec3 ambient,float d){
+vec3 oldTown(vec3 n,vec3 q,float type,vec3 ambient,float d,vec4 seen){
  bool twin=type<4.5;
  bool green=type>4.5&&type<5.5;
  bool peter=type>5.5&&type<6.5;
@@ -111,7 +111,7 @@ vec3 oldTown(vec3 n,vec3 q,float type,vec3 ambient,float d){
  float joint=abs(fract(x*.86+.5*mod(floor(y*1.86),2.))-.5);
  stone*=.84+.23*grain-.187*line-.12*smoothstep(.456,.486,joint)*max(0.,1.-aa*5.);
  if(cap||roof){
-   vec3 tile=green?vec3(.215,.422,.381):twin&&cap?vec3(.233,.25,.255):cap?vec3(.239,.245,.252):vec3(.53,.267,.175);
+   vec3 tile=green?vec3(.215,.422,.381):twin&&cap?vec3(.233,.25,.255):cap?vec3(.239,.245,.252):mix(vec3(.408,.307,.252),seen.rgb,.92*seen.a);
    float seam=smoothstep(.427,.499,abs(fract(x*2.42)-.5));
    float metal=green||cap?1.:0.;
    return tile*(.875+.22*grain-.143*seam-.12*line)*ambient+vec3(.105,.115,.109)*metal*pow(max(0.,dot(sun,n)),9.)*light;

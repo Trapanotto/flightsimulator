@@ -94,8 +94,70 @@ export function decodeTerrain(buffer, width, depth) {
 }
 
 // Use exactly the same triangles for collision and rendering.
-export function sampleTerrain({ v, indices, count }, x, z) {
-  for (let i = 0; i < count; i += 3) {
+// Heights are asked for by every car, boat and wheel in every frame. After a
+// few questions a tile sorts its triangles into a grid. Each cell keeps their
+// order, so that the first hit is the same as in a search of the whole tile.
+const cells = 24
+const directories = new WeakMap()
+function directory({ v, indices, count }) {
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity
+  for (let i = 0; i < count; i++) {
+    const a = indices[i] * 6
+    x0 = Math.min(x0, v[a])
+    x1 = Math.max(x1, v[a])
+    z0 = Math.min(z0, v[a + 2])
+    z1 = Math.max(z1, v[a + 2])
+  }
+  const sx = cells / Math.max(1e-6, x1 - x0),
+    sz = cells / Math.max(1e-6, z1 - z0)
+  const cell = (value) => Math.max(0, Math.min(cells - 1, Math.floor(value)))
+  const bounds = new Uint8Array((count / 3) * 4),
+    start = new Uint32Array(cells * cells + 1)
+  const each = (visit) => {
+    for (let k = 0; k < count / 3; k++)
+      for (let row = bounds[k * 4 + 2]; row <= bounds[k * 4 + 3]; row++)
+        for (let col = bounds[k * 4]; col <= bounds[k * 4 + 1]; col++) visit(row * cells + col, k)
+  }
+  for (let k = 0; k < count / 3; k++) {
+    const [a, b, c] = [0, 1, 2].map((n) => indices[k * 3 + n] * 6)
+    const left = Math.min(v[a], v[b], v[c]),
+      right = Math.max(v[a], v[b], v[c]),
+      back = Math.min(v[a + 2], v[b + 2], v[c + 2]),
+      front = Math.max(v[a + 2], v[b + 2], v[c + 2])
+    // The hit test accepts points just outside an edge.
+    const px = (right - left) * 1e-4 + 1e-4,
+      pz = (front - back) * 1e-4 + 1e-4
+    bounds.set(
+      [
+        cell((left - px - x0) * sx),
+        cell((right + px - x0) * sx),
+        cell((back - pz - z0) * sz),
+        cell((front + pz - z0) * sz),
+      ],
+      k * 4,
+    )
+  }
+  each((n) => start[n + 1]++)
+  for (let n = 0; n < cells * cells; n++) start[n + 1] += start[n]
+  const list = new Uint32Array(start[cells * cells]),
+    next = start.slice()
+  each((n, k) => (list[next[n]++] = k * 3))
+  return { start, list, find: (x, z) => cell((z - z0) * sz) * cells + cell((x - x0) * sx) }
+}
+export function sampleTerrain(terrain, x, z) {
+  const { v, indices, count } = terrain
+  let entry = directories.get(terrain)
+  if (entry?.v !== v || entry.indices !== indices || entry.count !== count)
+    directories.set(terrain, (entry = { v, indices, count, asked: 0 }))
+  if (!entry.map && ++entry.asked > 6 && count > 90) entry.map = directory(terrain)
+  const { map } = entry
+  const n = map ? map.find(x, z) : 0
+  const end = map ? map.start[n + 1] : count / 3
+  for (let k = map ? map.start[n] : 0; k < end; k++) {
+    const i = map ? map.list[k] : k * 3
     const a = indices[i] * 6,
       b = indices[i + 1] * 6,
       c = indices[i + 2] * 6

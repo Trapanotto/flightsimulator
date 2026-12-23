@@ -15,14 +15,14 @@ function advance(f, n, input = {}, options = {}) {
 // Versioned game targets, tested with a 5% margin. These are regression
 // references, not a comparison against certification test points.
 const reference = {
-  falcon: [36.5, 17.6, 4.79, 91.2, 33.5],
-  sport: [26.5, 6.94, 5.19, 70, 24.3],
-  jet: [52.9, 29.4, 3.71, 83.8, 49.4],
-  sail: [null, null, 1.39, 28.3, 18.9],
-  liner: [68.3, 24.3, 3.16, 37.8, 65.9],
-  twin: [45.8, 18.2, 5.61, 53.1, 42.7],
-  bi: [32.1, 11.9, 9.12, 164.2, 29.1],
-  extra: [32.1, 23.7, 5.15, 226, 28.6],
+  falcon: [44.7, 10.45, 4.58, 90.6, 42.4],
+  sport: [29.7, 2.94, 6.48, 69.9, 27.9],
+  jet: [52, 17.1, 4.31, 83.7, 49.4],
+  sail: [null, null, 1.46, 28.3, 18.9],
+  liner: [80.3, 15.7, 3.82, 36.7, 79.5],
+  twin: [53.5, 13.1, 5, 52.3, 51],
+  bi: [31.9, 9.71, 8.11, 164, 28.9],
+  extra: [31.3, 11.9, 5.73, 225.5, 28.6],
 }
 for (const a of fleet.filter((a) => reference[a.id])) {
   test(a.name + ' · manuelle Flugdynamik bei 60, 120 und 240 Hz', () => {

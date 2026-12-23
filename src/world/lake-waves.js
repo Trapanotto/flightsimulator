@@ -86,7 +86,7 @@ vec3 lakeNormal(vec2 p,float footprint,float breeze,float waterRain,out float cr
    float wake=pierWake(local,vec2(-113.,-164.2),vec2(82.6,-12.9),4.)+
      pierWake(local,vec2(-92.,179.7),vec2(140.,-35.2),5.);
    float detail=river*(1.-smoothstep(.38,3.6,footprint));
-   worldSlope=mix(worldSlope,worldSlope*.61+(side*r.x+flow*r.y)*(.051+.137*wake),detail);
+   worldSlope=mix(worldSlope,worldSlope*.61+(side*r.x+flow*r.y)*(.026+.1*wake),detail);
    crest+=wake*detail*(1.02+1.26*r.y);
  }
  return normalize(vec3(worldSlope.x,1.,worldSlope.y));

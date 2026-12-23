@@ -1,4 +1,6 @@
 import { mesh, program } from '../engine/gl.js'
+import { skyFillGLSL } from '../engine/environment.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { basis, cameraMatrix, modelMatrix, sub } from '../engine/math.js'
 
 // One static parameter mesh. The fabric and every suspension point use the
@@ -174,14 +176,15 @@ void main(){
     uv=vec3(segment.z,segment.w,param.z);
   }
   vec3 p=view*P;
-  gl_Position=vec4(p.xy/lens,1.0001*p.z-.05,p.z);
+  gl_Position=vec4(p.xy/lens,1.000175*p.z-.070006,p.z);
 }`
 
 const fragment = `
 in vec3 P,N,uv;
 flat in float part;
 uniform vec3 sun;
-uniform float light, pulse;
+uniform float light, pulse, warmth;
+${skyFillGLSL}${materialsGLSL}
 out vec4 frag;
 const vec3 midnight=vec3(.046,.095,.172);
 const vec3 scarlet=vec3(.886,.047,.088);
@@ -271,6 +274,15 @@ void main(){
   float gleam=pow(max(dot(reflect(eye,n),sun),0.),19.);
   vec3 colour=dye*(.56+.11*n.y+.46*max(0.,diffuse)+.42*transmission*vec3(1.,.84,.72));
   colour+=vec3(.115,.126,.144)*rim+.115*gleam;
+  if(environmentPower>.5){
+    // Coated ripstop: a soft sheen, and sunlight that shines through.
+    Surface s=surfaceOf(dye,n,.56,0.,1.);
+    s.ao=occlusion;
+    vec3 cloth=pbr(s,eye);
+    vec3 through=dye*dye*sunEnergy()*vec3(1.,.84,.72)*.42*transmission;
+    frag=vec4(sqrt(cloth*cloth+through*occlusion)+.4*pulse*dye,1.);
+    return;
+  }
   frag=vec4(colour*occlusion*(.18+.87*light+.4*pulse),1.);
 }`
 
@@ -285,7 +297,8 @@ export class Parachute {
     this.rig ??= rig(this.gl)
     const [leftShoulder, rightShoulder, leftHand, rightHand] = anchors
     this.shader.use({
-      view: cameraMatrix(cam),
+      ...uniforms,
+      view: uniforms.view ?? cameraMatrix(cam),
       rotation: modelMatrix(basis(person.heading, 0, person.bank)),
       offset: sub(person.pos, cam.pos),
       lens: [cam.aspect * cam.tan, cam.tan],

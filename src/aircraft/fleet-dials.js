@@ -13,12 +13,12 @@ function indication(f, key, gauges) {
         label: 'AIRSPEED',
         unit: 'KT',
         min: 0,
-        max: f.spec.id === 'heli' ? 160 : 240,
-        value: f.speed * 1.94384,
+        max: { heli: 160, twin: 300 }[f.spec.id] ?? 240,
+        value: f.indicated * 1.94384,
         warn: f.stall,
       }
     case 'kmh':
-      return { label: 'FAHRT', unit: 'km/h', min: 0, max: 300, value: f.speed * 3.6, warn: f.stall }
+      return { label: 'FAHRT', unit: 'km/h', min: 0, max: 300, value: f.indicated * 3.6, warn: f.stall }
     case 'vs':
       return { label: 'V/S', unit: 'FT/M × 100', min: -30, max: 30, value: f.vs * 1.9685 }
     case 'alt':
@@ -113,9 +113,9 @@ export function dialFace(c, t, f, [key, x, y, r], gauges, drives) {
     const pos = (n) => start + span * clamp((n - min) / (max - min))
     if (key === 'kt' || key === 'kmh') {
       const mult = key === 'kt' ? 1.94384 : 3.6
-      arc(0, 0, 96, pos(f.spec.stall * mult), pos(f.spec.cruise * mult * 1.14), '#37ab79', 5)
-      arc(0, 0, 96, pos(f.spec.cruise * mult * 1.14), pos(max * 0.96), lemon, 5)
-      arc(0, 0, 96, pos(max * 0.96), pos(max), '#eb472d', 5)
+      arc(0, 0, 96, pos(f.spec.stall * mult), pos(f.spec.limit * mult * 0.8), '#37ab79', 5)
+      arc(0, 0, 96, pos(f.spec.limit * mult * 0.8), pos(f.spec.limit * mult), lemon, 5)
+      arc(0, 0, 96, pos(f.spec.limit * mult), pos(max), '#eb472d', 5)
     } else if (typeof key === 'number' && min >= 0) {
       arc(0, 0, 94, start + span * 0.86, start + span, '#da482a', 5)
     }

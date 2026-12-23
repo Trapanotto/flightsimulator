@@ -2,7 +2,7 @@
 
 [Im Browser spielen](https://trapanotto.github.io/flightsimulator/) · [Standanalyse und nächste Entwicklungsschritte](docs/Standanalyse.md)
 
-Ein Schweizer Flugsimulator für Desktopbrowser mit einer eigenen WebGL2-Engine. Im statischen Hauptmenü kannst du den Flug vorbereiten, während das Startgebiet im Hintergrund lädt.
+Ein Schweizer Flugsimulator für Desktop- und Mobilbrowser mit einer eigenen WebGL2-Engine. Im statischen Hauptmenü kannst du den Flug vorbereiten, während das Startgebiet im Hintergrund lädt.
 
 ![Flugauswahl mit festem Alpenmotiv und Ladeanzeige](docs/Hauptmenue.webp)
 
@@ -19,6 +19,8 @@ Für einen ersten Flug **Interlaken**, **TBM 960** und **Abend** wählen. Mit **
 [Alle neun Cockpits mit Bildern](docs/Flugdecks.md) · [Bordsysteme und Checklisten](docs/Bordsysteme.md) · [Cessna 172, Citation CJ4 und TBM 960](docs/Detailflotte.md) · [Fünf Landschaftsvergleiche](docs/Landschaft.md)
 
 Im Flug bringt **V** die Instrumente näher, **K** öffnet die Checkliste. Im A320 kannst du beide Triebwerke einzeln starten. Im H125 zeigt eine eigene Anzeige den seitlichen Versatz. Bei der ASK 21 B unterstützen Variometer, Gleitrechner und Haubenfaden den Segelflug. Die Aussenmodelle zeigen unter anderem bewegliche Bremsklappen, Spoiler und getrennte Propellerbewegungen.
+
+Auf Telefon und Tablet erscheinen Schubhebel, Knüppel und Tasten auf dem Bildschirm: [Touch-Steuerung](docs/Touch-Steuerung.md).
 
 ## Start unter Windows
 

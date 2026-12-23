@@ -3,173 +3,229 @@ import { program } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
 import { partitionForest, drawStands } from './forest-batches.js'
 import { snowGLSL } from '../engine/snow-cover.js'
+import { speciesGLSL } from './forest-species.js'
+import { foliageAtlas, foliageUnit } from './foliage-atlas.js'
 
-// Both LODs share exactly the same closed crown. Top-down views see the
-// whorls near its tip as well as the sides. Branches and trunks can recede
-// continuously before their indices are omitted at the tile boundary.
-const sides = 5
-const tip = 5 * sides
-const sprays = 26
+// Both LODs share one closed crown. Near the camera the shell retreats into
+// the crown as a dark core, and foliage cards grow out of it: clumps of
+// leaves turned towards the viewer, or drooping whorls on conifers.
+const sides = 7
+const rings = 7
+const tip = rings * sides
+const clusters = 96
+// Three rows per card: boughs sag in the middle and lift their tips.
+const cardSize = 6
 const saplings = 5
-const rootStart = tip + 1 + (sprays + saplings) * 6
+const cardStart = tip + 1
+const rootStart = cardStart + (clusters + saplings) * cardSize
 const indices = []
-function quad(a, b, c, d) {
-  indices.push(a, b, c, b, d, c)
-}
 function ring(first) {
   for (let i = 0; i < sides; i++) {
     const a = first + i
     const b = first + ((i + 1) % sides)
-    quad(a, b, a + sides, b + sides)
+    indices.push(a, b, a + sides, b, b + sides, a + sides)
   }
 }
-ring(sides)
-ring(2 * sides)
-ring(3 * sides)
-for (let i = 0; i < sides; i++) indices.push(4 * sides + i, 4 * sides + ((i + 1) % sides), tip)
+for (let k = 1; k < rings - 1; k++) ring(k * sides)
+for (let i = 0; i < sides; i++)
+  indices.push((rings - 1) * sides + i, (rings - 1) * sides + ((i + 1) % sides), tip)
 const farCount = indices.length
 ring(0)
-for (let j = 0; j < sprays + saplings; j++) {
-  const a = tip + 1 + j * 6
-  quad(a, a + 1, a + 3, a + 4)
-  quad(a + 1, a + 2, a + 4, a + 5)
+for (let j = 0; j < clusters + saplings; j++) {
+  const a = cardStart + j * cardSize
+  for (const b of [a, a + 2]) indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2)
 }
 for (let j = 0; j < 5; j++) {
   const a = rootStart + j * 5
   indices.push(a, a + 1, a + 3, a + 3, a + 1, a + 4, a, a + 3, a + 2, a + 2, a + 3, a + 4)
 }
-const elements = new Uint8Array(indices)
+const elements = new Uint16Array(indices)
 const meshes = new WeakMap()
 
 const vert =
   viewGLSL +
+  speciesGLSL +
   `
 layout(location=0) in vec4 tree;
 uniform vec2 viewport;
 uniform float detailRange;
 out vec3 p,localPos,tint,normal;
 out vec2 branch;
-out float layer;
-flat out float pine,pixels,detail,spray,larch,shrub;
+out float layer,depthShade;
+// kind: 0 crown shell, 1 leaf cluster, 2 conifer branch, 3 low shrub, 4 bark
+flat out float kind,pixels,detail,larch,seedOut,leafLayer;
+out vec3 cardX,cardY;
 
 vec3 seeds(vec2 v){
   vec3 a=fract(v.xyx*vec3(.1031,.11369,.13787));
   a+=dot(a,a.yzx+19.19);
   return fract((a.xxy+a.yzz)*a.zyx);
 }
-const float heights[6]=float[6](-.05,.235,.32,.56,.81,1.);
-const float broad[6]=float[6](.018,.012,.152,.269,.214,0.);
-const float fir[6]=float[6](.016,.01,.195,.151,.077,0.);
+const float heights[8]=float[8](-.05,.235,.25,.37,.55,.75,.91,1.);
+const float leafy[8]=float[8](-.05,.15,.165,.29,.5,.73,.9,1.);
+const float broad[8]=float[8](.018,.014,.168,.248,.27,.228,.136,0.);
+const float fir[8]=float[8](.016,.01,.165,.147,.108,.066,.028,0.);
 void main(){
   vec3 offset=tree.xyz-eye;
   float distanceToTree=length(offset);
   pixels=tree.w*viewport.y/(2.*lens.y*max(1.,distanceToTree));
-  detail=1.-smoothstep(.52*detailRange,.96*detailRange,distanceToTree);
-  if(pixels<=1.35||(gl_VertexID>${tip}&&detail<=0.)){
+  detail=1.-smoothstep(.5*detailRange,.96*detailRange,distanceToTree);
+  int id=gl_VertexID;
+  if(pixels<=1.35||(id>${tip}&&detail<=0.)){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
   vec3 key=seeds(tree.xz);
-  // Nearby stands share their palette. Increase the conifer fraction with
-  // altitude while retaining gaps of lighter deciduous foliage.
-  float stand=.5+.26*sin(dot(tree.xz,vec2(.017,.009)))+.22*sin(dot(tree.xz,vec2(-.026,.035)));
-  pine=step(.65-.52*smoothstep(570.,1600.,tree.y)+.31*(stand-.5),key.x);
+  float stand=standTone(tree.xz);
+  float pine=step(key.x,coniferShare(tree.y,stand));
   float variety=fract(key.z*9.37+key.x*2.73);
-  // Slender poplars in valley stands, more open, golden-green larches
-  // above the montane zone. All silhouettes share the same LOD shell.
-  float poplar=(1.-pine)*step(.74+.19*stand,variety)*(1.-smoothstep(730.,1320.,tree.y));
-  larch=pine*step(.84-.37*stand,variety)*smoothstep(910.,1680.,tree.y);
-  float width=(.81+.46*key.z)*(1.-.49*poplar-.15*larch);
+  float poplar=(1.-pine)*step(.8+.17*stand,variety)*(1.-smoothstep(630.,900.,tree.y));
+  larch=pine*step(1.-larchShare(tree.y,stand),variety);
+  float width=(.8+.42*key.z)*(1.-.5*poplar)*mix(1.,.94,larch);
   float spin=key.y*6.2831853;
-  float base=(key.y-.5)*.184+.045*larch;
-  float radius,angle,facing;
-  vec2 xz;
+  // Trees inside a stand have shed their lower branches.
+  float base=(key.y-.5)*.13;
+  vec3 pos=vec3(0.);
+  vec3 nrm=vec3(0.,1.,0.);
   branch=vec2(0.);
-  int id=gl_VertexID;
-  spray=step(float(${tip + 1}),float(id));
-  shrub=step(float(${tip + 1 + 6 * sprays}),float(id));
-  bool root=id>=${rootStart};
-  if(root){
+  kind=0.;
+  seedOut=key.z;
+  depthShade=1.;
+  leafLayer=0.;
+  cardX=vec3(1.,0.,0.);
+  cardY=vec3(0.,1.,0.);
+  if(id>=${rootStart}){
     // Taper the buttress below the terrain. No freestanding horizontal
     // root cards are visible when a trunk is rooted on a steep slope.
-    shrub=0.;
-    spray=0.;
     int part=(id-${rootStart})%5;
     float j=float((id-${rootStart})/5);
     float seed=fract(j*.381966+key.z);
     float emerge=1.-smoothstep(39.,108.,distanceToTree);
-    angle=spin+j*1.256637+seed*.51;
+    float angle=spin+j*1.256637+seed*.51;
     vec2 outward=vec2(cos(angle),sin(angle));
     vec2 side=vec2(outward.y,-outward.x);
     float along=part==0?.009:part==3?.042:part==4?.109:.014;
     float widthAt=part==1?-.018:part==2?.018:.002;
-    layer=(part==0?.147:part==3?.017:part==4?-.073:-.024)*emerge;
-    xz=emerge*(outward*along*(.76+.45*seed)+side*widthAt);
-    facing=part==3?1.23:.18;
+    vec2 xz=emerge*(outward*along*(.76+.45*seed)+side*widthAt);
+    pos=vec3(xz.x,(part==0?.147:part==3?.017:part==4?-.073:-.024)*emerge,xz.y);
+    nrm=normalize(vec3(outward.x,part==3?1.23:.18,outward.y));
+    kind=4.;
   }else if(id<=${tip}){
     int k=id/${sides};
     float i=float(id%${sides});
-    float v=fract(key.y*12.7+float(k)*.382+i*.618+key.z*i)-.5;
-    layer=heights[k]+(k>0&&k<5?base+.079*v:0.);
-    angle=spin+i*6.2831853/float(${sides})+.37*float(k);
-    radius=mix(broad[k],fir[k],pine)*width*(1.+v*.33);
-    if(k<2)radius*=detail;
-    else radius*=1.-detail*(.19+.066*pine+.081*larch);
-    xz=vec2(cos(angle),sin(angle))*radius;
-    facing=k==5?1.:k<2?0.:(layer-.51)*2.7+.31*pine;
-  }else{
-    int card=(id-${tip + 1})/6;
-    float j=float(card);
-    int vertex=(id-${tip + 1})%6;
-    vec2 uv=vec2(float(vertex%3)*.5,float(vertex/3));
-    float seed=fract(j*.618034+key.z);
-    angle=spin+j*2.39996;
-    float h=mix(.358,.318,pine)+mix(.537,.637,pine)*j/float(${sprays})+base*.56;
-    float reach=width*mix(.259-1.02*(h-.61)*(h-.61),.26*(1.025-h),pine);
-    float span=mix(.222,.294*(1.12-h),pine)*(.69+.61*seed)*(1.-.34*poplar);
-    // Folded, drooping fans on spruce. Tilt rounded hardwood clumps
-    // out along the crown so their upper faces are visible from above.
-    vec2 radial=vec2(cos(angle),sin(angle));
-    branch=uv*2.-1.;
-    float fold=abs(branch.x);
-    if(shrub>.5){
-      // Low whortleberry and young growth at sheltered roots. Shrink
-      // the entire fan below its own silhouette before the LOD change.
-      float bush=detail*step(.39,key.y)*(.73+.52*key.x);
-      radius=bush*(.069+.051*seed+.029*uv.y);
-      layer=bush*(.117*uv.y*(.48+.55*seed)-.035*fold-.014);
-      span=.123*bush;
-      facing=.08+.89*uv.y;
-    }else if(pine>.5){
-      radius=reach*(.41+uv.y*.95)*detail;
-      layer=h+detail*span*((-.28+.36*(seed-.5)+.52*larch)*(uv.y-.47)+.167-.48*fold);
-      facing=.68+.38*uv.y-.87*fold;
-    }else{
-      radius=detail*reach*(1.165-.29*fold+branch.y*((.63-h)*1.57+.41*(seed-.5)));
-      layer=h+detail*span*(.691*branch.y+.36*(seed-.5)-.185*fold);
-      facing=(h-.46)*2.84+branch.y*.81;
-      angle+=branch.x*.72;
+    float angle=spin+(i+.5*float(k%2))*6.2831853/float(${sides});
+    float bump=fract(key.y*12.7+float(k)*.382+i*.618+key.z*i)-.5;
+    float y=mix(leafy[k],heights[k],pine)+(k>1&&k<6?base*(1.-heights[k])+.05*bump:0.);
+    float radius=mix(broad[k],fir[k],pine)*width*(1.+bump*mix(.72,.36,pine));
+    if(k<2){radius*=detail;kind=4.;}
+    else{
+      // Retreat behind the foliage, leaving a dense core in the shade.
+      radius*=1.-detail*mix(.36,.9,pine);
+      y=mix(y,mix(.55,.42,pine)+(y-mix(.55,.42,pine))*.84,detail);
+      depthShade=1.-.4*detail;
     }
-    xz=radial*radius+vec2(radial.y,-radial.x)*detail*span*branch.x*mix(.61,.69,uv.y);
+    pos=vec3(cos(angle)*radius,y,sin(angle)*radius);
+    // Broadleaf crowns consist of a few big limbs, never of a clean egg.
+    float lobes=sin(angle*2.+key.x*17.)*.17+sin(angle*3.+y*7.+key.z*23.)*.13;
+    pos.xz*=1.+(1.-pine)*lobes*step(1.5,float(k));
+    pos.y+=(1.-pine)*step(2.5,float(k))*.09*sin(angle+key.y*31.)*(1.-.6*step(6.5,float(k)));
+    float facing=k==7?3.:mix((y-.52)*3.1,.52,pine);
+    nrm=normalize(vec3(cos(angle),facing,sin(angle)));
+    if(k==7)nrm=vec3(0.,1.,0.);
+    leafLayer=pine>.5?larch:2.;
+  }else{
+    int card=(id-${cardStart})/${cardSize};
+    int corner=(id-${cardStart})%${cardSize};
+    float j=float(card);
+    vec2 uv=vec2(float(corner&1)*2.-1.,float(corner>>1)-1.);
+    float seed=fract(j*.618034+key.z);
+    float seed2=fract(j*.7548777+key.x);
+    seedOut=fract(seed*7.13+key.y);
+    branch=uv;
+    if(card>=${clusters}){
+      // Low whortleberry and young growth at sheltered roots.
+      float angle=spin+j*2.39996;
+      vec2 radial=vec2(cos(angle),sin(angle));
+      float bush=detail*step(.52,key.y)*(.7+.5*key.x);
+      pos=vec3(radial.x*.075,.018,radial.y*.075)*bush;
+      pos+=bush*.047*(.7+.6*seed)*(vec3(radial.y,0.,-radial.x)*uv.x+vec3(0.,1.,0.)*(uv.y*.72+.5));
+      nrm=normalize(vec3(radial.x*.4,.9,radial.y*.4));
+      cardX=vec3(radial.y,0.,-radial.x);
+      leafLayer=3.;
+      kind=3.;
+    }else if(pine>.5){
+      // Six boughs per whorl, sixteen whorls. Young shoots at the top point
+      // upwards, the long lower boughs hang down and lift their tips.
+      float f=(floor(j/6.)+.9*seed)/16.;
+      float angle=spin+mod(j,6.)*1.0472+floor(j/6.)*.47+.6*(seed2-.5);
+      vec3 radial=vec3(cos(angle),0.,sin(angle));
+      vec3 lateral=vec3(-radial.z,0.,radial.x);
+      float reach=width*(.168*pow(1.-f,.86)+.025)*(.76+.46*seed2);
+      float along=.5+.5*uv.y;
+      float y=mix(.12+.5*base,.968,f);
+      float droop=mix(.66,-.75,smoothstep(.3,1.,f))*(1.-.55*larch);
+      pos=radial*reach*along*1.04;
+      pos.y=y-reach*droop*along*(1.35-.52*along);
+      // Tilt every bough about its own axis. A ring of level cards would
+      // vanish when seen from the side at eye height.
+      float roll=(fract(seed*3.71)-.5)*1.7;
+      vec3 across=lateral*cos(roll)+vec3(0.,1.,0.)*sin(roll);
+      pos+=across*uv.x*reach*(.66+.18*seed);
+      cardX=across;
+      cardY=normalize(radial-vec3(0.,droop*(1.35-1.04*along),0.));
+      nrm=normalize(radial*(.3+.55*along)+vec3(0.,.86,0.)+across*uv.x*.3);
+      depthShade=(.5+.62*along)*(.8+.24*f);
+      leafLayer=larch;
+      kind=2.;
+    }else{
+      // Golden-angle clusters over an ellipsoid broken up into limbs.
+      float yy=1.-1.62*(j+.5)/float(${clusters});
+      float angle=spin+j*2.39996;
+      float around=sqrt(max(0.,1.-yy*yy));
+      vec3 dir=vec3(cos(angle)*around,yy,sin(angle)*around);
+      float limb=sin(angle*2.+key.x*9.+yy*2.3)*sin(yy*5.2+key.z*11.+angle);
+      float spread=.8+.27*limb+.24*(seed-.5);
+      vec3 radii=vec3(.25*width,.395,.25*width);
+      vec3 centre=vec3(0.,.55+.5*base,0.);
+      pos=centre+dir*spread*radii;
+      vec3 view3=normalize(-(offset+tree.w*pos));
+      vec3 face=normalize(mix(dir,view3,.68)+vec3(.001,.002,.0));
+      vec3 across=normalize(cross(vec3(.03,1.,.02),face));
+      vec3 upward=cross(face,across);
+      float turn=seed2*6.2831853;
+      vec3 a=across*cos(turn)+upward*sin(turn);
+      vec3 b=upward*cos(turn)-across*sin(turn);
+      float size=(.082+.036*seed2)*mix(1.,.76,poplar);
+      cardX=a;
+      cardY=b;
+      leafLayer=2.+step(.5,fract(seed*5.3));
+      vec3 puff=a*uv.x+b*uv.y;
+      pos+=puff*size;
+      // Bend the shading normal around each clump and the whole crown.
+      nrm=normalize(dir+.62*puff);
+      depthShade=(.58+.46*smoothstep(-.75,.62,dir.y))*(.66+.5*smoothstep(-.16,.17,limb*.2+.17*(seed-.5)));
+      kind=1.;
+    }
+    // Grow every card out of its own centre line at the handover.
+    pos=mix(vec3(pos.x*.55,pos.y,pos.z*.55),pos,detail);
   }
-  xz+=vec2(key.z-.5,key.x-.5)*layer*layer*.112;
+  // Neighbouring broadleaf trees differ in height and rise unevenly.
+  if(pine<.5&&kind<2.5&&pos.y>.1)pos.y*=.8+.34*fract(key.x*13.7+key.y);
+  layer=pos.y;
+  pos.xz+=vec2(key.z-.5,key.x-.5)*layer*layer*.07;
   // Sample leaf textures in the unbent branch frame, not sliding through
   // a volume in world space when the wind moves the top of the tree.
-  localPos=tree.w*vec3(xz.x,layer,xz.y)+key*49.;
-  p=offset+tree.w*vec3(xz.x,layer,xz.y);
+  localPos=tree.w*pos+key*49.;
+  p=offset+tree.w*pos;
   float gust=sin(time*1.35+tree.x*.071+tree.z*.093)+.54*sin(time*2.7+spin);
   p.xz+=windAxis*gust*min(29.,windSpeed)*.00146*tree.w*layer*layer*detail;
   p.y-=dot(p.xz,p.xz)/12742000.;
   gl_Position=project(p,1.,99000.);
-  normal=id==${tip}?vec3(0.,1.,0.):normalize(vec3(cos(angle),facing,sin(angle)));
-  float grove=stand*.63+key.z*.37;
-  vec3 hardwood=mix(vec3(.122,.192,.112),vec3(.287,.334,.139),grove);
-  vec3 needle=mix(vec3(.075,.139,.124),vec3(.129,.205,.119),grove);
-  needle=mix(needle,vec3(.192,.262,.11)*(.84+.44*grove),larch);
-  vec3 leaves=mix(hardwood,needle,pine)*(.86+.26*key.y);
-  leaves=mix(leaves,vec3(.194,.254,.101)*(.74+.46*grove),shrub);
-  leaves*=mix(.938,1.11,fract(key.x*13.68+floor(float(id-${tip + 1})/6.)*.62)*spray);
-  tint=mix(vec3(.241,.191,.151),leaves,root?0.:step(float(2*${sides}),float(id)));
+  normal=nrm;
+  vec3 leaves=crownColor(pine,larch,stand*.45+key.z*.55)*(.88+.24*key.y);
+  leaves*=mix(vec3(.98,1.,1.02),vec3(1.05,1.,.94),fract(key.y*5.7+key.x));
+  if(kind==3.)leaves=vec3(.19,.232,.112)*(.78+.4*stand);
+  tint=kind==4.?mix(vec3(.21,.185,.16),vec3(.205,.172,.146),pine):leaves;
 }`
 const frag =
   viewGLSL +
@@ -178,8 +234,10 @@ const frag =
   `
 in vec3 p,localPos,tint,normal;
 in vec2 branch;
-in float layer;
-flat in float pine,pixels,detail,spray,larch,shrub;
+in float layer,depthShade;
+in vec3 cardX,cardY;
+flat in float kind,pixels,detail,larch,seedOut,leafLayer;
+uniform highp sampler2DArray foliageTex;
 uniform float incident,reveal,urbanRange;
 out vec4 frag;
 void main(){
@@ -193,64 +251,65 @@ void main(){
   vec3 point=p+eye;
   vec3 n=normalize(normal);
   float scatter=0.;
-  float occlusion=.57+.41*smoothstep(.24,.94,layer);
-  if(layer>.26||spray>.5){
-    float visible=smoothstep(9.,56.,pixels);
-    float fine=smoothstep(72.,235.,pixels);
-    // Fade cutouts with their projected size. The distant shell always
-    // stays continuous so the canopy neither sparkles nor turns hollow.
-    if(visible>.001){
-      vec3 q=localPos;
-      float clump=noise3(q*vec3(.72,1.17,.72));
-      float leaf=noise3(q*vec3(2.36,3.84,2.36));
-      float twigs=fine>.001?noise3(q*vec3(11.5,17.8,11.5)):.5;
-      float whorl=fract(layer*8.4+.43*clump+.23*leaf);
-      float tier=pine*(1.-smoothstep(.086,.341,whorl));
-      float density=.39*clump+.33*leaf+.28*twigs-.077*tier;
-      float fringe=smoothstep(.29,1.04,dot(branch,branch)+.47*(clump-.5));
-      float edge=1.-smoothstep(.11,.79,abs(dot(p/dist,n)));
-      float side=1.-smoothstep(.19,.78,abs(dot(normalize(p.xz+vec2(.001)),normalize(n.xz+vec2(.001)))));
-      edge=max(edge,side*(1.-smoothstep(.24,.75,abs(p.y)/dist)));
-      float threshold=.19+.122*fine+.356*fringe+mix(.249,.169,spray)*edge;
-      threshold+=.046*larch+.056*shrub;
-      if(shrub>.5){
-        float fruit=noise3(q*vec3(3.9,4.8,3.9));
-        threshold+=.23*(.473-fruit);
-        n=normalize(n+.34*vec3(twigs-.5,fruit-.5,leaf-.5));
-      }
-      alpha*=mix(1.,smoothstep(threshold-.067,threshold+.052,density),visible);
-      if(alpha<.012)discard;
-      occlusion*=1.+visible*((density-.46)*1.63-.19*tier+.127*spray);
-      scatter=visible*(.15+.38*fine)*(.65+twigs)*(1.+.5*larch);
-    }
-  }else{
+  float occlusion=depthShade;
+  // Suppress every frequency before it falls below the size of a pixel.
+  float medium=smoothstep(9.,48.,pixels);
+  float fine=smoothstep(110.,420.,pixels);
+  if(kind>3.5){
     float bark=detail>.01?noise3(localPos*vec3(22.,1.86,22.)):.5;
-    occlusion*=.65+.7*bark;
+    occlusion*=.55+.7*bark;
     if(dist<86.){
       float groove=noise3(localPos*vec3(42.,3.1,42.)+.57*bark);
       float barkScale=1.-smoothstep(34.,86.,dist);
       occlusion*=1.+barkScale*((groove-.5)*.72-.28*(1.-smoothstep(.064,.149,abs(bark-.36))));
       n=normalize(n+barkScale*vec3(.3*(bark-.5),.144,.34*(groove-.5)));
     }
+  }else if(kind<.5){
+    occlusion*=mix(.6,.8,step(1.5,leafLayer))+mix(.4,.2,step(1.5,leafLayer))*smoothstep(.2,.86,layer);
+    if(medium>.001){
+      float clump=noise3(localPos*vec3(.52,.74,.52));
+      // Side views of the same leaf sprays give the closed shell its texture.
+      float leaf=.5+.95*(.5*(texture(foliageTex,vec3(localPos.xy*.15,leafLayer)).r+
+        texture(foliageTex,vec3(localPos.zy*.15,leafLayer)).r)-.42);
+      // Break up the outline of the distant shell. The core behind nearby
+      // foliage stays closed.
+      float rim=1.-smoothstep(.06,.62,abs(dot(p/dist,n)));
+      if(detail<.5&&.62*clump+.38*leaf<rim*.72*smoothstep(18.,60.,pixels))discard;
+      occlusion*=1.+medium*((clump-.5)*1.25+(leaf-.5)*.8);
+      n=normalize(n+medium*.8*vec3(clump-.5,.2*(leaf-.5),leaf-.5));
+    }
+  }else{
+    vec2 leafUV=vec2(.5+.5*branch.x*(seedOut>.5?1.:-1.),.5-.5*branch.y);
+    vec4 leaves=texture(foliageTex,vec3(leafUV,leafLayer),.35);
+    // Close the gaps of small sprays and fade their edge over one texel.
+    // Loose single pixels would crawl along the treetops.
+    float cover=leaves.a+.2*(1.-smoothstep(120.,900.,pixels));
+    if(cover<.42)discard;
+    alpha*=smoothstep(.3,.62,cover);
+    // Individual needles only model the light once they span a pixel.
+    float relief=mix(.45,1.,fine);
+    occlusion*=mix(1.,leaves.r*2.15,.55+.45*medium);
+    vec2 slope=(leaves.gb*2.-1.)*vec2(seedOut>.5?1.:-1.,-1.);
+    n=normalize(n+.62*relief*(cardX*slope.x+cardY*slope.y));
+    scatter=(.24+.3*fine)*(.35+1.3*leaves.r)*(1.+.4*larch);
   }
+  occlusion=max(.06,occlusion);
   // Match the orthophoto's mountain shadow, blue skylight and warm sun.
-  // Diffuse transmission through leaves is small below a shaded ridge.
   float shadow=landShadow(point,vec3(0.,1.,0.));
   float sunlight=(1.-shadow)*(1.-cloudShade(point));
-  float exposure=max(0.,dot(n,sun)*.76+.24);
-  // Enhanced backlit subsurface translucency through foliage crowns.
+  float exposure=max(0.,dot(n,sun)*.8+.2);
   float viewSun=max(0.,dot(p/max(.1,dist),sun));
-  float rim=pow(viewSun,4.2)*scatter+.16*pow(viewSun,6.)*(1.-pine*.35)*smoothstep(.25,.95,layer);
-  vec3 sky=mix(vec3(.57,.67,.796),vec3(.534,.601,.77),warmth);
-  vec3 sunLeaf=sunTint()*vec3(.69,.60,.44)*exposure+mix(vec3(.62,.72,.28),vec3(.96,.74,.32),warmth)*rim;
-  vec3 diffuse=sky*(.80+.20*n.y)+sunLeaf*sunlight*(1.-.74*rain);
-  vec3 col=(tint*diffuse*occlusion+vec3(.012,.024,.044))*light;
+  float rim=pow(viewSun,4.2)*scatter;
+  vec3 sky=mix(vec3(.55,.63,.7),vec3(.534,.601,.77),warmth);
+  vec3 sunLeaf=sunTint()*vec3(1.,.93,.8)*exposure+mix(vec3(.55,.6,.26),vec3(.96,.74,.32),warmth)*rim;
+  vec3 diffuse=sky*skyRatio(n)*(.8+.26*n.y)+sunLeaf*sunlight*(1.-.74*rain);
+  vec3 col=(tint*diffuse*occlusion+vec3(.007,.012,.014))*light;
   float settling=settledSnow(point,rain);
-  if(settling>.035&&(layer>.26||spray>.5)){
+  if(settling>.035&&kind<3.5){
     float patches=noise3(localPos*.83);
     float upward=smoothstep(-.1,.72,n.y+.28*patches+.17*layer);
     float frosted=smoothstep(.29,.82,settling*(upward+.29*patches));
-    col=mix(col,vec3(.754,.801,.864)*diffuse*light*occlusion,frosted*.82);
+    col=mix(col,vec3(.754,.801,.864)*diffuse*light*min(1.,occlusion),frosted*.82);
   }
   float duskShade=warmth*(1.-rain)*smoothstep(.025,.18,sun.y)*(1.-sunlight*smoothstep(.03,.58,exposure));
   col*=mix(vec3(1.),vec3(.67,.825,1.06),duskShade);
@@ -258,7 +317,16 @@ void main(){
   col*=mix(vec3(1.),vec3(.711,.93,1.58),night);
   frag=vec4(atmosphere(col,p),alpha);
 }`
-export const forestShader = (gl) => program(gl, vert, frag)
+export function forestShader(gl) {
+  const shader = program(gl, vert, frag)
+  foliageAtlas(gl)
+  return {
+    ...shader,
+    use(values) {
+      shader.use({ ...values, foliageTex: foliageUnit })
+    },
+  }
+}
 export function vegetation(gl, instances) {
   const { points, groups } = partitionForest(instances)
   const vao = gl.createVertexArray(),
@@ -288,7 +356,7 @@ export function vegetation(gl, instances) {
   }
   const span = (first, n, far) => {
     position(first)
-    gl.drawElementsInstanced(gl.TRIANGLES, far ? farCount : elements.length, gl.UNSIGNED_BYTE, 0, n)
+    gl.drawElementsInstanced(gl.TRIANGLES, far ? farCount : elements.length, gl.UNSIGNED_SHORT, 0, n)
   }
   return {
     trees: true,

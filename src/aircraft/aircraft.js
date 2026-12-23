@@ -6,6 +6,8 @@ import { livery, hullUV, schemes, pigment } from './livery.js'
 import { mesh, program } from '../engine/gl.js'
 import { PI, add, sub, mul, cross, norm, mix, clamp, modelMatrix, orient } from '../engine/math.js'
 import { viewGLSL } from '../engine/sky.js'
+import { landscapeGLSL } from '../engine/landlight.js'
+import { materialsGLSL } from '../engine/materials.js'
 
 const ivory = [0.956, 0.964, 0.98],
   navy = [0.046, 0.074, 0.119],
@@ -225,7 +227,8 @@ export class Shape {
 export function createPlane(gl, a, distant = false) {
   const body = new Shape(),
     gear = new Shape(),
-    rotor = new Shape()
+    rotor = new Shape(),
+    disc = new Shape()
   const id = a.id,
     tbm = id === 'falcon',
     extra = id === 'extra',
@@ -649,6 +652,20 @@ export function createPlane(gl, a, distant = false) {
         ]
         for (const [lo, hi, color] of propBands)
           rotor.surface(hi - lo > 0.2 ? 22 : 8, 16, (u, v) => section(lo + (hi - lo) * u, v), color)
+        // At speed the exposure spans several blade passages. What remains is
+        // the share of each circle which the blades cover.
+        if (!k)
+          for (const [lo, hi, color] of propBands)
+            disc.surface(
+              hi - lo > 0.2 ? 12 : 2,
+              72,
+              (u, v) => {
+                const t = lo + (hi - lo) * u
+                return [r * t * Math.cos(2 * PI * v), r * t * Math.sin(2 * PI * v), 0]
+              },
+              [...color.slice(0, 3), 18],
+              (u) => [2048 * bladeCover(lo + (hi - lo) * u, r, blades), 2048],
+            )
         continue
       }
       if (heli) {
@@ -689,6 +706,7 @@ export function createPlane(gl, a, distant = false) {
     body: body.build(gl),
     gear: gear.build(gl),
     prop: rotor.build(gl),
+    disc: pivots.length && !heli ? disc.build(gl) : null,
     pivots,
     tex: livery(gl, a),
   }
@@ -809,6 +827,11 @@ function rigState(flight) {
     compression: sys?.compression ?? 0,
   }
 }
+export function bladeCover(t, radius, blades) {
+  const chord = 2 * (0.062 + 0.071 * Math.sin(PI * t) - t * 0.021) * Math.cos(0.88 - 0.63 * t)
+  const tip = Math.sqrt(Math.max(0, 1 - t ** 24))
+  return Math.min(0.6, (blades * chord * tip) / (2 * PI * radius * t))
+}
 const planeVert =
   viewGLSL +
   rig +
@@ -836,6 +859,8 @@ void main(){
 `
 const planeFrag =
   viewGLSL +
+  landscapeGLSL +
+  materialsGLSL +
   windows172 +
   markingsGLSL +
   `
@@ -860,6 +885,7 @@ float occlusion(vec3 pos,vec3 normal){
 uniform float alpha,damage,flash,fireGlow;
 uniform vec4 firelight;
 uniform vec3 aircraft;
+uniform mat3 rotation;
 uniform float inside,navLights,landingLight,lengthScale;
 uniform float aperture,visit,skyhawk;
 out vec4 frag;
@@ -958,6 +984,7 @@ void main(){
   vec3 color=base*(vec3(.35,.412,.502)+.18*N.y+.658*tint*diffuse)*light;
   float ao=exp(-abs(airframe.x/lengthScale)*.93)*smoothstep(.26,.29,uv.y)*(1.-smoothstep(.488,.5,uv.y));
   color*=1.-ao*.421;
+  float cut=1.-ao*.421;
   bool nacelle=round(paint.a)==17.;
   bool enamel=round(paint.a)==2.||round(paint.a)==12.||nacelle;
   bool metal=round(paint.a)==3.;
@@ -1007,11 +1034,15 @@ void main(){
       float latch=1.-smoothstep(.006,.006+aa,length(vec2((hatch.x-.017)*.34,hatch.y+.03)));
       float vent=1.-smoothstep(.002,.002+aa,abs(mod(q.x,.016)-.008));
       vent*=1.-smoothstep(.024,.024+aa,max(abs(q.x-.305),abs(q.y+.052)));
-      color*=1.-(1.-smoothstep(.003,.016,aa))*min(.68,.53*line+.45*rivet+.68*latch+.59*vent);
+      float groove=1.-(1.-smoothstep(.003,.016,aa))*min(.68,.53*line+.45*rivet+.68*latch+.59*vent);
+      color*=groove;
+      cut*=groove;
     }else if(uv.y>.25&&uv.y<.5&&airframe.z<2.69*lengthScale){
       vec2 px=vec2(mod(uv.x*2048.,1024.),uv.y*2048.-512.);
       float activeBay=smoothstep(82.,107.,px.x)*(1.-smoothstep(715.,763.,px.x));
-      color*=1.-activeBay*accessPanel(px,uvWidth);
+      float groove=1.-activeBay*accessPanel(px,uvWidth);
+      color*=groove;
+      cut*=groove;
       // A worn strip along the leading edge fades before normal cruise distance.
       float edgeWear=(1.-smoothstep(2.,11.,px.y))*scuff;
       color=mix(color,environment*vec3(.83,.85,.88),.51*edgeWear);
@@ -1038,8 +1069,46 @@ void main(){
     color=mix(color,environment*(.66+.34*base),.77-.19*scuff);
     color+=lit*light*tint*min(vec3(1.68),microfacet(N,-dir,sun,.26+.48*base,.235+.196*scuff));
   }
-  if(!metal&&!enamel)color+=tint*(pow(highlight,476.)*.91+pow(highlight,38.)*.092)*(1.-rain*.85)*lit;
-  color=mix(color,color*vec3(.57,.676,.985)+base*vec3(.079,.097,.16),night);
+  if(environmentPower<.5&&!metal&&!enamel)color+=tint*(pow(highlight,476.)*.91+pow(highlight,38.)*.092)*(1.-rain*.85)*lit;
+  if(environmentPower>.5){
+    // Every part of the airframe shares one physical model: lacquer with a
+    // clear coat, bare metal, laminated glass, rubber seals and tyres.
+    float kind=round(paint.a);
+    float pane=float(glazing||kind==1.),seal=float(gasket);
+    if(paneDist<.05){
+      float w=cockpitShape.x==3.?.009:.019;
+      pane=1.-smoothstep(-paneAA,paneAA,paneDist);
+      seal=(1.-pane)*(1.-smoothstep(w-paneAA,w+paneAA,paneDist));
+    }
+    bool dull=kind==9.||kind==10.;
+    float rough=enamel?.36+.3*scuff:metal?.24+.3*scuff:dull?.88:.5;
+    vec3 finish=base*cut*(enamel?mix(vec3(1.),vec3(.8,.77,.72),scuff*.5):vec3(1.));
+    if(dull)finish*=.8+.4*noise3(airframe*97.);
+    vec3 facing=N;
+    if(!dull)facing=grained(rotation,airframe,N,metal?1.:0.,metal?1.4:.9,metal?.12:.045,rough);
+    finish=mix(finish,vec3(.05,.062,.078),seal);
+    finish=mix(finish,vec3(.022,.04,.06),pane);
+    rough=mix(mix(rough,.62,seal),.06,pane);
+    vec3 place=eye+ray;
+    float open=lit*(1.-.86*cloudShade(place))*(1.-landShadow(place,N));
+    Surface s=surfaceOf(finish,normalize(mix(facing,N,pane)),rough,metal?1.:0.,open);
+    s.coat=max(pane,(enamel?1.-.45*scuff:0.)*(1.-seal));
+    s.rough=clamp(steadyRoughness(s.normal,s.rough),.05,1.);
+    vec3 mirror=reflect(dir,s.normal);
+    vec3 film=surroundings(mirror,.09),room=surroundings(mirror,s.rough);
+    vec3 seen=view*mirror;
+    if(sceneReflection>.5&&seen.z>.03){
+      // The picture behind the aircraft is sharper than the probe.
+      vec2 clip=seen.xy/(lens*seen.z);
+      float blend=1.-smoothstep(.62,.97,max(abs(clip.x),abs(clip.y)));
+      vec3 landscape=textureLod(sceneColour,.5+.5*clip,0.).rgb;
+      film=mix(film,min(landscape*landscape,vec3(6.)),blend);
+      room=mix(room,film,blend*(1.-smoothstep(.05,.32,s.rough)));
+    }
+    vec3 fill=skyFill(s.normal);
+    color=sqrt(illuminate(s,dir,fill*fill,room,film,sun,sunEnergy()));
+    color+=base*(1.-pane)*vec3(.045,.055,.09)*night;
+  }else color=mix(color,color*vec3(.57,.676,.985)+base*vec3(.079,.097,.16),night);
   if(round(paint.a)==13.)color=mix(color,vec3(.108,.122,.138)*(.58+.36*uv.x+.056*sin(uv.x*121.))*light,smoothstep(1.,11.,uv.y));
   if(round(paint.a)==1.)color+=vec3(.969,.59,.255)*night*navLights*(.164+.276*smoothstep(-1.5,1.5,airframe.z/lengthScale));
   if(round(paint.a)==7.){
@@ -1048,14 +1117,16 @@ void main(){
     float lamp=1.-smoothstep(.16,.34,length(lensPos));
     float surround=1.-smoothstep(.3,.55,length(lensPos));
     float white=1.-smoothstep(.096,.238,length((lensUV+vec2(.47,0.))*vec2(1.,.59)));
-    color=mix(vec3(.069,.093,.137),environment,.303+.36*fres);
-    color+=.77*pow(highlight,97.);
+    if(environmentPower<.5){
+      color=mix(vec3(.069,.093,.137),environment,.303+.36*fres);
+      color+=.77*pow(highlight,97.);
+    }
     color+=paint.rgb*(surround*.26+lamp*(.45+navLights*.68))+.38*pow(lamp,4.)*navLights;
     color+=white*vec3(.77,.803,.889)*(.56+navLights*step(.95,fract(time*.91)));
   }
   if(round(paint.a)==5.)color=paint.rgb*(.32+navLights*4.*step(.86,fract(time*.97)));
   if(round(paint.a)==6.)color=paint.rgb*(.19+landingLight*1.18);
-  if(round(paint.a)==9.){
+  if(environmentPower<.5&&round(paint.a)==9.){
    float grain=.66+.3*noise3(airframe*97.)+.19*noise3(airframe*731.);
    color=base*grain*(.34+diffuse+.144*N.y)*light+vec3(.07,.074,.085)*(fres+.41*pow(highlight,22.));
   }
@@ -1075,7 +1146,7 @@ void main(){
     float specular=pow(max(.0,dot(lit,reflected)),8.);
     color+=vec3(1.,.34,.055)*(hot+glow)*(.084+.56*max(0.,dot(lit,N))+.86*specular);
   }
-  frag=vec4(color,alpha);
+  frag=vec4(color,round(paint.a)==18.?alpha*uv.x:alpha);
 }`
 const shadowVert =
   rig +
@@ -1119,7 +1190,7 @@ export class Aircraft {
     const gl = this.gl
     if (this.id !== a.id) {
       if (this.model) {
-        for (const part of ['body', 'gear', 'prop']) this.model[part].dispose()
+        for (const part of ['body', 'gear', 'prop', 'disc']) this.model[part]?.dispose()
         gl.deleteTexture(this.model.tex)
       }
       this.model = createPlane(gl, a)
@@ -1190,7 +1261,7 @@ export class Aircraft {
     const gl = this.gl,
       shader = this.shader,
       a = flight.spec
-    const { body, gear, prop, pivots, tex } = this.model
+    const { body, gear, prop, disc, pivots, tex } = this.model
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
     gl.activeTexture(gl.TEXTURE0)
@@ -1229,11 +1300,19 @@ export class Aircraft {
     }
     if (pivots.length) {
       gl.enable(gl.BLEND)
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(false)
       for (const [index, pivot] of pivots.entries()) {
         const unit = a.id === 'twin' && flight.systems?.fleet?.engines?.[index]
         const spool = unit ? clamp(unit.rpm / 1500) : (flight.systems?.spool ?? 1)
+        const blur = disc ? clamp((spool - 0.15) / 0.35) : 0
+        if (blur) {
+          shader.set('alpha', blur * (inside ? 0.22 : 0.85))
+          shader.set('pivot', pivot)
+          shader.set('local', identity)
+          disc.draw()
+          if (blur === 1) continue
+        }
         const count = spool < 0.08 ? 1 : a.id === 'heli' ? 5 : Math.ceil(13 * spool)
         shader.set(
           'alpha',
@@ -1243,7 +1322,7 @@ export class Aircraft {
               ? 0.28
               : inside
                 ? 0.017
-                : (a.id === 'falcon' ? 0.47 : 1.17) / count,
+                : ((a.id === 'falcon' ? 0.47 : 1.17) * (1 - blur)) / count,
         )
         shader.set('pivot', pivot)
         for (let i = 0; i < count; i++) {

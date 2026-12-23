@@ -1,3 +1,4 @@
+import { indicatedAltitude, standard } from '../flight/pressure.js'
 import { clamp, damp, RAD, DEG, angle } from '../engine/math.js'
 import { SkyhawkPilot } from './c172-pilot.js'
 
@@ -45,7 +46,7 @@ const beacon = 113800
 const padCourse = (v) => String(v || 360).padStart(3, '0') + '°'
 const targetRPM = (power, speed) => clamp(690 + 1780 * power ** 0.72 + speed * 3.5, 690, 2700)
 export class SkyhawkSystems {
-  constructor(start) {
+  constructor(start, lever) {
     const cold = start === 3
     this.alt = !cold
     this.pitot = false
@@ -53,9 +54,7 @@ export class SkyhawkSystems {
     this.amps = 0
     this.charge = 1
     this.volts = cold ? 0 : 28
-    this.rpm = cold
-      ? 0
-      : targetRPM(start === 0 ? 0.61 : start === 2 ? 0.27 : 0, start === 0 ? 51 : start === 2 ? 35 : 0)
+    this.rpm = cold ? 0 : targetRPM(lever, start === 0 ? 51 : start === 2 ? 35 : 0)
     this.oilPressure = cold ? 0 : 55
     this.oilTemp = cold ? 18 : 84
     this.hobbs = 0
@@ -63,7 +62,7 @@ export class SkyhawkSystems {
     this.turnRate = 0
     this.vacuum = cold ? 0 : 1
     this.gyroPitch = this.gyroRoll = this.gyroHeading = 0
-    this.baro = 1013
+    this.baro = this.qnh = standard
     this.hdg = 0
     this.obs = 0
     this.nav = [beacon, 112350]
@@ -155,7 +154,7 @@ export class SkyhawkSystems {
     )
   }
   altitude(feet) {
-    return feet + 27 * (this.baro - 1013)
+    return indicatedAltitude(feet, this.baro, this.qnh)
   }
   receiver(f, runway) {
     const x = runway.x - f.pos[0],

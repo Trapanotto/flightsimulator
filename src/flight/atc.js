@@ -1,4 +1,5 @@
 import { airports, weatherNames, pad } from './data.js'
+import { seaLevelPressure } from './pressure.js'
 
 /**
  * Synthetic Tower/Radio frequencies for all 9 Swiss airports in the simulator.
@@ -16,7 +17,6 @@ export const ATC_STATIONS = {
   LSZR: { name: 'Altenrhein', callsign: 'ALTENRHEIN TWR', freq: '118.650', rwy: '10' },
 }
 
-const QNH_BY_WEATHER = [1024, 1020, 1015, 1008, 1013, 1002, 1009]
 const M_TO_FT = 3.28083989501
 const MS_TO_KT = 1.94384449244
 
@@ -28,7 +28,7 @@ const MS_TO_KT = 1.94384449244
 export function buildAtis(code, settings = {}) {
   const station = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
   const weatherIdx = Math.max(0, Math.min(weatherNames.length - 1, settings.weather ?? 0))
-  const qnh = QNH_BY_WEATHER[weatherIdx] ?? 1013
+  const qnh = seaLevelPressure(weatherIdx)
   const axis = settings.live?.axis ?? [1, 0.17]
   const windMs = Math.abs(settings.wind ?? 0)
   const windKt = Math.round(windMs * MS_TO_KT)

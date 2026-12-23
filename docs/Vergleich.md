@@ -9,7 +9,7 @@ Die Bestandsaufnahme beruht auf der lokalen WebGL2-Version, Testflügen in Edge,
 ## Fortschritte in Version 0.11
 
 - **Grafik & Post-Processing:** AgX-Tonemapping, 9-Tap-Tent/Kawase-Multi-Mip-Bloom, YCoCg-TAA-Varianz-Clipping, 8-Richtungs-Kontakt-AO, dritte ultra-nahe Schattenkaskade `microSun` mit 8-Tap-Poisson-PCF, HDR-`RGBA16F`-Seespiegelung, Dual-Lobe-Henyey-Greenstein-Wolken, Triplanar-Fels an Steilhängen, prozedurale Fassaden-Normalenstörung, Waldrand-Transparenz und dezente Instrumentenspiegelung in der Dämmerung.
-- **Physik:** Entkoppelte 3-Rad-Bodenkräfte (`wheel-forces.js`) mit Lasttransfer, Kamm-Kreis, Seitenwind-Wetterfahnenmoment und Aquaplaning sowie ein reproduzierbarer POH-Abgleich (`poh-calibration.js`: alle acht `Vs1`-Werte innerhalb 0–4 %, ASK 21 B Gleitzahl 33,7 : 1).
+- **Physik:** Entkoppelte 3-Rad-Bodenkräfte (`wheel-forces.js`) mit Lasttransfer, Kamm-Kreis, Seitenwind-Wetterfahnenmoment und Aquaplaning sowie ein reproduzierbarer POH-Abgleich (`poh-calibration.js`: `Vs1` innerhalb 10 %, Reise innerhalb 3 %, Steigen innerhalb 10 %, ASK 21 B Gleitzahl 33,7 : 1).
 - **Audio & Callouts:** Hybrid-Ansatz aus nahtlosen Stereo-Grundloops (`engine-loops.js`) und Echtzeit-AudioWorklet-Synthese plus GPWS-/Funkhöhenmesser-Callouts (`callouts.js`).
 - **Weiterhin offen:** Typgerechte Cockpits für die übrigen sechs Muster, frei begehbare Treppen, echter Funkverkehr/ATC, Live-Verkehr, Jahreszeiten und ein paralleler Leistungsvergleich mit einer installierten MSFS-Version.
 

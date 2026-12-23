@@ -11,6 +11,14 @@ const white = '#f5fbff',
   gold = '#ffc96e',
   dark = '#0a1421bd',
   teal = '#5ee1bb'
+// Top edge for the warning stack, in HUD units. The approach bar and the
+// short messages are page elements that cover this canvas.
+export function warningTop(covers, ratio, height) {
+  let top = 90
+  for (const r of covers)
+    if (r.height && r.top < height * 0.3) top = Math.max(top, r.bottom / ratio + 8)
+  return top
+}
 export class Instruments {
   constructor(canvas) {
     this.canvas = canvas
@@ -38,7 +46,7 @@ export class Instruments {
     c.scale(ratio, ratio)
     const W = w / ratio,
       H = h / ratio
-    const knots = f.speed * 1.94384,
+    const knots = f.indicated * 1.94384,
       ft = f.pos[1] * 3.28084,
       vs = f.vs * 196.85
     const hdg = f.heading * DEG,
@@ -347,28 +355,36 @@ export class Instruments {
           )
         }
       }
-      box(W / 2 - 234, H - 77, 468, 41, 12, dark, '#ffffff40')
-      txt(hint, W / 2, H - 56, 14, white)
+      if (!s.touch) {
+        box(W / 2 - 234, H - 77, 468, 41, 12, dark, '#ffffff40')
+        txt(hint, W / 2, H - 56, 14, white)
+      }
       shadow(6)
       txt(label, 34, 37, 17, white, 'left', 700)
       shadow(0)
       return
     } else if (app.view !== 1) {
-      compass(W / 2, 38, Math.min(520, W * 0.52))
+      const narrow = s.touch && W < 840
+      compass(
+        narrow ? W * 0.29 : W / 2,
+        narrow ? 112 : 38,
+        Math.min(520, W * (narrow ? 0.46 : s.touch ? 0.3 : 0.52)),
+      )
       const small = W < 840
       const base = H - 122
-      dial(
-        120,
-        base,
-        knots,
-        a.cruise * 2.6,
-        'SPEED',
-        'KT',
-        Math.round(f.throttle * 100) + ' %  PWR',
-        cyan,
-      )
-      dial(W - 120, base, ft, 20000, 'ALT', 'FT', Math.round(agl) + ' AGL', teal)
-      if (!small) {
+      if (!s.touch)
+        dial(
+          120,
+          base,
+          knots,
+          a.limit * 2.25,
+          'SPEED',
+          'KT',
+          Math.round(f.throttle * 100) + ' %  PWR',
+          cyan,
+        )
+      if (!s.touch) dial(W - 120, base, ft, 20000, 'ALT', 'FT', Math.round(agl) + ' AGL', teal)
+      if (!small && !s.touch) {
         const display = [
           [a.id === 'heli' ? 'KOLL' : 'PWR', Math.round(100 * f.throttle) + '%'],
           ['V/S', Math.round(vs) + ' ft/m'],
@@ -445,27 +461,41 @@ export class Instruments {
       ? 'STRÖMUNGSABRISS'
       : agl < 350 && !f.onGround && f.vs < -5
         ? 'BODENNÄHE'
-        : f.speed > a.cruise * 1.32
+        : f.indicated > a.limit
           ? 'GESCHWINDIGKEIT'
           : ''
+    const callout = f.callout && f.time < f.callout.until
+    const radio = app.atc?.active && f.time < app.atc.active.until && s.atc !== false
+    let cy =
+      danger || callout || (radio && app.view === 1)
+        ? warningTop(
+            ['approach-aid', 'toast', 'course'].map((id) =>
+              document.getElementById(id).getBoundingClientRect(),
+            ),
+            ratio,
+            h,
+          )
+        : 90
     if (danger) {
-      box(W / 2 - 120, 90, 240, 34, 6, '#ae1528eb')
-      txt(danger, W / 2, 107, 14)
+      box(W / 2 - 120, cy, 240, 34, 6, '#ae1528eb')
+      txt(danger, W / 2, cy + 17, 14)
+      cy += 42
     }
-    if (f.callout && f.time < f.callout.until) {
-      const cy = danger ? 132 : 90
+    if (callout) {
       const p = f.callout.priority ?? 1
       const bg = p >= 3 ? '#ae1528eb' : p === 2 ? '#a8610eeb' : '#0a1525eb'
       const border = p >= 3 ? '#ff9fa7c0' : p === 2 ? '#ffd27dc0' : '#69e5ffaa'
       const bw = Math.max(132, f.callout.text.length * 13 + 38)
       box(W / 2 - bw / 2, cy, bw, 32, 6, bg, border)
       txt(f.callout.text, W / 2, cy + 16, 13, white, 'center', 700)
+      cy += 40
     }
-    if (app.atc?.active && f.time < app.atc.active.until && s.atc !== false) {
+    if (radio) {
       const m = app.atc.active
       const lineText = `${m.freq} ${m.station} · ${m.text}`
       const maxW = Math.min(W - 68, Math.max(300, lineText.length * 6.5 + 32))
-      const y = H - 142
+      // In the cockpit the lower position would cover the instruments.
+      const y = app.view === 1 ? cy : H - 142
       box(W / 2 - maxW / 2, y, maxW, 28, 6, '#081523e0', '#5ee1bb88')
       txt(lineText.slice(0, 110), W / 2, y + 14, 11, teal, 'center', 600)
     }

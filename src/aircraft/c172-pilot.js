@@ -15,7 +15,7 @@ const unsafe = (f) => {
   if (!s.running) return 'Motor aus'
   if (s.c172.vacuum < 0.65) return 'Kreisel prüfen'
   if (f.pos[1] - f.ground < 90) return 'Zu wenig Bodenabstand'
-  if (f.stall || f.speed * Math.exp(-f.pos[1] / 18400) < f.spec.stall * 1.12) return 'Fahrt zu gering'
+  if (f.stall || f.indicated < f.spec.stall * 1.12) return 'Fahrt zu gering'
   if (Math.abs(f.roll) > 0.79 || Math.abs(f.pitch) > 0.45) return 'Fluglage prüfen'
   return ''
 }

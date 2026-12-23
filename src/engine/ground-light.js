@@ -29,7 +29,7 @@ vec3 planeLighting(vec3 color,vec3 p){
     float ratio=distanceToCone/max(1.,forward);
     float coreBeam=(1.-smoothstep(.025,.14,ratio))*(1.-smoothstep(55.,230.,forward));
     float taxiFlood=(1.-smoothstep(.08,.34,ratio))*(1.-smoothstep(24.,120.,forward));
-    float beamPower=mix(.42,1.55,night)*(1.+.4*rain)*smoothstep(1.,6.,forward);
+    float beamPower=mix(.05,1.55,night)*(1.+.4*rain)*smoothstep(1.,6.,forward);
     color+=vec3(1.,.94,.82)*(coreBeam*.36+taxiFlood*.16)*beamPower;
   }
   if(shadowAmount>0.&&planeDelta.y>0.){

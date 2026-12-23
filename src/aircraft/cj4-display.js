@@ -49,9 +49,9 @@ function attitude(c, t, app) {
     hdg = f.heading * DEG
   const route = app.circuit,
     guide = route?.visible && !route.result && !route.taxi ? route.guidance(f) : null
-  const ft = f.pos[1] * 3.28084 + (j.baro - 1013) * 27,
-    kt = f.speed * 1.94384
-  const indicator = kt * Math.exp(-Math.max(0, f.pos[1]) / 18400)
+  const ft = j.altitude(f.pos[1] * 3.28084),
+    kt = f.airspeed * 1.94384
+  const indicator = f.indicated * 1.94384
   const sky = c.createLinearGradient(0, -183, 0, 0)
   sky.addColorStop(0, '#062d76')
   sky.addColorStop(0.66, '#1272c7')

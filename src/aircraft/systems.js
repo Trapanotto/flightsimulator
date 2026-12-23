@@ -1,3 +1,4 @@
+import { seaLevelPressure } from '../flight/pressure.js'
 import { Turboprop, tbmAction } from './tbm.js'
 import { SkyhawkSystems } from './c172-systems.js'
 import { CitationSystems } from './cj4-systems.js'
@@ -36,7 +37,7 @@ export const profiles = {
   bi: [99, 45, 1.83, 160, 'PROP'],
 }
 export class AircraftSystems {
-  constructor(start, spec) {
+  constructor(start, spec, lever = start === 0 ? 0.61 : start === 2 ? 0.27 : 0) {
     this.spec = spec
     this.fms = new Navigator()
     const [capacity, flow, startTime, scale, gauge] = profiles[spec.id]
@@ -52,13 +53,13 @@ export class AircraftSystems {
     this.panel = false
     this.engine = cold || !capacity ? 'off' : 'running'
     this.spool = this.running ? 1 : 0
-    if (spec.id === 'falcon')
-      this.tbm = new Turboprop(cold, start === 0 ? 0.61 : start === 2 ? 0.27 : 0)
-    if (spec.id === 'sport') this.c172 = new SkyhawkSystems(start)
+    if (spec.id === 'falcon') this.tbm = new Turboprop(cold, lever)
+    if (spec.id === 'sport') this.c172 = new SkyhawkSystems(start, lever)
     this.tank = capacity
     if (!capacity) this.fuel = false
     this.mapZoom = spec.id === 'jet' && this.parking ? 13 : 11
     this.cold = cold
+    this.sensed = false
     this.wentFlying = start === 0 || start === 2
     this.compression = start === 1 || cold ? 0.078 : 0
     this.springRate = 0
@@ -67,11 +68,11 @@ export class AircraftSystems {
     this.power = 0
     this.temperature = this.running ? 558 : 22
     if (spec.id === 'jet') {
-      this.cj4 = new CitationSystems(start)
+      this.cj4 = new CitationSystems(start, lever)
       this.cj4.sync(this)
     }
     if (!this.has('flaps')) this.flapPosition = 0
-    this.fleet = createSystems(this, start)
+    this.fleet = createSystems(this, start, lever)
   }
   has(id) {
     if (id === 'gear') return this.spec.retract
@@ -184,7 +185,22 @@ export class AircraftSystems {
     else return ''
     return label + (this[id] ? ' ein' : ' aus')
   }
+  // Outside pressure for the adjustable altimeters. A crew that starts with
+  // running engines has already set it. After a cold start it is up to the
+  // pilot. A change of weather reaches the instruments over about a minute.
+  sensePressure(dt, weather) {
+    const gauge = this.c172 ?? this.cj4
+    if (!gauge) return
+    const qnh = seaLevelPressure(weather)
+    if (this.sensed) gauge.qnh = damp(gauge.qnh, qnh, 0.05, dt)
+    else {
+      gauge.qnh = qnh
+      if (!this.cold) gauge.baro = qnh
+      this.sensed = true
+    }
+  }
   step(dt, f, input, settings) {
+    this.sensePressure(dt, settings?.weather)
     this.fms.sample(dt, f)
     if (this.cj4) this.cj4.step(dt, this, f)
     else if (this.fleet) this.fleet.step(dt, this, f, input, settings)

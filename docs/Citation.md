@@ -22,7 +22,7 @@ Bei einem Drehknopf verringert ein Klick auf die linke Hälfte den Wert, ein Kli
 
 | Bedienelement | Wirkung im Spiel                                                                      |
 | ------------- | ------------------------------------------------------------------------------------- |
-| BARO          | Verändert den simulierten Luftdruck um 1 hPa pro Klick und damit die angezeigte Höhe. |
+| BARO          | Stellt den Höhenmesser um 1 hPa pro Klick ein. Mit dem QNH vom Tower zeigt er die richtige Höhe, 1 hPa Abweichung ergibt 27 ft Fehler. |
 | HDG und ALT   | Versetzen die blauen Marken um 5° und 500 ft. Die Steuerung bleibt in deiner Hand.    |
 | SYNC          | Übernimmt aktuellen Kurs und angezeigte Höhe als Marken.                              |
 | TMR           | Startet, stoppt und löscht die Stoppuhr mit drei aufeinanderfolgenden Klicks.         |

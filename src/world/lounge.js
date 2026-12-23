@@ -5,6 +5,7 @@ import { terminals, tower, engadin, drawDockPanel, dockMessage } from './airport
 import { localPosition, apronStart } from './apron.js'
 import { program, texture } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 
 const black = [0.042, 0.059, 0.078],
   frame = [0.105, 0.136, 0.164],
@@ -352,6 +353,7 @@ void main(){
 }`
 const fragment =
   viewGLSL +
+  materialsGLSL +
   `
 uniform sampler2D signs;
 uniform float fade;
@@ -368,20 +370,18 @@ float channel(float q,float width){
  float d=fwidth(q);
  return (1.-smoothstep(width,width+max(.0001,d),abs(fract(q+.5)-.5)))*(1.-smoothstep(.34,.87,d));
 }
-void main(){
- vec3 N=normalize(n),ray=normalize(p);
- if(dot(N,ray)>0.)N=-N;
- vec3 back=reflect(ray,N);
+// Haze, clouds and sky colour are long functions. The compiler expands each
+// call, so main() evaluates them once for all materials.
+vec4 shaded(vec3 ray,vec3 N,vec3 back,vec3 heaven,float open){
  float specular=max(.0,dot(back,sun));
  float gloss=pow(specular,80.);
  float metal=material.a;
  if(metal==13.){
    vec3 led=texture(signs,label).rgb;
-   frag=vec4(atmosphere(led*(1.05+.12*dusk),p),fade);
-   return;
+   return vec4(led*(1.05+.12*dusk),fade);
  }
  float vertical=1.-abs(N.y);
- float daylight=light*(1.-cloudShade(p+eye)*.72);
+ float daylight=light*(.28+.72*open);
  float direct=max(0.,dot(sun,N))*daylight;
  float nightLight=smoothstep(.08,.95,dusk);
  vec3 tint=vec3(1.,.672,.39);
@@ -403,13 +403,19 @@ void main(){
  }
  if(metal==8.){
    base+=.15*max(channel(x*2.,.013),channel(z*2.,.013));
-   base+=airColor(back)*.12;
+   base+=heaven*.12;
  }
  float entry=(1.-smoothstep(16.,17.,abs(x)))*(1.-smoothstep(4.08,4.29,y));
  float deep=(1.-smoothstep(-.8,.12,z))*(1.-smoothstep(15.,16.,abs(x)));
  vec3 col=base*(vec3(.561,.616,.69)*light+sunTint()*.634*direct+.118*nightLight);
+ if(environmentPower>.5){
+   float layer=metal==2.?4.:metal==1.?0.:5.,rough=metal==1.?.42:metal==2.?.78:.7;
+   vec4 r=relief(local,N,layer,.45);
+   Surface s=surfaceOf(base,normalize(N+.4*r.xyz),clamp(rough*(1.+r.w),.05,1.),0.,1.-.86*(1.-open));
+   col=pbr(s,ray)+.118*nightLight*base;
+ }
  col*=ao*(1.-.31*entry-.22*deep);
- col+=sunTint()*gloss*.31*daylight;
+ if(environmentPower<.5)col+=sunTint()*gloss*.31*daylight;
  float spotlight=1.-smoothstep(.03,1.6,length(vec2(abs(fract(x*.5+.5)-.5)*2.,(4.-y)*.33)));
  col+=base*tint*(.382*spotlight*entry+.57*deep)*(.44+.63*nightLight);
  if(metal==2.&&z>.4){
@@ -423,14 +429,14 @@ void main(){
    float pane=noise2(vec2(floor((x+.01)*.563),floor((y-.43)/3.78)));
    float fresnel=pow(1.-abs(dot(N,ray)),4.);
    float stripe=channel(y*5.64,.102);
-   vec3 sky=airColor(back)*vec3(.56,.728,.805);
+   vec3 sky=heaven*vec3(.56,.728,.805);
    float horizon=smoothstep(-.016,.027,back.y-.016*sin(back.x*19.));
    sky=mix(vec3(.098,.151,.173)*light,sky,horizon);
-   sky+=sunTint()*pow(specular,146.)*daylight;
+   if(environmentPower>.5)sky=sqrt(surroundings(back,.06)*vec3(.7,.84,.9)+14.*sunGloss(N,ray,.12,open));
+   else sky+=sunTint()*pow(specular,146.)*daylight;
    if(metal==4.){
      vec3 reflection=sky*(.67+.14*pane)+vec3(.017,.062,.08);
-     frag=vec4(atmosphere(reflection,p),fade*(.49+.27*fresnel-.314*nightLight));
-     return;
+     return vec4(reflection,fade*(.49+.27*fresnel-.314*nightLight));
    }
    col=sky*(.429+.305*pane)+base*.16*light;
    float busy=smoothstep(.27,.52,pane);
@@ -444,8 +450,7 @@ void main(){
    if(alpha<.077)discard;
    bool code=label.y>.6&&label.x<.5;
    col=code?vec3(.021,.026,.032):vec3(1.,.987,.934)*(1.+nightLight*.226);
-   frag=vec4(atmosphere(col,p),alpha*fade);
-   return;
+   return vec4(col,alpha*fade);
  }
  if(metal==7.)col+=base*(.69+step(11.,y)*nightLight*pow(.5+.5*cos(time*3.25),16.));
  if(metal==11.)col=base*(.82+.58*nightLight);
@@ -456,12 +461,19 @@ void main(){
    col=base*(.82+1.73*beam);
  }
  if(metal==15.)col=vec3(1.);
- frag=vec4(atmosphere(col,p),fade);
+ return vec4(col,fade);
+}
+void main(){
+ vec3 N=normalize(n),ray=normalize(p);
+ if(dot(N,ray)>0.)N=-N;
+ vec3 back=reflect(ray,N);
+ vec4 c=shaded(ray,N,back,airColor(back),1.-cloudShade(p+eye));
+ frag=vec4(atmosphere(c.rgb,p),c.a);
 }`
 export class Lounge {
   constructor(gl) {
     this.gl = gl
-    this.shader = program(gl, vertex, fragment)
+    this.shader = program(gl, vertex, fragment, true)
     this.models = {}
   }
   draw(world, u, guide) {
@@ -472,7 +484,7 @@ export class Lounge {
     if (!terminal) return
     const [x, z] = localPosition(s, apronStart(s.code).along, terminal.side)
     const d = Math.hypot(x - u.eye[0], z - u.eye[2], u.eye[1] - terminal.elevation)
-    if (d >= 3280) return
+    if (d >= 3280 || !this.shader.ready()) return
     const ground = world.elevation([x, 0, z])
     if (!ground || ground.z < 11) return
     this.model = this.models[s.code] ??= architecture(gl, s.code)

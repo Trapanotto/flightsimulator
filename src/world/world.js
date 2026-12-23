@@ -6,18 +6,11 @@ import { mesh, texture } from '../engine/gl.js'
 import { UploadBudget } from '../engine/upload-budget.js'
 import { sampleTerrain } from './quantized.js'
 import { splitTerrainTile } from './cliff-mesh.js'
+import { photoURL } from './photo-url.js'
+import { FinePhotos } from './fine-photos.js'
 
 const base = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/'
-export const photoURL = (z, x, y, layer = 'swissimage') =>
-  'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.' +
-  layer +
-  '/default/current/4326/' +
-  z +
-  '/' +
-  x +
-  '/' +
-  y +
-  '.jpeg'
+export { photoURL }
 const streamOptions = {}
 streamOptions.disk = new TileCache()
 export const stream = new GeoStream(async (url, options) => await fetch(url, options), streamOptions)
@@ -63,6 +56,7 @@ export class World {
     this.active = 0
     this.queue = []
     this.uploads = new UploadBudget()
+    this.fine = new FinePhotos(gl, request)
     // Decode mesh and shoreline together, outside the render loop. The network
     // still has one shared quota, independent of the number of CPU workers.
     const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
@@ -103,6 +97,8 @@ export class World {
     t.picture?.abort()
     this.uploads.cancel('mesh:' + t.key)
     this.uploads.cancel('photo:' + t.key)
+    this.uploads.cancel('fine:' + t.key)
+    this.fine.release(t)
     t.gpu?.dispose()
     if (t.waterTex) this.gl.deleteTexture(t.waterTex)
     if (t.tex) this.gl.deleteTexture(t.tex)
@@ -391,6 +387,7 @@ export class World {
     }
     this.roots.forEach(collect)
     this.drawList.sort((a, b) => a.priority - b.priority)
+    if (!preview && !surroundings) this.fine.update(this, cam, quality, now)
     this.missingImages = this.drawList.reduce((n, t) => n + Number(!t.tex), 0)
   }
   coverage(strip) {
@@ -444,24 +441,34 @@ export class World {
       let ancestor = t.parent
       while (ancestor && !ancestor.tex) ancestor = ancestor.parent
       const scale = ancestor ? 2 ** (ancestor.z - t.z) : 1
-      const mix = t.tex
-        ? !ancestor && t.photoTime <= t.drawn
-          ? 1
-          : clamp((now - Math.max(t.drawn, t.photoTime)) / 460)
-        : 0
+      const fine = t.fine
+      const mix = fine
+        ? clamp((now - fine.time) / 620)
+        : t.tex
+          ? !ancestor && t.photoTime <= t.drawn
+            ? 1
+            : clamp((now - Math.max(t.drawn, t.photoTime)) / 460)
+          : 0
+      if (fine?.under && mix >= 1) {
+        gl.deleteTexture(fine.under)
+        fine.under = null
+      }
       shader.set('detailMix', mix)
       shader.set('cliffReveal', clamp((now - t.drawn) / 630))
       shader.set(
         'parentUV',
-        ancestor ? [t.x * scale - ancestor.x, t.y * scale - ancestor.y, scale] : [0, 0, 1],
+        ancestor && !fine ? [t.x * scale - ancestor.x, t.y * scale - ancestor.y, scale] : [0, 0, 1],
       )
       gl.activeTexture(gl.TEXTURE11)
       gl.bindTexture(gl.TEXTURE_2D, t.waterTex ?? this.dry)
       gl.activeTexture(gl.TEXTURE4)
-      gl.bindTexture(gl.TEXTURE_2D, mix < 1 ? (ancestor?.tex ?? this.baseTexture) : t.tex)
+      gl.bindTexture(
+        gl.TEXTURE_2D,
+        fine ? (fine.under ?? t.tex) : mix < 1 ? (ancestor?.tex ?? this.baseTexture) : t.tex,
+      )
       gl.activeTexture(gl.TEXTURE0)
       shader.set('tile', [t.x0, t.z0, 1 / t.w, 1 / t.h])
-      gl.bindTexture(gl.TEXTURE_2D, t.tex ?? this.baseTexture)
+      gl.bindTexture(gl.TEXTURE_2D, fine?.tex ?? t.tex ?? this.baseTexture)
       t.gpu.draw()
     }
   }

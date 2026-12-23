@@ -1,14 +1,17 @@
+import { engines } from './performance.js'
+
 // Civilian references and sources in docs/Flotte.md. Length and span in metres.
 // The helicopter uses fuselage length and rotor diameter. Speeds in m/s are
 // tuning values for this game, not certified limits or an aircraft manual.
+// `stall` is the clean stall speed, `limit` the highest indicated airspeed.
 /** @type {import('../types').AircraftSpec[]} */
 export const fleet = /** @type {any[]} */ ([
-  ['falcon', 'Daher TBM 960', 'Turboprop', 10.74, 12.83, 104, 33, 4.8, 1.72, 1.7, 'HB-FLX'],
-  ['sport', 'Cessna 172 Skyhawk', 'Hochdecker', 8.3, 11, 61, 24, 3.4, 1.4, 1.32, 'HB-LUX'],
-  ['jet', 'Cessna Citation CJ4 Gen3', 'Businessjet', 16.26, 15.77, 180, 48, 5, 1.02, 2, 'HB-MER'],
-  ['heli', 'Airbus H125', 'Helikopter', 10.93, 10.69, 64, 0, 4.2, 1.32, 1.6, 'HB-SAR'],
-  ['sail', 'Schleicher ASK 21 B', 'Segelflugzeug', 8.35, 17, 34, 19, 0, 1.4, 0.65, 'HB-3108'],
-  ['liner', 'Airbus A320-200', 'Verkehrsflugzeug', 37.57, 35.8, 205, 63, 3.35, 0.59, 4.1, 'HB-ALP'],
+  ['falcon', 'Daher TBM 960', 'Turboprop', 10.74, 12.83, 104, 41.5, 136.8, 1.72, 1.7, 'HB-FLX'],
+  ['sport', 'Cessna 172 Skyhawk', 'Hochdecker', 8.3, 11, 61, 27.6, 83.9, 1.4, 1.32, 'HB-LUX'],
+  ['jet', 'Cessna Citation CJ4 Gen3', 'Businessjet', 16.26, 15.77, 180, 48, 156.9, 1.02, 2, 'HB-MER'],
+  ['heli', 'Airbus H125', 'Helikopter', 10.93, 10.69, 64, 0, 79.7, 1.32, 1.6, 'HB-SAR'],
+  ['sail', 'Schleicher ASK 21 B', 'Segelflugzeug', 8.35, 17, 34, 19, 77.7, 1.4, 0.65, 'HB-3108'],
+  ['liner', 'Airbus A320-200', 'Verkehrsflugzeug', 37.57, 35.8, 205, 75, 180, 0.59, 4.1, 'HB-ALP'],
   [
     'twin',
     'Beechcraft King Air 360',
@@ -16,15 +19,15 @@ export const fleet = /** @type {any[]} */ ([
     14.2,
     17.65,
     113,
-    41.67,
-    4.55,
+    49.5,
+    133.8,
     0.96,
     2.14,
     'HB-CPR',
   ],
-  ['bi', 'Aviat Pitts S-2C', 'Doppeldecker', 5.41, 6.096, 66, 28.8, 5.6, 2.45, 1.16, 'HB-IBX'],
-  ['extra', 'EXTRA 330LX', 'Kunstflug', 6.9, 8, 102, 28.3, 6.8, 3.14, 1.25, 'HB-XRA'],
-]).map(([id, name, type, length, span, cruise, stall, thrust, agility, clearance, reg]) => ({
+  ['bi', 'Aviat Pitts S-2C', 'Doppeldecker', 5.41, 6.096, 66, 29.5, 96.2, 2.45, 1.16, 'HB-IBX'],
+  ['extra', 'EXTRA 330LX', 'Kunstflug', 6.9, 8, 102, 28.3, 113.2, 3.14, 1.25, 'HB-XRA'],
+]).map(([id, name, type, length, span, cruise, stall, limit, agility, clearance, reg]) => ({
   id,
   name,
   type,
@@ -32,7 +35,8 @@ export const fleet = /** @type {any[]} */ ([
   span,
   cruise,
   stall,
-  thrust,
+  limit,
+  thrust: id === 'heli' ? 4.2 : (engines[String(id)]?.static ?? 0),
   agility,
   clearance,
   reg,

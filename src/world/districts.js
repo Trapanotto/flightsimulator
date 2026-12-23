@@ -2,6 +2,8 @@ import { mesh, program } from '../engine/gl.js'
 import { request } from './world.js'
 import { viewGLSL } from '../engine/sky.js'
 import { cityHorizon, districtLimits, districts, StreamPace } from './district-grid.js'
+import { speciesGLSL } from './forest-species.js'
+import { photoGLSL } from './photo-atlas.js'
 import { smooth, envelope, retarget } from './stream-city.js'
 import {
   terrainPlan,
@@ -40,8 +42,8 @@ export class Districts {
     this.gl = gl
     this.terrain = program(gl, terrainPlan, terrainHeights)
     this.roofs = program(gl, roofPlan, roofMask)
-    this.trees = program(gl, viewGLSL + copseVertex, viewGLSL + copseFragment)
-    this.shells = program(gl, viewGLSL + shellVertex, viewGLSL + shellFragment)
+    this.trees = program(gl, viewGLSL + speciesGLSL + copseVertex, viewGLSL + copseFragment)
+    this.shells = program(gl, viewGLSL + photoGLSL + shellVertex, viewGLSL + shellFragment)
     this.frame = gl.createFramebuffer()
     this.atlasTex = gl.createTexture()
     this.tiles = new Map()

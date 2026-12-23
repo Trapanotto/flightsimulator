@@ -11,6 +11,8 @@ import { GroundCover } from '../world/ground-cover.js'
 import { cliffGLSL } from '../world/cliff-mesh.js'
 import { SnowCover } from './snow-cover.js'
 import { Optics } from './optics.js'
+import { Environment, skyFillGLSL } from './environment.js'
+import { materialsGLSL, surfaceMaps } from './materials.js'
 import { program } from './gl.js'
 import { runwayShader, numberTexture } from '../world/runway.js'
 import { airGLSL, cloudShader, lighting, weatherAt } from './weather.js'
@@ -32,6 +34,7 @@ vec4 project(vec3 p,float near,float far){
   return vec4(v.xy/lens, ((far+near)*v.z-2.*near*far)/(far-near),v.z);
 }
 ${airGLSL}
+${skyFillGLSL}
 `
 const full = `
 out vec2 uv;
@@ -68,11 +71,17 @@ const groundVert =
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
 uniform vec4 tile;
+uniform vec3 streamOrigin;
 out vec2 uv;
 out vec3 vpos;
 out vec3 N;
 void main(){
   vec3 here=point+vec3(tile.x,0.,tile.y);
+  // The elevation model includes the old deck of the Quaibrücke. Lower it to
+  // the lake, or its water mask shows through the modelled carriageway.
+  vec2 deck=(here.xz-streamOrigin.xy)/vec2(max(.5,streamOrigin.z),1.)-vec2(-92.,179.7);
+  float along=dot(deck,vec2(.9698,-.2438)),across=dot(deck,vec2(.2438,.9698));
+  if(along>7.&&along<137.&&abs(across)<44.)here.y=min(here.y,405.94);
   N=normal;
   vpos=rockShape(here,here-eye,N);
   vpos.y-=dot(vpos.xz,vpos.xz)/12742000.;
@@ -83,6 +92,7 @@ const groundFrag =
   viewGLSL +
   materialGLSL +
   landscapeGLSL +
+  materialsGLSL +
   runwayShader +
   townsGLSL +
   groundLightGLSL +
@@ -102,9 +112,37 @@ void main(){
   float dist=length(vpos);
   vec3 materialPos=p+vec3(0.,dot(vpos.xz,vpos.xz)/12742000.,0.);
   float pixelScale=max(length(dFdx(materialPos)),length(dFdy(materialPos)));
+  // Turf lies flat, so its footprint is long and narrow. The mean of both
+  // axes keeps blades crisp ahead of the aircraft without shimmering.
+  float turfScale=max(.45*pixelScale,1.25*sqrt(pixelScale*min(length(dFdx(materialPos)),length(dFdy(materialPos)))));
   vec3 surfaceNormal=n;
   vec3 raw=texture(ortho,uv).rgb;
   if(detailMix<1.)raw=mix(texture(parentMap,uv*parentUV.z+parentUV.xy).rgb,raw,detailMix);
+  // Skylit shade in the photographs has a violet cast. Beneath the 3D trees
+  // the picture still shows their crowns: glaring tops beside black gaps.
+  // Even it out over about ten metres to leave a plausible forest floor.
+  raw.g+=.85*max(0.,min(raw.r,raw.b)-raw.g);
+  float standNear=1.-smoothstep(900.,2600.,dist);
+  if(standNear>.01){
+    vec3 broadTone=textureLod(ortho,uv,max(0.,log2(float(textureSize(ortho,0).x))-4.)).rgb;
+    float stock=(1.-smoothstep(.2,.31,dot(broadTone,vec3(.235,.664,.101))))*smoothstep(-.012,.02,broadTone.g-broadTone.r);
+    vec3 floorTone=mix(vec3(dot(broadTone,vec3(.3333))),broadTone,.4)*vec3(1.06,1.,.8);
+    raw=mix(raw,floorTone*(.72+.5*dot(raw,vec3(.3333))/max(.05,dot(broadTone,vec3(.3333)))*.56),.82*stock*standNear*detailMix);
+  }
+  // Beyond the last 3D tree the woods keep the tone and the rough grain of
+  // their crowns instead of fading to the pale green of the photograph.
+  float farWood=smoothstep(1500.,2600.,dist)*smoothstep(.0,.03,raw.g-max(raw.r,raw.b))*
+    (1.-smoothstep(.27,.4,dot(raw,vec3(.235,.664,.101))));
+  if(farWood>.01){
+    float crowns=noise3(materialPos*vec3(.075,.05,.075))-.5;
+    crowns+=.6*(noise3(materialPos*vec3(.21,.13,.21))-.5)*(1.-smoothstep(3.,9.,pixelScale));
+    crowns*=1.-smoothstep(9.,26.,pixelScale);
+    raw=mix(raw,raw*vec3(.74,.77,.7)*(1.+1.1*crowns),farWood);
+  }
+  // Meadows between the summer hay cuts lean towards yellow.
+  float sward=smoothstep(.02,.1,raw.g-max(raw.r,raw.b));
+  raw.r+=.36*sward*(raw.g-raw.r);
+  raw.g-=.05*sward*raw.g;
   float rough=1.-smoothstep(.01,.83,n.y);
   float near=1.-smoothstep(550.,8500.,dist);
   // Fracture planes and bedding follow local relief, independent of the
@@ -128,8 +166,12 @@ void main(){
     stone=clamp(stone+runnel,-.69,.64);
   }
   float grey=dot(raw,vec3(.235,.664,.101));
-  vec3 color=mix(vec3(grey),raw,1.16);
-  color=max(vec3(.0),(color-.25)*1.11+.252);
+  // Photographed shade is bluish and nearly black. Stretching its contrast
+  // turned woodland floors violet, so treat it as neutral, lifted soil.
+  float deep=1.-smoothstep(.05,.27,grey);
+  vec3 color=mix(vec3(grey),raw,1.06);
+  color=mix(color,(grey*.82+.022)*vec3(.98,1.03,.9),.78*deep);
+  color=max(color*.6,(color-.25)*mix(1.08,1.,deep)+.252);
   float exposure=clamp(dot(sun,n),-.5,1.);
   vec2 shore=texture(lakeMask,uv).rg;
   // Shore triangles can rise several metres through a nominally flat mask.
@@ -141,12 +183,12 @@ void main(){
   float mountain=landShadow(p+vec3(0.,water*3.2,0.),surfaceNormal);
   float shadow=1.-(1.-cloudShade(p))*(1.-mountain);
   vec2 precip=frontMotion.w>0.?weatherCell(p.xz,0.).ga:vec2(rain);
-  vec3 indirect=mix(vec3(.57,.67,.796),vec3(.534,.601,.77),warmth);
+  vec3 indirect=mix(vec3(.595,.67,.765),vec3(.534,.601,.77),warmth)*skyRatio(n);
   vec3 diffuse=indirect*(.79+.21*n.y)+vec3(.67,.568,.415)*sunTint()*max(0.,exposure+.08)*(1.-.7*precip.x)*(1.-shadow*.83);
   diffuse=mix(diffuse,vec3(.784,.827,.902),precip.x*.57);
   if(frontMotion.w>0.)diffuse*=1.-.29*precip.x-.094*precip.y;
   color*=diffuse*light*(1.+stone)*(.926+.083*smoothstep(-.09,.05,exposure))*(1.-shadow*.114);
-  color+=vec3(.015,.027,.048)*(1.-grey)*light;
+  color+=vec3(.019,.025,.031)*(1.-grey)*light;
   if(water<.94&&pixelScale<4.&&(shore.g>.005||p.y>1090.)){
     float metres=21.*(1.-shore.g);
     float tilt=smoothstep(.61,.95,surfaceNormal.y);
@@ -219,6 +261,8 @@ void main(){
   }
   if(water>.002){
     vec3 basin=mix(color,vec3(.055,.316,.375)*light,.29);
+    // Lake Zürich and the Limmat carry no glacial silt: dark, greyish green.
+    basin=mix(basin,vec3(.115,.2,.18)*light,.8*(1.-smoothstep(407.5,411.,p.y)));
     if(shore.g>.001){
       // The second mask channel measures distance to land, in metres.
       float shoreMetres=21.*(1.-shore.g);
@@ -226,7 +270,7 @@ void main(){
       float wash=(.22+.39*precip.x+.035*windSpeed)*sin(shoreMetres*2.3+1.58*time+runup*3.);
       float edge=max(.0,shoreMetres+wash+runup*.54);
       float shallow=1.-smoothstep(.26,19.7,edge);
-      vec3 shoal=mix(vec3(.097,.456,.425),vec3(.311,.49,.384),exp(-edge*.437));
+      vec3 shoal=mix(vec3(.112,.4,.385),vec3(.33,.45,.365),exp(-edge*.437));
       basin=mix(basin,shoal*light*(1.-.33*shadow),.58*shallow);
       if(pixelScale<.72){
         vec2 bottom=p.xz+.24*vec2(runup,wash);
@@ -252,7 +296,7 @@ void main(){
     vec3 lake=mix(color*vec3(.76,1.04,1.13),airColor(reflected),.075+.59*pow(1.-abs(rd.y),4.));
     color=mix(color,lake+spec*vec3(1.,.89,.6)+wave*.033,water);
   }
-  if(water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,pixelScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
+  if(water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,turfScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
   color*=mix(vec3(1.),vec3(.711,.93,1.58),night);
   color+=cityLights(p,n,dist,water);
   color=runwaySurface(color,p,dist,rd,shadow);
@@ -316,6 +360,8 @@ export class Atmosphere {
     this.cloudBudget = new CloudBudget(gl)
     this.cloudShadow = new CloudShadow(gl, full, viewGLSL)
     this.mirror = new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
+    this.environment = new Environment(gl, full, this.layers, this.backdrop, this.mirror.terrain)
+    this.surfaces = surfaceMaps(gl, full)
     this.ground = program(gl, groundVert, groundFrag)
     fractureTexture(gl)
     this.groundCover = new GroundCover(gl, viewGLSL)
@@ -357,7 +403,7 @@ export class Atmosphere {
       gl.activeTexture(gl.TEXTURE0)
     }
     upload(32, data.subarray(0, 3 * 32 ** 3))
-    fetch(import.meta.env.BASE_URL + 'cumulus.bin')
+    fetch(import.meta.env.BASE_URL + 'cumulus.bin', { priority: 'low' })
       .then((r) => r.arrayBuffer())
       .then((buf) => {
         if (buf.byteLength !== 128 ** 3 * 3) throw Error('Unvollständiges Wolkenvolumen')
@@ -475,6 +521,9 @@ export class Atmosphere {
     this.cloudShadow.update(uniforms, settings.quality, revision)
     this.layers.render(uniforms, w, h, revision)
     this.cloudBudget.end()
+    if (settings.quality) this.surfaces()
+    uniforms.motionBlur = settings.motionBlur
+    this.environment.update(world, uniforms, settings.quality, revision, this.optics.response.hdr)
     this.mirror.render(
       world,
       cam,
@@ -516,7 +565,7 @@ export class Atmosphere {
     const gl = this.gl
     gl.disable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
     const u = { ...uniforms, inCabin: +inside, slipstream: Math.min(160, speed) }
     gl.bindVertexArray(null)
     if (uniforms.rain) {

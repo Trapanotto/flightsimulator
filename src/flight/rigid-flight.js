@@ -1,32 +1,21 @@
 import { add, angle, basis, clamp, cross, dot, mix, mul, norm } from '../engine/math.js'
+import { density, engines, thrust as propulsion } from './performance.js'
 import { stepWheelForces } from './wheel-forces.js'
 
 // Original gameplay profiles. The inertia radii and aerodynamic derivatives
 // are tuning parameters, not measurements for use on aircraft. Body axes
 // are forward, right and down. Positive p/q/r bank right, pitch up, yaw right.
 // mass, three radii of gyration, chord, nominal CG, fuel CG, stability arm,
-// zero incidence lift, slope, aileron, elevator, rudder, dihedral, induced drag.
+// zero incidence lift, slope, aileron, elevator, rudder, dihedral.
 const tuning = {
-  extra: [891, 1.39, 1.44, 1.95, 1.37, 0.264, 0.247, 2.82, 0, 4.34, 0.154, 0.315, 0.401, 0.006, 0.053],
-  bi: [793, 1.26, 1.17, 1.62, 1.15, 0.247, 0.219, 2.28, 0.066, 4.13, 0.131, 0.308, 0.389, 0.014, 0.074],
-  falcon: [
-    3250, 2.46, 2.38, 3.19, 1.71, 0.241, 0.284, 4.61, 0.214, 4.01, 0.099, 0.29, 0.327, 0.036, 0.053,
-  ],
-  sport: [
-    1037, 1.94, 1.77, 2.38, 1.51, 0.223, 0.297, 3.52, 0.231, 3.96, 0.11, 0.304, 0.343, 0.041, 0.061,
-  ],
-  jet: [
-    7060, 3.1, 3.62, 4.48, 2.25, 0.236, 0.296, 6.71, 0.197, 4.43, 0.065, 0.274, 0.232, 0.051, 0.047,
-  ],
-  twin: [
-    5130, 3.28, 3.04, 4.17, 1.98, 0.221, 0.283, 5.91, 0.222, 4.1, 0.074, 0.283, 0.339, 0.038, 0.051,
-  ],
-  liner: [
-    70960, 7.83, 8.26, 10.42, 4.39, 0.233, 0.29, 15.7, 0.213, 4.19, 0.06, 0.286, 0.188, 0.068, 0.046,
-  ],
-  sail: [
-    519, 2.81, 1.82, 3.15, 0.96, 0.224, 0.247, 3.46, 0.243, 4.46, 0.124, 0.272, 0.446, 0.049, 0.025,
-  ],
+  extra: [891, 1.39, 1.44, 1.95, 1.37, 0.264, 0.247, 2.82, 0, 4.34, 0.154, 0.315, 0.401, 0.006],
+  bi: [793, 1.26, 1.17, 1.62, 1.15, 0.247, 0.219, 2.28, 0.066, 4.13, 0.131, 0.308, 0.389, 0.014],
+  falcon: [3250, 2.46, 2.38, 3.19, 1.71, 0.241, 0.284, 4.61, 0.214, 4.01, 0.099, 0.29, 0.327, 0.036],
+  sport: [1037, 1.94, 1.77, 2.38, 1.51, 0.223, 0.297, 3.52, 0.231, 3.96, 0.11, 0.304, 0.343, 0.041],
+  jet: [7060, 3.1, 3.62, 4.48, 2.25, 0.236, 0.296, 6.71, 0.197, 4.43, 0.065, 0.274, 0.232, 0.051],
+  twin: [5130, 3.28, 3.04, 4.17, 1.98, 0.221, 0.283, 5.91, 0.222, 4.1, 0.074, 0.283, 0.339, 0.038],
+  liner: [70960, 7.83, 8.26, 10.42, 4.39, 0.233, 0.29, 15.7, 0.213, 4.19, 0.06, 0.286, 0.188, 0.068],
+  sail: [519, 2.81, 1.82, 3.15, 0.96, 0.224, 0.247, 3.46, 0.243, 4.46, 0.124, 0.272, 0.446, 0.049],
 }
 // Extra hinge resistance above a type-dependent dynamic pressure.
 // This scales commanded deflection rather than clipping total acceleration.
@@ -38,23 +27,8 @@ const sections = [-0.396, -0.13, 0.13, 0.396]
 const weight = [0.209, 0.291, 0.291, 0.209]
 const setup = {}
 for (const [id, values] of Object.entries(tuning)) {
-  const [
-    mass,
-    i,
-    j,
-    k,
-    chord,
-    cg,
-    arm,
-    tail,
-    camber,
-    slope,
-    aileron,
-    elevator,
-    rudder,
-    dihedral,
-    induced,
-  ] = values
+  const [mass, i, j, k, chord, cg, arm, tail, camber, slope, aileron, elevator, rudder, dihedral] =
+    values
   setup[id] = {
     mass,
     i,
@@ -70,7 +44,6 @@ for (const [id, values] of Object.entries(tuning)) {
     elevator,
     rudder,
     dihedral,
-    induced,
   }
 }
 // Fuel changes mass, CG and principal moments about the CG. The effective
@@ -197,7 +170,7 @@ function integrate(f, h, control, profile, mass, rho, effect, gust) {
     const resistance =
       weight[k] *
       sectionQ *
-      (profile.induced * (1 - effect * 0.48) * cl * cl +
+      (engines[a.id].induced * (1 - effect * 0.48) * cl * cl +
         sep * (0.167 + 1.02 * Math.sin(incidence) ** 2))
     normal += lift
     rolling -= y * lift
@@ -246,14 +219,9 @@ function integrate(f, h, control, profile, mass, rho, effect, gust) {
   f.attitude = advanceAxes(b, (p + f.rollRate) * 0.5, (q + f.pitchRate) * 0.5, (r + f.yawRate) * 0.5, h)
   const right = windRight(dir, b)
   const up = norm(cross(right, dir))
-  const thrust = a.thrust * power * rho ** 0.55 * clamp(1.26 - (0.65 * speed) / a.cruise, 0.2, 1.2)
-  const ref = ((a.cruise * 0.84) / a.stall) ** 2
-  const cd0 =
-    a.id === 'sail'
-      ? 0.0058
-      : Math.max(0.011, ((a.thrust * 0.61 * 0.715) / g - profile.induced / ref) / ref)
+  const thrust = propulsion(a, power, speed, rho)
   const cd =
-    cd0 +
+    engines[a.id].cd0 +
     flap * 0.039 +
     (a.retract ? f.gearPos * 0.009 : 0) +
     control.brake * 0.048 +
@@ -270,7 +238,7 @@ function integrate(f, h, control, profile, mass, rho, effect, gust) {
   )
   acceleration[1] -= g
   const velocity = add(mul(dir, speed), mul(acceleration, h))
-  f.speed = Math.min(Math.hypot(...velocity), a.cruise * 1.78)
+  f.speed = Math.min(Math.hypot(...velocity), a.limit * 1.7)
   const direction = f.speed > 1e-8 ? norm(velocity) : dir
   const newRight = windRight(direction, f.attitude)
   f.path = { f: direction, r: newRight, u: norm(cross(newRight, direction)) }
@@ -278,7 +246,7 @@ function integrate(f, h, control, profile, mass, rho, effect, gust) {
 export function rigidFlight(f, dt, input, turbulence) {
   const a = f.spec,
     profile = setup[a.id],
-    rho = Math.exp(-Math.max(0, f.pos[1]) / 9200)
+    rho = density(f.pos[1])
   f.dynamics ??= begin(f, profile, rho)
   const mass = balance(f)
   const effect = groundFactor(f.pos[1] - f.ground - 0.2 * a.clearance, a.span)

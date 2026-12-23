@@ -62,8 +62,10 @@ export class LakeMirror {
       if(p.y<level-.12||texture(lakeMask,uv).r>.47)discard;
       vec3 col=texture(ortho,uv).rgb;
       if(detailMix<1.)col=mix(texture(parentMap,uv*parentUV.z+parentUV.xy).rgb,col,detailMix);
+      // Grade the photograph like the shore above it.
+      col.g+=.85*max(0.,min(col.r,col.b)-col.g);
       float grey=dot(col,vec3(.235,.664,.101));
-      col=max(vec3(.0),(mix(vec3(grey),col,1.16)-.25)*1.11+.252);
+      col=max(vec3(.0),(mix(vec3(grey),col,1.02)-.25)*1.05+.252);
       float shadow=cloudShade(p);
       vec2 weather=frontMotion.w>0.?weatherCell(p.xz,0.).ga:vec2(rain);
       float direct=max(0.,dot(normalize(N),sun)+.09)*(1.-shadow*.86)*(1.-weather.x*.72);

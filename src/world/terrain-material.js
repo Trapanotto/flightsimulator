@@ -116,7 +116,7 @@ float outcrop(vec3 p,float px,float weight,inout vec3 raw,inout vec3 n){
   // Stronger slope-based triplanar rock replacement on steep cliffs where
   // orthophotos stretch vertically.
   float cliffMask=1.-smoothstep(.35,.62,n.y);
-  raw=mix(raw,shale,(.42+.36*cliffMask)*weight*face*(1.-smoothstep(.48,.82,raw.b)));
+  raw=mix(raw,shale,(.42+.48*cliffMask)*weight*face*(1.-smoothstep(.48,.82,raw.b)));
   // Weathered ledges and steep cross-cutting seams have different tangent
   // directions. Relief affects the sun term, not the shoreline or shadows.
   // The orthophoto stretches along near vertical surfaces. Project on two
@@ -131,8 +131,8 @@ float outcrop(vec3 p,float px,float weight,inout vec3 raw,inout vec3 n){
   vec3 wall=vec3(slab.z*az,slab.w,slab.z*(1.-az));
   vec3 broken=mix(vec3(.322,.353,.391),vec3(.585,.539,.475),clamp(slab.y+.54+.47*bed.x,.0,1.));
   raw=mix(raw,broken,(.32+.28*cliffMask)*cut*weight*(1.-smoothstep(.48,.82,raw.b)));
-  n=displacedNormal(n,wall*(.16+.86*edge)*cut*weight);
-  float stone=.44*bed.x+cut*(.29*slab.y-.41*edge);
+  n=displacedNormal(n,wall*(.22+.5*edge)*cut*weight);
+  float stone=.4*bed.x+cut*(.32*slab.y-.13*edge);
   if(local>.001){
     vec4 grit=reliefTap(p*.74,px*.95);
     vec3 tilt=bed.yzw*vec3(.27,1.03,.24)+joint.yzw*vec3(.67,.31,.62);
@@ -151,7 +151,7 @@ float outcrop(vec3 p,float px,float weight,inout vec3 raw,inout vec3 n){
       r.y+=grit.z*.97+.56*grit.w;
       vec4 seams=facet(r,px*1.9);
       float section=smoothstep(-.26,.13,grit.y+.7*grit.z+.75*joint.x);
-      chips=(.3*seams.y-.35*section*(1.-smoothstep(.023,.16,seams.x)))*(1.-smoothstep(.13,.53,px));
+      chips=(.3*seams.y-.12*section*(1.-smoothstep(.023,.16,seams.x)))*(1.-smoothstep(.13,.53,px));
     }
     stone+=local*(.34*grit.x+pores-.183*split-.154*ledge+chips);
   }
@@ -206,7 +206,7 @@ vec3 pasture(vec3 p,vec3 n,float px,float dist,vec3 raw,vec3 color,float lit){
   // low gradients in the bright grass of the valley floor.
   float field=(1.-woods)*smoothstep(.93,.999,n.y)*(1.-smoothstep(820.,1420.,p.y));
   float ripe=smoothstep(-.14,.32,meadow.x+.52*patches.x);
-  color=mix(color,color*vec3(1.21,.967,.93),grass*ripe*(1.-woods)*(1.-smoothstep(4.,9.,px)));
+  color=mix(color,color*vec3(1.07,1.01,.9),grass*ripe*(1.-woods)*(1.-smoothstep(4.,9.,px)));
   if(field>.015&&px<2.7){
     float course=dot(p.xz,vec2(.677,-.735))+meadow.x*2.35+patches.x*.31;
     float swath=cos(course*1.22);
@@ -229,7 +229,15 @@ vec3 pasture(vec3 p,vec3 n,float px,float dist,vec3 raw,vec3 color,float lit){
       vec4 blades=reliefTap(q*vec3(17.,2.7,7.),px*21.);
       float tips=smoothstep(.109,.49,blades.x+.34*tufts.x);
       float fade=(1.-.81*woods)*(1.-smoothstep(.034,.16,px));
-      mottling+=fade*blades.x*.52;
+      mottling+=fade*blades.x*.7;
+      if(px<.05){
+        // Single stems, and clover or buttercups scattered between them.
+        vec4 stems=reliefTap(q*vec3(59.,8.,23.),px*62.);
+        float crisp=fade*(1.-smoothstep(.012,.05,px));
+        mottling+=crisp*(.85*stems.x+.5*lit*dot(stems.yw,sun.xz));
+        float bloom=smoothstep(.2,.3,stems.x)*smoothstep(.04,.2,patches.x);
+        color=mix(color,vec3(.72,.62,.2)*light*(.4+.6*lit),.5*grass*crisp*bloom);
+      }
       color+=grass*fade*tips*vec3(.104,.097,.052)*(.24+.76*lit)*light;
     }
   }

@@ -2,6 +2,7 @@ import { program } from '../engine/gl.js'
 import { Shape } from '../aircraft/aircraft.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { Mobility } from './routes.js'
 import { LocalLife } from './living-motion.js'
 import { lifeModels } from './living-models.js'
@@ -192,6 +193,7 @@ void main(){
 const fragment =
   viewGLSL +
   landscapeGLSL +
+  materialsGLSL +
   `
 flat in vec4 paint;
 in vec3 local,vpos,n;
@@ -205,6 +207,18 @@ void main(){
  vec3 at=vpos+eye;
  float occlusion=max(cloudShade(at)*.74,landShadow(at,N));
  vec3 col=base*light*(.456+.144*N.y+.62*max(0.,dot(N,sun))*(1.-occlusion));
+ if(environmentPower>.5){
+    // Lacquer over primer, tinted glass, rubber and moulded plastic.
+    bool lacquer=paint.a==2.,pane=paint.a==1.;
+    float rough=lacquer?.4:pane?.07:.68;
+    float dark=max(base.r,max(base.g,base.b));
+    if(!lacquer&&!pane&&dark<.09)rough=.86;
+    Surface s=surfaceOf(pane?min(base,vec3(.07,.09,.11)):base,N,rough,0.,1.-occlusion);
+    s.coat=lacquer||pane?1.:0.;
+    s.ao=boat<.5?.35+.65*smoothstep(.04,.69,local.y):.55+.45*smoothstep(-.1,.5,local.y);
+    col=pbr(s,normalize(vpos));
+    if(pane)col+=boat*max(night,.65*dusk)*vec3(.94,.622,.287)*(.83+.15*sin(floor(local.z)*19.));
+ }else{
  if(paint.a==2.){
     vec3 ray=reflect(normalize(vpos),N);
     float rim=pow(1.-clamp(dot(N,-normalize(vpos)),0.,1.),4.);
@@ -214,6 +228,7 @@ void main(){
  if(paint.a==1.){
     col+=airColor(reflect(normalize(vpos),N))*.264;
     col+=boat*max(night,.65*dusk)*vec3(.94,.622,.287)*(.83+.15*sin(floor(local.z)*19.));
+ }
  }
  if(paint.a==3.)col+=paint.rgb*(.6+night*2.);
  frag=vec4(atmosphere(col,vpos),1.);
@@ -346,7 +361,15 @@ export class SurfaceTraffic {
           'bodyColor',
           ship ? [0.064, 0.168, 0.248] : colors[Math.floor(seed * colors.length)],
         )
-        this.objects[ship ? 2 : seed < 0.186 ? 1 : 0].draw()
+        const object = this.objects[ship ? 2 : seed < 0.186 ? 1 : 0]
+        object.draw()
+        if (distance < 700)
+          u.movers?.push({
+            id: `${v.seed}-${v.speed}`,
+            pose: [-dz * scale, 0, dx * scale, 0, scale, 0, -dx * scale, 0, -dz * scale],
+            pos: pos.slice(),
+            draw: () => object.draw(),
+          })
       }
       if (Math.max(u.night, u.dusk) > 0.05) {
         const front = dx * delta[0] + dz * delta[2] < 0

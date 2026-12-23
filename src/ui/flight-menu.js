@@ -3,6 +3,15 @@ import { normal } from '../flight/departures.js'
 import { icon } from './icons.js'
 
 export const keyMap = {
+  Touchscreen: [
+    ['Knüppel', 'Rechts unten · fliegen, am Boden lenken, zu Fuss gehen'],
+    ['Schub', 'Hebel links nach oben oder unten schieben'],
+    ['◀ ▶', 'Seitenruder halten'],
+    ['Ziehen', 'Auf der Landschaft umsehen'],
+    ['Spreizen', 'Mit zwei Fingern zoomen'],
+    ['Mehr', 'Checkliste, Karte, Flughelfer, Parkbremse, Licht und Trimmung'],
+    ['Bedienung', 'Tasten aus- und einblenden'],
+  ],
   'Fliegen & Rollen': [
     ['W S', 'Schub oder Kollektiv erhöhen / senken'],
     ['↑ ↓', 'Nase senken / heben'],

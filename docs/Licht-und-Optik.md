@@ -23,6 +23,30 @@ Ab **Hoch** sammelt der Renderer bis zu acht unterschiedliche Teilpixelpositione
 
 Wenn der Browser es unterstützt, halten 16-Bit-Gleitkommapuffer helle Wolkensäume und Reflexe bis zur Belichtung fest. Die GPU misst die mittlere logarithmische Helligkeit und komprimiert Lichtspitzen für die normale Bildschirmausgabe. Auf Geräten ohne diese Erweiterung verwendet der Renderer 8-Bit-Puffer. Die hellsten Stellen können damit weniger Zeichnung haben. Die Ausgabe erfolgt in SDR.
 
+## Licht, Materialien und Bildaufbau
+
+Ab **Hoch** liefert ein berechnetes HDR-Umgebungsbild das indirekte Licht. Es folgt Sonnenstand, Bewölkung und Gelände und beleuchtet Flugzeuge, Cockpits, Gebäude, Fahrzeuge und Vegetation. Es ist keine fotografierte HDRI-Datei. Lack, Metall, Leder, Beton und Glas verwenden dasselbe GGX-Modell mit Normalen- und Rauheitskarten. Die Karten entstehen beim Start auf der GPU und müssen nicht heruntergeladen werden.
+
+Nach der Szene folgen Kontaktschatten, zeitliche Kantenglättung mit Bewegungsvektoren, Bewegungsunschärfe, ein schwacher Lichthof und die filmische Tonwertkurve. Bewegte Flugzeuge und Fahrzeuge haben eigene Bewegungsvektoren. Laufende Propeller erscheinen als gleichmässige Scheibe. Ihre Deckkraft entspricht der Fläche der Blätter auf dem jeweiligen Radius.
+
+**Bewegungsunschärfe** lässt sich in den Einstellungen abschalten und ist bei reduzierter Bewegung im Betriebssystem von Anfang an aus. **Auflösung anpassen** senkt die Auflösung auf bis zu 55 Prozent pro Seite, wenn die Bildrate unter etwa 38 Bilder pro Sekunde fällt. Bringt das keinen Gewinn, bleibt die Auflösung hoch.
+
+GPU-Zeit in Edge ohne sichtbares Fenster, TBM 960 über Samedan, Fenster 2560 × 1440. Alt und neu liefen unter derselben Fremdlast abwechselnd. Die absoluten Werte liegen deshalb höher als auf einem freien PC.
+
+| Stufe | Vorher, Median | Neu, Median | Vorher, 90. Perzentil | Neu, 90. Perzentil |
+| --- | ---: | ---: | ---: | ---: |
+| Leistung | 1,6 ms | 1,3 ms | 2,3 ms | 2,0 ms |
+| Hoch, zwei Läufe | 11,9 und 14,6 ms | 14,9 und 15,5 ms | 14,4 und 17,5 ms | 20,0 und 17,9 ms |
+| Ultra | 14,9 ms | 12,3 ms | 17,6 ms | 14,8 ms |
+
+Ein früherer Lauf mit weniger Fremdlast ergab auf **Hoch** 4,9 ms vorher und 5,4 ms neu.
+
+## Start und Mobilgeräte
+
+Die Anzeige im Hauptmenü nennt den Fortschritt in Prozent. Sie setzt sich aus Grafik und Startgebiet zusammen, läuft nie zurück und zeigt 100 Prozent erst, wenn beides bereit ist. Die Shader werden parallel übersetzt. Lounge und Quaianlagen folgen im Hintergrund.
+
+Auf Telefonen und Tablets ohne Maus gelten **Leistung** und **Auflösung anpassen** als Vorgabe. Die Bildfläche ist dort auf rund 0,9 Megapixel begrenzt. Gespeicherte Einstellungen haben Vorrang. Die Bedienung beschreibt [Touch-Steuerung](Touch-Steuerung.md). Die Messungen für Mobilgeräte stammen aus einer Emulation mit vierfach gebremster CPU, nicht von einem echten Telefon. Dort sank die Zeit bis zum fertigen Startgebiet in je einem Kaltstart von 34,7 auf 14,2 Sekunden. Ein Suchraster für Geländehöhen hob die Bildrate im Flug über Interlaken von rund 20 auf 56 Bilder pro Sekunde.
+
 ## Messung im Cockpit
 
 Lokaler Kurztest in Microsoft Edge ohne sichtbares Fenster, **Ultra**, 1600 × 900 Pixel, 13 Uhr, Flughelfer an, Ton und HUD aus. Pro Flugzeug 2,1 Sekunden Warmlauf und anschliessend 4,6 Sekunden Messzeit. Die Bildrate ist der Mittelwert der Browserframes des gesamten Spiels. Das Testgelände aus `tests/route-fixture.js` verwendet ein vereinfachtes Höhenprofil ohne echte Luftbilder.

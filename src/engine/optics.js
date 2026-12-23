@@ -1,4 +1,4 @@
-import { CameraResponse, temporalGLSL } from './camera-response.js'
+import { CameraResponse, airLightGLSL } from './camera-response.js'
 import { wavesGLSL } from '../world/lake-waves.js'
 import { program } from './gl.js'
 
@@ -62,43 +62,21 @@ vec3 reflectedScene(vec3 origin,vec3 ray,vec3 sky){
     sky=mix(sky,textureLod(sceneMap,loc,0.).rgb,valid(loc));
   return sky;
 }
-float luma(vec3 v){return dot(v,vec3(.299,.587,.114));}
-${temporalGLSL}
-vec3 antialias(vec3 base,vec2 tc,vec2 px,out vec3 yMean,out vec3 yStd){
-  vec3 a=texture(sceneMap,tc+px*vec2(-1.,-1.)).rgb;
-  vec3 b=texture(sceneMap,tc+px*vec2(1.,-1.)).rgb;
-  vec3 c=texture(sceneMap,tc+px*vec2(-1.,1.)).rgb;
-  vec3 d=texture(sceneMap,tc+px).rgb;
-  vec3 n=texture(sceneMap,tc+vec2(0.,-px.y)).rgb;
-  vec3 s=texture(sceneMap,tc+vec2(0.,px.y)).rgb;
-  vec3 w=texture(sceneMap,tc+vec2(-px.x,0.)).rgb;
-  vec3 e=texture(sceneMap,tc+vec2(px.x,0.)).rgb;
-  // Compute 3x3 YCoCg moments for variance-clipped TAA.
-  vec3 yb=rgbToYCoCg(base),ya=rgbToYCoCg(a),yd2=rgbToYCoCg(b),yc=rgbToYCoCg(c),yd=rgbToYCoCg(d);
-  vec3 yn=rgbToYCoCg(n),ys=rgbToYCoCg(s),yw=rgbToYCoCg(w),ye=rgbToYCoCg(e);
-  vec3 m1=yb+ya+yd2+yc+yd+yn+ys+yw+ye;
-  vec3 m2=yb*yb+ya*ya+yd2*yd2+yc*yc+yd*yd+yn*yn+ys*ys+yw*yw+ye*ye;
-  yMean=m1*(1./9.);
-  yStd=sqrt(max(vec3(0.),m2*(1./9.)-yMean*yMean));
-  vec4 l=vec4(luma(a),luma(b),luma(c),luma(d));
-  float lo=min(min(l.x,l.y),min(l.z,l.w)),hi=max(max(l.x,l.y),max(l.z,l.w));
-  if(hi-lo<max(.05,hi*.139)){
-    // Restore fine contrast after bilinear terrain sampling. Limit the
-    // change to avoid halos on silhouetted peaks and luminous edges.
-    vec3 band=base-.25*(a+b+c+d);
-    return base+clamp(band*.51,vec3(-.024),vec3(.024));
-  }
-  vec2 dir=vec2((l.z+l.w)-(l.x+l.y),(l.x+l.z)-(l.y+l.w));
-  dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.03125*dot(l,vec4(1.))+.0078),-5.,5.)*px;
-  vec3 filtered=.5*(textureLod(sceneMap,tc-dir*.183,0.).rgb+textureLod(sceneMap,tc+dir*.183,0.).rgb);
-  return mix(base,filtered,.69);
+// Mirror image of sun or moon in waves with this spread of slopes, linear.
+float glitter(vec3 n,vec3 rd,vec3 lamp,float slope){
+  vec3 h=normalize(lamp-rd);
+  float nl=max(0.,dot(n,lamp)),nv=max(.03,-dot(n,rd)),nh=max(0.,dot(n,h));
+  float a2=2.*slope*slope,d=nh*nh*(a2-1.)+1.;
+  float shade=.5/max(.002,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+  float f=.02+.98*pow(1.-max(0.,dot(lamp,h)),5.);
+  return min(26.,f*nl*shade*a2/(d*d));
 }
+float luma(vec3 v){return dot(v,vec3(.299,.587,.114));}
+${airLightGLSL}
 void main(){
   vec2 tc=uv*.5+.5;
   vec4 scene=texture(sceneMap,tc);
-  vec2 px=1./viewport;
-  vec3 lower,upper;
-  vec3 col=antialias(scene.rgb,tc,px,lower,upper);
+  vec3 col=scene.rgb;
   float z=linearDepth(tc);
   vec3 origin=vec3(uv*lens,1.)*z;
   vec3 local=origin*view;
@@ -152,75 +130,31 @@ void main(){
       mirror=mix(fallback,mirror,weight);
     }
     float cosine=clamp(-dot(rd,n),0.,1.);
-    float fresnel=.052+(.92-.077*breeze)*pow(1.-cosine,3.7);
-    float roughness=clamp(.094+.65*breeze+.27*waterRain+min(.24,footprint*.12),0.,1.);
-    float sunPath=pow(max(0.,dot(ray,sun)),mix(3650.,481.,roughness));
-    float moonPath=pow(max(0.,dot(ray,moon)),mix(1980.,362.,roughness));
+    // Fresnel of water (n = 1.33), averaged over the wave slopes that are
+    // smaller than a pixel (after Bruneton et al.).
+    float slope=mix(.045,.1+.12*breeze,smoothstep(.1,3.,footprint))+.05*waterRain;
+    float fresnel=.02+.98*pow(1.-cosine,5.*exp(-2.69*slope))/(1.+22.7*pow(slope,1.5));
+    float sunPath=glitter(n,rd,sun,slope),moonPath=glitter(n,rd,moon,slope+.02);
     float visible=(1.-smoothstep(.16,.91,blocked))*(1.-waterRain)*exp(-.00023*z*inversion.y);
-    vec3 lightPath=mix(1.14*sunTint()*sunPath,vec3(.472,.661,.988)*moonPath,night);
+    vec3 tint=sunTint()*light;
+    vec3 lightPath=visible*mix(1.32*tint*tint*sunPath,vec3(.004,.008,.018)*moonPath,night);
     // The source buffer contains display colours. Blend approximate
     // radiances to keep the sky highlights luminous across the water.
     float sheltered=clamp(.61*waterRain+.31*cover+.39*inversion.y,.0,.78);
     vec3 depthColor=col*mix(vec3(.658,.804,.906),vec3(.717,.718,.742),sheltered);
     vec3 reflectedColor=mirror*vec3(.893,.953,.973);
-    vec3 water=sqrt(mix(depthColor*depthColor,reflectedColor*reflectedColor,fresnel));
-    water+=visible*lightPath+crest*vec3(.059,.118,.13)*light;
+    // Zürich: short, crossing river ripples blend the sky with the houses
+    // on the banks. The mirror image loses its deep blue.
+    float river=1.-smoothstep(407.5,411.,world.y);
+    reflectedColor=mix(reflectedColor,luma(reflectedColor)*vec3(.88,1.,.95),.62*river);
+    fresnel*=1.-.22*river;
+    vec3 water=sqrt(mix(depthColor*depthColor,reflectedColor*reflectedColor,fresnel)+lightPath);
+    water+=crest*vec3(.059,.118,.13)*light;
     col=mix(col,water,shore);
-  }else if(z<450.){
-    // 8-direction dual-radius horizon-based contact darkening at the bases of
-    // buildings, quay walls, apron vehicles, trees and rocky ridges.
-    float occ=0.;
-    for(int i=0;i<8;i++){
-      float a=float(i)*.785398+fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*.785398;
-      vec2 dir=vec2(cos(a),sin(a))*px;
-      float r1=2.2+float(i&1)*1.4;
-      float r2=r1*2.4;
-      float z1=linearDepth(tc+dir*r1);
-      float z1o=linearDepth(tc-dir*r1);
-      float z2=linearDepth(tc+dir*r2);
-      float z2o=linearDepth(tc-dir*r2);
-      float f1=(z-z1)/max(.15,z*.008);
-      float f2=(z-z2)/max(.22,z*.014);
-      float s1=smoothstep(.16,1.8,f1)*(1.-smoothstep(1.8,12.,f1))*smoothstep(.04,.85,(2.*z-z1-z1o)/max(.1,z*.004));
-      float s2=smoothstep(.18,2.1,f2)*(1.-smoothstep(2.1,15.,f2))*smoothstep(.04,.85,(2.*z-z2-z2o)/max(.1,z*.005));
-      occ+=.62*s1+.38*s2;
-    }
-    occ*=(1./8.)*(1.-smoothstep(260.,450.,z));
-    // Contact penumbra between adjacent surfaces, limited to nearby
-    // depths so a foreground silhouette cannot darken a distant slope.
-    float contact=0.;
-    if(traceSteps>30.&&night<.85){
-      vec3 dir=view*sun;
-      float reach=clamp(z*.022,.25,3.8);
-      for(int k=1;k<=5;k++){
-        float stepD=reach*(float(k)*float(k)*.04);
-        vec3 pt=origin+dir*stepD;
-        vec2 uvLight=screen(pt);
-        float gap=pt.z-linearDepth(uvLight);
-        float occluder=smoothstep(.035,.103,gap/reach)*(1.-smoothstep(.31,.79,gap/reach));
-        contact=max(contact,occluder*valid(uvLight)*(1.-.103*float(k)));
-      }
-    }
-    col*=(1.-occ*.19)*(1.-.21*light*contact);
-  }
-  // Small, symmetric glow around high luminance windows and landing lights.
-  if(night>.05||dusk>.25){
-    vec3 glow=vec3(0.);
-    for(int j=0;j<8;j++){
-      float a=float(j)*.785398;
-      vec2 off=vec2(cos(a),sin(a))*px;
-      vec3 b=texture(sceneMap,tc+off*2.3).rgb;
-      vec3 c=texture(sceneMap,tc+off*5.1).rgb;
-      glow+=b*smoothstep(.32,.81,luma(b))+.54*c*smoothstep(.41,.87,luma(c));
-    }
-    col+=glow*.058*max(night,dusk*.33);
   }
   col=shaftLight(col,tc,rd,z);
-  col*=1.-.037*dot(uv,uv);
-  vec3 altered=col-scene.rgb;
-  vec3 shiftedMean=lower+rgbToYCoCg(altered);
-  col=temporal(col,local,tc,z,1.-scene.a,shiftedMean,upper);
-  frag=vec4(max(col,vec3(0.)),log2(1.+z)/17.);
+  // From here on alpha tells how far the past may be trusted.
+  frag=vec4(max(col,vec3(0.)),1.-.45*smoothstep(.3,.8,1.-scene.a));
 }`
 export class Optics {
   constructor(gl, full, common) {
@@ -230,10 +164,55 @@ export class Optics {
     this.frame = gl.createFramebuffer()
     this.color = gl.createTexture()
     this.depth = gl.createTexture()
+    // The water pass writes here. Aircraft, cockpit and effects follow in
+    // the same HDR picture with a depth buffer of their own.
+    this.nearFrame = gl.createFramebuffer()
+    this.lit = gl.createTexture()
+    this.nearDepth = gl.createTexture()
+  }
+  allocate(width, height) {
+    const gl = this.gl
+    const { hdr } = this.response
+    const attach = (tex, depth, unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit)
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        depth ? gl.DEPTH_COMPONENT24 : hdr ? gl.RGBA16F : gl.RGBA8,
+        width,
+        height,
+        0,
+        depth ? gl.DEPTH_COMPONENT : gl.RGBA,
+        depth ? gl.UNSIGNED_INT : hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+        null,
+      )
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, depth ? gl.NEAREST : gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, depth ? gl.NEAREST : gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.framebufferTexture2D(
+        gl.FRAMEBUFFER,
+        depth ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0,
+        gl.TEXTURE_2D,
+        tex,
+        0,
+      )
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.nearFrame)
+    attach(this.lit, false, 0)
+    attach(this.nearDepth, true, 0)
+    const near = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
+    attach(this.depth, true, 7)
+    attach(this.color, false, 6)
+    this.enabled = near && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    gl.activeTexture(gl.TEXTURE0)
   }
   begin(width, height, quality, u, revision) {
     const gl = this.gl
     this.enabled = quality > 0
+    this.resolved = false
     if (!this.enabled) {
       this.response.release()
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -243,55 +222,50 @@ export class Optics {
     if (this.w !== width || this.h !== height) {
       this.w = width
       this.h = height
-      for (const depth of [true, false]) {
-        const tex = depth ? this.depth : this.color
-        gl.activeTexture(depth ? gl.TEXTURE7 : gl.TEXTURE6)
-        gl.bindTexture(gl.TEXTURE_2D, tex)
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          depth ? gl.DEPTH_COMPONENT24 : this.response.hdr ? gl.RGBA16F : gl.RGBA8,
-          width,
-          height,
-          0,
-          depth ? gl.DEPTH_COMPONENT : gl.RGBA,
-          depth ? gl.UNSIGNED_INT : this.response.hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
-          null,
-        )
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, depth ? gl.NEAREST : gl.LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, depth ? gl.NEAREST : gl.LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-        gl.framebufferTexture2D(
-          gl.FRAMEBUFFER,
-          depth ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0,
-          gl.TEXTURE_2D,
-          tex,
-          0,
-        )
-      }
-      this.enabled = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+      this.allocate(width, height)
       if (!this.enabled) {
         this.w = 0
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       }
-      gl.activeTexture(gl.TEXTURE0)
     }
     if (this.enabled) this.response.prepare(u, revision + '/' + [width, height, quality].join('/'))
     gl.clear(gl.DEPTH_BUFFER_BIT)
   }
-  finish(uniforms, quality) {
-    if (!this.enabled) return
+  // Complete the landscape. Objects of the player are drawn from here on.
+  resolve(uniforms, quality) {
     const gl = this.gl
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (this.enabled) {
+      gl.bindVertexArray(null)
+      gl.disable(gl.DEPTH_TEST)
+      gl.activeTexture(gl.TEXTURE6)
+      gl.bindTexture(gl.TEXTURE_2D, this.color)
+      gl.activeTexture(gl.TEXTURE7)
+      gl.bindTexture(gl.TEXTURE_2D, this.depth)
+      this.response.world(this.shader, uniforms, quality, this.lit)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.nearFrame)
+      gl.viewport(0, 0, this.w, this.h)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.enable(gl.DEPTH_TEST)
+      uniforms.view = this.response.jittered
+    }
+    // Separate ranges tell the later passes which projection was in use.
+    gl.depthRange(nearRange, 1)
+    this.resolved = true
+  }
+  finish(uniforms, quality, own = uniforms.own) {
+    if (!this.resolved) this.resolve(uniforms, quality)
+    const gl = this.gl
+    gl.depthRange(0, 1)
+    if (!this.enabled) return
+    uniforms.view = this.response.view
     gl.bindVertexArray(null)
+    gl.disable(gl.BLEND)
     gl.disable(gl.DEPTH_TEST)
-    gl.activeTexture(gl.TEXTURE6)
-    gl.bindTexture(gl.TEXTURE_2D, this.color)
-    gl.activeTexture(gl.TEXTURE7)
-    gl.bindTexture(gl.TEXTURE_2D, this.depth)
-    gl.activeTexture(gl.TEXTURE0)
-    this.response.process(this.shader, uniforms, quality)
+    this.response.bind(11, this.nearDepth)
+    this.response.present(uniforms, quality, this.lit, this.depth, own)
     gl.enable(gl.DEPTH_TEST)
   }
 }
+// Share of the second depth buffer reserved for the seated cockpit.
+export const nearRange = 0.1

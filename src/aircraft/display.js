@@ -125,7 +125,7 @@ function flightDisplay(c, f, settings, route) {
   c.restore()
   // Match the simulated indicated speed used by the airliner's autothrust.
   const airliner = f.spec.id === 'liner' ? f.systems.fleet : null
-  const speed = f.speed * 1.94384 * (airliner ? Math.exp(-Math.max(0, f.pos[1]) / 18400) : 1)
+  const speed = f.indicated * 1.94384
   for (const left of [true, false]) {
     const x = left ? 0 : width - 93
     const n = left ? speed : f.pos[1] * 3.28084

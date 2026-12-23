@@ -306,7 +306,7 @@ function instrument(c, kind, f, settings, nav, drives) {
     }
     text('AIRSPEED', 0, -28, 12)
     text('KNOTS', 0, 28, 11, ivory)
-    needle(pos(clamp(f.speed * 1.94384, 0, 180)))
+    needle(pos(clamp(f.indicated * 1.94384, 0, 180)))
     cap()
   } else if (kind === 'horizon') {
     c.save()

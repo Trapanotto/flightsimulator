@@ -1,3 +1,4 @@
+import { steadyView } from '../engine/camera-response.js'
 import { PI, add, sub, mul, basis, cameraMatrix, modelMatrix, orient, clamp } from '../engine/math.js'
 const trim = [0.54, 0.59, 0.64, 3],
   black = [0.031, 0.043, 0.059],
@@ -218,10 +219,12 @@ export function drawLounge(gl, shader, models, app, cam, u, dir) {
   gl.enable(gl.DEPTH_TEST)
   const offset = sub(f.pos, cam.pos)
   shader.use({
-    view: cameraMatrix(cam),
+    ...u,
+    view: steadyView(cameraMatrix(cam), u.lens, u),
     rotation: modelMatrix(dir),
     offset,
     lens: [cam.tan * cam.aspect, cam.tan],
+    airframe: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     instruments: 0,
     sun: u.sun,
     room: [f.cabinView ? 0 : -1, 0, 0],

@@ -7,6 +7,7 @@ import { gearLayout } from '../aircraft/undercarriage.js'
 import { Shape, createPlane } from '../aircraft/aircraft.js'
 import { program, texture } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 
 const metal = [0.376, 0.397, 0.441],
   black = [0.038, 0.046, 0.052],
@@ -235,6 +236,8 @@ export class ApronEquipment {
       viewGLSL +
         `
  ${markingsGLSL}
+ ${materialsGLSL}
+ uniform mat3 rot;
  uniform float row;
  uniform sampler2D board;
  in vec3 p,n,body;
@@ -258,6 +261,26 @@ export class ApronEquipment {
    col=material.rgb*(light*(.64+.52*abs(dot(sun,normal)))+.33*dusk);
    col*=1.-.16*(1.-smoothstep(.007,.013+fwidth(seam),seam));
  }
+ }
+ if(environmentPower>.5){
+   float kind=round(material.a);
+   bool plane=row<0.;
+   bool pane=plane&&(kind==1.||(kind==2.&&uv.y<.25&&cockpitShape.x>.5&&windshield(body)<.015));
+   bool cloth=!plane&&kind==4.;
+   bool printed=!plane&&kind==1.;
+   vec3 base=plane&&kind==2.?insignia(board,body,uv):printed?texture(board,vec2(uv.x,(row+uv.y)*.125)).rgb:material.rgb;
+   if(cloth)base*=1.-.16*(1.-smoothstep(.007,.05,abs(fract((body.x-.5)/.772+.5)-.5)));
+   float metal=float(plane&&kind==3.),rough=pane?.07:cloth?.92:plane&&kind==2.?.34:metal>.5?.28:.6;
+   vec3 facing=grained(rot,body,normal,cloth?3.:0.,cloth?3.:.8,cloth?.3:.08,rough);
+   Surface s=surfaceOf(pane?vec3(.03,.055,.085):base,facing,rough,metal,1.-.85*cloudShade(p+eye));
+   s.coat=float(pane||(plane&&kind==2.));
+   vec3 own=pbr(s,normalize(p));
+   // Thin cloth also glows from behind.
+   if(cloth)own=sqrt(own*own+base*base*sunEnergy()*.3*max(0.,-dot(sun,facing)));
+   if(!plane&&kind==2.)own+=material.rgb*(.47+.41*cos(time*11.));
+   if(!plane&&kind==3.)own+=material.rgb*(.33+dusk);
+   if(printed)own+=base*.45*dusk;
+   col=own+(plane?.125:.1)*dusk*base;
  }
  frag=vec4(atmosphere(col,p),1.);
  }`,

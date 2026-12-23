@@ -4,6 +4,7 @@ import { program, texture } from '../engine/gl.js'
 import { markingsGLSL } from '../aircraft/markings.js'
 import { add, basis, clamp, dot, modelMatrix, orient, sub } from '../engine/math.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { gearLayout } from '../aircraft/undercarriage.js'
 
 // Same metre-scale meshes and livery atlas as the flyable aircraft. The
@@ -52,12 +53,14 @@ void main(){
 const fragment =
   viewGLSL +
   markingsGLSL +
+  materialsGLSL +
   `
 in vec3 n,ray,airframe;
 in vec4 paint;
 in vec2 uv;
 uniform sampler2D skin;
 uniform float sunPaint;
+uniform mat3 rotation;
 uniform float lengthScale, powered;
 out vec4 frag;
 void main(){
@@ -104,9 +107,19 @@ void main(){
    col=mix(vec3(.014,.042,.087),env,.27+.53*sheen)*light+lamp*dusk*shade*.68;
  }
  if(kind==3.)col=mix(col,env*light,.71);
+ if(environmentPower>.5){
+   bool pane=kind==1.;
+   float metal=float(kind==3.),rough=pane?.07:kind==2.?.34:metal>.5?.27:.72;
+   vec3 facing=grained(rotation,airframe,normal,metal>.5?1.:0.,.8,.08,rough);
+   Surface s=surfaceOf(pane?vec3(.03,.055,.085):coat,facing,rough,metal,1.-.85*cloudShade(ray+eye));
+   s.coat=float(pane||kind==2.);
+   s.ao=.72+.28*smoothstep(-1.2,.6,airframe.y/lengthScale+normal.y);
+   vec3 glow=pane?col-mix(vec3(.014,.042,.087),env,.27+.53*sheen)*light:coat*dusk*vec3(.112,.131,.18);
+   col=pbr(s,dir)+max(vec3(0.),glow);
+ }
  if(kind==5.)col+=vec3(1.,.04,.015)*step(.86,fract(time*.91))*powered;
  if(kind==7.)col+=paint.rgb*powered;
- col+=light*(sheen*env*.198+glint*sunTint()*.97);
+ if(environmentPower<.5)col+=light*(sheen*env*.198+glint*sunTint()*.97);
  frag=vec4(atmosphere(col,ray),1.);
 }`
 // Flat, slope-aligned contact patch with swept wings, tyre contact, and
@@ -426,6 +439,7 @@ export class FieldTrafficDraw {
       gear.draw()
     }
     if (!powered) return
+    u.movers?.push({ id: spec.reg, pose: modelMatrix(dir), pos: center, draw: () => body.draw() })
     const local = (p) => add(center, orient(dir, p))
     const flash = (u.time * 0.928 + (spec.reg === 'HB-SUN' ? 0.38 : 0)) % 1
     for (const [i, p] of tips.entries()) {

@@ -97,14 +97,14 @@ export function trial(a, hz) {
 export function slipTrial(side, hz) {
   const f = aircraft(fleet.find((a) => a.id === 'extra'))
   f.speed = 34
-  f.throttle = 0.38
+  f.throttle = 0.6
   let separation = 0,
     entry = 0,
     rate = 0,
     recovered = 0,
     low = f.pos[1],
     level = 0
-  for (let i = 0; i < 14 * hz; i++) {
+  for (let i = 0; i < 20 * hz; i++) {
     const input =
       i < (hz * 17) / 12
         ? { pitch: 0.89, yaw: 0.86 * side }

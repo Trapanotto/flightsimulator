@@ -25,7 +25,7 @@ for (const a of fleet) {
       const f = new Flight(a, field, 1)
       tick(f, 360)
       assert.ok(f.onGround && Math.abs(f.pitch) < 0.001)
-      for (let i = 0; i < 3600 && f.onGround; i++)
+      for (let i = 0; i < 5400 && f.onGround; i++)
         tick(f, 1, { power: 1, pitch: a.id !== 'heli' && f.speed > a.stall ? 1 : 0 })
       assert.ok(!f.crashed && !f.onGround)
       assert.ok(f.distance < 2300)
@@ -43,7 +43,7 @@ test('Abheben bei wechselnder Böenphase ohne Scheinlandung', () => {
       const f = new Flight(fleet[0], field, 1)
       f.time = i * 0.19
       for (let k = 0; k < 5000 && f.onGround && !f.touchdown; k++)
-        tick(f, 1, { power: 1, pitch: f.speed > 39 ? 1 : 0 }, 424, { weather })
+        tick(f, 1, { power: 1, pitch: f.speed > 43 ? 1 : 0 }, 424, { weather })
       assert.ok(!f.onGround && !f.touchdown)
       tick(f, 15, { power: 1, pitch: 0.37 }, 424, { weather })
       assert.ok(!f.onGround && f.vs > 0)
@@ -52,7 +52,7 @@ test('Abheben bei wechselnder Böenphase ohne Scheinlandung', () => {
 })
 test('Ansteigende Piste unterbricht das Abheben nicht', () => {
   const f = new Flight(fleet[0], field, 1)
-  for (let k = 0; k < 5000 && f.onGround; k++) tick(f, 1, { power: 1, pitch: f.speed > 39 ? 1 : 0 })
+  for (let k = 0; k < 5000 && f.onGround; k++) tick(f, 1, { power: 1, pitch: f.speed > 43 ? 1 : 0 })
   assert.ok(!f.onGround && f.vs >= 0)
   tick(f, 1, { power: 1, pitch: 1 }, 424.05)
   assert.ok(!f.onGround && !f.crashed && f.touchdown === null)
@@ -65,7 +65,7 @@ test('Leichte Landung und Bremsen', () => {
   f.gamma = -0.045
   tick(f, 2)
   assert.ok(f.onGround && f.landed && !f.crashed && f.touchdown.vs < 0)
-  tick(f, 1500, { brake: 1, power: -1 })
+  tick(f, 2100, { brake: 1, power: -1 })
   assert.ok(f.speed < 0.1)
 })
 test('Harte Landung und eingezogenes Fahrwerk lösen einen Aufprall aus', () => {

@@ -14,7 +14,7 @@ export function flightControls(f, c, cmd) {
   const power = clamp((speed - f.speed) * 0.18, -1, 1)
   const vs = clamp((altitude - f.pos[1]) * 0.18 - (c.index >= 4 ? 2.8 : 0), -3.85, 8)
   const acceleration = clamp((vs - f.vs) * 1.15, -5, 5)
-  const q = Math.exp(-f.pos[1] / 9200) * (f.speed / 33) ** 2
+  const q = Math.exp(-f.pos[1] / 9200) * (f.speed / f.spec.stall) ** 2
   const pitch = clamp(
     (acceleration / f.speed + (2.7 * (1 / Math.cos(f.roll) - 1 + acceleration / 9.81)) / (4.25 * q)) /
       0.75,
@@ -32,7 +32,7 @@ export function automaticInput(app, manual) {
   if (f.onGround)
     return f.touchdown
       ? { ...manual, power: -1, brake: 1 }
-      : { ...manual, power: 1, pitch: +(f.speed > 39) }
+      : { ...manual, power: 1, pitch: +(f.speed > 43) }
   const cmd = (name) => s.operate(name, f)
   if (c.index === 0 && f.gear) {
     cmd('gear')

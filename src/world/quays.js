@@ -1,6 +1,7 @@
 import { texture, program } from '../engine/gl.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 import { shoreWalkers } from './promenade.js'
 import { quayModels } from './quay-models.js'
 import { tramCars, marina, walkers } from './quay-motion.js'
@@ -86,6 +87,7 @@ void main(){
 const fs =
   viewGLSL +
   landscapeGLSL +
+  materialsGLSL +
   `
 in vec3 rel,n;
 in vec2 uv;
@@ -131,11 +133,28 @@ void main(){
     base=s<.2?vec3(.86,.157,.079):s<.36?vec3(.147,.43,.585):s<.58?vec3(.032,.156,.373):s<.73?vec3(.103,.411,.397):s<.86?vec3(.87,.70,.36):vec3(.79,.81,.738);
  }
  vec3 col=base*light*(vec3(.418,.455,.53)+.13*normal.y+vec3(.62,.583,.553)*lambert);
+ bool modern=environmentPower>.5;
+ if(modern){
+    bool pane=k==1.||k==22.||k==23.;
+    bool stone=k==17.||k==7.||k==19.;
+    float rough=pane?.07:stone?.84:k>=10.&&k<=12.?.88:.55;
+    vec3 facing=normal;
+    if(stone){
+      vec4 r=relief(p,normal,k==7.?7.:5.,.5);
+      facing=normalize(normal+.5*r.xyz);
+      rough*=1.+.5*r.w;
+    }
+    Surface s=surfaceOf(pane?min(base,vec3(.12)):base,facing,rough,0.,1.-shade);
+    s.coat=pane?1.:k==4.||k==5.?.6:0.;
+    col=pbr(s,normalize(rel));
+ }
+ vec3 heaven=!modern&&(k==1.||k==22.||k==23.)?airColor(reflect(normalize(rel),normal)):vec3(0.);
  if(k==1.){
     vec3 refl=reflect(normalize(rel),normal);
     float fresnel=pow(1.-max(0.,dot(normal,-normalize(rel))),4.);
-    col+=airColor(refl)*(.237+.46*fresnel)+vec3(1.,.77,.41)*dusk*(.41+.135*sin(floor(p.x)*3.1));
-    col+=.55*pow(max(0.,dot(sun,refl)),70.)*light;
+    if(!modern)col+=heaven*(.237+.46*fresnel);
+    col+=vec3(1.,.77,.41)*dusk*(.41+.135*sin(floor(p.x)*3.1));
+    if(!modern)col+=.55*pow(max(0.,dot(sun,refl)),70.)*light;
  }else if(k==2.){
     col=finish.rgb*(abs(s)>1.5?vec3(1.,.036,.018):vec3(1.))* (1.+dusk*.83);
  }else if(k==3.){
@@ -163,12 +182,12 @@ void main(){
     float person=(1.-smoothstep(.17,.24,width))*(1.-smoothstep(2.25,2.34,uv.y));
     person=max(person,1.-smoothstep(.112,.155,length(vec2(width*.76,uv.y-2.39))));
     float occ=seed>.29?person:0.;
-    col+=airColor(reflect(normalize(rel),normal))*.28;
+    if(!modern)col+=heaven*.28;
     col+=vec3(.99,.731,.452)*max(dusk,night)*(.54+.29*seed)*(1.-occ*.85);
     col*=1.-.28*occ;
  }else if(k==23.){
     float grazing=pow(1.-max(0.,dot(normal,-normalize(rel))),4.);
-    col+=airColor(reflect(normalize(rel),normal))*(.29+.53*grazing);
+    if(!modern)col+=heaven*(.29+.53*grazing);
     col+=vec3(.08,.096,.11)*night;
  }else if(k==7.){
     float board=fract(p.x*6.+p.z*.38);
@@ -228,7 +247,7 @@ function destinations() {
 export class Quays {
   constructor(gl) {
     this.gl = gl
-    this.shader = program(gl, vs, fs)
+    this.shader = program(gl, vs, fs, true)
     this.signs = texture(gl, destinations())
     this.batches = {}
   }
@@ -273,6 +292,7 @@ export class Quays {
     this.drawBatches(grouped, u, mirror, quayModels)
   }
   drawBatches(grouped, u, mirror, models) {
+    if (!this.shader.ready()) return
     const gl = this.gl
     gl.activeTexture(gl.TEXTURE0 + 22)
     gl.bindTexture(gl.TEXTURE_2D, this.signs)

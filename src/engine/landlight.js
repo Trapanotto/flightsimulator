@@ -79,7 +79,7 @@ export class SunMaps {
     this.gl = gl
     this.staticMesh = program(gl, terrain, shadowFragment)
     this.trees = program(gl, canopy, shadowFragment)
-    this.maps = [17, 14, 15].map((unit) => ({
+    this.maps = [29, 14, 15].map((unit) => ({
       frame: gl.createFramebuffer(),
       tex: gl.createTexture(),
       unit,
@@ -99,7 +99,7 @@ export class SunMaps {
     const areas = [65, quality === 2 ? 940 : 810, 13200]
     const now = performance.now()
     const result = {
-      microSun: 17,
+      microSun: 29,
       nearSun: 14,
       farSun: 15,
       sunBasis,

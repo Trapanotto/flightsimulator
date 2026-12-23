@@ -2,13 +2,30 @@ import { gearLayout } from '../aircraft/undercarriage.js'
 import { clamp, damp, RAD, angle } from '../engine/math.js'
 import { aerobatics } from './aerobatics.js'
 import { wheelTurn, loading, groundFactor } from './rigid-flight.js'
+import { approach, density, engines, levelThrottle, thrust } from './performance.js'
 import { AircraftSystems } from '../aircraft/systems.js'
 const g = 9.81
 export class Flight {
   constructor(spec, spot, start = 0) {
     this.spec = spec
-    this.systems = new AircraftSystems(start, spec)
     this.onGround = start === 1 || start === 3
+    this.speed = this.onGround
+      ? 0
+      : start === 2
+        ? approach(spec) / Math.sqrt(density(spot.alt))
+        : spec.cruise * 0.84
+    this.gamma = start === 2 ? -0.058 : 0
+    this.throttle =
+      this.onGround || !spec.thrust
+        ? 0
+        : spec.id === 'heli'
+          ? 0.54
+          : levelThrottle(spec, this.speed, spot.alt, {
+              gamma: this.gamma,
+              flap: start === 2 ? 2 : 0,
+              gear: +(start === 2 && spec.retract),
+            })
+    this.systems = new AircraftSystems(start, spec, this.throttle)
     this.pos = [0, spot.alt + (this.onGround ? spec.clearance : 0), 0]
     this.heading = spot.heading * RAD
     this.pitch = this.roll = this.pitchRate = this.rollRate = this.trim = 0
@@ -20,9 +37,6 @@ export class Flight {
     this.gear = !!start || !spec.retract
     this.gearPos = +this.gear
     this.flaps = this.systems.flapPosition
-    this.throttle = this.onGround || !spec.thrust ? 0 : start === 2 ? 0.27 : 0.61
-    this.speed = this.onGround ? 0 : start === 2 ? spec.stall * 1.46 : spec.cruise * 0.84
-    this.gamma = start === 2 ? -0.058 : 0
     this.vs = this.speed * Math.sin(this.gamma)
     this.alpha = 0
     this.beta = this.yawRate = 0
@@ -34,14 +48,25 @@ export class Flight {
     this.wheelAngle = 0
     this.wheelSpeed = this.wheelSlip = 0
     this.wheels = null
+    // Wind along the runway while the wheels carry the aircraft, and the
+    // ground track left over from the runway just after liftoff.
+    this.headwind = 0
+    this.carry = null
     this.callout = null
     this.wheelRadius = gearLayout(spec).r
     if (spec.id === 'heli') {
       this.flaps = 0
       this.speed = this.onGround ? 0 : start === 2 ? 23 : 42
       this.pitch = -this.speed / 260
-      this.throttle = this.onGround ? 0 : 0.54
     }
+  }
+  // `speed` is the wheel speed on the ground and the airspeed in flight.
+  get airspeed() {
+    return this.onGround ? Math.max(0, this.speed + this.headwind) : this.speed
+  }
+  // What the airspeed indicator shows: it reads low in thin air.
+  get indicated() {
+    return this.airspeed * Math.sqrt(density(this.pos[1]))
   }
   step(dt, input, settings, terrain) {
     if (this.crashed) return
@@ -51,6 +76,11 @@ export class Flight {
     const assist = settings.assist
     this.time += dt
     const { time: t } = this
+    const windX = settings.wind * (settings.live?.axis?.[0] ?? 1) || 0,
+      windZ = settings.wind * (settings.live?.axis?.[1] ?? 0.17) || 0
+    const rolling = this.onGround
+    this.headwind =
+      rolling && !heli ? windZ * Math.cos(this.heading) - windX * Math.sin(this.heading) : 0
     if (terrain !== null) this.ground = terrain
     const gust =
       settings.airMass?.gust != null
@@ -95,7 +125,7 @@ export class Flight {
           : sys?.fleet
             ? (sys.fleet.rpm * Math.PI) / 30
             : (35 + this.throttle * 146) * (sys?.spool ?? 1))
-    const s = Math.max(0.1, this.speed),
+    const s = Math.max(0.1, this.airspeed),
       agl = p[1] - this.ground - a.clearance
     const auth = heli ? 1 : clamp(s / (a.stall * 1.1), 0.12, 1)
     const forceScale = loading(this)
@@ -131,7 +161,7 @@ export class Flight {
     } else {
       // Point mass equations in wind axes. Lift follows angle of attack, drag
       // includes the induced component. Control authority falls at low airspeed.
-      const rho = Math.exp(-Math.max(0, p[1]) / 9200)
+      const rho = density(p[1])
       const q = forceScale * rho * (s / a.stall) ** 2
       const flap = (sys?.flapPosition ?? this.flaps) * 0.165
       const equilibrium = (1 / Math.max(0.3, q) - 0.24 - flap) / 4.25
@@ -151,22 +181,14 @@ export class Flight {
         !this.onGround && this.vs < 0 && this.gear ? groundFactor(agl - 0.2 * a.clearance, a.span) : 0
       const lift = clamp(q * cl * (1 + 0.055 * cushion), -3.6, 5.3)
       this.load = lift
-      const drive =
-        forceScale *
-        a.thrust *
-        (sys?.power ?? this.throttle) *
-        Math.pow(rho, 0.55) *
-        clamp(1.26 - (0.65 * s) / a.cruise, 0.2, 1.2)
-      const cruiseQ = ((0.84 * a.cruise) / a.stall) ** 2
-      const cd0 = sail
-        ? 0.0058
-        : Math.max(0.011, ((a.thrust * 0.61 * 0.715) / g - 0.062 / cruiseQ) / cruiseQ)
+      const drive = forceScale * thrust(a, sys?.power ?? this.throttle, s, rho)
+      const { cd0, induced } = engines[a.id]
       const brakeDrag = input.brake * (this.onGround ? 0 : 0.048)
       const drag =
         g *
         q *
         (cd0 +
-          (sail ? 0.027 : 0.062) * cl * cl * (1 - 0.25 * cushion) +
+          induced * cl * cl * (1 - 0.25 * cushion) +
           flap * 0.039 +
           (a.retract ? this.gearPos * 0.009 : 0) +
           separation * 0.28 +
@@ -174,21 +196,22 @@ export class Flight {
       // Residual lift, wheel spin-up and lateral grip reduce the available
       // braking force in the first seconds of the rollout.
       let traction = 1
-      if (this.onGround && this.touchdown && s > 8) {
+      if (this.onGround && this.touchdown && this.speed > 8) {
         const contact = clamp((t - this.touchdown.time) * 3.4)
         const slip = clamp(Math.abs(this.wheelSlip) / 5)
         traction = (0.22 + 0.78 * contact) * (1 - 0.27 * clamp(lift)) * (1 - 0.38 * slip ** 2)
       }
       const friction = this.onGround
-        ? 0.155 + input.brake * (4.8 - 1.25 * wet) * traction + (sys?.fleet?.reverseForce ?? 0)
+        ? 0.22 + input.brake * (3.6 - 1.1 * wet) * traction + (sys?.fleet?.reverseForce ?? 0)
         : 0
       this.speed = clamp(
         this.speed + dt * (drive - drag - g * Math.sin(this.gamma) - friction),
         0,
-        a.cruise * 1.53,
+        a.limit * 1.6,
       )
       if (sys?.parking) this.speed = 0
       if (this.onGround && input.pitch > 0.04 && !input.brake && lift > 1.02 && s > a.stall * 0.87) {
+        this.speed = this.airspeed
         this.onGround = false
         this.liftoff = t
         this.touchdown = null
@@ -215,24 +238,46 @@ export class Flight {
     if (sail) this.vs += sys.fleet.thermal
     this.heading = angle(this.heading + turn * dt)
     const airspeed = this.speed * (heli ? 1 : Math.cos(this.gamma))
-    const wind = this.onGround ? 0 : settings.wind
-    const windAxis = settings.live?.axis
+    const wind = this.onGround ? 0 : 1
     if (this.wheelSlip && this.onGround) {
       p[0] += dt * this.wheelSlip * Math.cos(this.heading)
       p[2] += dt * this.wheelSlip * Math.sin(this.heading)
     }
-    const vx =
+    let vx =
       (heli ? sys.fleet.vx : free ? this.path.f[0] * this.speed : airspeed * Math.sin(this.heading)) +
-      wind * (windAxis?.[0] ?? 1)
-    const vz =
+      wind * windX
+    let vz =
       (heli ? sys.fleet.vz : free ? this.path.f[2] * this.speed : -airspeed * Math.cos(this.heading)) +
-      wind * (windAxis?.[1] ?? 0.17)
+      wind * windZ
+    if (this.onGround) this.carry = null
+    else {
+      // The wind takes hold over a few seconds. Without this the aircraft
+      // would slide sideways at full crosswind speed in the first frame.
+      if (rolling && !heli) {
+        const wheels = this.speed - this.headwind,
+          sin = Math.sin(this.heading),
+          cos = Math.cos(this.heading)
+        this.carry = [
+          wheels * sin + this.wheelSlip * cos - vx,
+          -wheels * cos + this.wheelSlip * sin - vz,
+        ]
+      }
+      if (this.carry) {
+        vx += this.carry[0]
+        vz += this.carry[1]
+        const fade = Math.exp(-dt / 1.5)
+        this.carry = this.carry.map((v) => v * fade)
+      }
+    }
     this.distance += dt * airspeed
     p[0] += dt * vx
     p[2] += dt * vz
     if (!heli) this.vs += verticalWind
     p[1] += dt * this.vs
-    if (heli && this.onGround && this.vs > 0 && sys.power > 0.57 && !sys.parking) this.onGround = false
+    if (heli && this.onGround && this.vs > 0 && sys.power > 0.57 && !sys.parking) {
+      this.onGround = false
+      this.carry = [-windX, -windZ]
+    }
     // During rotation a small runway rise can still load the tyres. Keep
     // climbing across that contact without logging a second touchdown.
     const penetration = this.ground + a.clearance - p[1]
@@ -251,7 +296,7 @@ export class Flight {
           this.gearPos < 0.82 ||
           Math.abs(this.roll) > 0.27 ||
           this.pitch < -0.18 ||
-          (heli ? this.speed > 14 : this.speed > a.stall * 2.05)
+          (heli ? this.speed > 14 : this.speed > a.stall * 1.8)
         ) {
           this.crashed = true
           return

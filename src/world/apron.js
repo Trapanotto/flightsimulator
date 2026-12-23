@@ -261,7 +261,11 @@ vec4 apronSurface(vec2 st,vec3 p,float aa,float dist,vec3 rd,float shadow){
  }
  float wet=rain*smoothstep(-.54,.55,.21+macro+rough*.081);
  surface*=light*mix(vec3(.96,1.,1.04),sunTint(),.55)*(1.-shadow*.22)*(1.-wet*.32);
- surface=mix(surface,airColor(reflect(rd,vec3(0.,1.,0.))),wet*(.076+.32*pow(1.-abs(rd.y),4.)));
+ if(environmentPower>.5){
+   vec3 slab=normalize(vec3(.1*rough,1.,.14*macro));
+   surface=sqrt(surface*surface+(1.-shadow)*sunGloss(slab,rd,mix(.6,.18,wet),1.-.7*rain));
+ }
+ surface=mix(surface,environmentPower>.5?mirrored(reflect(rd,vec3(0.,1.,0.)),.13):airColor(reflect(rd,vec3(0.,1.,0.))),wet*(.076+.32*pow(1.-abs(rd.y),4.)));
  float alongPole=abs(mod(apronY+.95*dock.z,dock.z*2.1)-1.05*dock.z);
  float pool=length(vec2(alongPole,apronX-.744*dock.y));
  surface+=vec3(1.,.893,.698)*dusk*exp(-pool/(dock.w*1.49))*.36*full;

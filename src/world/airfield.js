@@ -6,6 +6,7 @@ import { FieldDetail } from './field-detail.js'
 import { FieldTrafficDraw } from './field-traffic-draw.js'
 import { program, texture } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
+import { materialsGLSL } from '../engine/materials.js'
 
 // Game lighting layout derived from the selected strip's axes. It is not
 // an inventory of real-world installations. The renderer uses terrain heights.
@@ -138,6 +139,7 @@ export class FieldLights {
     void main(){rel=point+vec3(offset.x,0.,offset.y)-eye;rel.y-=dot(rel.xz,rel.xz)/12742000.;gl_Position=project(rel,1.,99000.);}`,
       viewGLSL +
         groundLightGLSL +
+        materialsGLSL +
         pavementFunctions +
         apronGLSL +
         `

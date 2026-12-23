@@ -25,6 +25,7 @@ canvas#instruments,
   height: 100%;
 }
 #scene {
+  touch-action: none;
   background: linear-gradient(#477fac, #b8cddd);
 }
 #instruments {

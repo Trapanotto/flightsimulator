@@ -82,6 +82,7 @@ float paintDashes(float position,float span,float phase,float period,float paint
   vec2 integral=cycle*painted+clamp(tips-cycle*period,0.,painted);
   return clamp((integral.y-integral.x)/span,0.,1.);
 }
+vec3 mirrorGround(vec3 ray){return environmentPower>.5?mirrored(ray,.12):airColor(ray);}
 vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
   vec2 rel=p.xz-strip.xy;
   float L=dimensions.x,hw=dimensions.y*.5;
@@ -140,10 +141,13 @@ vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
   vec3 lit=light*mix(vec3(.96,1.,1.04),sunTint(),.55)*(1.-shadow*.22);
   pavement*=lit*(1.-wet*.43);
   float grazing=pow(1.-abs(rd.y),4.);
-  vec3 reflection=airColor(reflect(rd,normalize(vec3(.029*grain,1.,.047*fines))));
+  vec3 reflection=mirrorGround(reflect(rd,normalize(vec3(.029*grain,1.,.047*fines))));
   pavement=mix(pavement,reflection,wet*clamp(.047+.51*grazing+.16*coarse,0.,.66));
   float glint=pow(max(.0,dot(reflect(rd,vec3(0.,1.,0.)),sun)),90.);
-  pavement+=sunTint()*glint*(.12+.22*wet)*(.57+wear*.6);
+  if(environmentPower>.5){
+    vec3 stones=normalize(vec3(.12*grain+.05*mottling,1.,.12*fines));
+    pavement=sqrt(max(vec3(0.),pavement)*max(vec3(0.),pavement)+(1.-shadow)*sunGloss(stones,rd,mix(.52+.12*wear,.17,wet),1.-.7*rain));
+  }else pavement+=sunTint()*glint*(.12+.22*wet)*(.57+wear*.6);
   if(wet>.06&&dist<900.){
     // Project the repeating runway lights through their reflected height.
     float period=L/ceil(L/56.);

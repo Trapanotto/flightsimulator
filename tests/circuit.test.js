@@ -37,7 +37,7 @@ function fly(terrain) {
   for (const name of ['master', 'fuel', 'engine']) cmd(name)
   for (let k = 0; k < 410; k++) advance()
   for (const name of ['avionics', 'nav', 'landing', 'flaps', 'parking']) cmd(name)
-  for (let k = 0; k < 2000 && f.onGround; k++) advance(f.speed > 39 ? 1 : 0, 0, 1)
+  for (let k = 0; k < 4000 && f.onGround; k++) advance(f.speed > 43 ? 1 : 0, 0, 1)
   assert.ok(!f.onGround && !f.crashed && !f.touchdown)
   cmd('gear')
   for (let k = 0; k < 3; k++) cmd('flaps')

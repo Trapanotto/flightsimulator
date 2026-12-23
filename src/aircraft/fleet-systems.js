@@ -11,9 +11,9 @@ const models = {
   twin: TwinTurbines,
   liner: TwinTurbines,
 }
-export function createSystems(s, start) {
+export function createSystems(s, start, lever) {
   const Model = models[s.spec.id]
-  return Model ? new Model(s, start) : null
+  return Model ? new Model(s, start, lever) : null
 }
 
 /** Instrument contract for the six fleet panels. Values stay numeric until

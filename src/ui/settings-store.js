@@ -1,4 +1,5 @@
 import { restoreControls } from '../flight/flight-controls.js'
+import { handheld } from '../engine/pacing.js'
 import { DEFAULT_KEYBINDS, DEFAULT_INPUT_CONFIG, normalizeKeybinds } from '../flight/gamepad.js'
 
 export const SETTINGS_KEY = 'alpine-flight-v1'
@@ -13,6 +14,9 @@ const PERSISTED_KEYS = [
   'sound',
   'buildings',
   'lightning',
+  'motionBlur',
+  'adaptive',
+  'touch',
   'traffic',
   'trails',
   'minimap',
@@ -38,8 +42,12 @@ export function createSettings(getSpecId) {
     baseShift: 0,
     cloudDepth: 1,
     lightning: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    // Fewer pixels when the device cannot keep up. Default on phones only.
+    adaptive: handheld(),
+    touch: handheld(),
+    motionBlur: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     hour: 14.5,
-    quality: 1,
+    quality: handheld() ? 0 : 1,
     buildings: true,
     traffic: true,
     trails: true,

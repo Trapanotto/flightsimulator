@@ -1,3 +1,4 @@
+import { approach } from './performance.js'
 import { airports, fleet } from './data.js'
 import { clamp } from '../engine/math.js'
 import { port, tour, departureSpot } from './voyage.js'
@@ -334,7 +335,7 @@ export class LandingRecorder {
     const p = this.point(f)
     const path = (this.aim - p.along) * 0.058
     const error = p.height - path
-    return { ...p, error, distance: -p.along, target: Math.round(f.spec.stall * 1.36 * 1.94384) }
+    return { ...p, error, distance: -p.along, target: Math.round(approach(f.spec) * 1.94384) }
   }
 }
 export function assess(f, strip, aim) {

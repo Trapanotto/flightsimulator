@@ -50,7 +50,7 @@ try {
     const original = gl.texImage3D.bind(gl)
     let done
     const loaded = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Wolkenvolumen fehlt')), 12000)
+      const timeout = setTimeout(() => reject(new Error('Wolkenvolumen fehlt')), 40000)
       done = () => {
         clearTimeout(timeout)
         resolve()

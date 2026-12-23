@@ -219,7 +219,7 @@ void main(){
   vec3 normal=normalize(mix(vec3(.0,1.,.0),n,.32+.68*stone));
   float lit=(1.-landShadow(p+eye,normal))*(1.-cloudShade(p+eye));
   float direct=mix(.65+.27*dot(normal,sun),max(.13,dot(normal,sun)),stone);
-  vec3 diffuse=vec3(.55,.635,.747)+sunTint()*vec3(.71,.61,.5)*lit*direct*(1.-.76*rain);
+  vec3 diffuse=vec3(.55,.635,.747)*skyRatio(normal)+sunTint()*vec3(.71,.61,.5)*lit*direct*(1.-.76*rain);
   vec3 color=(diffuse*col*serration+vec3(.014,.022,.037))*light;
   if(stone>.5)color*=.87+.26*noise3((p+eye)*12.4);
   frag=vec4(atmosphere(color,p),1.);

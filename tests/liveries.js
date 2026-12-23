@@ -44,6 +44,7 @@ try {
   await page.goto(origin + '/review')
   await page.evaluate(async () => {
     const { Aircraft } = await import('/src/aircraft/aircraft.js')
+    const { environmentUnit, surfaceUnit } = await import('/src/engine/environment.js')
     const { basis, cameraMatrix, mul, sub, norm } = await import('/src/engine/math.js')
     const { fleet } = await import('/src/flight/data.js')
     const gl = document
@@ -77,6 +78,12 @@ try {
         light: 1,
         warmth: 0.11,
         noiseTex: 9,
+        environmentMap: environmentUnit,
+        surfaceMaps: surfaceUnit,
+        microSun: 29,
+        nearSun: 14,
+        farSun: 15,
+        cloudTex: 9,
         ...shadow,
       })
       return gl.getError()

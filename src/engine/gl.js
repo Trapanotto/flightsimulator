@@ -2,24 +2,46 @@
 // reflection and status queries are synchronisation points on many drivers.
 const batches = new WeakMap()
 export function startPrograms(gl) {
-  batches.set(gl, { parallel: gl.getExtension('KHR_parallel_shader_compile'), jobs: new Map() })
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  compilers.set(gl, parallel)
+  batches.set(gl, { parallel, jobs: new Map(), work: [] })
+}
+// Textures drawn by script. During the start they fill the time in which the
+// driver compiles, one piece per frame, instead of delaying it.
+export function whileCompiling(gl, job) {
+  const batch = batches.get(gl)
+  if (batch) batch.work.push(job)
+  else job()
 }
 export async function finishPrograms(gl, update) {
-  const { parallel, jobs } = batches.get(gl)
+  const { parallel, jobs, work } = batches.get(gl)
   batches.delete(gl)
-  const count = jobs.size
+  // The compiler needs far longer for one large program than for ten small
+  // ones, so progress counts squared source length instead of programs.
+  let total = 0,
+    done = 0
+  for (const { cost } of jobs.values()) total += cost
   while (jobs.size) {
     if (gl.isContextLost()) throw Error('WebGL2')
     const start = performance.now()
-    for (const [p, finish] of jobs) {
+    for (const [p, { finish, cost }] of jobs) {
       if (parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) continue
       finish()
+      done += cost
       if (performance.now() - start > 7) break
     }
-    if (jobs.size) await update(count - jobs.size, count)
+    work.shift()?.()
+    if (jobs.size) await update(done, total)
+  }
+  for (const job of work) {
+    job()
+    await update(done, total)
   }
 }
-export function program(gl, vert, frag) {
+const compilers = new WeakMap()
+// `later`: scenery that the first picture can do without. The start does not
+// wait for it; the owner asks ready() before drawing.
+export function program(gl, vert, frag, later = false) {
   const p = gl.createProgram(),
     batch = batches.get(gl),
     shaders = []
@@ -49,8 +71,9 @@ export function program(gl, vert, frag) {
       loc[name] = [gl.getUniformLocation(p, name), type]
     }
   }
-  if (batch) batch.jobs.set(p, finish)
-  else finish()
+  if (!batch) finish()
+  else if (!later || !batch.parallel)
+    batch.jobs.set(p, { finish, cost: (vert.length + frag.length) ** 2 })
   function set(k, v) {
     if (!loc) finish()
     if (!loc[k]) return
@@ -64,6 +87,12 @@ export function program(gl, vert, frag) {
   }
   return {
     set,
+    ready() {
+      const parallel = compilers.get(gl)
+      if (!loc && parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return false
+      if (!loc) finish()
+      return true
+    },
     use(values) {
       if (!loc) finish()
       gl.useProgram(p)

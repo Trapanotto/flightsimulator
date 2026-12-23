@@ -16,7 +16,7 @@ export function samedanPilot() {
       const downward = clamp((f.ground - app.circuit.target.alt) * 0.23, 0, 1.35)
       const sink = clamp(1.15 + 0.26 * agl + downward, 1.15, 3.5)
       const accel = clamp((-sink - f.vs) * 1.15, -4, 4)
-      const q = Math.exp(-f.pos[1] / 9200) * (f.speed / 33) ** 2
+      const q = Math.exp(-f.pos[1] / 9200) * (f.speed / f.spec.stall) ** 2
       const pitch = clamp(
         (accel / f.speed + (2.7 * (1 / Math.cos(f.roll) - 1 + accel / 9.81)) / (4.25 * q)) / 0.75,
         -1,

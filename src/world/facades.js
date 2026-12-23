@@ -56,28 +56,31 @@ ${roomGLSL}
 in vec3 p,local;
 flat in vec4 style;
 flat in float kind;
-uniform float reveal,urbanRange,clipLevel;
+uniform float reveal,urbanRange,clipLevel,timberShare;
 out vec4 frag;
 float pick(float s){return fract(s*81.173+.372);}
 vec3 plaster(float s){
- if(s<.137)return vec3(.673,.612,.527);
- if(s<.269)return vec3(.866,.791,.63);
- if(s<.392)return vec3(.76,.644,.55);
- if(s<.505)return vec3(.663,.681,.678);
- if(s<.61)return vec3(.882,.855,.794);
- if(s<.689)return vec3(.706,.746,.664);
- if(s<.787)return vec3(.576,.535,.485);
- return vec3(.8,.774,.726);
+ if(s<.137)return vec3(.735,.69,.612);
+ if(s<.269)return vec3(.862,.809,.69);
+ if(s<.392)return vec3(.79,.707,.628);
+ if(s<.505)return vec3(.745,.756,.747);
+ if(s<.61)return vec3(.89,.873,.824);
+ if(s<.689)return vec3(.752,.77,.711);
+ if(s<.787)return vec3(.672,.641,.594);
+ return vec3(.852,.835,.794);
 }
+// Only used until the aerial photograph of the quarter has arrived.
 vec3 roofTone(float s){
- if(s<.222)return vec3(.277,.297,.319);
- if(s<.357)return vec3(.412,.363,.322);
- if(s<.51)return vec3(.519,.26,.174);
- if(s<.652)return vec3(.629,.324,.199);
- if(s<.73)return vec3(.361,.425,.422);
- if(s<.86)return vec3(.443,.205,.155);
- return vec3(.408,.418,.414);
+ if(s<.222)return vec3(.316,.312,.311);
+ if(s<.357)return vec3(.392,.351,.319);
+ if(s<.51)return vec3(.402,.307,.259);
+ if(s<.652)return vec3(.447,.347,.292);
+ if(s<.73)return vec3(.362,.392,.387);
+ if(s<.86)return vec3(.352,.272,.237);
+ return vec3(.418,.415,.404);
 }
+// Sky, clouds and slopes in a pane, with the probe where there is one.
+vec3 paneSky(vec3 ray){return environmentPower>.5?mirrored(ray,.08):airColor(ray);}
 void main(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 pos=p+eye;
@@ -94,7 +97,11 @@ void main(){
  float shade=max(landShadow(pos,n),cloudShade(pos)*.78);
  float direct=max(0.,dot(n,sun))*(1.-shade);
  vec3 toEye=-normalize(p),reflection=reflect(-toEye,n);
- vec3 ambient=light*(vec3(.483,.51,.56)+vec3(.59,.556,.51)*direct);
+ vec3 ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
+ // Shared by glass, metal and solar panels. One call keeps compile time low.
+ vec3 heaven=kind<3.5?paneSky(reflection):vec3(0.);
+ vec3 glossFacing=n;
+ float glossRough=.6,glossShare=0.;
  vec3 col;
  float snowCover=settledSnow(pos,rain);
  if(kind>15.5){
@@ -135,7 +142,7 @@ void main(){
    col=tone*(.86+grain*.27-fine*seam)*ambient*(.5+.5*smoothstep(-.5,1.65,local.y));
    if(kind==12.)col+=vec3(1.79,1.13,.476)*dusk;
  }else if(kind>3.5){
-   col=oldTown(n,local,kind,ambient,d);
+   col=oldTown(n,local,kind,ambient,d,photoRoof(pos.xz,pos.xz,9.));
  }else if(kind>.5){
    col=kind<1.5?vec3(.545,.365,.29):kind<2.5?vec3(.126,.206,.281):vec3(.503,.509,.482);
    if(kind==1.){
@@ -145,12 +152,14 @@ void main(){
      float mortar=smoothstep(.406,.493,max(edge.x,edge.y));
      col=mix(col*(.68+.41*noise3(vec3(floor(brick),s))),vec3(.621,.602,.552),mortar*fine);
    }
-   if(kind>1.5&&kind<2.5)col=mix(col,airColor(reflection),.36);
+   if(kind>1.5&&kind<2.5)col=mix(col,heaven,.36);
    col=mix(col,vec3(.864,.893,.928),smoothstep(.48,.91,n.y)*snowCover);
    col*=ambient;
  }else if(abs(n.y)>.255){
    bool flatRoof=abs(n.y)>.992;
    vec3 base=flatRoof?mix(vec3(.318,.318,.303),vec3(.682,.66,.615),v):roofTone(t);
+   vec4 seen=photoRoof(pos.xz-local.xz,pos.xz,width);
+   base=mix(base,seen.rgb,.92*seen.a);
    vec2 plane=flatRoof?local.xz:vec2(dot(local.xz,normalize(vec2(n.z,-n.x))),local.y/max(.22,length(n.xz)));
    vec2 tile=plane*vec2(3.72,2.8);
    float tileScale=1.-smoothstep(.085,.43,d*.0018);
@@ -162,7 +171,7 @@ void main(){
      vec2 ridgeTilt=vec2(cos(tile.x*6.28)*tileScale,smoothstep(.38,.5,edge.y)-smoothstep(.38,.5,1.-edge.y));
      n=normalize(n+vec3(ridgeTilt.x*.06,0.,ridgeTilt.y*.05)*fine);
      direct=max(0.,dot(n,sun))*(1.-shade);
-     ambient=light*(vec3(.483,.51,.56)+vec3(.59,.556,.51)*direct);
+     ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
    }
    float grain=noise3(vec3(local.xz*.421,s*153.));
    float streaks=noise3(vec3(plane*vec2(.55,.153),s*232.));
@@ -170,22 +179,24 @@ void main(){
    tiles+=.173*(noise3(vec3(floor(tile),s*73.))-.5);
    float surface=flatRoof?.12*noise3(local*3.4):t<.22?-.23*seam:tiles;
    surface*=tileScale;
-   col=base*(.792+.15*grain+.213*streaks+surface*fine)*ambient;
+   col=base*(.62+.2*grain+.25*streaks+surface*fine)*ambient;
    if(kind>=0.&&!flatRoof&&v>.74&&width>10.&&n.z>-.12&&n.y>.59){
      vec2 r=abs(plane-vec2(0.,height+1.83));
      float solar=1.-smoothstep(-.07,.024,max(r.x-min(4.23,width*.231),r.y-1.52));
      float frame=smoothstep(.454,.499,max(abs(fract(plane.x*.94)-.5),abs(fract(plane.y*.691)-.5)));
-     col=mix(col,(vec3(.087,.128,.196)+.19*frame*fine)*ambient+.155*airColor(reflection),solar);
+     col=mix(col,(vec3(.087,.128,.196)+.19*frame*fine)*ambient+.155*heaven,solar);
    }
-   col+=vec3(.445,.406,.343)*pow(max(.0,dot(reflection,sun)),46.)*(.037+rain*.224)*(1.-shade)*light;
+   if(environmentPower>.5){glossFacing=n;glossRough=mix(.62,.3,rain);glossShare=1.;}
+   else col+=vec3(.445,.406,.343)*pow(max(.0,dot(reflection,sun)),46.)*(.037+rain*.224)*(1.-shade)*light;
    float drifts=(.24*noise3(local*.599)+.26*grain-.204)+.18*dot(n.xz,windAxis);
    float frost=smoothstep(.11,.76,snowCover*(n.y+drifts));
    col=mix(col,vec3(.891,.92,.965)*ambient*(.94+.13*grain),frost);
+   glossShare*=1.-frost;
  }else{
    float historic=step(.5,-kind);
    float bern=step(1.5,-kind);
    float office=(1.-historic)*step(.62,v)*smoothstep(17.,32.,max(height,width*.57));
-   float wood=(1.-historic)*(1.-office)*step(s,.085+.69*smoothstep(590.,1420.,style.y))*step(height,16.);
+   float wood=(1.-historic)*(1.-office)*step(s,(.085+.69*smoothstep(590.,1420.,style.y))*timberShare)*step(height,16.);
    vec3 base=mix(plaster(s),vec3(.39,.441,.463),office);
    base=mix(base,mix(vec3(.54,.524,.434),vec3(.705,.687,.595),s),bern);
    vec3 stonework=mix(vec3(.689,.631,.519),vec3(.452,.45,.393),v);
@@ -215,12 +226,12 @@ void main(){
    float lintel=ledge*(1.-smoothstep(ext.x,ext.x+.08,win.x));
    float awake=smoothstep(.338,.692,pattern+.113*noise3(vec3(floor(cell)*.37,t*172.))-.131*s);
    vec3 lamp=mix(vec3(1.,.584,.236),vec3(.866,.934,1.),max(office*.8,smoothstep(.729,.916,pattern)));
-   vec3 pane=mix(vec3(.046,.069,.101),airColor(reflection),.188+.28*pattern+office*.137);
+   vec3 pane=mix(vec3(.046,.069,.101),heaven,.188+.28*pattern+office*.137);
    vec3 interior=vec3(.624,.584,.555);
    float parallax=1.-smoothstep(95.,265.,d);
    if (glass>.002 && d<265.){
      interior=roomLight(-toEye,n,cell,vec2(pitch,floorH),roomSeed,max(office,street),aa);
-     vec3 reflected=airColor(reflection)*(.32+.23*pattern)*smoothstep(-.24,.55,reflection.y);
+     vec3 reflected=environmentPower>.5?heaven*(.6+.2*pattern):heaven*(.32+.23*pattern)*smoothstep(-.24,.55,reflection.y);
      float fresnel=pow(1.-clamp(abs(dot(n,toEye)),0.,1.),3.);
      vec3 day=interior*(.124+.28*direct)+reflected*(.21+.74*fresnel);
      pane=mix(pane,day+vec3(.039,.062,.09),parallax);
@@ -248,7 +259,7 @@ void main(){
    float foundation=1.-smoothstep(.33,.52,local.y);
    float band=smoothstep(.424,.482,win.y);
    float slats=smoothstep(.413,.492,abs(fract(local.y*4.78)-.5));
-   vec3 timber=mix(vec3(.288,.165,.097),vec3(.512,.346,.228),v);
+   vec3 timber=mix(vec3(.249,.176,.127),vec3(.447,.342,.252),v);
    if(wood>.5&&fine>.001){
      vec2 grainUV=vec2(x*.74,local.y*25.61);
      float plank=noise3(vec3(x*.19,floor(local.y*4.78),s*49.));
@@ -297,21 +308,40 @@ void main(){
      wall=mix(base,mix(doorColor,vec3(.966,.753,.288),handle),entrance);
      glass=paneTop*entrance;
    }
-   float ao=.61+.39*smoothstep(-.28,2.31,local.y);
+   float ao=.7+.3*smoothstep(-.28,2.31,local.y);
+   // Trowel marks of the render and coarse stone in the raking light.
+   if(close>.01&&glass<.5){
+     vec4 r=relief(local,n,5.,.55);
+     n=normalize(n+(.32+.3*historic)*close*r.xyz);
+     direct=max(0.,dot(n,sun))*(1.-shade);
+     ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
+   }
    // Grazing normal relief across masonry seams and timber cladding.
    if(fine>.01&&glass<.5){
      float microRelief=sin(local.y*11.34*6.28)*step(.5,historic)+sin(local.y*4.78*6.28)*wood;
      float recess=max(0.,1.-smoothstep(.0,.06,rim))*frame;
      n=normalize(n+vec3(0.,(microRelief*.032+recess*.09)*fine,0.));
      direct=max(0.,dot(n,sun))*(1.-shade);
-     ambient=light*(vec3(.483,.51,.56)+vec3(.59,.556,.51)*direct);
+     ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
    }
-   col=mix(base*.81,wall,close)*ambient*ao;
+   // Pale render outshines the roof above it, in the sun and in open shade.
+   // Sunlit streets and squares throw warm light back onto every front.
+   vec3 bounce=vec3(.25,.232,.198)*light*(1.-shade)*(1.-.6*rain);
+   col=mix(base*.93,wall,close)*(ambient*1.2+bounce)*ao;
    vec3 transmit=mix(vec3(1.),interior*1.48,parallax);
    float bulb=(1.-plinth)*max(dusk*.64,night)*max(awake,street*.52);
    col+=lamp*bulb*(transmit*glass*(1.-.56*blind)+.122*exp(-max(.0,rim)*8.))*(.26+.74*close);
-   float glint=pow(max(0.,dot(reflection,sun)),226.);
-   col+=vec3(1.,.84,.57)*glint*glass*direct*1.78*light;
+   // Each pane sits at a slightly different angle in its frame.
+   if(environmentPower>.5){
+     vec3 tilt=normalize(n+.018*vec3(pattern-.5,roomSeed-.5,pick(pattern)-.5));
+     glossFacing=glass>.5?tilt:n;
+     glossRough=glass>.5?.13:.72;
+     glossShare=abs(2.*glass-1.);
+   }else{
+     float glint=pow(max(0.,dot(reflection,sun)),226.);
+     col+=vec3(1.,.84,.57)*glint*glass*direct*1.78*light;
+   }
  }
+ if(glossShare>0.)col=sqrt(col*col+glossShare*sunGloss(glossFacing,-toEye,glossRough,1.-shade));
  frag=vec4(atmosphere(col,p),alpha);
 }`
