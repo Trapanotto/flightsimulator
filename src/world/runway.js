@@ -118,6 +118,23 @@ vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
   float grain=(noise3(vec3(coord*49.,3.))-.5)*(1.-smoothstep(.013,.043,span));
   float fines=(noise3(vec3(coord*13.,9.))-.5)*(1.-smoothstep(.052,.158,span));
   float mottling=(noise3(vec3(coord*vec2(6.1,2.6),14.))-.5)*(1.-smoothstep(.65,2.,max(across*6.1,forward*2.6)));
+  // Single stones and bitumen, one tone per cell, up to a size of two pixels.
+  vec2 oblique=mat2(.819,.574,-.574,.819)*coord;
+  float stones=(hash(floor(oblique*26.))-.5)*(1.-smoothstep(.022,.06,span))+
+    (hash(floor(oblique.yx*15.7+.37))-.5)*.55*(1.-smoothstep(.035,.09,span));
+  // Bitumen-filled cracks wander through older sections of the surface.
+  float seal=0.,repair=0.;
+  if(medium>.01){
+    vec2 bent=coord*.21+.9*vec2(noise3(vec3(coord*.33,21.)),noise3(vec3(coord*.33,34.)));
+    float vein=abs(noise3(vec3(bent,5.))-.5);
+    float aged=smoothstep(.5,.66,noise3(vec3(coord*.019,77.)));
+    seal=aged*(1.-smoothstep(.004,.004+.05*max(.13,span),vein))*min(1.,.09/max(.03,span));
+    // Relaid rectangles, a little darker and finer than their surroundings.
+    vec2 plot=coord/vec2(4.6,19.);
+    float lot=hash(floor(plot)+3.);
+    vec2 rim=(.5-abs(fract(plot)-.5-.07*vec2(lot-.5,.5-lot)))*vec2(4.6,19.);
+    repair=step(.955,lot)*smoothstep(.0,.04+across,rim.x-.45)*smoothstep(.0,.04+forward,rim.y-1.7);
+  }
   vec2 panel=coord/vec2(5.3,7.75);
   float slab=(hash(floor(panel))-.5)*.023*(1.-smoothstep(2.,8.,span));
   vec2 seam=abs(fract(panel+.5)-.5);
@@ -127,22 +144,28 @@ vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
   rubber+=.053*(1.-smoothstep(.0,1.3,abs(x-4.3)))*wear;
   float chip=smoothstep(.32,.56,grain+fines*.57+mottling*.22)*close;
   float stripeWear=(.036+.12*wear+.43*chip+.045*coarse);
-  float aggregate=(grain*.102+fines*.093+mottling*.078)*close+(.026*wear+.054*coarse)*medium;
+  float aggregate=(grain*.09+fines*.075+mottling*.03+stones*mix(.075,.045,repair))*close+(.026*wear+.054*coarse)*medium;
   float grooves=.016*cos(along*98.)*close*(1.-smoothstep(.016,.038,forward));
   vec3 pavement=mix(vec3(.298,.305,.318)+slab,vec3(.963,.958,.88),markings*(1.-stripeWear));
-  pavement+=aggregate-rubber-crack+grooves;
+  pavement+=aggregate-rubber-crack+grooves-(1.-markings)*(.06*seal+.034*repair)*medium;
   float stripEdge=(1.-smoothstep(hw+3.,hw+4.6+coarse,x))*smoothstep(-5.,-.5,d);
   vec3 shoulder=vec3(.348,.353,.362)+coarse*.10+slab+aggregate*.84;
   float band=step(0.,d)*(1.-smoothstep(hw+7.,hw+16.,x));
   vec3 turf=vec3(.348,.385,.211)*(.88+coarse*.26+.06*step(.5,fract(along*.124)))+aggregate;
-  vec3 base=mix(original,turf*light,.62*band*(1.-smoothstep(750.,2600.,dist)));
+  // Mown grass keeps most of the tone of the meadow beside it.
+  turf=mix(turf*light,original*(.93+.35*coarse),.55);
+  vec3 base=mix(original,turf,.7*band*(1.-smoothstep(750.,2600.,dist)));
   pavement=mix(shoulder,pavement,asphalt);
-  float wet=rain*smoothstep(-.54,.45,.17+coarse+fines*.082+wear*.17);
-  vec3 lit=light*mix(vec3(.96,1.,1.04),sunTint(),.55)*(1.-shadow*.22);
-  pavement*=lit*(1.-wet*.43);
+  float wet=rain*smoothstep(-.6,.5,.23+coarse+fines*.082+wear*.05);
+  // The low sun grazes the flat strip, most of its light is then blue sky.
+  float beam=.55*(1.-.5*warmth)*(1.-.8*shadow);
+  vec3 lit=light*mix(mix(vec3(.96,1.,1.04),vec3(.88,.96,1.09),warmth),sunTint(),beam)*(1.-shadow*.22);
+  // Water stands in shallow hollows and along the seams of the slabs.
+  float pool=rain*smoothstep(-.02,.24,coarse+.12*mottling*close+.06*(wear-.5)+.25*crack);
+  pavement*=lit*(1.-wet*.5);
   float grazing=pow(1.-abs(rd.y),4.);
-  vec3 reflection=mirrorGround(reflect(rd,normalize(vec3(.029*grain,1.,.047*fines))));
-  pavement=mix(pavement,reflection,wet*clamp(.047+.51*grazing+.16*coarse,0.,.66));
+  vec3 reflection=mirrorGround(reflect(rd,normalize(vec3(.029*grain*(1.-pool),1.,.047*fines*(1.-pool)))));
+  pavement=mix(pavement,reflection,wet*clamp(.05+.62*grazing+.16*coarse+pool*(.07+.3*grazing),0.,.86));
   float glint=pow(max(.0,dot(reflect(rd,vec3(0.,1.,0.)),sun)),90.);
   if(environmentPower>.5){
     vec3 stones=normalize(vec3(.12*grain+.05*mottling,1.,.12*fines));

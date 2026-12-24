@@ -156,7 +156,7 @@ function room(m) {
     m.surface(
       8,
       1,
-      (u, v) => p(0.578 - 0.05 * u + 0.022 * v, 0.521 + 0.538 * u, mixPillar(u, v)),
+      (u, v) => p(0.578 - 0.04 * u + (0.034 + 0.04 * u) * v, 0.505 + 0.53 * u, mixPillar(u, v)),
       shell,
     )
   }
@@ -180,7 +180,8 @@ function room(m) {
     )
 }
 function mixPillar(u, v) {
-  const front = -2.444 + 0.477 * u
+  // Reach under the windscreen post in front and the door seal behind.
+  const front = -2.49 + 0.4 * u
   return front + (-2.071 - front) * v
 }
 function door(m) {

@@ -2,6 +2,11 @@
 // changes species or colour while the aircraft approaches. Broadleaf trees
 // end in the montane zone; above it spruce gives way to larch and stone pine.
 export const speciesGLSL = `
+vec3 treeKey(vec2 v){
+ vec3 a=fract(v.xyx*vec3(.1031,.11369,.13787));
+ a+=dot(a,a.yzx+19.19);
+ return fract((a.xxy+a.yzz)*a.zyx);
+}
 float standTone(vec2 pos){
  return .5+.26*sin(dot(pos,vec2(.017,.009)))+.22*sin(dot(pos,vec2(-.026,.035)));
 }

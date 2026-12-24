@@ -30,7 +30,7 @@ const server = await createServer({
                 'accumulator += app.circuit?.finished&&app.walk&&!app.walk.transfer ? Math.min(dt*20,.37) : app.circuit?.full && app.flight.systems.running && !app.flight.systems.parking && !app.walk ? (app.circuit?.fieldTraffic?.reserved && Math.abs(app.circuit.fieldTraffic.a-app.circuit.fieldTraffic.entry)<64 ? Math.min(dt*.7,.044) : Math.min(dt * (app.flight.onGround?20:10),app.flight.onGround?.36:app.flight.pos[1]-ground.h<55?.125:.34)) : dt',
               )
               .replace(
-                /reset\(\)\s*requestAnimationFrame\(render\)\s*$/,
+                /reset\(\)\s*requestAnimationFrame\(render\)/,
                 `
      settings.traffic=true
      settings.weather=${weather}

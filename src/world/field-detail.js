@@ -1,6 +1,7 @@
-import { crossings } from './apron.js'
+import { apronFor, crossings } from './apron.js'
 import { program } from '../engine/gl.js'
 import { viewGLSL } from '../engine/sky.js'
+import { photoGLSL } from './photo-atlas.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 
 // Derive posts and lenses from the same terrain anchors as the point lights.
@@ -26,8 +27,11 @@ void main(){
  if(lamp.w==0.||(lamp.w>=6.&&lamp.w<14.&&lamp.w!=10.)||length(p)>265.)gl_Position=vec4(2.,2.,2.,1.);
  else gl_Position=project(p,1.,99000.);
 }`
+// Rows of tufts beside the runway, each wider and sparser than the last.
+const rows = [6.1, 9.7, 13.6, 18.2, 23.6, 30, 37.6, 46]
 const grass =
   viewGLSL +
+  photoGLSL +
   `
 layout(location=0) in vec4 anchor;
 uniform vec4 strip;
@@ -36,20 +40,30 @@ out vec3 p,col,N;
 float rand(float s){return fract(sin(s)*857.19);}
 void main(){
  int blade=gl_VertexID/3;
+ float row=anchor.w;
+ float away=length(anchor.xyz-eye);
+ float keep=1.-smoothstep(64.,84.,away);
+ vec4 seen=photoColor(anchor.xz,1.6);
+ float green=smoothstep(.0,.05,seen.g-seen.r)*smoothstep(.0,.06,seen.g-seen.b);
+ float straw=smoothstep(.012,.045,seen.g-.5*(seen.r+seen.b))*smoothstep(.05,.13,seen.r-seen.b);
+ keep*=mix(1.,smoothstep(.1,.5,max(green,straw)),smoothstep(.3,.9,seen.a));
+ if(keep<.02||blade>int(290.-24.*row)){gl_Position=vec4(2.,2.,2.,1.);return;}
  float seed=anchor.z*3.14+anchor.x*2.17+float(blade);
  int k=gl_VertexID%3;
  vec2 axis=strip.zw,normal=vec2(-axis.y,axis.x);
  float lateral=rand(seed+3.42);
  float along=rand(seed+62.76);
- vec2 delta=normal*(lateral-.5)*3.83+axis*(along-.5)*2.01;
- float h=.081+rand(seed+11.39)*.188;
+ vec2 delta=normal*(lateral-.5)*(3.83+.95*row)+axis*(along-.5)*2.3;
+ float h=(.081+rand(seed+11.39)*.188)*keep;
  vec3 tip=anchor.xyz+vec3(delta.x,-.026,delta.y);
  float sway=sin(time*1.64+tip.x*.776+tip.z*.48)*.013;
  if(k==2)tip+=vec3(windSpeed*(.002+sway*.21)+.06*rand(seed+69.),h,.052*(lateral-.5));
- else tip.xz+=mix(axis,normal,along)*.037*(float(k)-.5);
+ else tip.xz+=mix(axis,normal,along)*(.037+.004*row)*keep*(float(k)-.5);
  p=tip-eye;
  N=vec3(.36,.91,.34);
- col=mix(vec3(.19,.261,.08),vec3(.595,.553,.224),rand(seed+38.376))*(k==2?1.32:.62);
+ col=mix(vec3(.19,.261,.08),vec3(.595,.553,.224),rand(seed+38.376))*(k==2?1.2:.72);
+ // Blades take the colour of the ground photographed below them.
+ col=mix(col,seen.rgb*(k==2?1.12:.78)*(.86+.28*rand(seed+5.)),.72*seen.a);
  gl_Position=project(p,1.,99000.);
 }`
 const fragment =
@@ -113,7 +127,8 @@ export class FieldDetail {
       this.key = key
       this.loaded = world.loaded
       this.next = performance.now() + 1470
-      const data = []
+      const data = [],
+        lane = apronFor(s.code)
       for (
         let forward = Math.max(0, 19 * key - 85);
         forward < Math.min(s.length, 19 * key + 87);
@@ -121,11 +136,16 @@ export class FieldDetail {
       ) {
         for (const sign of [-1, 1]) {
           if (crossings(s, forward, sign)) continue
-          const d = (s.width * 0.5 + 6.1) * sign,
-            px = x + dx * forward - dz * d,
-            pz = z + dz * forward + dx * d
-          const pt = world.elevation([px, 0, pz])
-          if (pt && pt.z >= 12) data.push(px, pt.h, pz, 0)
+          const limit =
+            lane && Math.sign(lane.lane) === sign ? Math.abs(lane.lane) - lane.half - 5 : 1e3
+          for (let row = 0; row < rows.length; row++) {
+            const d = (s.width * 0.5 + rows[row]) * sign
+            if (row && Math.abs(d) > limit) break
+            const px = x + dx * forward - dz * d,
+              pz = z + dz * forward + dx * d
+            const pt = world.elevation([px, 0, pz])
+            if (pt && pt.z >= 12) data.push(px, pt.h, pz, row)
+          }
         }
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.roots)

@@ -34,7 +34,11 @@ reset()
 app.showcase.update=()=>{}
 app.flight.speed=0
 app.view=2
-window.ready=()=>world.ready&&app.lod>=13
+// The menu does not draw the scene.
+window.ready=()=>{
+ if(graphicsReady)app.state='paused'
+ return graphicsReady&&world.ready&&app.lod>=13
+}
 const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
 let lakeFrames=[],ticks=[],times=[],queries=[],lastMirror=null,changes=0,start=0,query,stamp=0
 window.point=([heading,pitch,alt,weather,hour,wind,quality,baseShift])=>{
@@ -99,7 +103,7 @@ const server = await createServer({
       transform(source, id) {
         if (!id.endsWith('/src/main.js')) return
         return source
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, hook)
+          .replace(/reset\(\)\s*requestAnimationFrame\(render\)/, hook)
           .replace(
             'function cameras(aspect, dt) {',
             `function cameras(aspect,dt){

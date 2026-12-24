@@ -32,7 +32,7 @@ const server = await createServer({
         `,
               )
               .replace(
-                /reset\(\)\s*requestAnimationFrame\(render\)\s*$/,
+                /reset\(\)\s*requestAnimationFrame\(render\)/,
                 `
           settings.traffic=true
           settings.hour=${night ? 21.75 : 13.75}

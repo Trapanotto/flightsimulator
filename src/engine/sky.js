@@ -183,11 +183,13 @@ void main(){
   float mountain=landShadow(p+vec3(0.,water*3.2,0.),surfaceNormal);
   float shadow=1.-(1.-cloudShade(p))*(1.-mountain);
   vec2 precip=frontMotion.w>0.?weatherCell(p.xz,0.).ga:vec2(rain);
-  vec3 indirect=mix(vec3(.595,.67,.765),vec3(.534,.601,.77),warmth)*skyRatio(n);
+  vec3 indirect=mix(vec3(.595,.67,.765),vec3(.545,.61,.735),warmth)*skyRatio(n);
   vec3 diffuse=indirect*(.79+.21*n.y)+vec3(.67,.568,.415)*sunTint()*max(0.,exposure+.08)*(1.-.7*precip.x)*(1.-shadow*.83);
   diffuse=mix(diffuse,vec3(.784,.827,.902),precip.x*.57);
   if(frontMotion.w>0.)diffuse*=1.-.29*precip.x-.094*precip.y;
   color*=diffuse*light*(1.+stone)*(.926+.083*smoothstep(-.09,.05,exposure))*(1.-shadow*.114);
+  // Trees and houses also hide part of the sky from the ground they shade.
+  color*=1.-.3*mountain*(1.-.6*cloudShade(p))*(1.-smoothstep(900.,3200.,dist))*(1.-.8*water);
   color+=vec3(.019,.025,.031)*(1.-grey)*light;
   if(water<.94&&pixelScale<4.&&(shore.g>.005||p.y>1090.)){
     float metres=21.*(1.-shore.g);
@@ -256,8 +258,8 @@ void main(){
   }
   if(water<.05){
     float shade=1.-smoothstep(.03,.59,exposure)*(1.-shadow);
-    color*=mix(vec3(1.),vec3(.664,.816,1.018),alpenglow*shade*.84);
-    color+=vec3(.016,.041,.089)*alpenglow*shade;
+    color*=mix(vec3(1.),vec3(.69,.82,.98),alpenglow*shade*.84);
+    color+=vec3(.008,.02,.045)*alpenglow*shade;
   }
   if(water>.002){
     vec3 basin=mix(color,vec3(.055,.316,.375)*light,.29);
@@ -298,7 +300,7 @@ void main(){
   }
   if(water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,turfScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
   color*=mix(vec3(1.),vec3(.711,.93,1.58),night);
-  color+=cityLights(p,n,dist,water);
+  color+=cityLights(p,n,dist,water,raw);
   color=runwaySurface(color,p,dist,rd,shadow);
   color=planeLighting(color,p);
   if(pulse>.001)color+=vec3(.36,.48,.99)*pulse*exp(-length(bolt-p)*.00061);

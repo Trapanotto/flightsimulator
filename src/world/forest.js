@@ -56,14 +56,9 @@ out float layer,depthShade;
 flat out float kind,pixels,detail,larch,seedOut,leafLayer;
 out vec3 cardX,cardY;
 
-vec3 seeds(vec2 v){
-  vec3 a=fract(v.xyx*vec3(.1031,.11369,.13787));
-  a+=dot(a,a.yzx+19.19);
-  return fract((a.xxy+a.yzz)*a.zyx);
-}
 const float heights[8]=float[8](-.05,.235,.25,.37,.55,.75,.91,1.);
 const float leafy[8]=float[8](-.05,.15,.165,.29,.5,.73,.9,1.);
-const float broad[8]=float[8](.018,.014,.168,.248,.27,.228,.136,0.);
+const float broad[8]=float[8](.018,.014,.2,.31,.325,.262,.15,0.);
 const float fir[8]=float[8](.016,.01,.165,.147,.108,.066,.028,0.);
 void main(){
   vec3 offset=tree.xyz-eye;
@@ -75,13 +70,13 @@ void main(){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
-  vec3 key=seeds(tree.xz);
+  vec3 key=treeKey(tree.xz);
   float stand=standTone(tree.xz);
   float pine=step(key.x,coniferShare(tree.y,stand));
   float variety=fract(key.z*9.37+key.x*2.73);
   float poplar=(1.-pine)*step(.8+.17*stand,variety)*(1.-smoothstep(630.,900.,tree.y));
   larch=pine*step(1.-larchShare(tree.y,stand),variety);
-  float width=(.8+.42*key.z)*(1.-.5*poplar)*mix(1.,.94,larch);
+  float width=(.8+.42*key.z)*(1.-.5*poplar)*mix(1.,.94,larch)*mix(1.,.72+.42*fract(key.z*5.1+key.y),pine);
   float spin=key.y*6.2831853;
   // Trees inside a stand have shed their lower branches.
   float base=(key.y-.5)*.13;
@@ -120,13 +115,13 @@ void main(){
     if(k<2){radius*=detail;kind=4.;}
     else{
       // Retreat behind the foliage, leaving a dense core in the shade.
-      radius*=1.-detail*mix(.36,.9,pine);
-      y=mix(y,mix(.55,.42,pine)+(y-mix(.55,.42,pine))*.84,detail);
+      radius*=1.-detail*mix(.66,.9,pine);
+      y=mix(y,mix(.55,.42,pine)+(y-mix(.55,.42,pine))*mix(.7,.84,pine),detail);
       depthShade=1.-.4*detail;
     }
     pos=vec3(cos(angle)*radius,y,sin(angle)*radius);
     // Broadleaf crowns consist of a few big limbs, never of a clean egg.
-    float lobes=sin(angle*2.+key.x*17.)*.17+sin(angle*3.+y*7.+key.z*23.)*.13;
+    float lobes=sin(angle*2.+key.x*17.)*.2+sin(angle*3.+y*7.+key.z*23.)*.17;
     pos.xz*=1.+(1.-pine)*lobes*step(1.5,float(k));
     pos.y+=(1.-pine)*step(2.5,float(k))*.09*sin(angle+key.y*31.)*(1.-.6*step(6.5,float(k)));
     float facing=k==7?3.:mix((y-.52)*3.1,.52,pine);
@@ -178,16 +173,23 @@ void main(){
       leafLayer=larch;
       kind=2.;
     }else{
-      // Golden-angle clusters over an ellipsoid broken up into limbs.
-      float yy=1.-1.62*(j+.5)/float(${clusters});
-      float angle=spin+j*2.39996;
-      float around=sqrt(max(0.,1.-yy*yy));
-      vec3 dir=vec3(cos(angle)*around,yy,sin(angle)*around);
-      float limb=sin(angle*2.+key.x*9.+yy*2.3)*sin(yy*5.2+key.z*11.+angle);
-      float spread=.8+.27*limb+.24*(seed-.5);
-      vec3 radii=vec3(.25*width,.395,.25*width);
+      // Eight limbs of unequal length, each with a dome of leaf clusters.
+      // The gaps between them give the crown its outline and its shade.
+      float m=mod(j,8.);
+      vec3 own=fract(vec3(.618034,.7548777,.5698403)*(m+1.)+key.zxy);
+      float limbY=m<1.?.92:.72-1.3*(m-1.)/7.;
+      float limbAngle=spin+m*2.39996+.8*(own.x-.5);
+      float limbOut=sqrt(max(0.,1.-limbY*limbY));
+      vec3 bough=vec3(cos(limbAngle)*limbOut,limbY,sin(limbAngle)*limbOut);
+      vec3 radii=vec3(.225*width,.3,.225*width)*(.74+.5*own.y);
       vec3 centre=vec3(0.,.55+.5*base,0.);
-      pos=centre+dir*spread*radii;
+      float yy=1.-1.55*(floor(j/8.)+.5)/${(clusters / 8).toFixed(1)};
+      float angle=j*2.39996+own.z*6.2831853;
+      float around=sqrt(max(0.,1.-yy*yy));
+      vec3 dome=vec3(cos(angle)*around,yy,sin(angle)*around);
+      float limb=.5*yy+.5*dot(dome,bough);
+      pos=centre+bough*radii+dome*(.105+.05*own.z)*(.86+.3*seed)*vec3(1.,.8,1.);
+      vec3 dir=normalize(bough*.55+dome);
       vec3 view3=normalize(-(offset+tree.w*pos));
       vec3 face=normalize(mix(dir,view3,.68)+vec3(.001,.002,.0));
       vec3 across=normalize(cross(vec3(.03,1.,.02),face));
@@ -195,7 +197,7 @@ void main(){
       float turn=seed2*6.2831853;
       vec3 a=across*cos(turn)+upward*sin(turn);
       vec3 b=upward*cos(turn)-across*sin(turn);
-      float size=(.082+.036*seed2)*mix(1.,.76,poplar);
+      float size=(.066+.054*seed2)*mix(1.,.76,poplar);
       cardX=a;
       cardY=b;
       leafLayer=2.+step(.5,fract(seed*5.3));
@@ -203,7 +205,7 @@ void main(){
       pos+=puff*size;
       // Bend the shading normal around each clump and the whole crown.
       nrm=normalize(dir+.62*puff);
-      depthShade=(.58+.46*smoothstep(-.75,.62,dir.y))*(.66+.5*smoothstep(-.16,.17,limb*.2+.17*(seed-.5)));
+      depthShade=(.62+.4*smoothstep(-.75,.62,bough.y))*(.6+.56*smoothstep(-.7,.6,limb+.3*(seed-.5)))*(.9+.2*own.x);
       kind=1.;
     }
     // Grow every card out of its own centre line at the handover.
@@ -254,6 +256,8 @@ void main(){
   float occlusion=depthShade;
   // Suppress every frequency before it falls below the size of a pixel.
   float medium=smoothstep(9.,48.,pixels);
+  // Whole limbs stay visible much longer than sprays of leaves.
+  float coarse=smoothstep(5.,15.,pixels)*(1.-detail);
   float fine=smoothstep(110.,420.,pixels);
   if(kind>3.5){
     float bark=detail>.01?noise3(localPos*vec3(22.,1.86,22.)):.5;
@@ -266,36 +270,72 @@ void main(){
     }
   }else if(kind<.5){
     occlusion*=mix(.6,.8,step(1.5,leafLayer))+mix(.4,.2,step(1.5,leafLayer))*smoothstep(.2,.86,layer);
+    if(detail>.001&&leafLayer>1.5&&pixels>24.){
+      // The core only fills the gaps between leaves: inner twigs in deep
+      // shade with holes, never a smooth body.
+      float inner=noise3(localPos*vec3(.95,1.15,.95)+2.);
+      float sprig=texture(foliageTex,vec3(localPos.xy*.21+localPos.z*.13,leafLayer)).a;
+      float edge=1.-abs(dot(p/dist,n));
+      if(.55*inner+.45*sprig<detail*(.2+.42*edge))discard;
+      occlusion*=mix(1.,.45+.75*inner+.35*sprig,detail);
+    }
+    if(coarse>.001&&leafLayer>1.5){
+      float mass=noise3(localPos*vec3(.17,.23,.17)+3.)-.5;
+      float bough=noise3(localPos*vec3(.36,.45,.36)+11.)-.5;
+      float relief=coarse*(mass+.75*bough*smoothstep(8.,22.,pixels));
+      // Gaps between the limbs open the outline and lie in shade.
+      float edge=1.-abs(dot(p/dist,n));
+      if(relief+.62<edge*.86*smoothstep(7.,18.,pixels))discard;
+      occlusion*=1.+1.5*relief;
+      occlusion*=mix(1.,.62+.5*smoothstep(.3,.95,layer),coarse);
+      n=normalize(n+coarse*vec3(mass-bough,.6*mass,mass+bough)*1.3);
+    }
+    if(coarse>.001&&leafLayer<1.5){
+      // Whorls of a spruce: lit boughs above dark gaps, a ragged outline.
+      float bough=noise3(localPos*vec3(.42,.85,.42)+5.)-.5;
+      float relief=coarse*bough*smoothstep(7.,20.,pixels);
+      if(relief+.5<(1.-abs(dot(p/dist,n)))*.72*smoothstep(8.,20.,pixels))discard;
+      occlusion*=1.+1.5*relief;
+      n=normalize(n+coarse*vec3(bough,.5*bough,-bough));
+    }
     if(medium>.001){
+      // Broadleaf crowns also show the shade between their limbs.
+      float leafy=step(1.5,leafLayer);
       float clump=noise3(localPos*vec3(.52,.74,.52));
+      float limb=leafy*(noise3(localPos*vec3(.27,.33,.27)+7.)-.5);
       // Side views of the same leaf sprays give the closed shell its texture.
       float leaf=.5+.95*(.5*(texture(foliageTex,vec3(localPos.xy*.15,leafLayer)).r+
         texture(foliageTex,vec3(localPos.zy*.15,leafLayer)).r)-.42);
       // Break up the outline of the distant shell. The core behind nearby
       // foliage stays closed.
       float rim=1.-smoothstep(.06,.62,abs(dot(p/dist,n)));
-      if(detail<.5&&.62*clump+.38*leaf<rim*.72*smoothstep(18.,60.,pixels))discard;
-      occlusion*=1.+medium*((clump-.5)*1.25+(leaf-.5)*.8);
-      n=normalize(n+medium*.8*vec3(clump-.5,.2*(leaf-.5),leaf-.5));
+      if(detail<.5&&.62*clump+.38*leaf+.5*limb<rim*mix(.72,.86,leafy)*smoothstep(mix(18.,9.,leafy),mix(60.,34.,leafy),pixels))discard;
+      occlusion*=1.+medium*((clump-.5)*1.25+(leaf-.5)*.8+1.5*limb);
+      n=normalize(n+medium*.8*vec3(clump-.5+limb,.2*(leaf-.5)+limb,leaf-.5-limb));
     }
   }else{
     vec2 leafUV=vec2(.5+.5*branch.x*(seedOut>.5?1.:-1.),.5-.5*branch.y);
     vec4 leaves=texture(foliageTex,vec3(leafUV,leafLayer),.35);
     // Close the gaps of small sprays and fade their edge over one texel.
     // Loose single pixels would crawl along the treetops.
-    float cover=leaves.a+.2*(1.-smoothstep(120.,900.,pixels));
+    float leafy=step(1.5,leafLayer);
+    float cover=leaves.a+mix(.2,.04,leafy)*(1.-smoothstep(120.,900.,pixels));
+    // From afar the gaps between sprays remain visible, single leaves do not.
+    float clump=leafy*medium*(noise3(localPos*vec3(1.15,1.4,1.15))-.5);
+    cover+=.34*clump;
     if(cover<.42)discard;
     alpha*=smoothstep(.3,.62,cover);
     // Individual needles only model the light once they span a pixel.
     float relief=mix(.45,1.,fine);
-    occlusion*=mix(1.,leaves.r*2.15,.55+.45*medium);
+    occlusion*=mix(1.,leaves.r*2.15,.55+.45*medium)*(1.+1.1*clump);
     vec2 slope=(leaves.gb*2.-1.)*vec2(seedOut>.5?1.:-1.,-1.);
     n=normalize(n+.62*relief*(cardX*slope.x+cardY*slope.y));
     scatter=(.24+.3*fine)*(.35+1.3*leaves.r)*(1.+.4*larch);
   }
   occlusion=max(.06,occlusion);
   // Match the orthophoto's mountain shadow, blue skylight and warm sun.
-  float shadow=landShadow(point,vec3(0.,1.,0.));
+  // Step out of the tree's own silhouette in the shadow map.
+  float shadow=landShadow(point+sun*4.5,vec3(0.,1.,0.));
   float sunlight=(1.-shadow)*(1.-cloudShade(point));
   float exposure=max(0.,dot(n,sun)*.8+.2);
   float viewSun=max(0.,dot(p/max(.1,dist),sun));
@@ -303,7 +343,9 @@ void main(){
   vec3 sky=mix(vec3(.55,.63,.7),vec3(.534,.601,.77),warmth);
   vec3 sunLeaf=sunTint()*vec3(1.,.93,.8)*exposure+mix(vec3(.55,.6,.26),vec3(.96,.74,.32),warmth)*rim;
   vec3 diffuse=sky*skyRatio(n)*(.8+.26*n.y)+sunLeaf*sunlight*(1.-.74*rain);
-  vec3 col=(tint*diffuse*occlusion+vec3(.007,.012,.014))*light;
+  // Air between countless leaves takes the yellow out of a distant wood.
+  vec3 foliage=mix(tint*mix(vec3(.89,.91,1.04),vec3(1.),smoothstep(20.,160.,pixels)),tint,step(3.5,kind));
+  vec3 col=(foliage*diffuse*occlusion+vec3(.007,.012,.014))*light;
   float settling=settledSnow(point,rain);
   if(settling>.035&&kind<3.5){
     float patches=noise3(localPos*.83);
@@ -312,8 +354,8 @@ void main(){
     col=mix(col,vec3(.754,.801,.864)*diffuse*light*min(1.,occlusion),frosted*.82);
   }
   float duskShade=warmth*(1.-rain)*smoothstep(.025,.18,sun.y)*(1.-sunlight*smoothstep(.03,.58,exposure));
-  col*=mix(vec3(1.),vec3(.67,.825,1.06),duskShade);
-  col+=vec3(.016,.041,.089)*duskShade;
+  col*=mix(vec3(1.),vec3(.69,.82,.98),duskShade);
+  col+=vec3(.008,.02,.045)*duskShade;
   col*=mix(vec3(1.),vec3(.711,.93,1.58),night);
   frag=vec4(atmosphere(col,p),alpha);
 }`

@@ -27,7 +27,11 @@ app.showcase.update=()=>{}
 app.view=2
 const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
 let route,heading,pitch,active=false,queue=[],times=[],ticks=[],query
-window.ready=()=>world.ready&&app.lod>=11
+// The menu does not draw the scene.
+window.ready=()=>{
+ if(graphicsReady)app.state='paused'
+ return graphicsReady&&world.ready&&app.lod>=11
+}
 window.point=([name,lon,lat,alt,hdg,tilt,weather,hour])=>{
  Object.assign(settings,{weather,hour,frontEpoch:0})
  route=lon?world.grid.pos(lon,lat,alt):[0,alt,0]
@@ -82,7 +86,7 @@ const server = await createServer({
       transform(text, id) {
         if (!id.endsWith('/src/main.js')) return
         return text
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, hook)
+          .replace(/reset\(\)\s*requestAnimationFrame\(render\)/, hook)
           .replace(
             'function cameras(aspect, dt) {',
             `function cameras(aspect,dt){return {cam:{...window.direction,pos:app.flight.pos,aspect,tan:.447},dir:window.direction}}

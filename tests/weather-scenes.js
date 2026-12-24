@@ -9,7 +9,11 @@ Object.assign(settings,{quality:1,sound:false,weather:1,wind:3,hour:13})
 reset()
 app.showcase.update=()=>{}
 app.view=2
-window.ready=()=>world.ready&&app.lod>=10
+// The menu does not draw the scene.
+window.ready=()=>{
+ if(graphicsReady)app.state='paused'
+ return graphicsReady&&world.ready&&app.lod>=10
+}
 window.point=([heading,pitch,alt,weather,hour])=>{
  Object.assign(settings,{weather,hour})
  app.flight.pos[1]=alt
@@ -28,7 +32,7 @@ const server = await createServer({
       transform(source, id) {
         if (!id.endsWith('/src/main.js')) return
         return source
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, hook)
+          .replace(/reset\(\)\s*requestAnimationFrame\(render\)/, hook)
           .replace(
             'function cameras(aspect, dt) {',
             `function cameras(aspect,dt){

@@ -27,7 +27,7 @@ const server = await createServer({
  window.sceneOptions=([alt,hour,weather,quality=1,offset=0])=>{
   const runway=alt===0
   app.place=places.find(p=>p.name===(runway?'Zürich':'Zürichsee'))
-  app.start=runway?1:0;app.still=false;app.reset();app.showcase.update=()=>{}
+  app.start=runway?1:0;app.still=false;app.reset();app.state='paused';app.showcase.update=()=>{}
   Object.assign(settings,{hour,weather,quality,sound:false,wind:2})
   app.view=2
   if(alt)app.flight.pos[1]=405.94+alt

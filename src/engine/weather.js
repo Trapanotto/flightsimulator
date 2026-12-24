@@ -204,7 +204,7 @@ vec4 cloudAtmosphere(vec3 base,vec3 p,vec4 mist,vec2 metres){
   float basin=exp(-max(0.,p.y+eye.y-510.)/1580.);
   float forward=pow(max(0.,dot(rd,sun)),4.);
   air=mix(air,vec3(.19,.32,.505)+forward*vec3(.59,.22,.076),glow*.78*(1.-smoothstep(.7,1.45,haze)));
-  haze+=glow*basin*(1.-exp(-d*.00015))*.66;
+  haze+=glow*basin*(1.-exp(-d*.00011))*.5;
   float coverage=mist.a*smoothstep(metres.x,max(metres.x+185.,2.*metres.y-metres.x),d);
   // Clear air scatters blue out of the view first: far snow turns warm and
   // far forest blue. Droplets in poor visibility treat all colours alike.
@@ -314,6 +314,8 @@ float densityAt(vec3 p, float lod, out float margin){
  float shape=body+(.594*lobes.r+.406*lobes.g-.49)*1.42;
  margin=shape;
  if(shape<-.165)return 0.;
+ // Torn shreds hang below the base instead of a clean, smooth edge.
+ float scud=0.;
  if(lod>.06){
   // Nest small overturning cells in rising billows. Advect each octave
   // with the same air mass so a bank keeps its shape during a fly-by.
@@ -322,10 +324,14 @@ float densityAt(vec3 p, float lod, out float margin){
   float erosion=(.15*lobes.g+.18*lobes.b+.34*curl.r+.21*curl.g+.12*curl.b-.502)*1.67;
   vec3 detail=textureLod(cloudTex,turn*r*4.17+.046*(curl.brg-.5),0.).rgb;
   float fine=dot(detail-.5,vec3(.235,.142,.079));
+  scud=lod*(.2*(curl.r-.5)+.16*(detail.r-.5));
   shape+=lod*smoothstep(-.165,-.082,shape)*(erosion+fine*lod);
+  // Evaporation frays the rim into wisps while the core stays dense.
+  float rimWidth=1.-smoothstep(.02,.3,abs(shape-.06));
+  shape-=lod*rimWidth*(.17*smoothstep(.42,.75,detail.g)+.12*smoothstep(.45,.8,detail.b)-.05);
  }
- float ragged=base+.142*(.5-lobes.g)+.11*(.5-lobes.b);
- return smoothstep(-.031,.23,shape)*smoothstep(-.067,.061,y-ragged)*(1.-smoothstep(roof-.12,roof+.07,y));
+ float ragged=base+.142*(.5-lobes.g)+.11*(.5-lobes.b)+scud;
+ return smoothstep(-.031,.23,shape)*smoothstep(-.067,.061,y-ragged)*smoothstep(0.,.06,y)*(1.-smoothstep(roof-.12,roof+.07,y));
 }
 
 float densityAt(vec3 p,float lod){float ignore;return densityAt(p,lod,ignore);}
@@ -366,13 +372,18 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   float silver=pow(mu,4.)*direct*(1.-den)*(1.-.67*c);
   vec3 solar=mix(vec3(1.,.936,.801),vec3(1.,.423,.17),warmth);
   float columnRain=frontMotion.w>0.?weatherCell(p.xz,0.).g*(1.-smoothstep(.19,.78,height)):rain;
-  float brightness=(direct*(.789+edge)+multiple*(.44+.46*powder))*(1.-.5*columnRain);
+  float straight=direct*(.789+edge),strayed=multiple*(.44+.46*powder);
+  float brightness=(straight+strayed)*(1.-.5*columnRain);
   brightness*=.69+.31*smoothstep(.025,.49,height)+.255*clamp(den-a,-1.,1.);
   float rim=clamp(.39*direct+.46*powder+.15*above,.0,1.);
   float glow=sunset.w*(.51+.32*rim);
   float sunlit=smoothstep(-.192,.05,sunset.y+height*.108);
   solar=mix(solar,vec3(1.157,.329,.108),glow);
   brightness*=mix(1.,.17+1.09*sunlit,sunset.w);
+  // Only faces turned to the low sun glow. Deep inside and on the far side
+  // the light has mixed with the blue of the sky.
+  float evening=warmth*(1.-night)*(1.-columnRain);
+  solar=mix(solar,mix(solar,vec3(.4,.41,.56),.82*evening),strayed/max(.001,straight+strayed));
   // Cool skylight penetrates the crown. Secondary ground bounce is
   // strongest at the base, particularly over bright alpine snow.
   float skyPath=clamp(.87-.35*den-.31*b+.32*height,.13,1.);
@@ -382,20 +393,19 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   radiance+=vec3(.040,.036,.060)*glow*(1.-direct)+silver*solar*.54;
   radiance*=1.-dusk*.31-storm*.14;
   float side=smoothstep(-.27,.6,dot(sun,normalize(p-eye)));
-  float evening=warmth*(1.-night)*(1.-columnRain);
   radiance*=mix(vec3(1.),mix(vec3(.84,.86,.98),vec3(1.42,1.09,.80),side),evening);
   radiance+=vec3(.89,.271,.071)*evening*direct*side*side;
   // Convert from radiance to display colour with a soft shoulder.
   vec3 col=pow(1.-exp(-radiance*1.56),vec3(.58));
   col+=.105*direct*solar+.024*multiple+.08*silver;
-  col+=(.19-.14*night)*glow*sunlit*vec3(.71,.169,.046)*above*(1.-columnRain);
+  col+=(.19-.14*night)*glow*sunlit*vec3(.71,.169,.046)*above*(.2+.8*direct)*(1.-columnRain);
   col=clamp((col-.52)*(1.09+.11*evening)+.52,.0,1.28);
   col+=solar*silver*(.18+.59*pow(mu,24.))*(1.-columnRain);
   if(pulse>.001){
     vec3 origin=vec3(bolt.x,cloudLayer.x+904.,bolt.z);
     col+=pulse*vec3(.55,.674,1.)*exp(-length(p-origin)*.00058);
   }
-  vec3 nocturnal=vec3(.056,.088,.161)+vec3(.139,.176,.256)*brightness+vec3(.036,.046,.067)*above;
+  vec3 nocturnal=vec3(.052,.07,.108)+vec3(.125,.148,.198)*brightness+vec3(.034,.041,.055)*above;
   return mix(col,nocturnal+vec3(.088,.123,.207)*pulse,night);
 }
 vec3 cirrus(vec3 rd, vec3 sky){
@@ -450,7 +460,7 @@ void main(){
      float d=cursor+stride*(.1+.8*fract(jitter+float(i)*.75487766));
      vec3 p=eye+rd*d;
      float height=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
-     float lod=1.-smoothstep(12900.,41500.,d);
+     float lod=1.-smoothstep(21000.,54000.,d);
      float den=densityAt(p,lod,margin);
      if(probe<=0.&&(den>.00035||margin>-.055)){
        // Revisit the whole interval and the preceding edge, even when
@@ -467,9 +477,9 @@ void main(){
      if(extinction>.04)first=min(first,max(.0,d-stride*.48));
      vec3 c=scatter(p,height,den,mu,d,lod);
      float haze=1.-exp(-d*(.57+rain*.56)/visibility);
-     float distant=smoothstep(18400.,51000.,d);
-     haze=mix(haze,1.,distant*.86);
-     c=mix(c,mix(farAir,col,distant*.78),haze);
+     float distant=smoothstep(21000.,51000.,d);
+     haze=mix(haze,1.,distant*.8);
+     c=mix(c,mix(farAir,col,distant*.5),haze);
      float weight=extinction*(1.-cloud.a);
      cloud+=vec4(c,1.)*weight;
      moment+=weight*d;

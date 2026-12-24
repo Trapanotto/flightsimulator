@@ -51,7 +51,11 @@ try {
   await p.keyboard.up('w')
   await p.locator('#toast').waitFor({ state: 'hidden' })
   await shot('walk')
-  await key('u')
+  // The key is ignored while the pilot is still on the stairs.
+  for (let i = 0; i < 24 && (await p.locator('#checklist').isHidden()); i++) {
+    await key('u')
+    await p.waitForTimeout(700)
+  }
   await p.waitForSelector('#checklist')
   await key('3')
   await expectText('#toast', /Batterie/)
@@ -136,11 +140,11 @@ try {
   await p.keyboard.down('w')
   await p.waitForTimeout(3200)
   await p.keyboard.up('w')
-  await p.waitForTimeout(6900)
+  await p.waitForTimeout(18000)
   await p.keyboard.down('ArrowDown')
-  await p.waitForTimeout(650)
+  await p.locator('#scene[aria-label^="In der Luft"]').waitFor({ timeout: 30000 })
+  await p.waitForTimeout(1300)
   await p.keyboard.up('ArrowDown')
-  await p.waitForTimeout(2100)
   await shot('departure')
   assert.match(await p.locator('#scene').getAttribute('aria-label'), /In der Luft/)
   await key('g')

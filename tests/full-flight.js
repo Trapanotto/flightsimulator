@@ -29,7 +29,7 @@ const server = await createServer({
               'accumulator += app.circuit?.full && app.flight.systems.running && !app.flight.systems.parking && !app.walk ? Math.min(dt * (app.flight.onGround?20:10),app.flight.onGround?.36:app.flight.pos[1]-ground.h<55?.125:.34) : dt',
             )
             .replace(
-              /reset\(\)\s*requestAnimationFrame\(render\)\s*$/,
+              /reset\(\)\s*requestAnimationFrame\(render\)/,
               `
      settings.weather=${weather}
      settings.hour=${night ? 21.75 : weather === 3 ? 17.4 : 13.75}

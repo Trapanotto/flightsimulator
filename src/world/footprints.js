@@ -5,6 +5,43 @@ import { buildingSeed } from './architecture.js'
 // Pack two vertices per corner, shared between the sides and the triangulated
 // roof. A point on the largest roof triangle samples terrain and detail coverage,
 // even on a courtyard, a horseshoe or a concave footprint.
+// Move every corner of a closed outline inwards by the same distance. Returns
+// null where a narrow wing would turn inside out.
+export function insetRing(coords, distance) {
+  const n = coords.length / 2
+  let turn = 0
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    turn += coords[2 * i] * coords[2 * j + 1] - coords[2 * j] * coords[2 * i + 1]
+  }
+  const side = Math.sign(turn)
+  const edges = []
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const dx = coords[2 * j] - coords[2 * i],
+      dy = coords[2 * j + 1] - coords[2 * i + 1],
+      l = Math.hypot(dx, dy)
+    if (l < 1) return null
+    edges.push([dx / l, dy / l])
+  }
+  const out = []
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = edges[(i + n - 1) % n],
+      [bx, by] = edges[i]
+    const nx = -(ay + by) * side,
+      ny = (ax + bx) * side
+    const along = 1 + ax * bx + ay * by
+    if (along < 0.25) return null
+    out.push(coords[2 * i] + (nx * distance) / along, coords[2 * i + 1] + (ny * distance) / along)
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const dx = out[2 * j] - out[2 * i],
+      dy = out[2 * j + 1] - out[2 * i + 1]
+    if (dx * edges[i][0] + dy * edges[i][1] < 1) return null
+  }
+  return out.map(Math.round)
+}
 export function shells(features, extent = 4096) {
   const vertices = [],
     groups = [[], [], []],
@@ -88,13 +125,33 @@ export function shells(features, extent = 4096) {
           eave -= Math.round(Math.min(hi * 0.36, short * 1.08, 47))
         }
       }
+      // Angled houses carry a hipped roof along all their eaves.
+      let deck = null
+      const angled = eave === hi && !holes.length && !bottom && coords.length <= 40
+      if (angled && top >= 5 && top < 25 && area < 42000 && seed % 11 > 2) {
+        for (const run of [13, 9, 6]) {
+          deck = insetRing(coords, run)
+          if (!deck) continue
+          eave -= Math.round(Math.min(hi * 0.33, run * 3.4))
+          break
+        }
+      }
       if (bottom) underside++
       for (let k = 0; k < coords.length; k += 2) {
         const x = coords[k],
           y = coords[k + 1]
         vertices.push(x, y, mx, my, eave, seed, x, y, mx, my, lo, seed)
       }
-      if (eave === hi) for (const j of tris) indices.push(base + j * 2)
+      if (deck) {
+        const upper = vertices.length / 6,
+          n = deck.length / 2
+        for (let k = 0; k < n; k++) vertices.push(deck[2 * k], deck[2 * k + 1], mx, my, hi, seed)
+        for (const j of tris) indices.push(upper + j)
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n
+          indices.push(base + 2 * i, base + 2 * j, upper + i, base + 2 * j, upper + j, upper + i)
+        }
+      } else if (eave === hi) for (const j of tris) indices.push(base + j * 2)
       else {
         const [a, b, c, d] = [0, 1, 2, 3].map((i) => 2 * ((corner + i) % 4))
         const hip = seed % 3 === 0 ? 0.16 : 0

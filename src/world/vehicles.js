@@ -256,11 +256,11 @@ out vec4 frag;
 void main(){
  float t=st.y;
  float wave=noise3(vec3(st.x*12.,st.y*63.+time*1.8,time*.16));
- float trail=abs(abs(st.x)-(.79+.12*sin(t*21.)+wave*.079));
+ float trail=abs(abs(st.x)-(.84+wave*.1));
  float chop=.5+.5*cos(117.*t-6.8*time-22.*abs(st.x)+wave*4.);
  float wash=exp(-abs(abs(st.x)-.23)*8.)*exp(-6.*t);
- float alpha=exp(-trail*(10.+t*20.))*(.64+.36*chop)+.62*exp(-abs(st.x)*5.)+.7*wash;
- vec3 color=vec3(.799,.964,1.)*light+vec3(.29,.36,.43)*night;
+ float alpha=exp(-trail*(9.+t*7.))*(.3+.5*chop)*wave+.5*exp(-abs(st.x)*5.)*exp(-2.5*t)+.7*wash;
+ vec3 color=vec3(.799,.9,.94)*light+vec3(.035,.045,.06)*night;
  frag=vec4(color,alpha*(.34+.66*wave)*(1.-smoothstep(.14,1.,t))*smoothstep(.0,.067,t));
 }`
 const glowVertex =

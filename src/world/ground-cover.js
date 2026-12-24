@@ -45,7 +45,11 @@ export function groundSeeds(t, strip, x0, z0, radius) {
     for (let iz = zMin; iz < zMax; iz++)
       for (let ix = xMin; ix < xMax; ix++) {
         const near = (ix - x0) ** 2 + (iz - z0) ** 2 < 22 ** 2
-        if (!near && (ix - x0) ** 2 + (iz - z0) ** 2 > (radius + 1) ** 2) continue
+        const d2 = (ix - x0) ** 2 + (iz - z0) ** 2
+        if (!near && d2 > (radius + 1) ** 2) continue
+        // Every fourth tuft is enough in the distance. The shader has faded
+        // the others out before they are dropped here.
+        if (d2 > 60 ** 2 && (ix & 1 || iz & 1)) continue
         for (let k = 0; k < (near ? 4 : 1); k++) {
           const corner = k ^ (hash(ix, iz) & 3)
           const seed = hash(ix * 2 + (corner & 1), iz * 2 + (corner >> 1))
@@ -58,7 +62,7 @@ export function groundSeeds(t, strip, x0, z0, radius) {
           if (strip) {
             const along = (x - strip[0]) * strip[2] + (z - strip[1]) * strip[3]
             const side = (z - strip[1]) * strip[2] - (x - strip[0]) * strip[3]
-            if (along >= -85 && along <= strip[4] + 85 && Math.abs(side) < strip[5] * 0.5 + 18) continue
+            if (along >= -85 && along <= strip[4] + 85 && Math.abs(side) < strip[5] * 0.5 + 8) continue
             if (strip[6] === 1 && along > -85 && along < strip[4] + 85 && side < 0 && side > -400)
               continue
             if (strip[6] === 2 && along > -85 && along < strip[4] + 85 && side > -138 && side < 130)
@@ -85,7 +89,8 @@ out vec2 frond;
 flat out float stone;
 void main(){
   float r=length(root.xyz-eye);
-  float limit=root.w>=1.?15.:reach;
+  vec2 odd=fract(floor(root.xz)*.5);
+  float limit=root.w>=1.?15.:odd.x+odd.y>.1?min(46.,reach):reach;
   gl_Position=vec4(2.,2.,2.,1.);
   if(r>=limit)return;
   vec3 camera=view*(root.xyz-eye);
@@ -96,7 +101,8 @@ void main(){
   if(shore.r>.035)return;
   float seed=fract(root.w);
   float green=smoothstep(.013,.065,raw.g-raw.r)*smoothstep(.032,.098,raw.g-raw.b);
-  float meadow=green*smoothstep(.13,.32,raw.g)*(1.-smoothstep(2170.,2600.,root.y));
+  float straw=smoothstep(.022,.06,raw.g-.5*(raw.r+raw.b))*smoothstep(.07,.15,raw.r-raw.b)*smoothstep(.3,.42,raw.g);
+  float meadow=max(green,.8*straw)*smoothstep(.13,.32,raw.g)*(1.-smoothstep(2170.,2600.,root.y));
   float wood=smoothstep(.034,.108,raw.g)*green*(1.-smoothstep(.156,.307,raw.g))*
     (1.-smoothstep(1950.,2360.,root.y));
   float blanket=settledSnow(root.xyz,rain);
@@ -107,7 +113,8 @@ void main(){
   float rock=max(.45*smoothstep(.81,.954,shore.g),smoothstep(.21,.51,s)*smoothstep(1120.,1880.,root.y))*
      (1.-smoothstep(.41,.75,raw.b))*(1.-smoothstep(.04,.156,grey));
   float patchiness=noise3(root.xyz*.18);
-  float fade=1.-smoothstep(.61*limit,limit,r);
+  float fade=1.-smoothstep(.66*limit,limit,r);
+  fade*=1.+.7*smoothstep(28.,48.,r);
   fade*=(1.-smoothstep(.86,.99,night))*smoothstep(0.,1.,arrival);
   frond=vec2(0.);
   vec3 delta;
@@ -169,7 +176,9 @@ void main(){
     float wave=.52+.29*sin(time*2.4+root.x*.93+root.z*.381)+.18*sin(time*4.1+phase);
     spread+=windAxis*size*tip*wave*min(1.,.031*windSpeed);
     delta=vec3(spread.x,size*mix(-.13,h,tip)+dot(foot,slope),spread.y);
-    col=mix(raw,vec3(.664,.558,.213),.32*lean+.19*patchiness)*(.42+tip*.94);
+    col=mix(raw,vec3(.664,.558,.213),.32*lean+.19*patchiness)*(.56+tip*.56);
+    // Keep to the tone of the meadow the blades grow from.
+    col=mix(col,raw*(.74+.34*tip),.62);
     if(seed>.887&&patchiness>.43&&face>8){
       // Three small petals on a common stem, visible only at walking height.
       vec2 petals=(i==2?vec2(0.):outward*.12+side*.122*(float(i)-.5));
@@ -235,10 +244,10 @@ export class GroundCover {
   draw(world, u, quality) {
     const gl = this.gl
     const [x, y, z] = u.eye
-    const reach = quality === 2 ? 39 : 26
-    const cx = Math.round(x / 8) * 8,
-      cz = Math.round(z / 8) * 8
-    const radius = reach + 7
+    const reach = quality === 2 ? 112 : 60
+    const cx = Math.round(x / 16) * 16,
+      cz = Math.round(z / 16) * 16
+    const radius = reach + 12
     const now = performance.now()
     let started = false
     for (const b of this.batches.values()) b.active = false

@@ -71,7 +71,11 @@ window.go=()=>{startTime=performance.now()}
 window.reverse=()=>{turn=true;window.before=[...buildings.tiles.values()].filter(t=>!t.trees&&t.reveal>.99)}
 window.back=()=>{turn=false;const after=new Set(buildings.tiles.values())
  return [window.before.length,window.before.filter(t=>after.has(t)&&t.reveal>.99).length]}
-window.ready=()=>world.ready&&app.lod>=10
+// The menu does not draw the scene.
+window.ready=()=>{
+ if(graphicsReady)app.state='paused'
+ return graphicsReady&&world.ready&&app.lod>=10
+}
 requestAnimationFrame(render)
 `
 const server = await createServer({
@@ -83,7 +87,7 @@ const server = await createServer({
       transform(source, id) {
         if (!id.endsWith('/src/main.js')) return
         return source
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, hook)
+          .replace(/reset\(\)\s*requestAnimationFrame\(render\)/, hook)
           .replace(
             'function cameras(aspect, dt) {',
             `function cameras(aspect,dt){

@@ -19,6 +19,8 @@ p.on('pageerror', (e) => {
   errors.push(e.message)
 })
 p.on('console', (m) => {
+  // Edge stops printing after many harmless performance hints on readback.
+  if (/too many errors/.test(m.text())) return
   if (/GL_INVALID|GL_ERROR|INVALID_OPERATION|WebGL:/.test(m.text())) errors.push(m.text())
 })
 p.setDefaultTimeout(13000)
@@ -50,10 +52,20 @@ try {
     await key('v')
     await p.waitForTimeout(650)
     await p.mouse.move(660, 593)
-    // The Skyhawk has a separate rocker row below the round instruments.
-    const avionics = i === 1 ? [534, 546] : [524, 582]
-    await p.mouse.move(...avionics)
-    await p.locator('#controlHint').waitFor()
+    await shot('switches-' + i)
+    // Every panel has its own switch row. Search it like a pilot would.
+    let avionics
+    search: for (const y of [582, 546, 600, 680, 564, 618, 636, 654, 528, 700, 510])
+      for (let x = 170; x < 760; x += 14) {
+        await p.mouse.move(x, y)
+        await p.waitForTimeout(20)
+        const hint = p.locator('#controlHint')
+        if ((await hint.isVisible()) && /^Avionik/.test(await hint.innerText())) {
+          avionics = [x, y]
+          break search
+        }
+      }
+    assert.ok(avionics, 'Avionikschalter nicht gefunden, Muster ' + i)
     assert.match(await p.locator('#controlHint').innerText(), /Avionik/)
     await p.mouse.click(...avionics)
     await p.getByText('Avionik aus', { exact: true }).waitFor()

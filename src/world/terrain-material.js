@@ -183,6 +183,9 @@ float rubble(vec3 p,vec3 n,float px,vec3 raw,float lit,float strand){
 }
 vec3 pasture(vec3 p,vec3 n,float px,float dist,vec3 raw,vec3 color,float lit){
   float green=smoothstep(.009,.062,raw.g-raw.r)*smoothstep(.007,.071,raw.g-raw.b);
+  // Mown and sun-dried grass is straw yellow. Soil and roofs lack its green.
+  float straw=smoothstep(.022,.06,raw.g-.5*(raw.r+raw.b))*smoothstep(.07,.15,raw.r-raw.b)*smoothstep(.3,.42,raw.g);
+  green=max(green,straw);
   float grass=green*smoothstep(.42,.90,n.y)*(1.-smoothstep(2170.,2680.,p.y));
   grass*=1.-smoothstep(.26,.79,settledSnow(p,rain));
   if(grass<.008||px>9.)return color;

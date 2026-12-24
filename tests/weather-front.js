@@ -47,7 +47,11 @@ Object.assign(settings,window.base,{sound:false,traffic:false,ships:false,roadTr
 reset()
 app.showcase.update=()=>{}
 app.view=2
-window.ready=()=>world.ready&&app.lod>=13
+// The menu does not draw the scene.
+window.ready=()=>{
+ if(graphicsReady)app.state='paused'
+ return graphicsReady&&world.ready&&app.lod>=13
+}
 window.point=([name,distance,alt,heading,pitch,time,changes])=>{
  Object.assign(settings,window.base,changes)
  const course=62*Math.PI/180
@@ -81,7 +85,7 @@ const server = await createServer({
       transform(text, id) {
         if (!id.endsWith('/src/main.js')) return
         return text
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, hook)
+          .replace(/reset\(\)\s*requestAnimationFrame\(render\)/, hook)
           .replace(
             'function cameras(aspect, dt) {',
             `function cameras(aspect,dt){return {cam:{...window.direction,pos:app.flight.pos,aspect,tan:.447},dir:window.direction}}

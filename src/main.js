@@ -1131,7 +1131,7 @@ function render(ts) {
   ])
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
   buildings.draw(cam, uniforms, settings.quality, false, sky.optics)
-  lights.draw(world, cam, uniforms, app.circuit?.fieldTraffic)
+  lights.draw(world, cam, { ...uniforms, ...buildings.photos.uniforms }, app.circuit?.fieldTraffic)
   if (!replay) {
     traffic.update(f, dir, now, settings, heightAt)
     airspace.draw(traffic, cam, uniforms)
@@ -1160,8 +1160,10 @@ function render(ts) {
     app.walk?.kind === 'walk' ||
     cabinVisit ||
     (jumped && (!f.crashed || f.wreck) && Math.hypot(...sub(f.pos, cam.pos)) < 390)
-  )
+  ) {
+    if (settings.quality && !inside) aircraft.mirrorOnRunway(f, dir, cam, uniforms)
     aircraft.draw(f, dir, cam, uniforms, inside)
+  }
   if (!replay)
     groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
   if (f.wreck && !replay) plume.draw(f.wreck, cam, uniforms, settings.quality)

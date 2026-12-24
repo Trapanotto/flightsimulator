@@ -695,6 +695,19 @@ export function createPlane(gl, a, distant = false) {
             },
             col,
           )
+        // Single exposed blades would lie on the landscape like stray objects.
+        if (!k)
+          for (const [a, b, col] of heliBands)
+            disc.surface(
+              a < 0.2 ? 12 : 2,
+              96,
+              (u, v) => {
+                const t = mix(a, b, u)
+                return [r * t * Math.cos(2 * PI * v), r * t * Math.sin(2 * PI * v), t * t * 0.073]
+              },
+              [...col.slice(0, 3), 18],
+              (u) => [2048 * rotorCover(mix(a, b, u), r, blades), 2048],
+            )
         continue
       }
     }
@@ -706,7 +719,7 @@ export function createPlane(gl, a, distant = false) {
     body: body.build(gl),
     gear: gear.build(gl),
     prop: rotor.build(gl),
-    disc: pivots.length && !heli ? disc.build(gl) : null,
+    disc: pivots.length ? disc.build(gl) : null,
     pivots,
     tex: livery(gl, a),
   }
@@ -831,6 +844,12 @@ export function bladeCover(t, radius, blades) {
   const chord = 2 * (0.062 + 0.071 * Math.sin(PI * t) - t * 0.021) * Math.cos(0.88 - 0.63 * t)
   const tip = Math.sqrt(Math.max(0, 1 - t ** 24))
   return Math.min(0.6, (blades * chord * tip) / (2 * PI * radius * t))
+}
+// A main rotor covers only a few percent of its circle. Backlit and in
+// motion the eye still makes out the disc, hence the emphasis.
+export function rotorCover(t, radius, blades) {
+  const chord = 2 * (0.161 - 0.034 * t ** 7)
+  return Math.min(0.3, (4 * blades * chord) / (2 * PI * radius * t))
 }
 const planeVert =
   viewGLSL +
@@ -1160,11 +1179,73 @@ void main(){
   vec3 p=rotation*(articulated(point,normal)*vec3(1.,gearScale,1.));
   gl_Position=vec4(dot(p+delta,lightX),dot(p+delta,lightY),-dot(p+delta,lightZ),1.);
 }`
+// The aircraft upside down below a wet runway, seen through the film of water.
+const wetVert =
+  viewGLSL +
+  rig +
+  `
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 normal;
+uniform vec3 offset;
+uniform mat3 rotation;
+uniform float gearScale,surface;
+uniform vec2 ripple;
+out vec3 image,n;
+out vec4 paint;
+out float height;
+void main(){
+  n=normal;
+  image=rotation*(articulated(point,n)*vec3(1.,gearScale,1.))+offset;
+  n=rotation*n;
+  height=image.y-surface;
+  image.y=surface-height;
+  // Slopes of the film shift the image in proportion to the height.
+  vec2 away=normalize(offset.xz+vec2(.001));
+  image.xz+=height*(ripple.x*vec2(-away.y,away.x)+ripple.y*away);
+  paint=material;
+  gl_Position=project(image,.035,400.);
+}`
+const wetFrag =
+  viewGLSL +
+  `
+in vec3 image,n;
+in vec4 paint;
+in float height;
+uniform float surface,layers;
+uniform vec4 strip;
+uniform vec2 dimensions;
+out vec4 frag;
+void main(){
+  if(height<0.||image.y>-.01)discard;
+  // Where the line of sight meets the water. Same hollows as in runway.js.
+  vec3 film=image*(surface/image.y);
+  vec2 rel=film.xz+eye.xz-strip.xy;
+  vec2 coord=vec2(dot(rel,vec2(-strip.w,strip.z)),dot(rel,strip.zw));
+  float paved=(1.-smoothstep(dimensions.y*.5+2.,dimensions.y*.5+3.5,abs(coord.x)))*
+    step(0.,coord.y)*step(coord.y,dimensions.x);
+  float coarse=noise3(vec3(coord*.092,1.3))-.5;
+  float fines=noise3(vec3(coord*vec2(3.1,1.4),9.))-.5;
+  float wet=smoothstep(-.6,.5,.23+coarse);
+  float pool=smoothstep(-.02,.24,coarse+.05*fines);
+  float grazing=pow(1.-abs(normalize(image).y),4.);
+  float share=wet*(.16+.62*grazing+.16*coarse+pool*(.26+.3*grazing));
+  // Rough stones scatter the image more the higher the part lies above them.
+  share*=mix(exp(-.4*height),exp(-.1*height),pool)*(1.+.5*fines);
+  // What the water shows is mostly the shaded underside before a bright sky.
+  vec3 facing=normalize(n);
+  if(dot(facing*vec3(1.,-1.,1.),image)>0.)facing=-facing;
+  vec3 color=paint.rgb*light*(.34+.24*facing.y);
+  share=clamp(share*paved*smoothstep(.05,.5,rain),0.,.8);
+  frag=vec4(color,1.-pow(1.-share,1./layers));
+}`
+// Sideways and lengthwise shift of each layer per metre of height.
+const ripples = [-3, -2, -1, 0, 1, 2, 3].map((i) => [0.035 * (((i * 3 + 14) % 7) - 3), 0.09 * i])
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 export class Aircraft {
   constructor(gl) {
     this.gl = gl
     this.shader = program(gl, planeVert, planeFrag)
+    this.wet = program(gl, wetVert, wetFrag)
     this.shadow = program(gl, shadowVert, 'out vec4 frag; void main(){frag=vec4(1.);}')
     this.target = gl.createFramebuffer()
     this.mask = gl.createTexture()
@@ -1257,6 +1338,47 @@ export class Aircraft {
       this.debris.draw(p.start, p.count)
     }
   }
+  mirrorOnRunway(flight, orientation, cam, uniforms) {
+    const surface = flight.ground - cam.pos[1]
+    if (!(uniforms.rain > 0.05) || !uniforms.strip || flight.wreck) return
+    if (surface > -0.3 || flight.pos[1] - flight.ground > 25) return
+    const gl = this.gl
+    this.wet.use({
+      ...uniforms,
+      ...rigState(flight),
+      surface,
+      offset: sub(flight.pos, cam.pos),
+      rotation: modelMatrix(orientation),
+    })
+    gl.enable(gl.DEPTH_TEST)
+    this.wet.set('layers', ripples.length)
+    // Nearest surface first, so that overlapping parts do not add up.
+    for (let pass = 0; pass < 2 * ripples.length; pass++) {
+      const visible = pass % 2 === 1
+      if (!visible) {
+        gl.disable(gl.BLEND)
+        gl.clear(gl.DEPTH_BUFFER_BIT)
+        this.wet.set('ripple', ripples[pass / 2])
+      }
+      gl.colorMask(visible, visible, visible, false)
+      gl.depthFunc(visible ? gl.EQUAL : gl.LESS)
+      if (visible) {
+        gl.enable(gl.BLEND)
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      }
+      this.wet.set('gearScale', 1)
+      this.wet.set('gearPart', 0)
+      this.model.body.draw()
+      if (flight.gearPos > 0.04) {
+        this.wet.set('gearScale', flight.gearPos)
+        this.wet.set('gearPart', 1)
+        this.model.gear.draw()
+      }
+    }
+    gl.colorMask(true, true, true, true)
+    gl.depthFunc(gl.LESS)
+    gl.disable(gl.BLEND)
+  }
   draw(flight, orientation, cam, uniforms, inside = false) {
     const gl = this.gl,
       shader = this.shader,
@@ -1307,9 +1429,9 @@ export class Aircraft {
         const spool = unit ? clamp(unit.rpm / 1500) : (flight.systems?.spool ?? 1)
         const blur = disc ? clamp((spool - 0.15) / 0.35) : 0
         if (blur) {
-          shader.set('alpha', blur * (inside ? 0.22 : 0.85))
+          shader.set('alpha', blur * (inside && a.id !== 'heli' ? 0.22 : 0.85))
           shader.set('pivot', pivot)
-          shader.set('local', identity)
+          shader.set('local', a.id === 'heli' ? [1, 0, 0, 0, 0, 1, 0, 1, 0] : identity)
           disc.draw()
           if (blur === 1) continue
         }
@@ -1319,7 +1441,7 @@ export class Aircraft {
           count === 1
             ? 1
             : a.id === 'heli'
-              ? 0.28
+              ? 0.28 * (1 - blur)
               : inside
                 ? 0.017
                 : ((a.id === 'falcon' ? 0.47 : 1.17) * (1 - blur)) / count,

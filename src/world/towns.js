@@ -23,6 +23,21 @@ export function townLights(gl) {
     })
     .catch((e) => console.warn('Siedlungen', e))
 }
+// Walls receive the same evening light as the terrain around them: blue in
+// the shade of a mountain, orange where the low sun still reaches them.
+export const wallLightGLSL = `
+vec3 wallLight(vec3 n,float direct){
+ vec3 skylight=mix(vec3(.483,.51,.56),vec3(.36,.43,.58),warmth);
+ vec3 beam=sunTint()*mix(vec3(.59,.577,.57),vec3(.76,.72,.69),warmth);
+ vec3 sum=skylight*skyRatio(n)+beam*direct;
+ // Once the valley lies in shade its walls turn as blue as its meadows.
+ float shade=warmth*(1.-rain)*smoothstep(.025,.18,sun.y)*(1.-smoothstep(.02,.4,direct));
+ return light*sum*mix(vec3(1.),vec3(.7,.83,.99),shade);
+}
+vec3 streetGlow(vec3 base,float height,float amount){
+ return base*vec3(1.,.735,.45)*max(night,.15*dusk*dusk)*amount*exp(-max(0.,height)*.17);
+}
+float litWindows(){return max(dusk*dusk*.3,night);}`
 export const townsGLSL = `
 uniform sampler2D towns;
 uniform vec4 geoUV;
@@ -31,7 +46,34 @@ float pinHash(vec2 p){
  a+=dot(a,a.yzx+39.38);
  return fract((a.x+a.y)*a.z);
 }
-vec3 cityLights(vec3 p,vec3 n,float d,float water){
+// Asphalt and paving are grey in the photograph, unlike gardens and water.
+// Street lamps on tall masts light them in overlapping, warm white pools.
+vec3 streetLights(vec3 p,vec3 raw,float density,float d){
+ float lum=dot(raw,vec3(.3,.59,.11));
+ float chroma=max(raw.r,max(raw.g,raw.b))-min(raw.r,min(raw.g,raw.b));
+ float paved=(1.-smoothstep(.05,.17,chroma+.6*max(0.,raw.g-max(raw.r,raw.b))))*smoothstep(.13,.3,lum);
+ vec2 cell=mat2(.89,.456,-.456,.89)*p.xz/27.;
+ float pool=.34;
+ vec3 tint=vec3(1.,.68,.36);
+ float detail=1.-smoothstep(900.,2600.,d);
+ if(detail>.001){
+  vec2 base=floor(cell-.5);
+  float sum=0.,heads=0.;
+  for(int i=0;i<4;i++){
+   vec2 id=base+vec2(float(i&1),float(i>>1));
+   float a=pinHash(id),b=pinHash(id+57.);
+   vec2 to=(cell-id-.5-.5*(vec2(a,b)-.5))*27.;
+   float r2=dot(to,to),on=step(.16,fract(a*7.3+b));
+   sum+=on*(exp(-r2/34.)+.22*exp(-r2/190.));
+   heads+=on*exp(-r2/max(.5,d*d*.0000022));
+  }
+  pool=mix(pool,.035+.92*sum+2.6*heads*(.25+.75*paved),detail);
+ }
+ tint=mix(tint,vec3(1.,.8,.57),step(.66,pinHash(floor(cell/7.))));
+ // Lamplit asphalt stays dark. Only paint and pale stone catch the eye.
+ return tint*pool*(.2+.8*paved)*(.17+1.25*lum*lum)*density;
+}
+vec3 cityLights(vec3 p,vec3 n,float d,float water,vec3 raw){
  float awake=max(night,.6*dusk);
  if(awake<.01||water>.95||p.y>2980.)return vec3(0.);
  vec2 tc=p.xz*geoUV.zw+geoUV.xy;
@@ -51,5 +93,7 @@ vec3 cityLights(vec3 p,vec3 n,float d,float water){
  float point=core*1.91+.62*exp(-r*7.15);
  vec3 tint=mix(vec3(1.,.546,.174),vec3(.761,.868,1.),smoothstep(.62,.98,id));
  vec3 lights=lamp*point*tint+vec3(.145,.078,.038)*settlement+vec3(.07,.042,.019)*glow;
- return lights*(1.-water)*awake*smoothstep(.39,.89,n.y)*(.37+.85*smoothstep(105.,1320.,d));
+ lights*=.35+.65*smoothstep(1100.,3200.,d);
+ lights+=.78*streetLights(p,raw,smoothstep(.015,.2,glow),d);
+ return lights*(1.-water)*awake*smoothstep(.39,.89,n.y);
 }`

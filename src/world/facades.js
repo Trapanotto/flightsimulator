@@ -1,6 +1,7 @@
 // Coordinates in metres relative to each building. Stable across streaming,
 // camera movement and different local coordinate origins.
 import { roomGLSL } from './street-windows.js'
+import { wallLightGLSL } from './towns.js'
 import { landmarkMaterials } from './old-town.js'
 import { snowGLSL } from '../engine/snow-cover.js'
 export const buildingVertex = `
@@ -51,6 +52,7 @@ void main(){
 export const buildingFragment = `
 ${openings}
 ${snowGLSL}
+${wallLightGLSL}
 ${landmarkMaterials}
 ${roomGLSL}
 in vec3 p,local;
@@ -97,7 +99,7 @@ void main(){
  float shade=max(landShadow(pos,n),cloudShade(pos)*.78);
  float direct=max(0.,dot(n,sun))*(1.-shade);
  vec3 toEye=-normalize(p),reflection=reflect(-toEye,n);
- vec3 ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
+ vec3 ambient=wallLight(n,direct);
  // Shared by glass, metal and solar panels. One call keeps compile time low.
  vec3 heaven=kind<3.5?paneSky(reflection):vec3(0.);
  vec3 glossFacing=n;
@@ -141,6 +143,11 @@ void main(){
    }
    col=tone*(.86+grain*.27-fine*seam)*ambient*(.5+.5*smoothstep(-.5,1.65,local.y));
    if(kind==12.)col+=vec3(1.79,1.13,.476)*dusk;
+   else{
+     // Pools below the masts of the bridge, which stand at even intervals.
+     float mast=abs(fract(local.x/28.87+.5)-.5)*28.87;
+     col+=tone*vec3(1.,.82,.61)*max(night,.15*dusk*dusk)*(.2+.62*exp(-mast*mast/64.))*(.3+.7*step(.5,n.y));
+   }
  }else if(kind>3.5){
    col=oldTown(n,local,kind,ambient,d,photoRoof(pos.xz,pos.xz,9.));
  }else if(kind>.5){
@@ -171,7 +178,7 @@ void main(){
      vec2 ridgeTilt=vec2(cos(tile.x*6.28)*tileScale,smoothstep(.38,.5,edge.y)-smoothstep(.38,.5,1.-edge.y));
      n=normalize(n+vec3(ridgeTilt.x*.06,0.,ridgeTilt.y*.05)*fine);
      direct=max(0.,dot(n,sun))*(1.-shade);
-     ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
+     ambient=wallLight(n,direct);
    }
    float grain=noise3(vec3(local.xz*.421,s*153.));
    float streaks=noise3(vec3(plane*vec2(.55,.153),s*232.));
@@ -203,7 +210,9 @@ void main(){
    float x=dot(local.xz,normalize(vec2(n.z,-n.x)));
    float floors=max(1.,floor(height/(2.88+t*.56)+.5));
    float floorH=clamp(height/floors,2.65,3.74);
-   float street=historic*step(0.,local.y)*(1.-step(floorH*1.064,local.y))*step(7.,height);
+   // Shops also fill the ground floor of many newer town houses.
+   float shops=max(historic,(1.-office)*step(.45,v)*step(12.,height)*step(9.,width));
+   float street=shops*step(0.,local.y)*(1.-step(floorH*1.064,local.y))*step(7.,height);
    float pitch=mix(mix(2.67+v*1.37,2.19+t*.922,historic),1.83,office);
    pitch*=1.+street*mix(.17,.37,bern);
    vec2 cell=vec2(x/pitch+s,local.y/floorH-.068);
@@ -225,7 +234,7 @@ void main(){
    float ledge=1.-smoothstep(.014,.045+aa,abs(fract(cell.y)-.22));
    float lintel=ledge*(1.-smoothstep(ext.x,ext.x+.08,win.x));
    float awake=smoothstep(.338,.692,pattern+.113*noise3(vec3(floor(cell)*.37,t*172.))-.131*s);
-   vec3 lamp=mix(vec3(1.,.584,.236),vec3(.866,.934,1.),max(office*.8,smoothstep(.729,.916,pattern)));
+   vec3 lamp=mix(mix(vec3(1.,.62,.31),vec3(1.,.8,.56),pick(pattern)),vec3(.866,.934,1.),max(office*.8,smoothstep(.729,.916,pattern)));
    vec3 pane=mix(vec3(.046,.069,.101),heaven,.188+.28*pattern+office*.137);
    vec3 interior=vec3(.624,.584,.555);
    float parallax=1.-smoothstep(95.,265.,d);
@@ -277,7 +286,7 @@ void main(){
    vec3 wall=mix(base,paint*(1.-slats*.28*fine-.42*hinge*fine),shutter);
    wall*=1.-.24*exp(-max(0.,rim)*26.)*fine;
    frame=max(frame,(1.-smoothstep(.035,.046+aa,abs(off.y-.342)))*step(win.x,ext.x+.065)*historic*(1.-street)*.59);
-   wall=mix(wall,mix(vec3(.235,.224,.204),vec3(.857,.836,.773),step(.52,v)),frame);
+   wall=mix(wall,mix(vec3(.235,.224,.204),vec3(.8,.785,.735),step(.52,v)),frame*mix(.5,.85,t));
    wall=mix(wall,pane,glass)+vec3(.123,.11,.09)*lintel;
    if(gable>.0){
      float vents=1.-smoothstep(.372,.43,max(abs(x)*.56,abs(local.y-height-.996)));
@@ -314,7 +323,7 @@ void main(){
      vec4 r=relief(local,n,5.,.55);
      n=normalize(n+(.32+.3*historic)*close*r.xyz);
      direct=max(0.,dot(n,sun))*(1.-shade);
-     ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
+     ambient=wallLight(n,direct);
    }
    // Grazing normal relief across masonry seams and timber cladding.
    if(fine>.01&&glass<.5){
@@ -322,15 +331,17 @@ void main(){
      float recess=max(0.,1.-smoothstep(.0,.06,rim))*frame;
      n=normalize(n+vec3(0.,(microRelief*.032+recess*.09)*fine,0.));
      direct=max(0.,dot(n,sun))*(1.-shade);
-     ambient=light*(vec3(.483,.51,.56)*skyRatio(n)+vec3(.59,.556,.51)*direct);
+     ambient=wallLight(n,direct);
    }
    // Pale render outshines the roof above it, in the sun and in open shade.
    // Sunlit streets and squares throw warm light back onto every front.
-   vec3 bounce=vec3(.25,.232,.198)*light*(1.-shade)*(1.-.6*rain);
+   vec3 bounce=mix(vec3(.25,.232,.198),vec3(.1,.092,.088),warmth)*light*(1.-shade)*(1.-.6*rain);
    col=mix(base*.93,wall,close)*(ambient*1.2+bounce)*ao;
    vec3 transmit=mix(vec3(1.),interior*1.48,parallax);
-   float bulb=(1.-plinth)*max(dusk*.64,night)*max(awake,street*.52);
-   col+=lamp*bulb*(transmit*glass*(1.-.56*blind)+.122*exp(-max(.0,rim)*8.))*(.26+.74*close);
+   float bulb=(1.-plinth)*litWindows()*max(awake,street*.52);
+   col+=lamp*bulb*(transmit*glass*(1.-.56*blind)+.122*exp(-max(.0,rim)*8.))*(.26+.74*close)*(.45+1.1*fract(pattern*17.3));
+   // Lamps in the street light the lower storeys from below.
+   col+=streetGlow(base,local.y,.42);
    // Each pane sits at a slightly different angle in its frame.
    if(environmentPower>.5){
      vec3 tilt=normalize(n+.018*vec3(pattern-.5,roomSeed-.5,pick(pattern)-.5));

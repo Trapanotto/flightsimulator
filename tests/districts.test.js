@@ -9,7 +9,7 @@ import {
   StreamPace,
   districtLimits,
 } from '../src/world/district-grid.js'
-import { decodeFootprints, shells } from '../src/world/footprints.js'
+import { decodeFootprints, insetRing, shells } from '../src/world/footprints.js'
 function ring(a) {
   return a.map(([x, y]) => ({ x, y }))
 }
@@ -107,3 +107,28 @@ test(
     assert.ok(geometry.vertices.some((x, i) => i % 6 === 4 && x > 250))
   },
 )
+test('Winklige Häuser erhalten ein Walmdach innerhalb ihres Grundrisses', () => {
+  const outline = ring([
+    [100, 100],
+    [180, 100],
+    [180, 140],
+    [140, 140],
+    [140, 190],
+    [100, 190],
+    [100, 100],
+  ])
+  const { vertices, indices } = shells(
+    Array.from({ length: 12 }, (_, i) => feature([outline], 14, 0, i + 1)),
+  )
+  const points = []
+  for (let i = 0; i < vertices.length; i += 6) points.push([...vertices.subarray(i, i + 6)])
+  const eaves = points.filter((p) => p[4] > 0 && p[4] < 140)
+  assert.ok(eaves.length >= 6)
+  const deck = points.filter((p) => p[4] === 140 && p[0] > 100 && p[0] < 180)
+  assert.ok(deck.some(([x, y]) => x < 140 && y > 140 && y < 190))
+  assert.ok(indices.every((i) => i < points.length))
+  // A wing narrower than twice the inset must be refused, not folded over.
+  assert.equal(insetRing([0, 0, 60, 0, 60, 10, 0, 10], 8), null)
+  assert.deepEqual(insetRing([0, 0, 60, 0, 60, 40, 0, 40], 8), [8, 8, 52, 8, 52, 32, 8, 32])
+  assert.deepEqual(insetRing([0, 0, 0, 40, 60, 40, 60, 0], 8), [8, 8, 8, 32, 52, 32, 52, 8])
+})

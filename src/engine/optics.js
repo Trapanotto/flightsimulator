@@ -12,7 +12,7 @@ uniform float mirrorLevel;
 uniform mat3 mirrorView;
 uniform vec2 mirrorLens;
 uniform vec2 viewport;
-uniform float traceSteps;
+uniform float traceSteps,frame;
 in vec2 uv;
 out vec4 frag;
 float linearDepth(vec2 tc){
@@ -108,13 +108,37 @@ void main(){
     ray.y=max(-rd.y*.12,ray.y);
     ray=normalize(ray);
     float delta=abs(world.y+dot(local.xz,local.xz)/12742000.-mirrorLevel);
+    // Waves that are smaller than a pixel spread the mirror image, mostly
+    // along the line of sight.
+    float slope=mix(.045,.1+.12*breeze,smoothstep(.1,3.,footprint))+.05*waterRain;
+    // Gusts roughen the lake in patches. Smooth lanes between them keep a
+    // clear image of the opposite slope.
+    float gust=noise3(vec3(world.xz*vec2(.0021,.0034)+windAxis*time*.004,4.7))*.68+
+      noise3(vec3(world.xz*vec2(.0083,.0117),time*.006))*.32;
+    slope*=mix(1.,.5+smoothstep(.3,.72,gust)*.72,1.-.6*waterRain);
     float weight=0.,blocked=0.;
     vec3 mirror=vec3(0.);
     if(delta<26.){
       vec3 reflected=mirrorView*ray;
       vec2 coord=.5+.5*reflected.xy/(mirrorLens*max(.01,reflected.z));
       weight=valid(coord)*(1.-smoothstep(2.8,26.,delta))*step(.001,reflected.z);
-      vec4 surface=textureLod(mirrorMap,coord,0.);
+      vec2 ahead=normalize(rd.xz+vec2(1e-5,0.));
+      float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588*mod(frame,8.),vec2(.06711056,.00583715))))-.5;
+      vec4 surface=vec4(0.);
+      float total=0.;
+      for(int i=-3;i<=3;i++){
+        float s=(float(i)+jitter)*.5;
+        vec2 across=vec2(-ahead.y,ahead.x)*(fract(float(i)*.618+jitter+.5)-.5)*.5;
+        vec2 bend=(ahead*s+across)*slope*.3;
+        vec3 facet=reflect(rd,normalize(n+vec3(bend.x,0.,bend.y)));
+        facet.y=max(-rd.y*.12,facet.y);
+        vec3 seen=mirrorView*facet;
+        vec2 at=.5+.5*seen.xy/(mirrorLens*max(.01,seen.z));
+        float w=exp(-s*s*1.1)*step(.001,seen.z)*(valid(at)+.0001);
+        surface+=w*textureLod(mirrorMap,at,0.);
+        total+=w;
+      }
+      surface/=max(.00001,total);
       mirror=surface.rgb;
       blocked=surface.a*weight;
     }
@@ -132,7 +156,6 @@ void main(){
     float cosine=clamp(-dot(rd,n),0.,1.);
     // Fresnel of water (n = 1.33), averaged over the wave slopes that are
     // smaller than a pixel (after Bruneton et al.).
-    float slope=mix(.045,.1+.12*breeze,smoothstep(.1,3.,footprint))+.05*waterRain;
     float fresnel=.02+.98*pow(1.-cosine,5.*exp(-2.69*slope))/(1.+22.7*pow(slope,1.5));
     float sunPath=glitter(n,rd,sun,slope),moonPath=glitter(n,rd,moon,slope+.02);
     float visible=(1.-smoothstep(.16,.91,blocked))*(1.-waterRain)*exp(-.00023*z*inversion.y);
@@ -141,7 +164,7 @@ void main(){
     // The source buffer contains display colours. Blend approximate
     // radiances to keep the sky highlights luminous across the water.
     float sheltered=clamp(.61*waterRain+.31*cover+.39*inversion.y,.0,.78);
-    vec3 depthColor=col*mix(vec3(.658,.804,.906),vec3(.717,.718,.742),sheltered);
+    vec3 depthColor=col*mix(vec3(.6,.72,.79),vec3(.717,.718,.742),sheltered);
     vec3 reflectedColor=mirror*vec3(.893,.953,.973);
     // Zürich: short, crossing river ripples blend the sky with the houses
     // on the banks. The mirror image loses its deep blue.

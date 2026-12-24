@@ -1,4 +1,5 @@
 import { program } from './gl.js'
+import { speciesGLSL } from '../world/forest-species.js'
 import { add, mul, cross, norm, dot, sub } from './math.js'
 
 const shadowFragment = `
@@ -23,15 +24,29 @@ uniform vec3 offset;
 void main(){projectSun(point+offset);}`
 const canopy =
   projection +
+  speciesGLSL +
   `
 layout(location=0) in vec4 tree;
+// The outline of the crown as seen from the sun: an ellipse for broadleaf
+// trees, a cone for conifers. It faces the light and needs no depth offset,
+// which used to swallow the shadows of small trees.
 void main(){
- const vec2 outline[9]=vec2[9](vec2(-.16,.28),vec2(.16,.28),vec2(-.235,.56),
- vec2(-.235,.56),vec2(.16,.28),vec2(.21,.56),vec2(-.235,.56),vec2(.21,.56),vec2(0.,1.));
- vec2 xy=outline[gl_VertexID%9]*tree.w;
- vec3 p=tree.xyz+vec3(0.,xy.y,0.);
- if(gl_VertexID<9)p.x+=xy.x;else p.z+=xy.x;
- projectSun(p);
+ int side=gl_VertexID/3,corner=gl_VertexID%3;
+ float k=corner==0?0.:float(side+corner);
+ float angle=k*.7853982;
+ vec3 key=treeKey(tree.xz);
+ float pine=step(key.x,coniferShare(tree.y,standTone(tree.xz)));
+ vec3 right=vec3(sunBasis[0][0],sunBasis[1][0],sunBasis[2][0]);
+ vec3 up=vec3(sunBasis[0][1],sunBasis[1][1],sunBasis[2][1]);
+ float high=sunBasis[1][2],low=sqrt(max(0.,1.-high*high));
+ vec2 edge=vec2(cos(angle),sin(angle));
+ float lobe=1.+.16*sin(k*2.4+key.y*31.);
+ float broad=.29*(.8+.42*key.z);
+ vec2 crown=edge*lobe*vec2(broad,length(vec2(.36*low,broad*high)));
+ vec2 cone=edge*vec2(.15,.15*high);
+ cone.y=k==2.?.86*low:cone.y;
+ vec2 at=mix(crown,cone,pine)*tree.w;
+ projectSun(tree.xyz+vec3(0.,mix(.56,.13,pine)*tree.w,0.)+right*at.x+up*at.y);
 }`
 export const landscapeGLSL = `
 uniform highp sampler2DShadow microSun,nearSun,farSun;
@@ -184,6 +199,8 @@ export class SunMaps {
           if (i < 2 && settings.buildings && buildings) {
             shader.set('offset', [0, 0, 0])
             const range = i === 0 ? 320 : 2120
+            // Kiosks and garages are hardly taller than the terrain's offset.
+            gl.polygonOffset(1, 2)
             const nearby = [...buildings.structures()].filter(
               (t) => Math.hypot(...sub(t.mid, center)) - t.radius < range,
             )
@@ -192,6 +209,7 @@ export class SunMaps {
                 shader.set('opacity', t.reveal)
                 t.draw()
               }
+            gl.disable(gl.POLYGON_OFFSET_FILL)
             this.trees.use(args)
             for (const t of nearby)
               if (t.trees && t.reveal > 0.003) {

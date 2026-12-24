@@ -27,16 +27,20 @@ vec3 planeLighting(vec3 color,vec3 p){
     float forward=dot(-planeDelta,lamp);
     float distanceToCone=length(planeDelta+forward*lamp);
     float ratio=distanceToCone/max(1.,forward);
-    float coreBeam=(1.-smoothstep(.025,.14,ratio))*(1.-smoothstep(55.,230.,forward));
-    float taxiFlood=(1.-smoothstep(.08,.34,ratio))*(1.-smoothstep(24.,120.,forward));
+    // A hot spot with soft edges that loses strength with distance. It
+    // lights the surface, so rubber stays dark and the markings shine.
+    float coreBeam=exp(-ratio*ratio/.0036)*(1.-smoothstep(90.,320.,forward));
+    float taxiFlood=exp(-ratio*ratio/.04)*(1.-smoothstep(40.,190.,forward));
+    float falloff=pow(26./max(26.,forward),1.15);
+    vec3 surface=min(vec3(1.),color/max(.09,light*.82));
     float beamPower=mix(.05,1.55,night)*(1.+.4*rain)*smoothstep(1.,6.,forward);
-    color+=vec3(1.,.94,.82)*(coreBeam*.36+taxiFlood*.16)*beamPower;
+    color+=surface*vec3(1.,.94,.82)*(coreBeam*.8+taxiFlood*.34)*falloff*beamPower;
   }
   if(shadowAmount>0.&&planeDelta.y>0.){
     vec2 suv=.5-.5*vec2(dot(planeDelta,lightX),dot(planeDelta,lightY));
     if(max(abs(suv.x-.5),abs(suv.y-.5))<.5){
       float shade=textureLod(mask,suv,2.85+(1.-shadowAmount)*4.1).r;
-      color*=1.-shade*shadowAmount*(.55-.35*rain);
+      color*=1.-shade*shadowAmount*(.55-.44*rain);
     }
   }
   if(flash+fireGlow>0.){

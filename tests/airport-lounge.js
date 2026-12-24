@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 mkdirSync('.playwright', { recursive: true })
 const server = await createServer({
-  server: { host: '127.0.0.1', port: 4472, strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: 4472, strictPort: false, hmr: false },
   plugins: [
     {
       name: 'loungeView',
@@ -30,7 +30,7 @@ const server = await createServer({
  import {apronStart as gateOrigin,localPosition as gatePos} from './world/apron.js'
  window.setupLounge=()=>{
    app.place=places.find(t=>t.name==='Zürich')
-   app.start=1;app.reset();app.view=2;app.showcase.update=()=>{}
+   app.start=1;app.reset();app.state='paused';app.view=2;app.showcase.update=()=>{}
    Object.assign(settings,{quality:1,weather:1,hour:13.75,wind:2,sound:false})
    window.loungeView([2,0,-311,6,0,0,.45,13.75])
  }

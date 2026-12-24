@@ -54,7 +54,11 @@ vec4 lowDeck(vec3 ray,out float moment,out float first){
    vec3 detail=textureLod(cloudTex,q,0.).rgb;
    float veil=1.-smoothstep(.06,.435,abs(h-.455-.34*(detail.g-.5)));
    float margin=moist+.25*fractus.z-.794+(detail.r-.5)*.61+(detail.b-.5)*.32-.38*(1.-veil);
-   float den=smoothstep(-.015,.24,margin)*veil*smoothstep(0.,.095,min(h,1.-h));
+   if(margin<-.2)continue;
+   // Torn edges at two finer scales. Without them a shred looks cut out.
+   vec3 torn=textureLod(cloudTex,q.zxy*4.3+.05*detail,0.).rgb;
+   margin+=(torn.r-.5)*.34+(torn.g-.5)*.26;
+   float den=smoothstep(-.03,.42,margin)*veil*smoothstep(0.,.095,min(h,1.-h));
    if(den<.001)continue;
    float distanceFade=1.-smoothstep(.43*reach,reach,d);
    float alpha=(1.-exp(-den*(.44+1.12*f)*stride*.00138))*distanceFade;

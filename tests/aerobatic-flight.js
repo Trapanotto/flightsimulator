@@ -54,6 +54,7 @@ const current = () => p.evaluate(() => window.current())
 try {
   await p.goto(server.resolvedUrls.local[0])
   await p.waitForSelector('#load', { state: 'hidden' })
+  await p.waitForFunction(() => !!window.current)
   await p.locator('.aircraft-option').nth(8).click()
   await p.click('#fly')
   await phase(() => window.current().mode === 'flight')

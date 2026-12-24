@@ -1,3 +1,4 @@
+import { wallLightGLSL } from './towns.js'
 // RG is elevation in decimetres. BA stores the current and previous roof
 // coverage. A clear alpha channel still signals missing terrain.
 export const terrainPlan = `
@@ -79,6 +80,7 @@ void main(){
  gl_Position=project(p,1.,99000.);
 }`
 export const shellFragment = `
+${wallLightGLSL}
 in vec2 bounds;
 in vec3 p;
 flat in vec2 style;
@@ -96,8 +98,9 @@ void main(){
  float roof=step(.65,abs(n.y));
  vec3 pos=p+eye;
  vec3 roofTone=t<.29?vec3(.402,.307,.259):t<.48?vec3(.392,.351,.319):t<.72?vec3(.316,.312,.311):vec3(.455,.442,.42);
- roofTone=mix(roofTone,roofPhoto.rgb,.92*roofPhoto.a);
- vec3 base=mix(vec3(.63,.606,.561),vec3(.872,.849,.795),seed);
+ roofTone=mix(roofTone,roofPhoto.rgb,.8*roofPhoto.a);
+ vec3 base=mix(vec3(.6,.578,.54),vec3(.88,.86,.81),sqrt(seed));
+ base*=mix(vec3(1.),t<.22?vec3(1.05,.93,.84):t<.4?vec3(.94,.98,1.02):t<.7?vec3(1.02,1.,.93):vec3(1.),.75);
  float floorNo=elevation*.316;
  float column=(abs(n.x)>abs(n.z)?pos.z:pos.x)*.329+seed;
  vec2 cell=vec2(column,floorNo);
@@ -107,13 +110,14 @@ void main(){
  base*=.876+.101*near-.353*glass;
  vec3 col=mix(base*1.04,roofTone*.84,roof)*(.88+.2*fract(seed*184.231));
  float direct=max(0.,dot(n,sun))*(1.-.77*cloudShade(pos));
- vec3 bounce=vec3(.25,.232,.198)*(1.-roof)*(1.-.77*cloudShade(pos))*(1.-.6*rain);
- col*=light*(vec3(.477,.501,.554)*skyRatio(n)+vec3(.605,.57,.514)*direct+bounce);
+ vec3 bounce=mix(vec3(.19,.176,.15),vec3(.08,.075,.07),warmth)*(1.-roof)*(1.-.77*cloudShade(pos))*(1.-.6*rain);
+ col*=wallLight(n,direct)+light*bounce;
  col*=.815+.185*smoothstep(-1.,6.,elevation);
  if(roof<.5&&dusk>.01){
    float h=fract(sin(dot(floor(cell)+seed,vec2(32.861,9.84)))*721.364);
-   vec3 lamp=mix(vec3(1.,.593,.214),vec3(.729,.851,1.),smoothstep(.72,.95,t));
-   col+=lamp*max(night,dusk*.64)*(.12*(1.-near)+smoothstep(.33,.91,h)*(.09+.75*glass));
+   vec3 lamp=mix(vec3(1.,.69,.39),vec3(.83,.91,1.),smoothstep(.72,.95,t));
+   col+=lamp*litWindows()*(.12*(1.-near)+smoothstep(.45,.95,h)*(.09+.75*glass));
+   col+=streetGlow(base,elevation,.36);
  }
  vec2 tc=gl_FragCoord.xy/viewport;
  vec4 sky=texture(skyMap,tc);
@@ -122,7 +126,7 @@ void main(){
  float end=max(cloud.x+185.,2.*cloud.y-cloud.x);
  float haze=sky.a*smoothstep(cloud.x,end,d);
  vec3 aerial=atmosphere(col,p);
- aerial=mix(aerial,vec3(.509,.611,.716)*light,.205*smoothstep(1200.,6900.,d));
+ aerial=mix(aerial,vec3(.509,.611,.716)*light,.25*smoothstep(1200.,7400.,d));
  frag=vec4(mix(aerial,sky.rgb,haze),style.y);
 }`
 
@@ -178,12 +182,15 @@ void main(){
  float aa=clamp(max(footprint.x,footprint.y)*.52,.025,.52);
  float leaves=aa<.42?noise3(vec3(crown*4.3,traits.z*85.))-.5:0.;
  leaves*=1.-smoothstep(.08,.42,aa);
+ // Broadleaf crowns bulge where a limb reaches out and open up between them.
+ float limbs=aa<.42?(1.-fir)*(1.-smoothstep(.2,.42,aa))*(noise3(vec3(crown*1.9,traits.z*61.))-.5):0.;
  float w=mix(.883-.42*pow(abs(crown.y),2.74),.59-.413*crown.y,fir);
  float edge=mix(length(crown*vec2(1.,.91)),abs(crown.x)+crown.y*.36+.291,fir);
- float coverage=1.-smoothstep(-aa,aa,max(abs(crown.x)-w,edge-.965)-.372*leaves);
+ float coverage=1.-smoothstep(-aa,aa,max(abs(crown.x)-w,edge-.965)-.372*leaves-.75*limbs);
  float alpha=traits.y*coverage;
  if(alpha<.024)discard;
- float diffuse=.89+.206*crown.y+.34*leaves+.18*dot(normalize(vec3(crown,.53)),view*sun);
+ float diffuse=.89+.206*crown.y+.34*leaves+.7*limbs+.18*dot(normalize(vec3(crown,.53)),view*sun);
  vec3 col=shade*diffuse*skyRatio(normalize(vec3(0.,.8,0.)-.6*normalize(p)))+vec3(.01,.017,.029)*light;
+ col*=mix(vec3(1.),vec3(.76,.86,1.),warmth*(1.-rain));
  frag=vec4(atmosphere(col,p),alpha);
 }`

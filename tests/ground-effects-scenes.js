@@ -50,7 +50,7 @@ const server = await createServer({
       transform(source, id) {
         if (!id.endsWith('/src/main.js')) return
         return source
-          .replace(/reset\(\)\s*requestAnimationFrame\(render\)\s*$/, hook)
+          .replace(/reset\(\)\s*requestAnimationFrame\(render\)/, hook)
           .replace(
             'function cameras(aspect, dt) {',
             `function cameras(aspect,dt){
