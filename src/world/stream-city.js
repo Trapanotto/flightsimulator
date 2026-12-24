@@ -1,10 +1,10 @@
 import { clamp } from '../engine/math.js'
 export const limits = [
-  [94, 0],
+  [76, 0],
   [210, 56],
   [346, 94],
 ]
-export const ranges = [1500, 2680, 3860]
+export const ranges = [1300, 2680, 3860]
 export function tilePriority({ quality, forward, motion }, dx, dz, tree) {
   const dist = Math.hypot(dx, dz)
   const range = ranges[quality] * (tree ? 0.69 : 1)

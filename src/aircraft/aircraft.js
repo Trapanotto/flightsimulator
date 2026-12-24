@@ -220,6 +220,35 @@ export class Shape {
         : null,
     )
   }
+  // Merge vertices that share a cell, a material and a facing. Triangles that
+  // collapse disappear, the outline moves by less than one cell.
+  simplified(cell) {
+    const out = new Shape(),
+      cells = new Map(),
+      moved = []
+    for (let i = 0; i < this.v.length; i += 12) {
+      const v = this.v
+      let key = ''
+      for (let k = 0; k < 3; k++) key += Math.round(v[i + k] / cell) + (v[i + 3 + k] < 0 ? 'n' : 'p')
+      for (let k = 6; k < 10; k++) key += '/' + Math.round(v[i + k] * 8)
+      key += '/' + Math.floor(v[i + 11] * 4)
+      if (!cells.has(key)) {
+        cells.set(key, out.v.length / 12)
+        for (let k = 0; k < 12; k++) out.v.push(v[i + k])
+      }
+      moved.push(cells.get(key))
+    }
+    const seen = new Set()
+    for (let i = 0; i < this.i.length; i += 3) {
+      const [a, b, c] = [moved[this.i[i]], moved[this.i[i + 1]], moved[this.i[i + 2]]]
+      if (a === b || b === c || a === c) continue
+      const key = [a, b, c].sort((x, y) => x - y).join()
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.i.push(a, b, c)
+    }
+    return out
+  }
   build(gl) {
     return mesh(gl, new Float32Array(this.v), new Uint32Array(this.i), [3, 3, 4, 2])
   }
@@ -712,7 +741,13 @@ export function createPlane(gl, a, distant = false) {
       }
     }
   }
-  if (distant) return { marks: body.marks, body: body.build(gl), tex: livery(gl, a, 512) }
+  if (distant)
+    return {
+      marks: body.marks,
+      body: body.build(gl),
+      far: body.simplified(a.span / 90).build(gl),
+      tex: livery(gl, a, 512),
+    }
   return {
     marks: body.marks,
     geometry: { body, gear, rotor },

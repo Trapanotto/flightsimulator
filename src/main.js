@@ -4,7 +4,7 @@ import { LandingRecorder } from './flight/career.js'
 import { LiveWeather } from './world/live-weather.js'
 import { startPrograms, finishPrograms } from './engine/gl.js'
 import { TouchControls } from './ui/touch.js'
-import { Pacer, handheld, renderScale } from './engine/pacing.js'
+import { Pacer, graphicsName, handheld, renderScale, weakGraphics } from './engine/pacing.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
 import '@fontsource/barlow-condensed/latin-600.css'
 import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } from './engine/math.js'
@@ -77,7 +77,7 @@ canvas.addEventListener('webglcontextlost', () => {
 
 const pacer = new Pacer()
 const mobile = handheld()
-const settings = createSettings(() => app.spec.id)
+const settings = createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)))
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
 let aircraft, cockpit, buildings
@@ -1040,11 +1040,23 @@ function cameras(aspect, dt) {
 }
 let nextMenuUpdate = 0
 let pacedQuality = -1
+const lowered = new Set()
 function render(ts) {
   const dt = clamp((ts - last) * 0.001, 0.001, 0.1)
   if (pacedQuality !== settings.quality || !settings.adaptive) pacer.reset()
   else if (app.state === 'flight') pacer.frame(ts - last)
   else pacer.restart()
+  if (pacer.exhausted && settings.adaptive && settings.quality && !lowered.has(settings.quality)) {
+    // Once per level and session. Whoever raises it again keeps it.
+    lowered.add(settings.quality)
+    settings.quality--
+    notify(
+      'Grafik auf «' +
+        ['Leistung', 'Hoch'][settings.quality] +
+        '» gesenkt, damit das Bild flüssig läuft',
+      4200,
+    )
+  }
   pacedQuality = settings.quality
   touch.update(ts)
   last = ts
@@ -1131,7 +1143,12 @@ function render(ts) {
   ])
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
   buildings.draw(cam, uniforms, settings.quality, false, sky.optics)
-  lights.draw(world, cam, { ...uniforms, ...buildings.photos.uniforms }, app.circuit?.fieldTraffic)
+  lights.draw(
+    world,
+    cam,
+    { ...uniforms, ...buildings.photos.uniforms, grassRows: [0, 4, 8][settings.quality] },
+    app.circuit?.fieldTraffic,
+  )
   if (!replay) {
     traffic.update(f, dir, now, settings, heightAt)
     airspace.draw(traffic, cam, uniforms)

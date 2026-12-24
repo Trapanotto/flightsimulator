@@ -29,7 +29,7 @@ Ab **Hoch** liefert ein berechnetes HDR-Umgebungsbild das indirekte Licht. Es fo
 
 Nach der Szene folgen Kontaktschatten, zeitliche Kantenglättung mit Bewegungsvektoren, Bewegungsunschärfe, ein schwacher Lichthof und die filmische Tonwertkurve. Bewegte Flugzeuge und Fahrzeuge haben eigene Bewegungsvektoren. Laufende Propeller erscheinen als gleichmässige Scheibe. Ihre Deckkraft entspricht der Fläche der Blätter auf dem jeweiligen Radius.
 
-**Bewegungsunschärfe** lässt sich in den Einstellungen abschalten und ist bei reduzierter Bewegung im Betriebssystem von Anfang an aus. **Auflösung anpassen** senkt die Auflösung auf bis zu 55 Prozent pro Seite, wenn die Bildrate unter etwa 38 Bilder pro Sekunde fällt. Bringt das keinen Gewinn, bleibt die Auflösung hoch.
+**Bewegungsunschärfe** lässt sich in den Einstellungen abschalten und ist bei reduzierter Bewegung im Betriebssystem von Anfang an aus. **Auflösung anpassen** senkt die Auflösung auf bis zu 55 Prozent pro Seite, wenn die Bildrate unter etwa 38 Bilder pro Sekunde fällt. Bringt das keinen Gewinn, bleibt die Auflösung hoch. Bleibt das Bild trotzdem über mehrere Sekunden zu langsam, wechselt der Simulator eine Grafikstufe tiefer und meldet das im Bild. Wer die Stufe danach selbst wieder erhöht, behält sie bis zum Neuladen. Die Funktion ist auf allen Geräten von Anfang an eingeschaltet.
 
 GPU-Zeit in Edge ohne sichtbares Fenster, TBM 960 über Samedan, Fenster 2560 × 1440. Alt und neu liefen unter derselben Fremdlast abwechselnd. Die absoluten Werte liegen deshalb höher als auf einem freien PC.
 
@@ -61,7 +61,7 @@ Auf **Hoch** kostet das über Zürich rund 0,7 ms GPU-Zeit mehr (Mediane 9,4 bis
 
 Die Anzeige im Hauptmenü nennt den Fortschritt in Prozent. Sie setzt sich aus Grafik und Startgebiet zusammen, läuft nie zurück und zeigt 100 Prozent erst, wenn beides bereit ist. Die Shader werden parallel übersetzt. Lounge und Quaianlagen folgen im Hintergrund.
 
-Auf Telefonen und Tablets ohne Maus gelten **Leistung** und **Auflösung anpassen** als Vorgabe. Die Bildfläche ist dort auf rund 0,9 Megapixel begrenzt. Gespeicherte Einstellungen haben Vorrang. Die Bedienung beschreibt [Touch-Steuerung](Touch-Steuerung.md). Die Messungen für Mobilgeräte stammen aus einer Emulation mit vierfach gebremster CPU, nicht von einem echten Telefon. Dort sank die Zeit bis zum fertigen Startgebiet in je einem Kaltstart von 34,7 auf 14,2 Sekunden. Ein Suchraster für Geländehöhen hob die Bildrate im Flug über Interlaken von rund 20 auf 56 Bilder pro Sekunde.
+Auf Telefonen und Tablets ohne Maus gilt **Leistung** als Vorgabe, ebenso auf Rechnern mit integrierter Intel- oder Radeon-Grafik und ohne Grafikbeschleunigung. **Leistung** zeichnet weniger nahe Gebäudekacheln, lässt in der Ferne kleine Häuser weg und erneuert die Fluganzeigen seltener als das Bild. Die Bildfläche ist dort auf rund 0,9 Megapixel begrenzt. Gespeicherte Einstellungen haben Vorrang. Die Bedienung beschreibt [Touch-Steuerung](Touch-Steuerung.md). Die Messungen für Mobilgeräte stammen aus einer Emulation mit vierfach gebremster CPU, nicht von einem echten Telefon. Dort sank die Zeit bis zum fertigen Startgebiet in je einem Kaltstart von 34,7 auf 14,2 Sekunden. Ein Suchraster für Geländehöhen hob die Bildrate im Flug über Interlaken von rund 20 auf 56 Bilder pro Sekunde.
 
 ## Messung im Cockpit
 

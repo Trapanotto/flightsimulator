@@ -136,23 +136,73 @@ void main(){
  frag=vec4(atmosphere(base,ray),min(.93,alpha));
 }`
 
+// Two vertices per sample and engine. Older parts of the trail are smooth, so
+// every fourth sample is enough there. The choice follows the running number
+// of the sample and does not flicker while the list moves on.
+export function wakeVertices(wake) {
+  const list = wake.samples
+  if (list.length < 2 || !list.some((item) => item.strength > 0)) return new Float32Array(0)
+  const kept = []
+  // Keep both ends of a gap, otherwise the ribbon would bridge it.
+  const edge = (i) => list[i].strength > 0 !== (list[i + 1] ?? list[i]).strength > 0
+  for (let i = 0; i < list.length; i++)
+    if (i > list.length - 32 || list[i].n % 4 === 0 || edge(i) || (i && edge(i - 1))) kept.push(i)
+  const data = new Float32Array(kept.length * wake.ports.length * 20)
+  let at = 0
+  for (let port = 0; port < wake.ports.length; port++)
+    for (const i of kept) {
+      const item = list[i],
+        p = item.points[port]
+      const next = list[Math.min(i + 1, list.length - 1)].points[port]
+      const prev = list[Math.max(0, i - 1)].points[port]
+      for (let side = -1; side <= 1; side += 2) {
+        for (let k = 0; k < 3; k++) data[at + k] = p[k]
+        for (let k = 0; k < 3; k++) data[at + 3 + k] = next[k] - prev[k]
+        data[at + 6] = item.t
+        data[at + 7] = side
+        data[at + 8] = item.strength
+        data[at + 9] = item.t * 195
+        at += 10
+      }
+    }
+  return data
+}
+
 export class Airspace {
   constructor(gl) {
     this.gl = gl
     this.aircraft = program(gl, planeVertex, planeFragment)
     this.vapor = program(gl, vaporVertex, vaporFragment)
     this.models = new Map()
-    this.vertices = new Float32Array(65536 * 10)
-    this.vao = gl.createVertexArray()
-    gl.bindVertexArray(this.vao)
-    this.buffer = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, this.vertices.byteLength, gl.DYNAMIC_DRAW)
-    for (let i = 0; i < 3; i++) {
-      gl.enableVertexAttribArray(i)
-      gl.vertexAttribPointer(i, i === 2 ? 4 : 3, gl.FLOAT, false, 40, i * 12)
+    this.trails = new Map()
+  }
+  // A wake gains one sample about five times a second. Its buffer is written
+  // only then; ageing and drift happen in the vertex shader.
+  trail(wake) {
+    const gl = this.gl,
+      list = wake.samples
+    if (list.length < 2) return null
+    let trail = this.trails.get(wake)
+    const stamp = list[0].t + '/' + list.at(-1).t
+    if (trail?.stamp === stamp) return trail.count ? trail : null
+    if (!trail) {
+      trail = { vao: gl.createVertexArray(), buffer: gl.createBuffer(), count: 0, stamp: '' }
+      this.trails.set(wake, trail)
+      gl.bindVertexArray(trail.vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, trail.buffer)
+      for (let i = 0; i < 3; i++) {
+        gl.enableVertexAttribArray(i)
+        gl.vertexAttribPointer(i, i === 2 ? 4 : 3, gl.FLOAT, false, 40, i * 12)
+      }
     }
-    gl.bindVertexArray(null)
+    trail.stamp = stamp
+    const data = wakeVertices(wake)
+    trail.count = data.length / 20 / wake.ports.length
+    if (!trail.count) return null
+    trail.count *= 2
+    gl.bindBuffer(gl.ARRAY_BUFFER, trail.buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
+    return trail
   }
   draw(sim, cam, u) {
     const gl = this.gl
@@ -169,66 +219,45 @@ export class Airspace {
       const id = a.spec.id
       if (!this.models.has(id)) this.models.set(id, createPlane(gl, a.spec, true))
       const model = this.models.get(id)
+      // A few pixels per metre: the coarse hull looks the same from here.
+      const body = d > 18 * a.spec.span ? model.far : model.body
       gl.bindTexture(gl.TEXTURE_2D, model.tex)
       for (const key in model.marks) this.aircraft.set(key, model.marks[key])
       this.aircraft.set('rotation', modelMatrix(a.dir))
       this.aircraft.set('offset', delta)
       this.aircraft.set('phase', a.wake.seed * 0.211)
-      model.body.draw()
+      body.draw()
       u.movers?.push({
         id: a,
         pose: modelMatrix(a.dir),
         pos: a.pos.slice(),
-        draw: () => model.body.draw(),
+        draw: () => body.draw(),
       })
       this.visible++
     }
     gl.depthMask(false)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
-    gl.bindVertexArray(this.vao)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    const strips = []
-    const data = this.vertices
-    let at = 0
-    const wakes = sim.targets.map((a) => a.wake)
-    wakes.push(sim.own)
-    for (const wake of wakes) {
-      const list = wake.samples
-      if (list.length < 2 || !list.some((item) => item.strength > 0)) continue
+    this.strips = 0
+    const used = new Set()
+    for (const wake of [...sim.targets.map((a) => a.wake), sim.own]) {
+      const trail = this.trail(wake)
+      if (!trail) continue
+      used.add(wake)
+      if (!this.strips) this.vapor.use(u)
+      gl.bindVertexArray(trail.vao)
+      this.vapor.set('jet', +wake.jet)
       for (let port = 0; port < wake.ports.length; port++) {
-        const first = at / 10
-        if (at + list.length * 20 > data.length) break
-        for (let i = 0; i < list.length; i++) {
-          const item = list[i],
-            p = item.points[port]
-          const next = list[Math.min(i + 1, list.length - 1)].points[port]
-          const prev = list[Math.max(0, i - 1)].points[port]
-          for (let side = -1; side <= 1; side += 2) {
-            data[at++] = p[0]
-            data[at++] = p[1]
-            data[at++] = p[2]
-            data[at++] = next[0] - prev[0]
-            data[at++] = next[1] - prev[1]
-            data[at++] = next[2] - prev[2]
-            data[at++] = item.t
-            data[at++] = side
-            data[at++] = item.strength
-            data[at++] = item.t * 195
-          }
-        }
-        strips.push({ first, count: list.length * 2, wake, port })
-      }
-    }
-    this.strips = strips.length
-    if (at > 0) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, at)
-      this.vapor.use(u)
-      for (const { first, count, wake, port } of strips) {
         this.vapor.set('seed', wake.seed + port * 2.715)
-        this.vapor.set('jet', +wake.jet)
-        gl.drawArrays(gl.TRIANGLE_STRIP, first, count)
+        gl.drawArrays(gl.TRIANGLE_STRIP, port * trail.count, trail.count)
+        this.strips++
       }
     }
+    for (const [wake, trail] of this.trails)
+      if (!used.has(wake)) {
+        gl.deleteBuffer(trail.buffer)
+        gl.deleteVertexArray(trail.vao)
+        this.trails.delete(wake)
+      }
     gl.bindVertexArray(null)
     gl.depthMask(true)
     gl.disable(gl.BLEND)

@@ -23,7 +23,7 @@ export function vectorURL(x, y) {
   )
 }
 
-export const cityHorizon = [3600, 6100, 8300]
+export const cityHorizon = [3200, 6100, 8300]
 export const districtLimits = [13, 30, 49]
 export function districts(grid, cam, quality, motion) {
   const [lon, lat] = grid.geo(cam.pos)

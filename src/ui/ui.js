@@ -648,7 +648,11 @@ export function interfaceUI(app) {
       ['Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound'],
       ['ATC-Funk & ATIS', 'Turmfunk, Freigaben und Wetteransage · F6', 'atc'],
       ['Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning'],
-      ['Auflösung anpassen', 'Weniger Bildpunkte, wenn das Gerät zu langsam ist', 'adaptive'],
+      [
+        'Auflösung anpassen',
+        'Weniger Bildpunkte, dann eine tiefere Grafikstufe, wenn das Gerät zu langsam ist',
+        'adaptive',
+      ],
       ['Touch-Steuerung', 'Schubhebel, Knüppel und Tasten auf dem Bildschirm', 'touch'],
       ['Bewegungsunschärfe', 'Kurze Belichtung wie bei einer Filmkamera', 'motionBlur'],
       ['Flugverkehr', 'Simulierte Flüge in der Umgebung und auf der Karte', 'traffic'],

@@ -34,7 +34,7 @@ const PERSISTED_KEYS = [
   'invertYaw',
 ]
 
-export function createSettings(getSpecId) {
+export function createSettings(getSpecId, weak = handheld()) {
   const settings = {
     weather: 1,
     frontOffset: 3,
@@ -42,12 +42,12 @@ export function createSettings(getSpecId) {
     baseShift: 0,
     cloudDepth: 1,
     lightning: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-    // Fewer pixels when the device cannot keep up. Default on phones only.
-    adaptive: handheld(),
+    // Fewer pixels, then a lighter setting when the device cannot keep up.
+    adaptive: true,
     touch: handheld(),
     motionBlur: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     hour: 14.5,
-    quality: handheld() ? 0 : 1,
+    quality: weak ? 0 : 1,
     buildings: true,
     traffic: true,
     trails: true,
@@ -86,6 +86,9 @@ export function loadSettings(settings) {
     const prefs = JSON.parse(localStorage.getItem(SETTINGS_KEY))
     if ([0, 1, 2].includes(prefs?.quality)) {
       const { assist: _assist, keybinds, ...current } = prefs
+      // Earlier versions stored this switch as off without having been asked.
+      if (!prefs.pacing) delete current.adaptive
+      delete current.pacing
       Object.assign(settings, current, restoreControls(prefs))
       settings.keybinds = normalizeKeybinds(keybinds)
     }
@@ -94,7 +97,8 @@ export function loadSettings(settings) {
 }
 
 export function saveSettings(settings) {
-  const payload = {}
+  /** @type {Record<string, any>} */
+  const payload = { pacing: 2 }
   for (const key of PERSISTED_KEYS) payload[key] = settings[key]
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload))

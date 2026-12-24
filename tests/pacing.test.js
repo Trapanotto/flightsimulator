@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Pacer, handheld, renderScale } from '../src/engine/pacing.js'
+import { Pacer, handheld, renderScale, weakGraphics } from '../src/engine/pacing.js'
 
 const run = (pacer, seconds, frameTime) => {
   for (let t = 0; t < seconds * 1000;) {
@@ -42,4 +42,34 @@ test('Pixelzahl am Desktop wie bisher, am Telefon nach Fläche begrenzt', () => 
     handheld(() => true),
     false,
   )
+})
+test('Hilft eine tiefere Auflösung nicht, meldet der Regler eine zu hohe Stufe', () => {
+  const p = new Pacer()
+  run(p, 30, () => 45)
+  assert.equal(p.exhausted, true)
+  p.reset()
+  assert.equal(p.exhausted, false)
+  run(p, 30, (s) => 4 + 36 * s * s)
+  assert.equal(p.exhausted, false)
+  p.reset()
+  run(p, 30, (s) => 60 * s * s + 25)
+  assert.equal(p.exhausted, true)
+})
+test('Schwache Grafik wird am Namen erkannt', () => {
+  for (const name of [
+    'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'Adreno (TM) 650',
+    'Mali-G78',
+    'Google SwiftShader',
+  ])
+    assert.equal(weakGraphics(name), true, name)
+  for (const name of [
+    'ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (AMD, AMD Radeon RX 6700 XT Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'Apple M2',
+    'WebKit WebGL',
+  ])
+    assert.equal(weakGraphics(name), false, name)
 })

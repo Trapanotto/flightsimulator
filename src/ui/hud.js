@@ -26,8 +26,32 @@ export class Instruments {
     this.maps = new Map()
     this.cells = null
     this.minimap = null
+    this.drawn = 0
+    this.scene = ''
+  }
+  // Numbers and needles stay readable at half the picture rate. The canvas
+  // covers the whole screen, so every repaint is expensive on a slow device.
+  due(app, now) {
+    const { settings: s } = app
+    const scene = [
+      innerWidth,
+      innerHeight,
+      app.state,
+      app.hud,
+      app.view,
+      app.showMap,
+      !!app.walk,
+    ].join()
+    // On a slow device the interval has to exceed one frame to save anything.
+    const frame = Math.min(46, 1000 / Math.max(1, app.fps || 60))
+    const wait = !s.quality || frame > 22 ? Math.max(24, 1.5 * frame) : 0
+    if (scene === this.scene && !app.drag && now - this.drawn < wait) return false
+    this.scene = scene
+    this.drawn = now
+    return true
   }
   draw(app, _cam) {
+    if (!this.due(app, performance.now())) return
     const { canvas, ctx: c } = this
     const { flight: f, spec: a, settings: s, world } = app
     const w = innerWidth,
@@ -146,17 +170,18 @@ export class Instruments {
         range = 1.46 * PI
       arc(0, 0, 76, base, base + range, '#ffffff38', 4)
       arc(0, 0, 76, base, base + range * clamp(n / max), accent, 4)
-      for (let i = 0; i <= 40; i++) {
-        const b = base + (range * i) / 40,
-          l = i % 5 ? 65 : 60
-        line(
-          l * Math.cos(b),
-          l * Math.sin(b),
-          70 * Math.cos(b),
-          70 * Math.sin(b),
-          i % 5 ? '#ffffff98' : white,
-          i % 5 ? 1 : 1.9,
-        )
+      for (const long of [false, true]) {
+        c.beginPath()
+        for (let i = 0; i <= 40; i++) {
+          if ((i % 5 === 0) !== long) continue
+          const b = base + (range * i) / 40,
+            l = long ? 60 : 65
+          c.moveTo(l * Math.cos(b), l * Math.sin(b))
+          c.lineTo(70 * Math.cos(b), 70 * Math.sin(b))
+        }
+        c.strokeStyle = long ? white : '#ffffff98'
+        c.lineWidth = long ? 1.9 : 1
+        c.stroke()
       }
       txt(label, 0, -33, 11, dim)
       value(Math.round(n).toLocaleString('de-CH'), 0, -3, 42)

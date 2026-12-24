@@ -36,6 +36,7 @@ export class Wake {
     this.jet = spec.id === 'liner' || spec.id === 'jet'
     this.seed = seed
     this.samples = []
+    this.count = 0
   }
   push(pos, axes, t, strength) {
     const list = this.samples
@@ -47,6 +48,7 @@ export class Wake {
     list.push({
       pos: pos.slice(),
       t,
+      n: this.count++,
       strength,
       points: this.ports.map((p) => add(pos, orient(axes, p))),
     })

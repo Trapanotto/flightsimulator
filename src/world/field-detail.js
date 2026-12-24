@@ -127,7 +127,7 @@ export class FieldDetail {
       this.key = key
       this.loaded = world.loaded
       this.next = performance.now() + 1470
-      const data = [],
+      const found = rows.map(() => []),
         lane = apronFor(s.code)
       for (
         let forward = Math.max(0, 19 * key - 85);
@@ -144,18 +144,36 @@ export class FieldDetail {
             const px = x + dx * forward - dz * d,
               pz = z + dz * forward + dx * d
             const pt = world.elevation([px, 0, pz])
-            if (pt && pt.z >= 12) data.push(px, pt.h, pz, row)
+            if (pt && pt.z >= 12) found[row].push([px, pt.h, pz, row, forward])
           }
         }
       }
+      let first = 0
+      this.rows = found.map((list) => {
+        const row = { first, ahead: list.map((a) => a[4]) }
+        first += list.length
+        return row
+      })
+      const data = found.flat().flatMap((a) => a.slice(0, 4))
       gl.bindBuffer(gl.ARRAY_BUFFER, this.roots)
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
-      this.count = data.length / 4
+      this.count = first
     }
     if (this.count) {
       this.grass.use(u)
       gl.bindVertexArray(this.grassVAO)
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 3 * 290, this.count)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.roots)
+      // Along the runway, tufts behind the camera are not drawn.
+      const facing = cam.f[0] * dx + cam.f[2] * dz
+      const from = facing > 0.6 ? along - 9 : -Infinity,
+        to = facing < -0.6 ? along + 9 : Infinity
+      for (const [row, { first, ahead }] of this.rows.slice(0, u.grassRows ?? rows.length).entries()) {
+        const start = ahead.filter((a) => a < from).length
+        const count = ahead.filter((a) => a >= from && a <= to).length
+        if (!count) continue
+        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 16 * (first + start))
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 3 * (290 - 24 * row), count)
+      }
     }
   }
 }

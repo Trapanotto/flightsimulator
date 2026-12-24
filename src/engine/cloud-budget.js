@@ -37,7 +37,7 @@ export class CloudBudget {
     this.count++
     const age = now - this.window
     if (age < 1050 || this.count < 20) return
-    if (this.slow > this.count * 0.43 && this.level < [2, 3, 4][quality]) {
+    if (this.slow > this.count * 0.43 && this.level < [4, 3, 4][quality]) {
       this.level++
     } else if (this.fast > this.count * 0.82 && this.level > 0) {
       if (age < 4200) return

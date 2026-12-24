@@ -324,10 +324,11 @@ export class Buildings {
     gl.activeTexture(gl.TEXTURE0)
     // Resolve the front surface first. Blending every wall separately would
     // expose rear facades through roofs and make dense blocks pop in faster.
-    let configured = false
+    const configured = new Set()
     const draw = (shader, tiles) => {
-      if (configured) shader.use()
+      if (configured.has(shader)) shader.use()
       else {
+        configured.add(shader)
         shader.use(uniforms)
         shader.set('civilHour', this.hour)
         shader.set('numerals', 20)
@@ -344,19 +345,33 @@ export class Buildings {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     // A fading tile must not erase the solid facade behind it in the depth pass.
     // Resolve solid colour first and keep the shared depth for both passes.
-    const resolve = (tiles) => {
+    const resolve = (tiles, solid = false) => {
       if (!tiles.length) return
+      if (solid) {
+        draw(this.shader, tiles)
+        return
+      }
       gl.colorMask(false, false, false, false)
       draw(this.depth, tiles)
       gl.colorMask(true, true, true, true)
       gl.depthFunc(gl.EQUAL)
       draw(this.shader, tiles)
-      configured = true
       gl.depthFunc(gl.LESS)
     }
     const fading = houses.filter((t) => t.reveal < 0.995)
-    if (fading.length) resolve(houses.filter((t) => t.reveal >= 0.995))
-    else resolve(houses)
+    const solid = fading.length ? houses.filter((t) => t.reveal >= 0.995) : houses
+    if (q) resolve(solid)
+    else {
+      // Light setting: complete tiles go front to back without a depth pass,
+      // which would draw each of their triangles twice.
+      const away = (t) => Math.hypot(t.mid[0] - cam.pos[0], t.mid[2] - cam.pos[2])
+      const whole = (t) => away(t) + t.radius < t.range * 0.65
+      resolve(
+        solid.filter(whole).sort((a, b) => away(a) - away(b)),
+        true,
+      )
+      resolve(solid.filter((t) => !whole(t)))
+    }
     if (this.bridges.length && houses.some((t) => this.bridges.includes(t)))
       this.quays.render(this.shore, cam, uniforms, this.options, this.bridges[0].reveal, mirror)
     if (trees.length) {

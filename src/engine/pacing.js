@@ -10,12 +10,19 @@ export class Pacer {
   }
   reset() {
     this.scale = 1
+    this.floor = 0
+    this.trial = null
+    this.hopeless = 0
     this.ceiling = 1
     this.restart()
   }
   restart() {
     this.sum = this.count = 0
     this.calm = 0
+  }
+  // Fewer pixels do not help any more: the scene itself has to become simpler.
+  get exhausted() {
+    return this.hopeless >= 5
   }
   // Returns the share of the full width and height for the next frame.
   frame(ms) {
@@ -34,6 +41,7 @@ export class Pacer {
       this.trial = null
       if (mean > before * 0.95) {
         this.scale = this.floor = from
+        this.hopeless++
         return this.scale
       }
     }
@@ -44,8 +52,9 @@ export class Pacer {
         this.trial = { from: this.scale, before: mean }
         this.ceiling = this.scale * 0.95
         this.scale = next
-      }
-    } else if (mean < quick && ++this.calm > 8 && this.scale < this.ceiling) {
+      } else this.hopeless++
+    } else this.hopeless = 0
+    if (mean < quick && ++this.calm > 8 && this.scale < this.ceiling) {
       this.calm = 0
       this.scale = Math.min(this.ceiling, this.scale * 1.08)
     }
@@ -53,6 +62,19 @@ export class Pacer {
   }
 }
 
+// Shared memory graphics and software renderers start with the light setting.
+// Browsers may hide the name, then the pacer has to find out.
+export function weakGraphics(name) {
+  return (
+    /swiftshader|llvmpipe|softpipe|basic render|mali|adreno|powervr|videocore/i.test(name) ||
+    (/intel/i.test(name) && !/\barc\b/i.test(name)) ||
+    /radeon(\(tm\))? (r[2-7] |vega \d+ )?graphics/i.test(name)
+  )
+}
+export function graphicsName(gl) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+}
 // Phones and tablets without a mouse.
 export function handheld(match = (q) => matchMedia(q).matches) {
   return match('(pointer: coarse)') && !match('(any-pointer: fine)')

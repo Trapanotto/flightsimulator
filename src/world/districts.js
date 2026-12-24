@@ -247,7 +247,13 @@ export class Districts {
     if (!this.active || !this.atlas) return
     const gl = this.gl,
       shader = this.shells,
-      horizon = cityHorizon[q]
+      horizon = cityHorizon[q],
+      // Beyond these shares only the larger buildings remain.
+      [middle, coarse] = [
+        [0.25, 0.55],
+        [0.45, 0.74],
+        [0.52, 0.79],
+      ][q]
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.enable(gl.POLYGON_OFFSET_FILL)
@@ -276,7 +282,7 @@ export class Districts {
         continue
       if (q && t.plants && near < horizon * 0.835) copses.push(t)
       if (!t.gpu) continue
-      const count = t.stops[near > horizon * 0.79 ? 0 : near > horizon * 0.52 ? 1 : 2]
+      const count = t.stops[near > horizon * coarse ? 0 : near > horizon * middle ? 1 : 2]
       if (!count) continue
       shader.set('district', t.rect)
       shader.set('fade', t.fade)

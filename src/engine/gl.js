@@ -68,7 +68,7 @@ export function program(gl, vert, frag, later = false) {
     const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < count; i++) {
       const { name, type } = gl.getActiveUniform(p, i)
-      loc[name] = [gl.getUniformLocation(p, name), type]
+      loc[name] = [gl.getUniformLocation(p, name), type, undefined]
     }
   }
   if (!batch) finish()
@@ -77,7 +77,9 @@ export function program(gl, vert, frag, later = false) {
   function set(k, v) {
     if (!loc) finish()
     if (!loc[k]) return
-    const [l, t] = loc[k]
+    const slot = loc[k]
+    if (unchanged(slot, v)) return
+    const [l, t] = slot
     if (t === gl.FLOAT) gl.uniform1f(l, v)
     else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, v)
     else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, v)
@@ -99,6 +101,28 @@ export function program(gl, vert, frag, later = false) {
       for (const k in values) set(k, values[k])
     },
   }
+}
+// A program keeps its uniforms, and most of them stay the same between frames.
+// Remember the last value: comparing it costs far less than a call to the driver.
+export function unchanged(slot, v) {
+  const old = slot[2]
+  if (typeof v !== 'object' || v === null) {
+    if (old === v) return true
+    slot[2] = v
+    return false
+  }
+  const n = v.length
+  if (!Array.isArray(old) || old.length !== n) {
+    slot[2] = Array.from(v)
+    return false
+  }
+  let same = true
+  for (let i = 0; i < n; i++)
+    if (old[i] !== v[i]) {
+      old[i] = v[i]
+      same = false
+    }
+  return same
 }
 export function mesh(gl, vertices, indices, layout) {
   const vao = gl.createVertexArray()
