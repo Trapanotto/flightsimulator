@@ -57,6 +57,8 @@ export class World {
     this.queue = []
     this.uploads = new UploadBudget()
     this.fine = new FinePhotos(gl, request)
+    this._parentUV = new Float32Array([0, 0, 1])
+    this._tileVec = new Float32Array(4)
     // Decode mesh and shoreline together, outside the render loop. The network
     // still has one shared quota, independent of the number of CPU workers.
     const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
@@ -433,8 +435,40 @@ export class World {
   draw(shader, uniforms) {
     const gl = this.gl
     shader.use(uniforms)
-    gl.activeTexture(gl.TEXTURE0)
+    let bound11 = null,
+      bound4 = null,
+      bound0 = null
+    let activeUnit = -1
+    const bindUnit = (unit, tex) => {
+      if (unit === 11) {
+        if (bound11 === tex) return
+        bound11 = tex
+        if (activeUnit !== gl.TEXTURE11) {
+          gl.activeTexture(gl.TEXTURE11)
+          activeUnit = gl.TEXTURE11
+        }
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+      } else if (unit === 4) {
+        if (bound4 === tex) return
+        bound4 = tex
+        if (activeUnit !== gl.TEXTURE4) {
+          gl.activeTexture(gl.TEXTURE4)
+          activeUnit = gl.TEXTURE4
+        }
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+      } else {
+        if (bound0 === tex) return
+        bound0 = tex
+        if (activeUnit !== gl.TEXTURE0) {
+          gl.activeTexture(gl.TEXTURE0)
+          activeUnit = gl.TEXTURE0
+        }
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+      }
+    }
     const now = performance.now()
+    const puv = this._parentUV
+    const tv = this._tileVec
     for (const t of this.drawList) {
       // If imagery is late, select the closest available ancestor and
       // sample just this child's quadrant at any depth, also in reflections.
@@ -455,21 +489,26 @@ export class World {
       }
       shader.set('detailMix', mix)
       shader.set('cliffReveal', clamp((now - t.drawn) / 630))
-      shader.set(
-        'parentUV',
-        ancestor && !fine ? [t.x * scale - ancestor.x, t.y * scale - ancestor.y, scale] : [0, 0, 1],
-      )
-      gl.activeTexture(gl.TEXTURE11)
-      gl.bindTexture(gl.TEXTURE_2D, t.waterTex ?? this.dry)
-      gl.activeTexture(gl.TEXTURE4)
-      gl.bindTexture(
-        gl.TEXTURE_2D,
-        fine ? (fine.under ?? t.tex) : mix < 1 ? (ancestor?.tex ?? this.baseTexture) : t.tex,
-      )
-      gl.activeTexture(gl.TEXTURE0)
-      shader.set('tile', [t.x0, t.z0, 1 / t.w, 1 / t.h])
-      gl.bindTexture(gl.TEXTURE_2D, fine?.tex ?? t.tex ?? this.baseTexture)
+      if (ancestor && !fine) {
+        puv[0] = t.x * scale - ancestor.x
+        puv[1] = t.y * scale - ancestor.y
+        puv[2] = scale
+      } else {
+        puv[0] = 0
+        puv[1] = 0
+        puv[2] = 1
+      }
+      shader.set('parentUV', puv)
+      bindUnit(11, t.waterTex ?? this.dry)
+      bindUnit(4, fine ? (fine.under ?? t.tex) : mix < 1 ? (ancestor?.tex ?? this.baseTexture) : t.tex)
+      tv[0] = t.x0
+      tv[1] = t.z0
+      tv[2] = 1 / t.w
+      tv[3] = 1 / t.h
+      shader.set('tile', tv)
+      bindUnit(0, fine?.tex ?? t.tex ?? this.baseTexture)
       t.gpu.draw()
     }
+    if (activeUnit !== gl.TEXTURE0) gl.activeTexture(gl.TEXTURE0)
   }
 }

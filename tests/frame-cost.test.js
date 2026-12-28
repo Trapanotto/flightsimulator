@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { program, unchanged } from '../src/engine/gl.js'
+import { bearingDeltaDeg } from '../src/ui/hud.js'
 import { wakeVertices } from '../src/world/airspace.js'
 import { Wake } from '../src/world/traffic.js'
 import { Shape } from '../src/aircraft/aircraft.js'
@@ -95,4 +96,12 @@ test('program.use überspringt redundante useProgram-Aufrufe für dasselbe Progr
   b.use({})
   a.use({})
   assert.deepEqual(calls, [1, 2, 1])
+})
+
+test('bearingDeltaDeg berechnet den kürzesten Winkel über die 0°/360°-Grenze', () => {
+  assert.equal(bearingDeltaDeg(10, 350), 20)
+  assert.equal(bearingDeltaDeg(350, 10), -20)
+  assert.equal(bearingDeltaDeg(180, 0), 180)
+  assert.equal(bearingDeltaDeg(90, 90), 0)
+  assert.equal(bearingDeltaDeg(0, 90), -90)
 })

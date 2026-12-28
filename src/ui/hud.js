@@ -20,6 +20,17 @@ export function warningTop(covers, ratio, height) {
   return top
 }
 /**
+ * Compute signed shortest angular delta from headingDeg to targetDeg in (-180, 180].
+ * @param {number} targetDeg
+ * @param {number} headingDeg
+ */
+export function bearingDeltaDeg(targetDeg, headingDeg) {
+  let d = (((targetDeg - headingDeg) % 360) + 360) % 360
+  if (d > 180) d -= 360
+  return d
+}
+
+/**
  * Select high-contrast colors for the HUD radio/ATC banner based on message urgency.
  * @param {string} [kind]
  */
@@ -175,6 +186,23 @@ export class Instruments {
       box(-31, -14, 62, 40, 6, '#0a1525ef', '#d1e8ffa8')
       value(pad(hdg) + '°', 0, 5, 25)
       line(0, 28, 0, 36, cyan, 3)
+      // Magenta target bearing bug clamped to compass ribbon edges.
+      let targetBrg = f.systems?.fms?.brg
+      if (!Number.isFinite(targetBrg) && world.runway) {
+        targetBrg =
+          (Math.atan2(world.runway.x - f.pos[0], -(world.runway.z - f.pos[2])) * DEG + 360) % 360
+      }
+      if (Number.isFinite(targetBrg)) {
+        const bx = clamp((bearingDeltaDeg(targetBrg, hdg) * width) / 90, -width * 0.46, width * 0.46)
+        c.beginPath()
+        c.moveTo(bx, 24)
+        c.lineTo(bx + 5, 30)
+        c.lineTo(bx, 36)
+        c.lineTo(bx - 5, 30)
+        c.closePath()
+        c.fillStyle = '#ff75da'
+        c.fill()
+      }
       c.restore()
     }
     const dial = (x, y, n, max, label, unit, sub, accent) => {
@@ -483,6 +511,22 @@ export class Instruments {
         'left',
       )
     shadow(0)
+    if (
+      !app.walk &&
+      !f.onGround &&
+      (f.spec.id === 'extra' || f.spec.id === 'bi' || Math.abs((f.load ?? 1) - 1) > 0.45)
+    ) {
+      const gLoad = Number.isFinite(f.load) ? f.load : 1
+      const gColor =
+        Math.abs(gLoad) >= 6 || gLoad < -2.5
+          ? '#ff6b7a'
+          : Math.abs(gLoad) >= 4 || gLoad < -1
+            ? gold
+            : white
+      const gy = s.debug ? 116 : app.liveWeather?.active ? 98 : 76
+      box(34, gy, 72, 22, 5, dark, '#ffffff38')
+      txt(gLoad.toFixed(1) + ' G', 70, gy + 11, 11, gColor, 'center', 700)
+    }
     if (!app.navVisible && app.showMap && app.circuit?.taxi && app.circuit.visible) {
       c.save()
       const factor = Math.min(1.14, (W * 0.38) / 410, (H * 0.39) / 242)

@@ -220,6 +220,43 @@ export class LandingRecords {
       bestSink: next.bestSink,
     }
   }
+  entries() {
+    return Object.entries(this.data)
+      .map(([key, r]) => {
+        const [code, model] = key.split(':')
+        return { key, code, model, ...r }
+      })
+      .sort((a, b) => b.best - a.best || a.bestSink - b.bestSink || a.code.localeCompare(b.code))
+  }
+  summary() {
+    const list = this.entries()
+    if (!list.length) {
+      return {
+        totalLandings: 0,
+        airportsCount: 0,
+        bestScore: 0,
+        smoothestSink: null,
+        entriesCount: 0,
+      }
+    }
+    const codes = new Set()
+    let totalLandings = 0
+    let bestScore = 0
+    let smoothestSink = Infinity
+    for (const r of list) {
+      codes.add(r.code)
+      totalLandings += r.landings
+      if (r.best > bestScore) bestScore = r.best
+      if (r.bestSink < smoothestSink) smoothestSink = r.bestSink
+    }
+    return {
+      totalLandings,
+      airportsCount: codes.size,
+      bestScore,
+      smoothestSink,
+      entriesCount: list.length,
+    }
+  }
 }
 export function sortie(m) {
   const plan =

@@ -206,3 +206,35 @@ test('LandingRecords · speichert persönliche Bestwerte und ignoriert Fehlversu
   data.set(landingRecordsKey, '{"LSZH:falcon":{"best":999,"last":10,"landings":1,"bestSink":100}}')
   assert.equal(new LandingRecords(storage).get('LSZH', 'falcon'), null)
 })
+
+test('LandingRecords · entries() sortiert nach Bestwert/Sinkrate und summary() aggregiert', () => {
+  const data = new Map()
+  const storage = { getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v) }
+  const empty = new LandingRecords(storage)
+  assert.deepEqual(empty.entries(), [])
+  assert.deepEqual(empty.summary(), {
+    totalLandings: 0,
+    airportsCount: 0,
+    bestScore: 0,
+    smoothestSink: null,
+    entriesCount: 0,
+  })
+
+  empty.record({ success: true, code: 'LSZH', model: 'falcon', score: 85, sink: 210 })
+  empty.record({ success: true, code: 'LSZS', model: 'sport', score: 94, sink: 155 })
+  empty.record({ success: true, code: 'LSZS', model: 'falcon', score: 85, sink: 140 })
+  empty.record({ success: true, code: 'LSZH', model: 'falcon', score: 80, sink: 190 })
+
+  const list = empty.entries()
+  assert.deepEqual(
+    list.map((r) => r.key),
+    ['LSZS:sport', 'LSZS:falcon', 'LSZH:falcon'],
+  )
+  assert.deepEqual(empty.summary(), {
+    totalLandings: 4,
+    airportsCount: 2,
+    bestScore: 94,
+    smoothestSink: 140,
+    entriesCount: 3,
+  })
+})

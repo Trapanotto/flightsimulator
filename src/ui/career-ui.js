@@ -7,8 +7,8 @@ import {
   ranks,
   sortie,
 } from '../flight/career.js'
-import { airports, weatherNames, clock } from '../flight/data.js'
-import { tour } from '../flight/voyage.js'
+import { airports, fleet, weatherNames, clock } from '../flight/data.js'
+import { port, tour } from '../flight/voyage.js'
 import { clamp } from '../engine/math.js'
 import './career.css'
 
@@ -72,11 +72,68 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     app.reset()
     restart()
   }
-  function board(selected = career.next) {
+  function practiceLanding(code, model) {
+    app.spec = fleet.find((a) => a.id === model) ?? app.spec
+    app.place = port(code)
+    app.start = 2
+    app.plan = null
+    app.practice = false
+    app.apron = false
+    app.assignment = null
+    close()
+    app.reset()
+    restart()
+  }
+  function board(selected = career.next, tab = 'missions') {
     open('Karriere', 'career-board', close)
     const h = panel.querySelector('.dialogtitle')
     const badge = node(h, 'div', 'rank-label', career.rank + '   ·   ' + career.total + ' / 30 ★')
-    h.insertBefore(badge, h.querySelector('button'))
+    const closeBtn = h.querySelector('button')
+    h.insertBefore(badge, closeBtn)
+    const recList = records.entries()
+    const tabs = node(h, 'div', 'board-tabs')
+    const missionsBtn = button(tabs, 'Missionen', () => board(selected, 'missions'), 'board-tab')
+    const recordsBtn = button(
+      tabs,
+      recList.length ? 'Landerekorde (' + recList.length + ')' : 'Landerekorde',
+      () => board(selected, 'records'),
+      'board-tab',
+    )
+    missionsBtn.setAttribute('aria-pressed', String(tab === 'missions'))
+    recordsBtn.setAttribute('aria-pressed', String(tab === 'records'))
+    h.insertBefore(tabs, closeBtn)
+    if (tab === 'records') {
+      const sum = records.summary()
+      const info = node(panel, 'div', 'flight-data records-summary')
+      pair(info, 'Landungen', String(sum.totalLandings))
+      pair(info, 'Flugplätze', String(sum.airportsCount))
+      pair(info, 'Bester Score', sum.bestScore ? sum.bestScore + ' / 100' : '–')
+      pair(info, 'Sanfteste Landung', sum.smoothestSink == null ? '–' : sum.smoothestSink + ' ft/min')
+      if (!recList.length) {
+        const empty = node(panel, 'div', 'records-empty')
+        node(empty, 'h3', '', 'Noch keine persönlichen Landerekorde')
+        node(
+          empty,
+          'p',
+          '',
+          'Jede abgeschlossene Pistenlandung im freien Flug oder im Anflugtraining wird automatisch pro Flugplatz und Flugzeugmuster gespeichert.',
+        )
+        return
+      }
+      const list = node(panel, 'div', 'records-list')
+      for (const r of recList) {
+        const row = node(list, 'div', 'record-row')
+        const place = node(row, 'div', 'record-place')
+        node(place, 'strong', '', (airports[r.code]?.[0] ?? r.code) + ' · ' + r.code)
+        node(place, 'small', '', fleet.find((a) => a.id === r.model)?.name ?? r.model)
+        node(row, 'span', 'duty-stars', stars(medals(r.best)))
+        node(row, 'span', 'record-stat', r.best + ' / 100')
+        node(row, 'span', 'record-stat', r.bestSink + ' ft/min')
+        node(row, 'span', 'record-stat', r.landings + '×')
+        button(row, 'Anflug', () => practiceLanding(r.code, r.model), 'action')
+      }
+      return
+    }
     const layout = node(panel, 'div', 'duty-layout')
     const list = node(layout, 'div', 'duty-list')
     const detail = node(layout, 'div', 'briefing')
