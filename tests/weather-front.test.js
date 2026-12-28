@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { basis } from '../src/engine/math.js'
+import { basis, localGrid } from '../src/engine/math.js'
 import { weatherAt, lighting } from '../src/engine/weather.js'
-import { frontField, frontMotion, frontSun, bakeFront, fieldSize } from '../src/engine/weather-front.js'
+import {
+  frontField,
+  frontMotion,
+  frontSun,
+  bakeFront,
+  fieldSize,
+  regionalWeather,
+} from '../src/engine/weather-front.js'
 import { Storm, stormCore } from '../src/engine/storm.js'
 
 const weather = {
@@ -128,5 +135,32 @@ test('Die sechs bestehenden Wetterlagen bleiben unabhängig vom Frontregler', ()
     assert.equal(old.rain, +[3, 5].includes(i))
     assert.equal(old.wind, weather.wind)
     assert.deepEqual(old, weatherAt({ ...s, frontOffset: -12 }, [5000, 1700, 0], 550))
+  }
+})
+
+test('Regionale Mikrowetterzellen variieren sanft mit Talnebel am Morgen', () => {
+  const samedan = localGrid(9.878102, 46.527025)
+  const morning = { ...weather, weather: 2, hour: 6.5, wind: 4 }
+  const low = weatherAt(morning, [0, 1750, 0], 0, samedan)
+  const high = weatherAt(morning, [0, 3400, 0], 0, samedan)
+  assert.ok(low.fog > 0.04, `expected morning valley fog near Samedan floor, got ${low.fog}`)
+  assert.equal(high.fog, 0)
+  assert.ok(low.visibility < high.visibility)
+
+  // Clear sky stays completely calm even with a grid.
+  const clear = weatherAt({ ...weather, weather: 0, hour: 6.5 }, [0, 1750, 0], 0, samedan)
+  assert.equal(clear.fog, 0)
+  assert.equal(clear.gust, 0)
+  assert.equal(clear.updraft, 0)
+  assert.equal(clear.wind, weather.wind)
+
+  // Smooth continuity across 20 km flight without sudden jumps.
+  let prev = regionalWeather(morning, [0, 1900, 0], 0, samedan)
+  for (let x = 250; x <= 20000; x += 250) {
+    const cur = regionalWeather(morning, [x, 1900, 0], x / 80, samedan)
+    assert.ok(Math.abs(cur.gust - prev.gust) < 0.05)
+    assert.ok(Math.abs(cur.updraft - prev.updraft) < 0.25)
+    assert.ok(Math.abs(cur.valleyFog - prev.valleyFog) < 0.08)
+    prev = cur
   }
 })

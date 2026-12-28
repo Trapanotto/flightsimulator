@@ -1,5 +1,5 @@
 import { clamp, sub, dot } from '../engine/math.js'
-import { acousticScene } from './acoustic-scene.js'
+import { acousticScene, valleyAcoustics } from './acoustic-scene.js'
 import { FlightMixer } from './acoustics.js'
 import { CalloutTracker, playCallout } from './callouts.js'
 import { playRadioTransmission } from './atc-radio.js'
@@ -31,6 +31,27 @@ export class EngineAudio {
     out.connect(limiter).connect(ctx.destination)
     this.fx = ctx.createGain()
     this.fx.connect(out)
+    // Stereo early-reflection / slapback bus for alpine valleys and canyons.
+    const send = ctx.createGain()
+    send.gain.value = 0
+    const mkTap = (panValue, delaySec) => {
+      const delay = ctx.createDelay(0.5)
+      delay.delayTime.value = delaySec
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = 1400
+      lp.Q.value = 0.7
+      const fb = ctx.createGain()
+      fb.gain.value = 0.2
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = panValue
+      send.connect(delay).connect(lp).connect(panner).connect(out)
+      lp.connect(fb).connect(delay)
+      return { delay, lp, fb }
+    }
+    const left = mkTap(-0.65, 0.14)
+    const right = mkTap(0.65, 0.167)
+    this.valleyBus = { send, left, right }
     this.samples = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate)
     const data = this.samples.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -54,6 +75,7 @@ export class EngineAudio {
       this.send = (state) => unit.port.postMessage(state)
       this.processor = unit
       unit.connect(this.out)
+      if (this.valleyBus) unit.connect(this.valleyBus.send)
     } catch {
       this.fallback(ctx)
     }
@@ -65,12 +87,14 @@ export class EngineAudio {
     unit.onaudioprocess = ({ outputBuffer: b }) => dsp.process(b.getChannelData(0), b.getChannelData(1))
     this.send = (state) => dsp.set(state)
     unit.connect(this.out)
+    if (this.valleyBus) unit.connect(this.valleyBus.send)
     this.processor = unit
   }
   mute() {
     if (!this.ctx) return
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
     if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
+    if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
   }
   ensureLoop(family) {
     const ctx = this.ctx
@@ -103,6 +127,7 @@ export class EngineAudio {
     const gain = ctx.createGain()
     gain.gain.value = 0
     src.connect(filter).connect(gain).connect(this.out)
+    if (this.valleyBus) gain.connect(this.valleyBus.send)
     src.start()
     this.loopVoice = { family, src, gain, filter }
     return this.loopVoice
@@ -262,7 +287,7 @@ export class EngineAudio {
     if (!this.ctx || !this.out || !msg || !s?.sound || s.atc === false) return
     playRadioTransmission(this.ctx, this.out, msg, clamp(s.callouts ?? 0.8))
   }
-  update(f, s, mode, view, person, cam, targets, runway, brake = 0) {
+  update(f, s, mode, view, person, cam, targets, runway, brake = 0, valley = null) {
     if (!this.ctx || !this.send) return
     const t = this.ctx.currentTime
     const playing = mode === 'flight' || mode === 'impact'
@@ -274,6 +299,7 @@ export class EngineAudio {
       this.last = null
       this.traffic.id = null
       if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, t, 0.05)
+      if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, t, 0.05)
       return
     }
     const cabin = person?.kind === 'cabin',
@@ -314,6 +340,17 @@ export class EngineAudio {
     }
     this.flyby(cam, targets, state.inside - 0.84 * state.leak)
     this.send(state)
+    if (this.valleyBus) {
+      const echo = valleyAcoustics(cam?.pos ?? f.pos, f.ground, valley, state.inside, state.leak)
+      const bus = this.valleyBus
+      bus.send.gain.setTargetAtTime(playing ? echo.wet * clamp(s.environment ?? 0.86) : 0, t, 0.14)
+      bus.left.delay.delayTime.setTargetAtTime(echo.delaySec, t, 0.14)
+      bus.right.delay.delayTime.setTargetAtTime(clamp(echo.delaySec * 1.19, 0.075, 0.35), t, 0.14)
+      bus.left.fb.gain.setTargetAtTime(echo.feedback, t, 0.14)
+      bus.right.fb.gain.setTargetAtTime(echo.feedback, t, 0.14)
+      bus.left.lp.frequency.setTargetAtTime(echo.cutoffHz, t, 0.14)
+      bus.right.lp.frequency.setTargetAtTime(echo.cutoffHz, t, 0.14)
+    }
     // Cockpit GPWS & radio-altimeter callouts.
     const calloutLevel = typeof s.callouts === 'number' ? s.callouts : s.callouts === false ? 0 : 0.9
     if (playing && inside && calloutLevel > 0.01) {

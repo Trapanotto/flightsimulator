@@ -58,6 +58,53 @@ export function frontField(x, z) {
   return { cell, rain, cloud, fog, wet, d }
 }
 
+/**
+ * Smooth, spatially varying alpine micro-weather across Switzerland for
+ * non-front, non-live weather states (1..5). Returns zero modulation for clear sky (0).
+ * @param {any} settings
+ * @param {number[]} pos
+ * @param {number} time
+ * @param {any} grid
+ */
+export function regionalWeather(settings, pos, time, grid) {
+  const w = settings.weather ?? 0
+  if (w <= 0 || w >= 6 || settings.live) {
+    return { cell: 0, gust: 0, updraft: 0, valleyFog: 0, windDelta: 0 }
+  }
+  const wind = settings.wind ?? 0
+  const drift = time * (2.2 + 0.35 * Math.abs(wind))
+  const px = (pos?.[0] ?? 0) - drift
+  const pz = (pos?.[2] ?? 0) - drift * 0.18
+  // Two smooth large-scale cells (~28 km and ~17 km wavelength).
+  const waveA = Math.sin(px * 0.000224 + pz * 0.00014) * Math.cos(pz * 0.000224 - px * 0.00009)
+  const waveB = Math.sin(px * 0.00037 - pz * 0.00021 + 1.1)
+  const cell = clamp(0.5 + 0.35 * waveA + 0.15 * waveB)
+  const intensity = [0, 0.35, 0.6, 0.85, 0.72, 1.0][w] ?? 0.4
+
+  const floor = valleyFloor(grid, pos)
+  const aboveValley = Math.max(0, (pos?.[1] ?? 0) - floor)
+  const hour = (((settings.hour ?? 12) % 24) + 24) % 24
+  const twilightFactor =
+    hour < 9.5 ? smooth(9.5, 6.0, hour) : hour > 18.5 ? smooth(18.5, 22.0, hour) : 0
+  const valleyHeight = smooth(650, 1250, floor)
+  const lowLayer = 1 - smooth(80, 650, aboveValley)
+  const valleyFog = clamp(
+    twilightFactor * valleyHeight * lowLayer * (0.18 + 0.22 * cell) * intensity,
+    0,
+    0.38,
+  )
+
+  const ridgeMask = 1 - smooth(1500, 2600, aboveValley)
+  const updraft = clamp(
+    (waveA * 1.15 + waveB * 0.55) * (0.35 + 0.1 * Math.abs(wind)) * ridgeMask * intensity,
+    -1.4,
+    1.8,
+  )
+  const gust = clamp(cell * 0.28 * intensity, 0, 0.28)
+  const windDelta = 1.8 * waveA * intensity
+  return { cell, gust, updraft, valleyFog, windDelta }
+}
+
 export function weatherAt(settings, pos, time, grid) {
   const wind = settings.wind ?? 0
   if (settings.live) {
@@ -75,6 +122,20 @@ export function weatherAt(settings, pos, time, grid) {
   }
   if (settings.weather !== 6) {
     const rain = +(settings.weather === 3 || settings.weather === 5)
+    const baseVis = [53000, 41500, 25900, 9100, 40100, 13400][settings.weather] ?? 41500
+    if (grid && settings.weather >= 1 && settings.weather <= 5) {
+      const reg = regionalWeather(settings, pos, time, grid)
+      return {
+        wind: Math.max(0, wind + reg.windDelta),
+        rain,
+        wet: rain,
+        cell: rain,
+        fog: reg.valleyFog,
+        gust: reg.gust,
+        updraft: reg.updraft,
+        visibility: 1 / (1 / baseVis + reg.valleyFog * 0.00028),
+      }
+    }
     return {
       wind,
       rain,
@@ -83,7 +144,7 @@ export function weatherAt(settings, pos, time, grid) {
       fog: 0,
       gust: 0,
       updraft: 0,
-      visibility: [53000, 41500, 25900, 9100, 40100, 13400][settings.weather] ?? 41500,
+      visibility: baseVis,
     }
   }
   const [x, z] = frontMotion(settings, time)

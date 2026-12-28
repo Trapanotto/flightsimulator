@@ -2,6 +2,32 @@ import { add, basis, clamp, dot, orient, sub } from '../engine/math.js'
 import { apronFor } from '../world/apron.js'
 import { gearLayout } from '../aircraft/undercarriage.js'
 
+/**
+ * Compute alpine canyon / valley acoustic early-reflection parameters from
+ * terrain relief, height above ground, and cockpit enclosure.
+ * @param {number[] | null} pos
+ * @param {number} ground
+ * @param {{ floor?: number, gradient?: number } | null} valley
+ * @param {number} [inside=0]
+ * @param {number} [leak=0]
+ */
+export function valleyAcoustics(pos, ground, valley, inside = 0, leak = 0) {
+  if (!valley || !pos) {
+    return { wet: 0, delaySec: 0.14, feedback: 0.18, cutoffHz: 1400, relief: 0 }
+  }
+  const floor = Number(valley.floor ?? 575)
+  const gradient = Math.max(0, Number(valley.gradient ?? 0))
+  const relief = clamp((floor - 580) / 1100 + gradient * 26)
+  const agl = Math.max(0, (pos[1] ?? 0) - (ground ?? 0))
+  const proximity = clamp(1 - agl / 750) * clamp(0.35 + agl / 120)
+  const openness = 1 - 0.82 * clamp(inside - 0.8 * leak)
+  const wet = clamp(relief * proximity * openness * 0.42, 0, 0.42)
+  const delaySec = clamp(0.085 + (1 - relief) * 0.09 + (agl / 750) * 0.11, 0.075, 0.28)
+  const feedback = clamp(0.18 + relief * 0.24, 0.15, 0.44)
+  const cutoffHz = Math.round(clamp(1150 + (1 - relief) * 650 - agl * 0.4, 750, 2200))
+  return { wet, delaySec, feedback, cutoffHz, relief }
+}
+
 // Positions match the fitted door, steps and undercarriage in the visual model.
 // All values here describe the game soundstage, not real-world noise exposure.
 function listener(f, cam) {

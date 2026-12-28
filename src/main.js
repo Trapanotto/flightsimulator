@@ -24,6 +24,7 @@ import { Traffic } from './world/traffic.js'
 import { Airspace } from './world/airspace.js'
 import { Storm } from './engine/storm.js'
 import { weatherAt } from './engine/weather.js'
+import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
 import { AtcController } from './flight/atc.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
@@ -753,7 +754,7 @@ function finishImpact() {
   )
 }
 function conditionsAt(pos) {
-  if (settings.weather !== 6 && !settings.live) return settings
+  if (settings.weather === 0 && !settings.live) return settings
   const airMass = weatherAt(settings, pos, now, world.grid)
   return { ...settings, wind: airMass.wind, airMass }
 }
@@ -1217,6 +1218,8 @@ function render(ts) {
       })
       if (msg) sound.radio(msg, settings)
     }
+    const vf = valleyFloor(world.grid, cam.pos)
+    const vg = valleyGradient(world.grid, cam.pos, vf)
     sound.update(
       f,
       conditionsAt(cam.pos),
@@ -1227,6 +1230,7 @@ function render(ts) {
       app.circuit?.fieldTraffic?.audioTargets(traffic.targets, heightAt) ?? traffic.targets,
       world.runway,
       app.circuit?.taxi?.brake || +(!app.walk && (keys.has('KeyB') || keys.has('Space'))),
+      { floor: vf, gradient: Math.hypot(vg[1], vg[2]) },
     )
     const mode =
       app.state === 'impact'

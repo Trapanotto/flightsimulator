@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CalloutTracker, CALLOUT_ALTITUDES } from '../src/audio/callouts.js'
 import { buildEngineLoop, loopFamilyFor } from '../src/audio/engine-loops.js'
+import { valleyAcoustics } from '../src/audio/acoustic-scene.js'
 import { fleet } from '../src/flight/data.js'
 
 const byId = (id) => fleet.find((s) => s.id === id)
@@ -122,4 +123,30 @@ test('Callouts · STALL, PULL UP, BANK ANGLE suppression, and LANDING GEAR rules
     vs: -3,
   })
   assert.equal(tracker.update(gear, 5.0)?.id, 'gear')
+})
+
+test('ValleyAcoustics · echoes scale with alpine relief, AGL, and cockpit enclosure', () => {
+  // Missing valley info -> dry output.
+  assert.equal(valleyAcoustics([0, 600, 0], 500, null).wet, 0)
+
+  // Flat lowland (Mittelland) stays essentially dry.
+  const flat = valleyAcoustics([0, 520, 0], 420, { floor: 430, gradient: 0.001 }, 0, 0)
+  assert.ok(flat.wet < 0.02)
+
+  // Steep alpine valley (Engadin) at low AGL has audible reflection within safe bounds.
+  const valley = { floor: 1707, gradient: 0.024 }
+  const open = valleyAcoustics([0, 1860, 0], 1707, valley, 0, 0)
+  assert.ok(open.wet > 0.15 && open.wet <= 0.42)
+  assert.ok(open.delaySec >= 0.075 && open.delaySec <= 0.28)
+  assert.ok(open.feedback < 0.5)
+
+  // Closed cockpit damps reflection; open door leak restores it.
+  const closed = valleyAcoustics([0, 1860, 0], 1707, valley, 1, 0)
+  const leaky = valleyAcoustics([0, 1860, 0], 1707, valley, 1, 1)
+  assert.ok(closed.wet < open.wet * 0.35)
+  assert.ok(leaky.wet > closed.wet * 2.5)
+
+  // High AGL (> 750 m above ground) fades valley echo to zero.
+  const high = valleyAcoustics([0, 2600, 0], 1707, valley, 0, 0)
+  assert.equal(high.wet, 0)
 })
