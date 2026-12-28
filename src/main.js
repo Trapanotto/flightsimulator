@@ -27,6 +27,8 @@ import { weatherAt } from './engine/weather.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
 import { AtcController } from './flight/atc.js'
+import { ChallengeSession } from './flight/challenges.js'
+import { GateRenderer } from './engine/gate-renderer.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
@@ -214,6 +216,7 @@ function reset() {
       : null
   if (app.plan) world.runway = app.circuit.strip
   app.landing = new LandingRecorder(app.plan ? app.circuit.path.dest : world.runway)
+  app.challenge = app.challengeCourse ? new ChallengeSession(app.challengeCourse, world.grid) : null
   if (app.circuit) app.flight.systems.mapZoom = 10
   if (app.start) app.flight.heading = world.runway.heading
   const stand = app.apron && app.start === 3 && apronAircraft(app.spec) && apronStart(world.runway.code)
@@ -271,6 +274,7 @@ function resume() {
 }
 function home() {
   ui.career.leave()
+  ui.challenges.leave()
   sound.mute()
   app.state = 'home'
   reset()
@@ -913,6 +917,15 @@ function simulate(dt, ts) {
     }
     app.circuit?.update(f, settings.traffic)
     if (app.plan && world.runway !== app.circuit.strip) world.runway = app.circuit.strip
+    const gateEv = app.challenge?.update(h, f, f.time)
+    if (gateEv) {
+      if (settings.sound) sound.chime(gateEv.kind)
+      if (gateEv.kind === 'finish') {
+        accumulator = 0
+        ui.challenges.finish()
+        break
+      }
+    }
 
     accumulator -= h
     if (f.crashed) {
@@ -1187,6 +1200,7 @@ function render(ts) {
   }
   if (!replay)
     groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
+  if (!replay && app.challenge) gates.draw(app.challenge, { ...uniforms, time: f.time }, now)
   if (f.wreck && !replay) plume.draw(f.wreck, cam, uniforms, settings.quality)
   sky.overlay(uniforms, inside, f.speed, cockpit)
   if (app.walk && !replay) interior.draw(app, cam, uniforms, dir, cockpit, ts)
@@ -1307,6 +1321,7 @@ const street = new SurfaceTraffic(gl)
 const airspace = new Airspace(gl)
 const plume = new Plume(gl)
 const groundEffects = new GroundEffects(gl)
+const gates = new GateRenderer(gl)
 await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total))
 await prepare(1, 'Startgebiet wird geladen')
 if (app.state === 'loading') launchTime = performance.now()

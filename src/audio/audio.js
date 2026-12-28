@@ -290,6 +290,25 @@ export class EngineAudio {
     if (!this.ctx || !this.out || !msg || !s?.sound || s.atc === false) return
     playRadioTransmission(this.ctx, this.out, msg, clamp(s.callouts ?? 0.8))
   }
+  chime(kind) {
+    if (!this.ctx || !this.fx) return
+    if (kind === 'bullseye') {
+      this.burst(659, 659, 0.11, 0.18, 0, 0, true)
+      this.burst(880, 880, 0.12, 0.19, 0, 0.08, true)
+      this.burst(1319, 1319, 0.24, 0.2, 0, 0.16, true)
+    } else if (kind === 'pass') {
+      this.burst(587, 587, 0.11, 0.16, 0, 0, true)
+      this.burst(880, 880, 0.18, 0.17, 0, 0.09, true)
+    } else if (kind === 'miss') {
+      this.burst(280, 240, 0.18, 0.15, 0, 0, true)
+      this.burst(195, 165, 0.24, 0.14, 0, 0.14, true)
+    } else if (kind === 'finish') {
+      this.burst(523, 523, 0.14, 0.19, 0, 0, true)
+      this.burst(659, 659, 0.14, 0.19, 0, 0.1, true)
+      this.burst(784, 784, 0.14, 0.2, 0, 0.2, true)
+      this.burst(1047, 1047, 0.36, 0.22, 0, 0.3, true)
+    }
+  }
   alert(severity, impact = false) {
     if (!this.ctx || !this.fx) return
     if (impact) this.burst(115, 42, 0.42, 1.4, 0)

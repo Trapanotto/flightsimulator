@@ -187,7 +187,10 @@ export class Instruments {
       value(pad(hdg) + '°', 0, 5, 25)
       line(0, 28, 0, 36, cyan, 3)
       // Magenta target bearing bug clamped to compass ribbon edges.
-      let targetBrg = f.systems?.fms?.brg
+      let targetBrg =
+        app.challenge && !app.challenge.finished
+          ? app.challenge.guidance(f).bearingDeg
+          : f.systems?.fms?.brg
       if (!Number.isFinite(targetBrg) && world.runway) {
         targetBrg =
           (Math.atan2(world.runway.x - f.pos[0], -(world.runway.z - f.pos[2])) * DEG + 360) % 360
@@ -549,21 +552,46 @@ export class Instruments {
           ? 'GESCHWINDIGKEIT'
           : ''
     const failures = f.failures?.activeList() ?? []
+    const ch = app.challenge && !app.challenge.finished && !app.walk ? app.challenge : null
     const callout = f.callout && f.time < f.callout.until
     const radio = app.atc?.active && f.time < app.atc.active.until && s.atc !== false
-    if (danger || callout || failures.length > 0 || (radio && app.view === 1)) {
+    if (danger || callout || failures.length > 0 || ch || (radio && app.view === 1)) {
       this.coverNodes ??= ['approach-aid', 'toast', 'course']
         .map((id) => document.getElementById(id))
         .filter(Boolean)
     }
     let cy =
-      danger || callout || failures.length > 0 || (radio && app.view === 1)
+      danger || callout || failures.length > 0 || ch || (radio && app.view === 1)
         ? warningTop(
             this.coverNodes.map((n) => n.getBoundingClientRect()),
             ratio,
             h,
           )
         : 90
+    if (ch) {
+      const g = ch.guidance(f)
+      const mm = Math.floor(g.netTime / 60)
+      const ss = (g.netTime - mm * 60).toFixed(1).padStart(4, '0')
+      const altTxt =
+        Math.abs(g.altDeltaM) < 12
+          ? 'Höhe OK'
+          : (g.altDeltaM > 0 ? '▲ ' : '▼ ') + Math.abs(g.altDeltaM) + ' m'
+      const lineTxt = `TOR ${Math.min(g.index + 1, g.total)} / ${g.total}   ·   ${String(mm).padStart(2, '0')}:${ss}   ·   ${(g.distance / 1000).toFixed(2)} km   ·   ${altTxt}`
+      const cw = Math.max(330, lineTxt.length * 6.9 + 34)
+      box(W / 2 - cw / 2, cy, cw, 30, 6, '#091826e8', '#ffc96eaa')
+      txt(lineTxt, W / 2, cy + 15, 11.5, gold, 'center', 700)
+      cy += 38
+      if (ch.banner && f.time < ch.banner.until) {
+        const b = ch.banner
+        const bw = Math.max(180, b.text.length * 8.4 + 34)
+        const bCol = b.kind === 'bullseye' ? '#0f4a32eb' : b.kind === 'miss' ? '#7a1220eb' : '#0f3049eb'
+        const bBorder =
+          b.kind === 'bullseye' ? '#68efb0cc' : b.kind === 'miss' ? '#ff8a95cc' : '#69e5ffaa'
+        box(W / 2 - bw / 2, cy, bw, 28, 6, bCol, bBorder)
+        txt(b.text, W / 2, cy + 14, 12, white, 'center', 700)
+        cy += 36
+      }
+    }
     if (danger) {
       box(W / 2 - 120, cy, 240, 34, 6, '#ae1528eb')
       txt(danger, W / 2, cy + 17, 14)

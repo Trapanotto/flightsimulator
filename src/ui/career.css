@@ -52,7 +52,8 @@
 #checklist .check-switch:hover kbd {
   background: white;
 }
-#career {
+#career,
+#challenges {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -65,14 +66,23 @@
   background: #172335db;
   color: #ffe2a4;
 }
+#challenges {
+  border-color: #69e5ff70;
+  color: #c9f4ff;
+}
 #career:hover {
   background: #42382a;
 }
-#career svg {
+#challenges:hover {
+  background: #1c3a50;
+}
+#career svg,
+#challenges svg {
   width: 19px;
   height: 19px;
 }
-#career i {
+#career i,
+#challenges i {
   display: contents;
 }
 dialog.career-board,

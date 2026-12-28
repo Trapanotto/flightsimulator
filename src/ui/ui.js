@@ -1,5 +1,6 @@
 import { instruments } from '../aircraft/fleet-systems.js'
 import { careerControls } from './career-ui.js'
+import { challengeControls } from './challenge-ui.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices } from './flight-menu.js'
 import { renderControlsHelp } from './controls-help.js'
 import {
@@ -54,6 +55,7 @@ export const notify = (() => {
 export function interfaceUI(app) {
   const { settings: s } = app
   const career = careerControls(app, panel, { open, close, home, resume, restart, refresh })
+  const challenges = challengeControls(app, panel, { open, close, home, resume, restart, refresh })
   let back = null
   let anchor = null
   function close() {
@@ -932,6 +934,7 @@ export function interfaceUI(app) {
     action(stack, 'Steuerung', controls)
     if (!app.assignment) action(stack, 'Wetter & Zeit', weather)
     career.extra(stack)
+    challenges.extra(stack)
     action(stack, 'Störungen & Notfälle', () => emergencies(pause))
     action(stack, 'Einstellungen', settings)
     action(stack, app.start === 2 ? 'Anflug wiederholen' : 'Flug neu starten', restart)
@@ -1187,5 +1190,17 @@ export function interfaceUI(app) {
         ),
       )
   }
-  return { refresh, pause, end, resume, controls, checklist, logbook, chart, network, career }
+  return {
+    refresh,
+    pause,
+    end,
+    resume,
+    controls,
+    checklist,
+    logbook,
+    chart,
+    network,
+    career,
+    challenges,
+  }
 }
