@@ -1,10 +1,18 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.13** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktop- und Mobilbrowser mit eigener WebGL2-Engine. Alle sechs `src/`-Domänen laufen mit vollständigem `checkJs` (0 Fehler), der Build nutzt domänenbasiertes Code-Splitting ohne Chunk-Warnungen, und Funkverkehr, Landeauswertung, Alpental-Akustik sowie regionales Mikrowetter wurden spürbar ausgebaut.
+Trapanotto Flight Simulator **0.14** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktop- und Mobilbrowser mit eigener WebGL2-Engine. Neu sind der 3D **Alpen-Parcours** mit leuchtenden Tor-Slaloms, das System für **Störungen & Notfälle** inklusive MAYDAY-Turmfunk sowie physikalische Cockpit-Kopfbewegung und optionale fortschreitende Tageszeit.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.13 (Dezember 2026)
+## Stand der Version 0.14 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| 3D Alpen-Parcours | Sechs Schweizer Slalomkurse (Lauterbrunnen-Canyon, Zürichsee-Slalom, Engadin-Sprint, Brienzersee-Tiefflug, Vierwaldstättersee-Runde, Gotthard-Passflug) mit eigener WebGL2-Torus-Grafik (`src/engine/gate-renderer.js`), Bullseye-Zeitbonus (−1,0 s), Verpasst-Strafe (+5,0 s), Gold/Silber/Bronze-Medaillen, Tonfolgen, Kompass-Führung und lokalen Bestzeiten (`src/flight/challenges.js`, `src/ui/challenge-ui.js`). |
+| Störungen & Notfälle | Sechs simulierbare Störungen (Triebwerksausfall, Vogelschlag, Bordnetzausfall, Fahrwerks-Störung, Hydraulikdruckverlust, Pitot-Vereisung) mit realen Flugphysik- und Schalter-Folgen (`src/flight/failures.js`), optionalem Zufallsmodus, Trainingsmenü in Pause/Einstellungen, Master-Warning-HUD/Ton sowie priorisiertem **MAYDAY / PAN-PAN**-Turmfunk mit Kurs zum nächsten Platz (`src/flight/atc.js`). |
+| Cockpit-Gefühl & Zeitverlauf | Gedämpftes Feder-Masse-Modell für G-Kräfte, Aufsetzstoss, Bodenrollen, Böen, Stall-Buffet und Vogelschlag im Cockpit (`src/flight/head-physics.js`, automatisch stark beruhigt bei Instrumentenfokus) sowie optional weiterlaufende Tageszeit (20×). |
+
+## Rückblick auf Version 0.13 (Dezember 2026)
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |

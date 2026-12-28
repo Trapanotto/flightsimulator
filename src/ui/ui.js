@@ -663,6 +663,8 @@ export function interfaceUI(app) {
       ['Schiffsverkehr', 'Passagierschiffe und Boote an der Limmat', 'ships'],
       ['Kondensstreifen', 'In kalter Höhenluft · am Gotthard direkt sichtbar', 'trails'],
       ['Minimap', 'Kleine Navigationskarte im Flug · Umschalt + M', 'minimap'],
+      ['Kopfbewegung im Cockpit', 'G-Kräfte, Aufsetzstoss, Rollen und Böen sanft spüren', 'headShake'],
+      ['Tageszeit läuft weiter', 'Sonnenstand wandert im Flug langsam weiter (20×)', 'timeCycle'],
       ['Flugdaten', 'Bildrate und Geländestufe anzeigen', 'debug'],
     ]) {
       const box = el('input', 'switch', row(name, info))

@@ -54,6 +54,14 @@ Mit **F7** schaltest du im Flug die Filmkamera ein. **H** blendet die Instrument
 
 Die [Cockpit-Steuerung](docs/Cockpit-Steuerung.md) erklärt den Autopiloten der Cessna 172 und die Drehknöpfe. **K** zeigt die Checkliste. Der nächste passende Schalter hat einen Leuchtrahmen. Bei unterstützten Schritten kannst du die zugehörige Taste in der Liste anklicken.
 
+## Seit Version 0.14
+
+**[Alpen-Parcours](ENTWICKLUNGSPLAN.md)** oben im Menü öffnet sechs Schweizer 3D-Tor-Slaloms (Lauterbrunnen-Canyon, Zürichsee, Engadin, Brienzersee, Vierwaldstättersee, Gotthard-Passflug). Leuchtende WebGL2-Ringe führen durch die Strecke; Volltreffer geben **−1,0 s** Bonus, verpasste Tore **+5,0 s** Strafe. Gold, Silber, Bronze und persönliche Bestzeiten werden lokal gespeichert.
+
+**[Störungen & Notfälle](ENTWICKLUNGSPLAN.md)** im Pausemenü oder unter Einstellungen erlaubt gezieltes Notfalltraining (Triebwerksausfall, Vogelschlag, Bordnetzausfall, Fahrwerks-Störung, Hydraulikdruckverlust, Pitot-Vereisung) sowie optionale Zufallsereignisse — inklusive Master-Warning-Alarm und priorisiertem **MAYDAY / PAN-PAN**-Turmfunk mit Kurs zum nächsten Schweizer Flugplatz.
+
+**[Landerekorde, VNAV & Alpental-Akustik](ENTWICKLUNGSPLAN.md)** ergänzen das Spiel: persönliche Bestwerte pro Platz und Flugzeug mit eigenem Tab im Karrieremenü, 3°-**VNAV/TOD**-Profil in der Bordnavigation, akustisches Variometer in der ASK 21 B, Stereo-Tal-Echo in engen Alpentälern, VFR-Tag/Nacht-Kraftstoffreserven, Windpfeil auf der Minimap, Kursmarke & G-Last im HUD sowie dezente Cockpit-Kopfbewegung bei G-Kräften und Landestössen.
+
 ## Seit Version 0.9
 
 **[Flugplanung](docs/Flugplanung.md)** öffnet eine verschiebbare Karte mit Luftbildern, Landeskarte und Geländeprofil. Zwischen neun Schweizer Flugplätzen kannst du eigene Strecken zeichnen, die Reisehöhe, den Tankinhalt und die Zuladung einstellen. Mit **Y** öffnest du im Flug die Streckenkarte, wählst einen Ausweichplatz oder überspringst einen Wegpunkt. Abgeschlossene Reisen stehen im lokalen Flugbuch.

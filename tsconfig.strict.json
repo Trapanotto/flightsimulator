@@ -24,6 +24,7 @@
     "src/flight/flight-controls.js",
     "src/flight/fms.js",
     "src/flight/gamepad.js",
+    "src/flight/head-physics.js",
     "src/flight/performance.js",
     "src/flight/poh-calibration.js",
     "src/flight/pressure.js",

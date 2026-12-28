@@ -971,7 +971,8 @@ function cameras(aspect, dt) {
               ? 'WASD  Kabine   ·   I  Zum Sitz'
               : 'Zurück im Cockpit',
         )
-        if (!transit.target) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt), dir }
+        if (!transit.target)
+          return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
       }
       return { cam, dir }
     }
@@ -1006,7 +1007,7 @@ function cameras(aspect, dt) {
   // Keep the same chase frame through the first steep turn, touchdown and
   // other views. Mouse look is relative to that frame and never feeds back.
   app.follow = follow(app.follow, dir, dt)
-  if (app.view === 1) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt), dir }
+  if (app.view === 1) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
   if (app.view === 6) {
     // The film camera follows the aircraft's real pose.
     const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
@@ -1078,7 +1079,12 @@ function render(ts) {
   touch.update(ts)
   last = ts
   const menu = app.state === 'home' || app.state === 'loading'
-  if (!menu && app.state !== 'paused' && app.state !== 'ended') now += dt
+  if (!menu && app.state !== 'paused' && app.state !== 'ended') {
+    now += dt
+    if (settings.timeCycle && !app.replay) {
+      settings.hour = (settings.hour + (dt * 20) / 3600) % 24
+    }
+  }
   if (menu && (ts < nextMenuUpdate || (app.view === 1 && !cockpit))) {
     requestAnimationFrame(render)
     return

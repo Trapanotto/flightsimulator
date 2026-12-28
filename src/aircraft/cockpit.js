@@ -1,6 +1,7 @@
 import { fleetPanel, pickFleet, fleetLens } from './fleet-panel.js'
 import { fleetMesh } from './fleet-cockpit.js'
 import { FmsDisplay, navPick } from '../flight/fms-display.js'
+import { HeadPhysics } from '../flight/head-physics.js'
 import { dash960, controls960 } from './tbm-controls.js'
 import { tbmControl, leverPoint, leverAngle, leverPivot } from './tbm.js'
 import { Shape } from './aircraft.js'
@@ -494,6 +495,7 @@ export class Cockpit {
     this.model = null
     /** @type {any} */
     this.navigator = null
+    this.headPhysics = new HeadPhysics()
     const pane = new Shape()
     pane.surface(
       22,
@@ -516,6 +518,7 @@ export class Cockpit {
     this.hover = null
     this.cam = null
     this.next = 0
+    this.headPhysics.reset()
   }
   seatedFrame(f) {
     if (!this.cam || this.systems !== f.systems) return null
@@ -528,9 +531,13 @@ export class Cockpit {
       tan,
     ]
   }
-  camera(f, dir, aspect, zoom, yaw, tilt, dt) {
+  camera(f, dir, aspect, zoom, yaw, tilt, dt, settings = null) {
     this.focus = damp(this.focus, +this.zoomView, 7, dt)
     this.down = damp(this.down, +this.pedestal, 9, dt)
+    const motion =
+      settings && dt > 0
+        ? this.headPhysics.step(dt, f, settings, this.focus)
+        : { offset: [0, 0, 0], pitch: 0 }
     const skyhawk = !!f.systems.c172,
       citation = !!f.systems.cj4
     const panel = fleetPanel(f.spec.id)
@@ -543,7 +550,8 @@ export class Cockpit {
           : skyhawk
             ? -0.175 - this.focus * 0.263
             : -0.153 - this.focus * 0.265) +
-      tilt -
+      tilt +
+      motion.pitch -
       0.515 * this.down
     const local = basis(
       yaw +
@@ -566,7 +574,7 @@ export class Cockpit {
       sail: [0, 1.56, -2.8],
       bi: [0, 0.91, -0.63],
     }
-    const eye = add(this.head, positions[f.spec.id] || [0, 0.982, -0.89])
+    const eye = add(add(this.head, positions[f.spec.id] || [0, 0.982, -0.89]), motion.offset)
     this.flight = f
     this.systems = f.systems
     this.lever = f.throttle
