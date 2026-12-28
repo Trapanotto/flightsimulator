@@ -127,6 +127,7 @@ export function readGamepadInput(gamepads, config = DEFAULT_INPUT_CONFIG) {
   const yaw = config.invertYaw ? -rawYaw : rawYaw
 
   // Dedicated HOTAS throttle slider on axis[3] when non-standard mapping or displaced beyond deadzone.
+  /** @type {number | null} */
   let throttleAxis = null
   if (axes.length >= 4 && typeof axes[3] === 'number') {
     const isHotas = pad.mapping !== 'standard' || Math.abs(axes[3]) > Math.max(dz, 0.12)

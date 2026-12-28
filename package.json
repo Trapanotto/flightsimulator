@@ -16,7 +16,7 @@
     "format": "prettier --write src tests index.html vite.config.js eslint.config.js",
     "format:check": "prettier --check src tests index.html vite.config.js eslint.config.js",
     "lint": "eslint src tests scripts vite.config.js eslint.config.js",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json",
     "ci-smoke": "node tests/ci-smoke.js --profile",
     "streaming-bench": "node tests/streaming-benchmark.js --profile",
     "verify": "npm test && npm run build && npm run smoke && npm run ui-test && npm run cockpit-test && npm run fleet-test && npm run explore-test && npm run impact-test && npm run lake-test && npm run cloud-test && npm run traffic-test && npm run airframe-test && npm run sound-test && npm run night-test",

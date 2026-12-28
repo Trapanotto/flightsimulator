@@ -284,7 +284,7 @@ export class Flight {
     if (
       !this.onGround &&
       this.vs >= 0 &&
-      t - this.liftoff < 0.72 &&
+      t - (this.liftoff ?? -Infinity) < 0.72 &&
       penetration >= 0 &&
       penetration < 0.17
     )

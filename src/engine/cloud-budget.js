@@ -8,6 +8,19 @@ export class CloudBudget {
     this.timer = gl?.getExtension('EXT_disjoint_timer_query_webgl2')
     this.query = this.timer && gl.createQuery()
     this.frame = 0
+    /** @type {number | null} */
+    this.gpu = null
+    this.level = 0
+    this.previous = 0
+    this.window = 0
+    this.slow = 0
+    this.fast = 0
+    this.count = 0
+    this.clock = 0
+    this.quality = 0
+    this.pending = false
+    this.timing = false
+    this.started = 0
     this.reset(0)
   }
   reset(now) {
@@ -37,7 +50,8 @@ export class CloudBudget {
     this.count++
     const age = now - this.window
     if (age < 1050 || this.count < 20) return
-    if (this.slow > this.count * 0.43 && this.level < [4, 3, 4][quality]) {
+    const limit = [4, 3, 4][quality] ?? 3
+    if (this.slow > this.count * 0.43 && this.level < limit) {
       this.level++
     } else if (this.fast > this.count * 0.82 && this.level > 0) {
       if (age < 4200) return

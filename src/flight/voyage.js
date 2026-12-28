@@ -170,7 +170,7 @@ export const payloadMax = {
   heli: 380,
   sail: 82,
 }
-export function estimate(plan, spec, route, wind = 0) {
+export function estimate(plan, spec, route, wind = 0, hour = 12) {
   const [capacity, flow] = profiles[spec.id]
   const speed = spec.id === 'heli' ? 42 : spec.cruise * 0.84
   const hours =
@@ -180,11 +180,36 @@ export function estimate(plan, spec, route, wind = 0) {
       0,
     ) / 3600
   const load = (payloadMax[spec.id] * plan.payload) / 100
-  const need =
-    hours *
+  const burnRate =
     flow *
     (0.132 + 0.868 * (spec.id === 'heli' ? 0.54 : levelThrottle(spec, speed, plan.level ?? 2500)))
-  return { hours, need, load, capacity, litres: (capacity * plan.fuel) / 100, speed }
+  const need = hours * burnRate
+  const litres = (capacity * plan.fuel) / 100
+  const isNight = hour < 6 || hour >= 20
+  const reserveHours = isNight ? 0.75 : 0.5
+  const reserveLitres = spec.thrust ? burnRate * reserveHours : 0
+  const totalNeed = need + reserveLitres
+  const reserveMinutes = burnRate > 0 ? Math.round(((litres - need) / burnRate) * 60) : 0
+  const fuelStatus = !spec.thrust
+    ? 'glider'
+    : litres < need
+      ? 'insufficient'
+      : litres < totalNeed
+        ? 'tight'
+        : 'ok'
+  return {
+    hours,
+    need,
+    load,
+    capacity,
+    litres,
+    speed,
+    burnRate,
+    reserveLitres,
+    totalNeed,
+    reserveMinutes,
+    fuelStatus,
+  }
 }
 export function departureSpot(plan) {
   const path = track(plan),

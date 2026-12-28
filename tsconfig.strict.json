@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strictNullChecks": true
+  },
+  "include": [
+    "src/types.d.ts",
+    "src/audio/atc-radio.js",
+    "src/audio/callouts.js",
+    "src/audio/engine-loops.js",
+    "src/audio/vario.js",
+    "src/engine/cloud-budget.js",
+    "src/engine/ground-light.js",
+    "src/engine/math.js",
+    "src/engine/pacing.js",
+    "src/engine/snow-cover.js",
+    "src/engine/upload-budget.js",
+    "src/engine/valley-floor.js",
+    "src/engine/weather-front.js",
+    "src/flight/atc.js",
+    "src/flight/data.js",
+    "src/flight/flight-controls.js",
+    "src/flight/fms.js",
+    "src/flight/gamepad.js",
+    "src/flight/performance.js",
+    "src/flight/poh-calibration.js",
+    "src/flight/pressure.js",
+    "src/flight/wheel-forces.js",
+    "src/ui/settings-store.js"
+  ]
+}

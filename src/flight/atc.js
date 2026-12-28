@@ -55,6 +55,7 @@ export function runwayWindComponent(rwyHeadingDeg, settings = {}) {
  */
 export function findTrafficAdvisory(f, targets, maxDistM = 6500, maxVertFt = 1500) {
   if (!f?.pos || !Array.isArray(targets) || targets.length === 0) return null
+  /** @type {{ t: any, dx: number, dz: number, dist: number, relFt: number } | null} */
   let best = null
   let bestDist = Infinity
   for (const t of targets) {

@@ -153,7 +153,7 @@ export class Navigator {
     this.list =
       this.page === 'legs'
         ? this.legs
-        : [...(this.page === 'sites' ? this.sites : this.airports)].sort(
+        : [...(this.page === 'sites' ? (this.sites ?? []) : (this.airports ?? []))].sort(
             (a, b) => distance(a, here) - distance(b, here),
           )
     this.offset = clamp(this.offset, 0, Math.max(0, this.list.length - 5))
@@ -198,7 +198,7 @@ export class Navigator {
     } else if (key === 'hdg') {
       const deck = s.cj4 ?? s.c172
       if (!deck) return ''
-      deck.hdg = Math.round(this.brg) % 360
+      deck.hdg = Math.round(this.brg ?? 0) % 360
       return 'Kursmarke · ' + course(deck.hdg)
     }
     this.refresh(f)

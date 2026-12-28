@@ -136,7 +136,7 @@ export class SkyhawkPilot {
       this.mode === 'ALT' ? clamp(((this.hold - feet) / ft) * 0.19, -3.5, 3.5) : this.vs / fpm
     this.rate = damp(this.rate, target, 1.65, dt)
     const error = this.rate - f.vs
-    this.bias = clamp(this.bias + dt * error * 0.012, -0.32, 0.32)
+    this.bias = clamp((this.bias ?? 0) + dt * error * 0.012, -0.32, 0.32)
     const pitch = clamp(
       this.bias + error * 0.081 - f.pitchRate * 0.38 + 0.14 * f.roll ** 2,
       -0.55,

@@ -152,3 +152,34 @@ test('Die Umleitung erhält Zeit, Treibstoff, Position und die bereits geflogene
   f.onGround = true
   assert.ok(!v.divert(f, 'LSZR'))
 })
+
+test('estimate berücksichtigt VFR-Tag/Nachtreserven (30 / 45 min) und Kraftstoffstatus', () => {
+  const spec = fleet.find((a) => a.id === 'falcon')
+  const plan = tour()
+  const path = track(plan)
+  const day = estimate({ ...plan, fuel: 100 }, spec, path, 0, 12)
+  const night = estimate({ ...plan, fuel: 100 }, spec, path, 0, 22)
+  assert.equal(day.fuelStatus, 'ok')
+  assert.ok(night.reserveLitres > day.reserveLitres)
+  assert.ok(Math.abs(day.reserveLitres / day.burnRate - 0.5) < 0.001)
+  assert.ok(Math.abs(night.reserveLitres / night.burnRate - 0.75) < 0.001)
+
+  const tightPct = Math.ceil(((day.need + day.burnRate * 0.25) / day.capacity) * 100)
+  const tight = estimate({ ...plan, fuel: tightPct }, spec, path, 0, 12)
+  assert.equal(tight.fuelStatus, 'tight')
+  assert.ok(tight.reserveMinutes > 0 && tight.reserveMinutes < 30)
+
+  const lowPct = Math.max(5, Math.floor((day.need / day.capacity) * 100) - 2)
+  const low = estimate({ ...plan, fuel: lowPct }, spec, path, 0, 12)
+  assert.equal(low.fuelStatus, 'insufficient')
+
+  const glider = estimate(
+    plan,
+    fleet.find((a) => a.id === 'sail'),
+    path,
+    0,
+    12,
+  )
+  assert.equal(glider.fuelStatus, 'glider')
+  assert.equal(glider.reserveLitres, 0)
+})

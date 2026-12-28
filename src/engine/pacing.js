@@ -6,7 +6,15 @@ const smallest = 0.55
 
 export class Pacer {
   constructor() {
-    this.reset()
+    this.scale = 1
+    this.floor = 0
+    /** @type {{ from: number, before: number } | null} */
+    this.trial = null
+    this.hopeless = 0
+    this.ceiling = 1
+    this.sum = 0
+    this.count = 0
+    this.calm = 0
   }
   reset() {
     this.scale = 1

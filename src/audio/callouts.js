@@ -151,6 +151,7 @@ export class CalloutTracker {
 
         // Radio altimeter callouts (500..10 ft) for powered fixed-wing aircraft.
         if (f.spec.id !== 'sail' && f.spec.id !== 'heli') {
+          /** @type {number | null} */
           let triggered = null
           for (const alt of CALLOUT_ALTITUDES) {
             if (this.armed.has(alt) && prevAgl > alt && aglFt <= alt) {

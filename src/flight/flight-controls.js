@@ -13,13 +13,22 @@ export function restoreControls(prefs = {}) {
 
 // Key presses emulate stick travel. Sample from simulation time so an
 // identical press drives the surfaces the same way at different frame rates.
+/**
+ * Merge keyboard, pointer-drag, and optional Web Gamepad input into normalized flight controls.
+ * @param {any} f
+ * @param {Map<string, number>} keys
+ * @param {any} drag
+ * @param {boolean} assist
+ * @param {any} [keybinds=DEFAULT_KEYBINDS]
+ * @param {any} [gamepad=null]
+ */
 export function pilotInput(f, keys, drag, assist, keybinds = DEFAULT_KEYBINDS, gamepad = null) {
   const b = keybinds ?? DEFAULT_KEYBINDS
   const manual = !assist && f.spec.id !== 'heli'
   const axis = (plus, minus, travel = 0) => {
     const sign = Number(keys.has(plus)) - Number(keys.has(minus))
     if (!sign || !manual || !travel) return sign
-    const t = clamp((f.time - keys.get(sign > 0 ? plus : minus)) / travel)
+    const t = clamp((f.time - (keys.get(sign > 0 ? plus : minus) ?? f.time)) / travel)
     return sign * (0.24 + 0.76 * t * t * (3 - 2 * t))
   }
   const stick = (px) => {

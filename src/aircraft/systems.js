@@ -160,7 +160,7 @@ export class AircraftSystems {
         this.power = 0
         return 'Triebwerk aus'
       }
-      if ((this.tbm || this.c172)?.charge < 0.012) return 'Batteriespannung zu niedrig'
+      if (((this.tbm || this.c172)?.charge ?? 1) < 0.012) return 'Batteriespannung zu niedrig'
       if (!this.fuel || !this.tank) return 'Kraftstoffversorgung prüfen'
       if (f.onGround && !this.parking) return 'Zuerst Parkbremse setzen'
       if (f.throttle > 0.05) return 'Schub mit S auf Leerlauf stellen'

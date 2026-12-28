@@ -306,11 +306,17 @@ export function planner({ app, panel, open, back, apply, live }) {
     }
     title.textContent = p.from + '  →  ' + p.to
     if (!moving) {
-      const { hours, need, litres, load } = estimate(p, app.spec, path, app.settings.wind)
+      const { hours, need, litres, load, burnRate, reserveMinutes, fuelStatus } = estimate(
+        p,
+        app.spec,
+        path,
+        app.settings.wind,
+        app.settings.hour,
+      )
       const stats = $('#planStats')
       stats.replaceChildren()
       const remain = live ? route.guidance(flight).remaining : path.total
-      for (const [label, value] of [
+      const rows = [
         [live ? 'Noch' : 'Distanz', km(remain)],
         [
           live ? 'Flugzeit' : 'Dauer ≈',
@@ -320,7 +326,18 @@ export function planner({ app, panel, open, back, apply, live }) {
           live ? 'Verbraucht' : 'Bedarf ≈',
           fmt(live ? route.initial.litres - flight.systems.tank : need) + ' l',
         ],
-      ]) {
+      ]
+      if (app.spec.thrust) {
+        rows.push([
+          'Reserve ≈',
+          live
+            ? burnRate > 0
+              ? Math.max(0, Math.round((flight.systems.tank / burnRate) * 60)) + ' min'
+              : '–'
+            : (reserveMinutes >= 0 ? reserveMinutes : 0) + ' min',
+        ])
+      }
+      for (const [label, value] of rows) {
         const box = document.createElement('div')
         box.innerHTML = '<small></small><strong></strong>'
         box.children[0].textContent = label
@@ -340,14 +357,24 @@ export function planner({ app, panel, open, back, apply, live }) {
         app.spec.name +
         '   ·   ' +
         (live ? 'Tank ' + fmt(flight.systems.tank) + ' l' : p.to + '  /  Piste ' + airports[p.to][1])
+      const isNight = app.settings.hour < 6 || app.settings.hour >= 20
       hint.textContent = live
         ? 'Orange zeigt den geflogenen Weg. «Direkt» überspringt Zwischenziele.'
-        : need > litres
+        : fuelStatus === 'insufficient'
           ? 'Tankinhalt unter dem geschätzten Reiseverbrauch.'
-          : !app.spec.thrust
-            ? 'Gleitflug ohne Motor. Thermik und Reichweite selbst prüfen.'
-            : 'Klick setzt einen Punkt. Zum Verschieben ziehen. Nur für die Simulation.'
-      hint.classList.toggle('caution', !live && need > litres)
+          : fuelStatus === 'tight'
+            ? 'Reserve unter ' +
+              (isNight ? '45' : '30') +
+              ' min (' +
+              Math.max(0, reserveMinutes) +
+              ' min verbleibend).'
+            : !app.spec.thrust
+              ? 'Gleitflug ohne Motor. Thermik und Reichweite selbst prüfen.'
+              : 'Klick setzt einen Punkt. Zum Verschieben ziehen. Nur für die Simulation.'
+      hint.classList.toggle(
+        'caution',
+        !live && (fuelStatus === 'insufficient' || fuelStatus === 'tight'),
+      )
     }
     if (fit) chart.fit()
     else chart.draw()

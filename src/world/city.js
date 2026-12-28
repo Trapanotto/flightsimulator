@@ -80,6 +80,9 @@ export class Buildings {
     this.next = 0
     this.quays = null
     this.uploads = new UploadBudget()
+    this._houses = []
+    this._trees = []
+    this._configured = new Set()
   }
   clear() {
     for (const tile of this.structures()) tile.dispose()
@@ -304,8 +307,10 @@ export class Buildings {
   }
   draw(cam, uniforms, q, mirror = false, target = null) {
     uniforms = { ...uniforms, ...this.photos.uniforms, timberShare: this.timber ?? 1 }
-    const houses = [],
-      trees = []
+    const houses = this._houses
+    const trees = this._trees
+    houses.length = 0
+    trees.length = 0
     const range = ranges[q]
     for (const tile of this.structures()) {
       if (tile.reveal <= 0.003 || !visible(tile, cam)) continue
@@ -319,12 +324,15 @@ export class Buildings {
     if (separate) this.roofDepth.restore(target)
     if (!houses.length && !trees.length) return
     const gl = this.gl
-    gl.activeTexture(gl.TEXTURE0 + 20)
-    gl.bindTexture(gl.TEXTURE_2D, this.dials)
-    gl.activeTexture(gl.TEXTURE0)
+    if (houses.length > 0) {
+      gl.activeTexture(gl.TEXTURE0 + 20)
+      gl.bindTexture(gl.TEXTURE_2D, this.dials)
+      gl.activeTexture(gl.TEXTURE0)
+    }
     // Resolve the front surface first. Blending every wall separately would
     // expose rear facades through roofs and make dense blocks pop in faster.
-    const configured = new Set()
+    const configured = this._configured
+    configured.clear()
     const draw = (shader, tiles) => {
       if (configured.has(shader)) shader.use()
       else {

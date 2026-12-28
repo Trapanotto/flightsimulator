@@ -13,6 +13,10 @@ Trapanotto Flight Simulator **0.13** (Dezember 2026) ist ein Schweizer Flugsimul
 | Alpental-Akustik | Stereo-Frühreflexions- und Tal-Echo-Bus (`valleyBus` in `src/audio/audio.js`, `valleyAcoustics` in `src/audio/acoustic-scene.js`), gekoppelt an Talrelief, Flughöhe über Grund und Kabinendämpfung. |
 | Regionale Mikrowetterzellen | Räumlich driftende Böen, orographische Auf-/Abwinde und morgendlicher/abendlicher Alpentalnebel für Wetterlagen 1–5 (`regionalWeather` in `src/engine/weather-front.js`), bei unveränderten Offline-Referenzwerten ohne Grid. |
 | Bundle-Optimierung | Domänenbasiertes Vite-8/Rolldown-Code-Splitting (`vite.config.js`), das alle >500-kB-Warnungen beseitigt (grösster Chunk: `aircraft-fleet` mit 357 kB) und die Lazy-UI-Chunks (`landing-replay`, `stream-panel`, `route-panel`) erhält. |
+| Segelflug-Vario & FMS VNAV | Akustisches Variometer für die ASK 21 B (`src/audio/vario.js`), gekoppelt an Netto/TE-Steigrate und Bordnetz. 3°-VNAV/Top-of-Descent-Berechnung (`computeVnav`) in der Bordnavigation (`src/flight/fms.js`, `src/flight/fms-display.js`) mit Sinkratenwarnung. |
+| Minimap, HUD & Landerekorde | Windrichtungspfeil und Knotenanzeige auf der Minimap (`src/ui/minimap.js`), Zielpeilungs-Raute am Kompassband und G-Last-Anzeige (`src/ui/hud.js`), `F6`-Eintrag in der Steuerungshilfe (`src/ui/flight-menu.js`), sowie tabellarische **Landerekorde** mit 1-Klick-Anflug im Karrieremenü (`src/ui/career-ui.js`, `src/ui/career.css`). |
+| VFR-Kraftstoffreserven | Tages-/Nachtreserven nach VFR (30 min Tag / 45 min Nacht), Restflugdauer und Warnstatus in der Streckenplanung (`src/flight/voyage.js`, `src/ui/route-panel.js`). |
+| Renderer-Effizienz & strictNullChecks | WebGL2-Program-Bind-Cache (`src/engine/gl.js`), Zero-Alloc-Terrain- und Stadt-Draw-Loops mit Texturbind-Cache (`src/world/world.js`, `src/world/city.js`), sowie neues `tsconfig.strict.json` (`strictNullChecks: true` über 22 Kernmodule, eingebunden in `npm run typecheck`). |
 
 ## Rückblick auf Version 0.12 (Dezember 2026)
 
