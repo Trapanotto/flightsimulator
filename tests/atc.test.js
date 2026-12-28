@@ -7,6 +7,7 @@ import {
   findTrafficAdvisory,
   runwayWindComponent,
 } from '../src/flight/atc.js'
+import { radioBannerStyle } from '../src/ui/hud.js'
 
 const world = {
   runway: { code: 'LSZH', x: 0, z: 0 },
@@ -213,4 +214,18 @@ test('ATC · holds taxi/takeoff and aborts landing when runway is busy, plus cro
   // After cooldown > 45s same target can be announced again.
   const adv2 = airAtc.update(fAir, s, world, 60, traffic)
   assert.equal(adv2?.kind, 'traffic')
+})
+
+test('ATC · radioBannerStyle differentiates goaround, hold/traffic, and routine messages', () => {
+  const ga = radioBannerStyle('goaround')
+  const hold = radioBannerStyle('hold')
+  const trf = radioBannerStyle('traffic')
+  const ok = radioBannerStyle('landing')
+  const atis = radioBannerStyle('atis')
+
+  assert.notEqual(ga.bg, ok.bg)
+  assert.notEqual(hold.bg, ok.bg)
+  assert.notEqual(ga.bg, hold.bg)
+  assert.deepEqual(hold, trf)
+  assert.deepEqual(ok, atis)
 })

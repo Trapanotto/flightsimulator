@@ -19,6 +19,20 @@ export function warningTop(covers, ratio, height) {
     if (r.height && r.top < height * 0.3) top = Math.max(top, r.bottom / ratio + 8)
   return top
 }
+/**
+ * Select high-contrast colors for the HUD radio/ATC banner based on message urgency.
+ * @param {string} [kind]
+ */
+export function radioBannerStyle(kind) {
+  if (kind === 'goaround') {
+    return { bg: '#7a1220e8', border: '#ff8a95cc', fg: '#ffe2e5' }
+  }
+  if (kind === 'hold' || kind === 'traffic') {
+    return { bg: '#422808e6', border: '#ffc96ecc', fg: '#ffd98e' }
+  }
+  return { bg: '#081523e0', border: '#5ee1bb88', fg: teal }
+}
+
 export class Instruments {
   constructor(canvas) {
     this.canvas = canvas
@@ -26,6 +40,7 @@ export class Instruments {
     this.maps = new Map()
     this.cells = null
     this.minimap = null
+    this.coverNodes = null
     this.drawn = 0
     this.scene = ''
   }
@@ -491,12 +506,15 @@ export class Instruments {
           : ''
     const callout = f.callout && f.time < f.callout.until
     const radio = app.atc?.active && f.time < app.atc.active.until && s.atc !== false
+    if (danger || callout || (radio && app.view === 1)) {
+      this.coverNodes ??= ['approach-aid', 'toast', 'course']
+        .map((id) => document.getElementById(id))
+        .filter(Boolean)
+    }
     let cy =
       danger || callout || (radio && app.view === 1)
         ? warningTop(
-            ['approach-aid', 'toast', 'course'].map((id) =>
-              document.getElementById(id).getBoundingClientRect(),
-            ),
+            this.coverNodes.map((n) => n.getBoundingClientRect()),
             ratio,
             h,
           )
@@ -517,12 +535,13 @@ export class Instruments {
     }
     if (radio) {
       const m = app.atc.active
+      const style = radioBannerStyle(m.kind)
       const lineText = `${m.freq} ${m.station} · ${m.text}`
       const maxW = Math.min(W - 68, Math.max(300, lineText.length * 6.5 + 32))
       // In the cockpit the lower position would cover the instruments.
       const y = app.view === 1 ? cy : H - 142
-      box(W / 2 - maxW / 2, y, maxW, 28, 6, '#081523e0', '#5ee1bb88')
-      txt(lineText.slice(0, 110), W / 2, y + 14, 11, teal, 'center', 600)
+      box(W / 2 - maxW / 2, y, maxW, 28, 6, style.bg, style.border)
+      txt(lineText.slice(0, 110), W / 2, y + 14, 11, style.fg, 'center', 600)
     }
     if (app.drag?.steer) {
       const { x, y, dx, dy } = app.drag

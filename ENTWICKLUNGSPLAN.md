@@ -1,10 +1,20 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.12** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktopbrowser mit eigener WebGL2-Engine. Alle sechs `src/`-Domänen laufen nun mit vollständigem `checkJs` (0 Fehler), alle 198 Dokumentations-Screenshots liegen als WebP vor, und Steuerung, Funkverkehr sowie Nachtbeleuchtung wurden spürbar ausgebaut.
+Trapanotto Flight Simulator **0.13** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktop- und Mobilbrowser mit eigener WebGL2-Engine. Alle sechs `src/`-Domänen laufen mit vollständigem `checkJs` (0 Fehler), der Build nutzt domänenbasiertes Code-Splitting ohne Chunk-Warnungen, und Funkverkehr, Landeauswertung, Alpental-Akustik sowie regionales Mikrowetter wurden spürbar ausgebaut.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.12 (Dezember 2026)
+## Stand der Version 0.13 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| Multi-Traffic-ATC & Funk-HUD | Pistenbelegungs-Prüfung (Halteanweisung am Boden, Durchstartanweisung im Endanflug), Seitenwind-Komponente im Anflugfunk und automatische Verkehrsansagen nach Uhrzeiger, Distanz und Höhendifferenz (`src/flight/atc.js`). Farblich priorisiertes Funkbanner und gecachte DOM-Referenzen im HUD (`src/ui/hud.js`). |
+| Freiflug-Landeauswertung & Bestwerte | Persistente persönliche Bestwerte pro Flugplatz und Flugzeugmuster (`LandingRecords` in `src/flight/career.js`) mit automatischer Landeauswertung und 3D-Wiederholung auch nach freien Flügen (`src/ui/career-ui.js`). |
+| Alpental-Akustik | Stereo-Frühreflexions- und Tal-Echo-Bus (`valleyBus` in `src/audio/audio.js`, `valleyAcoustics` in `src/audio/acoustic-scene.js`), gekoppelt an Talrelief, Flughöhe über Grund und Kabinendämpfung. |
+| Regionale Mikrowetterzellen | Räumlich driftende Böen, orographische Auf-/Abwinde und morgendlicher/abendlicher Alpentalnebel für Wetterlagen 1–5 (`regionalWeather` in `src/engine/weather-front.js`), bei unveränderten Offline-Referenzwerten ohne Grid. |
+| Bundle-Optimierung | Domänenbasiertes Vite-8/Rolldown-Code-Splitting (`vite.config.js`), das alle >500-kB-Warnungen beseitigt (grösster Chunk: `aircraft-fleet` mit 357 kB) und die Lazy-UI-Chunks (`landing-replay`, `stream-panel`, `route-panel`) erhält. |
+
+## Rückblick auf Version 0.12 (Dezember 2026)
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |
