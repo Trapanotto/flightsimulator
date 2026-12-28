@@ -27,6 +27,34 @@ export const fmsHints = {
 export const ranges = [2, 5, 10, 20, 40, 80, 160]
 export const bearing = (x, z) => (Math.atan2(x, -z) * DEG + 360) % 360
 export const course = (n) => String(Math.round(n) % 360 || 360).padStart(3, '0') + '°'
+const GLIDE_TAN = Math.tan((3 * Math.PI) / 180)
+
+/**
+ * Compute a simple 3° VNAV / Top-of-Descent advisory to the active FMS target.
+ * @param {number} altM
+ * @param {number} targetAltM
+ * @param {number} distM
+ * @param {number} gsMs
+ * @param {number} [patternOffsetM=300]
+ */
+export function computeVnav(altM, targetAltM, distM, gsMs, patternOffsetM = 300) {
+  const goalM = (targetAltM ?? 0) + patternOffsetM
+  const deltaM = altM - goalM
+  const todFromTargetM = deltaM > 15 ? deltaM / GLIDE_TAN : 0
+  const todDistM = distM - todFromTargetM
+  const hasProfile = distM > 50 && gsMs > 5 && Math.abs(deltaM) > 15
+  const vsReqFpm = hasProfile ? Math.round(((-deltaM * gsMs) / distM) * 196.8504) : 0
+  const angleDeg = hasProfile ? Math.atan2(-deltaM, distM) * DEG : 0
+  const status = deltaM <= 15 ? 'LEVEL' : todDistM > 500 ? 'PRE-TOD' : 'DESCENT'
+  return {
+    goalFt: Math.round(goalM * 3.28084),
+    deltaFt: Math.round(deltaM * 3.28084),
+    todDistM,
+    vsReqFpm,
+    angleDeg,
+    status,
+  }
+}
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
 const position = (f) => ({ x: f.pos[0], z: f.pos[2] })
 function project(grid, label, name, lon, lat, alt, runway = '') {
@@ -46,6 +74,7 @@ export class Navigator {
     this.rows = []
     this.gs = 0
     this.track = null
+    this.vnav = null
   }
   bind(app) {
     const {
@@ -119,6 +148,7 @@ export class Navigator {
     if (!this.direct && leg)
       for (let k = index + 1; k < this.legs.length; k++) this.remaining += this.legs[k].d
     this.ete = this.gs > 1 ? this.remaining / this.gs : null
+    this.vnav = computeVnav(f.pos[1], active.alt ?? 0, this.distance, this.gs, active.runway ? 300 : 0)
     if (!this.open) return
     this.list =
       this.page === 'legs'

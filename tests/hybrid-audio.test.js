@@ -3,6 +3,7 @@ import test from 'node:test'
 import { CalloutTracker, CALLOUT_ALTITUDES } from '../src/audio/callouts.js'
 import { buildEngineLoop, loopFamilyFor } from '../src/audio/engine-loops.js'
 import { valleyAcoustics } from '../src/audio/acoustic-scene.js'
+import { varioAudioParams } from '../src/audio/vario.js'
 import { fleet } from '../src/flight/data.js'
 
 const byId = (id) => fleet.find((s) => s.id === id)
@@ -149,4 +150,26 @@ test('ValleyAcoustics · echoes scale with alpine relief, AGL, and cockpit enclo
   // High AGL (> 750 m above ground) fades valley echo to zero.
   const high = valleyAcoustics([0, 2600, 0], 1707, valley, 0, 0)
   assert.equal(high.wet, 0)
+})
+
+test('GliderVario · deadband, monotonic lift pulse/pitch, sink tone, and inactive muting', () => {
+  assert.equal(varioAudioParams(0, true).mode, 'silent')
+  assert.equal(varioAudioParams(0.2, true).mode, 'silent')
+  assert.equal(varioAudioParams(-1.2, true).mode, 'silent')
+  assert.equal(varioAudioParams(3.0, false).mode, 'silent')
+  assert.equal(varioAudioParams(Number.NaN, true).mode, 'silent')
+
+  const weakLift = varioAudioParams(0.8, true)
+  const strongLift = varioAudioParams(4.5, true)
+  assert.equal(weakLift.mode, 'lift')
+  assert.equal(strongLift.mode, 'lift')
+  assert.ok(strongLift.freqHz > weakLift.freqHz)
+  assert.ok(strongLift.rateHz > weakLift.rateHz)
+  assert.ok(strongLift.gain >= weakLift.gain)
+
+  const sink = varioAudioParams(-3.5, true)
+  assert.equal(sink.mode, 'sink')
+  assert.equal(sink.duty, 1)
+  assert.ok(sink.freqHz < weakLift.freqHz)
+  assert.ok(sink.gain > 0)
 })

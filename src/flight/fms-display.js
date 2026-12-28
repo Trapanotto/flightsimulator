@@ -211,23 +211,33 @@ function drawChart(c, app, hover, keys) {
     const [lon, lat] = app.world.grid.geo(f.pos)
     const t = n.ete
     const eta = t == null ? null : (app.settings.hour * 3600 + f.time + t) % 86400
+    const vnav = n.vnav
+    const vnavText =
+      vnav?.status === 'PRE-TOD'
+        ? 'TOD  ' + nmText(vnav.todDistM) + ' NM'
+        : vnav?.status === 'DESCENT'
+          ? vnav.vsReqFpm + ' FT/MIN'
+          : 'ZIELHÖHE OK'
+    const vnavColor = vnav?.status === 'DESCENT' && vnav.vsReqFpm < -1200 ? amber : cyan
     const rows = [
-      ['Position', lat.toFixed(3) + '° N   ' + lon.toFixed(3) + '° E'],
-      ['Gesamtstrecke offen', nmText(n.remaining) + ' NM'],
-      ['Restzeit  h:mm', minutes(t)],
-      ['Ankunft  LT', minutes(eta)],
-      ['Zielhöhe der Etappe', Math.round((target.alt ?? 0) * 3.28084) + ' FT'],
-      ['Höhe aktuell', Math.round(f.pos[1] * 3.28084) + ' FT'],
+      ['Position', lat.toFixed(3) + '° N   ' + lon.toFixed(3) + '° E', cyan],
+      ['Gesamtstrecke offen', nmText(n.remaining) + ' NM', cyan],
+      ['Restzeit  h:mm', minutes(t), cyan],
+      ['Ankunft  LT', minutes(eta), cyan],
+      ['Zielhöhe der Etappe', Math.round((target.alt ?? 0) * 3.28084) + ' FT', cyan],
+      ['Höhe aktuell', Math.round(f.pos[1] * 3.28084) + ' FT', cyan],
+      ['VNAV  3° Profil', vnavText, vnavColor],
       [
         s.capacity ? 'Kraftstoff' : 'Fahrt',
         s.capacity ? Math.round(s.tank) + ' L' : Math.round(f.speed * 3.6) + ' KM/H',
+        cyan,
       ],
     ]
-    for (const [i, [name, value]] of rows.entries()) {
-      const y = 233 + i * 48
+    for (const [i, [name, value, col]] of rows.entries()) {
+      const y = 224 + i * 44
       text(name, 524, y, 18, dim, 'left', 550)
-      text(value, 926, y, 19, cyan, 'right', 640)
-      line(522, y + 22, 928, y + 22, '#233848')
+      text(value, 926, y, 19, col, 'right', 640)
+      line(522, y + 20, 928, y + 20, '#233848')
     }
   } else {
     if (!n.list.length) {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unchanged } from '../src/engine/gl.js'
+import { program, unchanged } from '../src/engine/gl.js'
 import { wakeVertices } from '../src/world/airspace.js'
 import { Wake } from '../src/world/traffic.js'
 import { Shape } from '../src/aircraft/aircraft.js'
@@ -64,4 +64,35 @@ test('Unterbrüche im Kondensstreifen bleiben an derselben Stelle', () => {
     [54, 1],
   ])
     assert.equal(kept.get(t), strength, String(t))
+})
+
+test('program.use überspringt redundante useProgram-Aufrufe für dasselbe Programm', () => {
+  let id = 0
+  const calls = []
+  const gl = {
+    VERTEX_SHADER: 1,
+    FRAGMENT_SHADER: 2,
+    LINK_STATUS: 3,
+    ACTIVE_UNIFORMS: 4,
+    FLOAT: 5,
+    createProgram: () => ({ id: ++id }),
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    attachShader() {},
+    deleteShader() {},
+    linkProgram() {},
+    getProgramParameter: (_p, pname) => (pname === 3 ? true : 0),
+    getShaderInfoLog: () => '',
+    getProgramInfoLog: () => '',
+    useProgram: (p) => calls.push(p.id),
+  }
+  const a = program(gl, '', '')
+  const b = program(gl, '', '')
+  a.use({})
+  a.use({})
+  b.use({})
+  b.use({})
+  a.use({})
+  assert.deepEqual(calls, [1, 2, 1])
 })

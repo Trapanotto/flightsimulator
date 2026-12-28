@@ -39,6 +39,7 @@ export async function finishPrograms(gl, update) {
   }
 }
 const compilers = new WeakMap()
+const activePrograms = new WeakMap()
 // `later`: scenery that the first picture can do without. The start does not
 // wait for it; the owner asks ready() before drawing.
 export function program(gl, vert, frag, later = false) {
@@ -97,7 +98,10 @@ export function program(gl, vert, frag, later = false) {
     },
     use(values) {
       if (!loc) finish()
-      gl.useProgram(p)
+      if (activePrograms.get(gl) !== p) {
+        gl.useProgram(p)
+        activePrograms.set(gl, p)
+      }
       for (const k in values) set(k, values[k])
     },
   }

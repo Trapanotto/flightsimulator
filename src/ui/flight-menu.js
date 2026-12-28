@@ -43,6 +43,7 @@ export const keyMap = {
     ['V K', 'Instrumentenansicht / Checkliste'],
     ['Shift V', 'TBM und Citation · Mittelkonsole und Leistungshebel'],
     ['F9', 'Scheibenwischer · A320, King Air und H125'],
+    ['F6', 'Turmfunk / ATIS und Verkehrsmeldung abrufen'],
     ['Y', 'Streckenkarte bei aktivem Flugplan'],
     ['J', 'Hinweise zur Platzrunde ein / aus'],
     ['Z', 'Platzrunde · Rollhilfe bis zum nächsten Halt'],

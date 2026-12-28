@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Flight } from '../src/flight/flight.js'
 import { fleet } from '../src/flight/data.js'
 import { localGrid } from '../src/engine/math.js'
-import { bearing, course, ranges } from '../src/flight/fms.js'
+import { bearing, computeVnav, course, ranges } from '../src/flight/fms.js'
 
 function scene(spec = fleet[0]) {
   const flight = new Flight(spec, { alt: 2200, heading: 40 }, 0)
@@ -103,4 +103,41 @@ test('Bodenspur, Kartengrenzen, Blättern, Stromverlust und neues Koordinatensys
   app.world.grid = localGrid(8.3, 47.2)
   n.bind(app)
   assert.equal(n.direct, null)
+})
+
+test('VNAV · berechnet 3°-TOD, benötigte Sinkrate und Zielhöhenstatus', () => {
+  // 1000 m above target+pattern at 50 km -> well before TOD (~19.1 km).
+  const pre = computeVnav(1724, 424, 50000, 100, 300)
+  assert.equal(pre.status, 'PRE-TOD')
+  assert.ok(pre.todDistM > 30000 && pre.todDistM < 32000)
+  assert.equal(pre.goalFt, Math.round(724 * 3.28084))
+
+  // Inside TOD window -> DESCENT with negative required vertical speed.
+  const desc = computeVnav(1724, 424, 15000, 90, 300)
+  assert.equal(desc.status, 'DESCENT')
+  assert.ok(desc.vsReqFpm < -800 && desc.vsReqFpm > -1600)
+  assert.ok(desc.angleDeg < -3)
+
+  // At or below target altitude -> LEVEL.
+  const lvl = computeVnav(700, 424, 10000, 80, 300)
+  assert.equal(lvl.status, 'LEVEL')
+
+  // Navigator attaches vnav with 300 m airport offset and 0 m waypoint offset.
+  const { n, flight, app } = scene()
+  flight.pos[1] = 2500
+  n.gs = 85
+  n.bind(app)
+  assert.ok(n.vnav)
+  assert.equal(n.vnav.goalFt, Math.round((n.active.alt + 300) * 3.28084))
+  app.circuit = {
+    index: 0,
+    path: {
+      pts: [
+        { x: 0, z: 0, alt: 2500, label: 'Start' },
+        { x: 0, z: -12000, d: 12000, alt: 1800, label: 'Fix' },
+      ],
+    },
+  }
+  n.bind(app)
+  assert.equal(n.vnav.goalFt, Math.round(1800 * 3.28084))
 })

@@ -134,16 +134,19 @@ export class MiniMap {
       box(x - 20, y - 20, 40, 13, 3, '#071721da')
       txt(key, x, y - 13, 10)
     }
-    for (const t of app.traffic.targets.concat(app.circuit?.fieldTraffic?.mapTargets ?? [])) {
-      const x = (t.pos[0] - f.pos[0]) * scale,
-        y = (t.pos[2] - f.pos[2]) * scale
-      if (!inside(x, y, 6)) continue
-      c.save()
-      c.translate(x, y)
-      c.rotate(t.heading)
-      line(-4, 4, 0, -5, '#6feaff', 2.2)
-      line(0, -5, 4, 4, '#6feaff', 2.2)
-      c.restore()
+    for (const list of [app.traffic.targets, app.circuit?.fieldTraffic?.mapTargets]) {
+      if (!list) continue
+      for (const t of list) {
+        const x = (t.pos[0] - f.pos[0]) * scale,
+          y = (t.pos[2] - f.pos[2]) * scale
+        if (!inside(x, y, 6)) continue
+        c.save()
+        c.translate(x, y)
+        c.rotate(t.heading)
+        line(-4, 4, 0, -5, '#6feaff', 2.2)
+        line(0, -5, 4, 4, '#6feaff', 2.2)
+        c.restore()
+      }
     }
     c.save()
     c.rotate(f.heading)
@@ -159,6 +162,22 @@ export class MiniMap {
     c.restore()
     box(-114, -75, 23, 23, 6, '#04111bd9')
     txt('N', -102, -63, 12)
+    const wind = Number(app.settings?.wind ?? 0)
+    const axis = app.settings?.live?.axis ?? [1, 0.17]
+    const windKt = Math.round(Math.abs(wind) * 1.94384)
+    box(58, -75, 56, 23, 6, '#04111bd9')
+    if (windKt >= 1) {
+      c.save()
+      c.translate(70, -63.5)
+      c.rotate(Math.atan2(wind * axis[0], -(wind * axis[1])))
+      line(0, 5, 0, -5, '#6feaff', 1.6)
+      line(-2.6, -2.2, 0, -5, '#6feaff', 1.5)
+      line(2.6, -2.2, 0, -5, '#6feaff', 1.5)
+      c.restore()
+      txt(windKt + ' kt', 95, -63, 9.5, '#d9f4ff')
+    } else {
+      txt('0 kt', 86, -63, 9.5, '#9cc6d8')
+    }
     const d = range * scale
     line(106 - d, 68, 106, 68, 'white', 1.7)
     for (const x of [106 - d, 106]) line(x, 64, x, 68, 'white', 1.7)

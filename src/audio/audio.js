@@ -4,11 +4,13 @@ import { FlightMixer } from './acoustics.js'
 import { CalloutTracker, playCallout } from './callouts.js'
 import { playRadioTransmission } from './atc-radio.js'
 import { buildEngineLoop, loopFamilyFor } from './engine-loops.js'
+import { GliderVarioAudio } from './vario.js'
 import processorURL from './acoustics.js?url'
 
 export class EngineAudio {
   constructor() {
     this.callouts = new CalloutTracker()
+    this.vario = new GliderVarioAudio()
     /** @type {Map<string, AudioBuffer>} */
     this.loopBuffers = new Map()
     /** @type {{ family: string, src: AudioBufferSourceNode, gain: GainNode, filter: BiquadFilterNode } | null} */
@@ -95,6 +97,7 @@ export class EngineAudio {
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
     if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
     if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
+    this.vario.mute(this.ctx)
   }
   ensureLoop(family) {
     const ctx = this.ctx
@@ -300,6 +303,7 @@ export class EngineAudio {
       this.traffic.id = null
       if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, t, 0.05)
       if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, t, 0.05)
+      this.vario.mute(this.ctx)
       return
     }
     const cabin = person?.kind === 'cabin',
@@ -353,6 +357,7 @@ export class EngineAudio {
     }
     // Cockpit GPWS & radio-altimeter callouts.
     const calloutLevel = typeof s.callouts === 'number' ? s.callouts : s.callouts === false ? 0 : 0.9
+    this.vario.update(this.ctx, this.out, f, playing && inside, calloutLevel, t)
     if (playing && inside && calloutLevel > 0.01) {
       const event = this.callouts.update(f, f.time)
       if (event) {
