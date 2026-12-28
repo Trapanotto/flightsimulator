@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ATC_STATIONS, AtcController, buildAtis } from '../src/flight/atc.js'
+import {
+  ATC_STATIONS,
+  AtcController,
+  buildAtis,
+  findTrafficAdvisory,
+  runwayWindComponent,
+} from '../src/flight/atc.js'
 
 const world = {
   runway: { code: 'LSZH', x: 0, z: 0 },
@@ -105,4 +111,106 @@ test('ATC · manual request emits ATIS and settings.atc=false silences controlle
   assert.equal(msg?.kind, 'atis')
   assert.ok(msg.text.includes('ATIS'))
   assert.ok(atc.active?.until === 19)
+})
+
+test('ATC · computes headwind and crosswind components relative to runway heading', () => {
+  // Pure west wind blowing EAST (windX = +10, windZ = 0) on runway 09 (heading 90 -> forward East, right South).
+  const tailwind = runwayWindComponent(90, { wind: 10, live: { axis: [1, 0] } })
+  assert.ok(tailwind.headwindKt < -15)
+  assert.equal(tailwind.crosswindKt, 0)
+  assert.equal(tailwind.side, '')
+
+  // Runway 36 (heading 0 -> forward North/-Z, right East/+X) with wind blowing West (windX = -10) -> from right.
+  const rightXwind = runwayWindComponent(0, { wind: -10, live: { axis: [1, 0] } })
+  assert.ok(rightXwind.crosswindKt >= 18)
+  assert.equal(rightXwind.side, 'rechts')
+
+  // Runway 36 with wind blowing East (windX = +10) -> from left.
+  const leftXwind = runwayWindComponent(0, { wind: 10, live: { axis: [1, 0] } })
+  assert.ok(leftXwind.crosswindKt >= 18)
+  assert.equal(leftXwind.side, 'links')
+})
+
+test('ATC · finds closest airborne traffic advisory with clock bearing and relative altitude', () => {
+  const f = makeFlight({
+    onGround: false,
+    pos: [0, 1000, 0],
+    heading: 0,
+  })
+  const targets = [
+    // Far away target -> ignored
+    { id: 'far', spec: { name: 'A320' }, pos: [9000, 1000, 0] },
+    // Too high target -> ignored
+    { id: 'high', spec: { name: 'CJ4' }, pos: [0, 2000, -1000] },
+    // 3 o'clock (East/+X), ~1 NM, ~300 ft higher
+    { id: 'near', spec: { name: 'TBM 960' }, pos: [1852, 1091, 0] },
+  ]
+  const adv = findTrafficAdvisory(f, targets)
+  assert.ok(adv)
+  assert.equal(adv.id, 'near')
+  assert.equal(adv.clock, 3)
+  assert.equal(adv.distNm, 1)
+  assert.ok(adv.relText.includes('höher'))
+  assert.equal(findTrafficAdvisory(f, []), null)
+})
+
+test('ATC · holds taxi/takeoff and aborts landing when runway is busy, plus crosswind and traffic advisories', () => {
+  const atc = new AtcController()
+  const s = { atc: true, weather: 1, wind: 8, live: { axis: [1, 0] } }
+
+  // Hold short when fieldTraffic reserves runway.
+  const busy = { fieldTraffic: { reserved: true } }
+  const hold = atc.update(makeFlight({ speed: 6, throttle: 0.2, time: 1 }), s, world, 1, busy)
+  assert.equal(hold?.kind, 'hold')
+  assert.ok(hold.text.includes('belegt'))
+
+  // Repeated updates while busy stay silent and never clear takeoff.
+  assert.equal(atc.update(makeFlight({ speed: 20, throttle: 0.9, time: 4 }), s, world, 4, busy), null)
+  assert.equal(atc.takeoffCleared, false)
+
+  // Manual request also notes busy runway.
+  const reqBusy = atc.request(makeFlight({ time: 5 }), s, world, 5, busy)
+  assert.ok(reqBusy?.text.includes('belegt'))
+
+  // Clearing runway allows taxi/takeoff again.
+  const takeoff = atc.update(makeFlight({ speed: 20, throttle: 0.9, time: 8 }), s, world, 8, {
+    fieldTraffic: { reserved: false },
+  })
+  assert.equal(takeoff?.kind, 'takeoff')
+
+  // Approach includes crosswind callout.
+  const appr = atc.update(
+    makeFlight({ onGround: false, pos: [0, 1050, -8000], vs: -3, speed: 55, time: 20 }),
+    s,
+    world,
+    20,
+  )
+  assert.equal(appr?.kind, 'approach')
+  assert.ok(appr.text.includes('Seitenwind'))
+
+  // Busy runway during final triggers go-around without issuing landing clearance.
+  const ga = atc.update(
+    makeFlight({ onGround: false, pos: [0, 720, -3200], vs: -3, speed: 45, time: 30 }),
+    s,
+    world,
+    30,
+    busy,
+  )
+  assert.equal(ga?.kind, 'goaround')
+  assert.equal(atc.landingCleared, false)
+
+  // Airborne traffic advisory respects cooldown.
+  const airAtc = new AtcController()
+  const traffic = {
+    targets: [{ id: 't1', spec: { name: 'Cessna 172' }, pos: [0, 1000, -1852] }],
+  }
+  const fAir = makeFlight({ onGround: false, pos: [0, 1000, 0], heading: 0, vs: 0, time: 10 })
+  const adv1 = airAtc.update(fAir, s, world, 10, traffic)
+  assert.equal(adv1?.kind, 'traffic')
+  assert.ok(adv1.text.includes('12 Uhr'))
+  // Cooldown suppresses immediate repeat.
+  assert.equal(airAtc.update(fAir, s, world, 20, traffic), null)
+  // After cooldown > 45s same target can be announced again.
+  const adv2 = airAtc.update(fAir, s, world, 60, traffic)
+  assert.equal(adv2?.kind, 'traffic')
 })

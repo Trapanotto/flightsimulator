@@ -1,4 +1,12 @@
-import { assignments, Career, medals, missionWeather, ranks, sortie } from '../flight/career.js'
+import {
+  assignments,
+  Career,
+  LandingRecords,
+  medals,
+  missionWeather,
+  ranks,
+  sortie,
+} from '../flight/career.js'
 import { airports, weatherNames, clock } from '../flight/data.js'
 import { tour } from '../flight/voyage.js'
 import { clamp } from '../engine/math.js'
@@ -32,6 +40,7 @@ function pair(root, title, value) {
 
 export function careerControls(app, panel, { open, close, home, resume, restart, refresh }) {
   const career = new Career()
+  const records = new LandingRecords()
   const bar = document.getElementById('approach-aid')
   const entry = document.getElementById('career')
   const s = app.settings
@@ -209,12 +218,22 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     pair(data, 'Ausrollweg', Math.round(r.rollout) + ' m')
     trajectory(panel, r, runway)
     node(panel, 'p', 'advice', r.advice)
-    const last = r.award?.previous ?? r.previous
+    const last = r.award?.previous ?? r.previous ?? r.personal?.previousLast
     const delta =
       last == null
         ? ''
         : (r.score >= last ? '+' : '') + (r.score - last) + ' Punkte zum letzten Versuch'
-    const best = r.award ? 'Bestwert ' + r.award.best + '   ·   ' + career.total + ' / 30 ★' : ''
+    const best = r.award
+      ? 'Bestwert ' + r.award.best + '   ·   ' + career.total + ' / 30 ★'
+      : r.personal
+        ? r.personal.isNewBest && r.personal.previousBest != null
+          ? 'Neuer Bestwert ' + r.personal.best + ' / 100'
+          : 'Bestwert ' +
+            r.personal.best +
+            ' / 100 · ' +
+            r.personal.landings +
+            (r.personal.landings === 1 ? ' Landung' : ' Landungen')
+        : ''
     const complete = [delta, best, message(r)].filter(Boolean).join('   ·   ')
     if (complete) node(panel, 'div', 'award-line', complete)
     const row = node(panel, 'div', 'recap-actions')
@@ -241,6 +260,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     r.previous = previous?.key === key ? previous.score : null
     previous = { key, score: r.score }
     r.displayed = true
+    r.personal = records.record(r)
     award()
     report()
   }
@@ -264,7 +284,15 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     const f = app.flight,
       r = app.landing.result
     const active = app.state === 'flight' && !app.walk
-    if (active && app.start === 2 && !app.circuit && r?.finished && !r.displayed) {
+    if (
+      active &&
+      !app.circuit &&
+      !app.plan &&
+      r?.finished &&
+      !r.displayed &&
+      f.spec.id !== 'heli' &&
+      (app.start === 2 || r.trace.length > 5)
+    ) {
       record()
       return
     }

@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   LandingRecorder,
+  LandingRecords,
   Career,
   assignments,
   medals,
   sortie,
   missionWeather,
   careerKey,
+  landingRecordsKey,
 } from '../src/flight/career.js'
 import { launch, airports, fleet } from '../src/flight/data.js'
 import { localGrid } from '../src/engine/math.js'
@@ -137,4 +139,70 @@ test('Cessna 172 · geplanter Kaltstart mit Rollweg und Ankunft am Stand S5', ()
   const v = new Voyage(p, f, localGrid(spot.lon, spot.lat))
   assert.equal(v.stand, 'S5')
   assert.ok(v.taxi && !v.taxi.arrival)
+})
+
+test('LandingRecords · speichert persönliche Bestwerte und ignoriert Fehlversuche', () => {
+  const data = new Map()
+  const storage = { getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v) }
+  const records = new LandingRecords(storage)
+
+  assert.equal(records.record({ success: false, code: 'LSZH', model: 'falcon', score: 0 }), null)
+  assert.equal(records.get('LSZH', 'falcon'), null)
+
+  const first = records.record({
+    success: true,
+    code: 'LSZH',
+    model: 'falcon',
+    score: 78,
+    sink: 240.4,
+  })
+  assert.deepEqual(first, {
+    best: 78,
+    previousBest: null,
+    previousLast: null,
+    isNewBest: true,
+    landings: 1,
+    bestSink: 240,
+  })
+
+  const second = records.record({
+    success: true,
+    code: 'LSZH',
+    model: 'falcon',
+    score: 65,
+    sink: 185,
+  })
+  assert.deepEqual(second, {
+    best: 78,
+    previousBest: 78,
+    previousLast: 78,
+    isNewBest: false,
+    landings: 2,
+    bestSink: 185,
+  })
+
+  const third = records.record({
+    success: true,
+    code: 'LSZH',
+    model: 'falcon',
+    score: 92,
+    sink: 210,
+  })
+  assert.equal(third.isNewBest, true)
+  assert.equal(third.previousLast, 65)
+  assert.equal(third.best, 92)
+  assert.equal(third.bestSink, 185)
+
+  // Persistence round-trip.
+  const reloaded = new LandingRecords(storage)
+  assert.deepEqual(reloaded.get('LSZH', 'falcon'), {
+    best: 92,
+    last: 92,
+    landings: 3,
+    bestSink: 185,
+  })
+
+  // Corrupted storage entries are ignored safely.
+  data.set(landingRecordsKey, '{"LSZH:falcon":{"best":999,"last":10,"landings":1,"bestSink":100}}')
+  assert.equal(new LandingRecords(storage).get('LSZH', 'falcon'), null)
 })

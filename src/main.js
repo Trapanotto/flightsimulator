@@ -435,7 +435,10 @@ function keyDown(e) {
   if (code === 'F6' && !app.walk) {
     e.preventDefault()
     if (!e.repeat) {
-      const msg = app.atc?.request(app.flight, conditionsAt(app.flight.pos), world, app.flight.time)
+      const msg = app.atc?.request(app.flight, conditionsAt(app.flight.pos), world, app.flight.time, {
+        fieldTraffic: app.circuit?.fieldTraffic,
+        targets: traffic.targets,
+      })
       if (msg) {
         sound.radio(msg, settings)
         notify(`${msg.freq} ${msg.station} · ${msg.text}`, 6500)
@@ -1208,7 +1211,10 @@ function render(ts) {
   }
   if (ts > audioTick) {
     if (app.state === 'flight' && app.atc) {
-      const msg = app.atc.update(f, conditionsAt(f.pos), world, f.time)
+      const msg = app.atc.update(f, conditionsAt(f.pos), world, f.time, {
+        fieldTraffic: app.circuit?.fieldTraffic,
+        targets: traffic.targets,
+      })
       if (msg) sound.radio(msg, settings)
     }
     sound.update(

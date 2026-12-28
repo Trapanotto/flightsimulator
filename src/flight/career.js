@@ -146,6 +146,81 @@ const ranks = [
 ]
 export const medals = (score) => (score >= 90 ? 3 : score >= 70 ? 2 : score > 0 ? 1 : 0)
 export const careerKey = 'trapanotto-career-v1'
+export const landingRecordsKey = 'trapanotto-landings-v1'
+
+function loadLandingRecords(storage) {
+  try {
+    const saved = JSON.parse((storage ?? localStorage).getItem(landingRecordsKey))
+    const data = {}
+    if (saved && typeof saved === 'object') {
+      for (const [key, r] of Object.entries(saved)) {
+        if (
+          r &&
+          [r.best, r.last, r.landings].every(Number.isInteger) &&
+          r.best >= 1 &&
+          r.best <= 100 &&
+          r.last >= 1 &&
+          r.last <= r.best &&
+          r.landings >= 1 &&
+          Number.isFinite(r.bestSink) &&
+          r.bestSink >= 0
+        ) {
+          data[key] = {
+            best: r.best,
+            last: r.last,
+            landings: r.landings,
+            bestSink: Math.round(r.bestSink),
+          }
+        }
+      }
+    }
+    return data
+  } catch {
+    return {}
+  }
+}
+
+export class LandingRecords {
+  constructor(storage) {
+    this.storage = storage
+    this.data = loadLandingRecords(storage)
+    this.memoryOnly = false
+  }
+  keyFor(code, model) {
+    return `${code}:${model}`
+  }
+  get(code, model) {
+    return this.data[this.keyFor(code, model)] ?? null
+  }
+  record(result) {
+    if (!result?.success || !result.code || !result.model || !(result.score >= 1)) return null
+    const key = this.keyFor(result.code, result.model)
+    const old = this.data[key] ?? null
+    const score = Math.min(100, Math.round(result.score))
+    const sink = Math.max(0, Math.round(result.sink ?? 0))
+    const next = {
+      best: Math.max(score, old?.best ?? 0),
+      last: score,
+      landings: (old?.landings ?? 0) + 1,
+      bestSink: old ? Math.min(old.bestSink, sink) : sink,
+    }
+    this.data[key] = next
+    try {
+      ;(this.storage ?? localStorage).setItem(landingRecordsKey, JSON.stringify(this.data))
+      this.memoryOnly = false
+    } catch {
+      this.memoryOnly = true
+    }
+    return {
+      best: next.best,
+      previousBest: old?.best ?? null,
+      previousLast: old?.last ?? null,
+      isNewBest: !old || score > old.best,
+      landings: next.landings,
+      bestSink: next.bestSink,
+    }
+  }
+}
 export function sortie(m) {
   const plan =
     m.kind === 'trip' ? { ...tour(m.route), start: m.route === 0 ? 3 : 0, apron: m.route === 0 } : null

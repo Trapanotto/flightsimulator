@@ -21,6 +21,76 @@ const M_TO_FT = 3.28083989501
 const MS_TO_KT = 1.94384449244
 
 /**
+ * Compute headwind and crosswind components relative to a runway heading.
+ * Consistent with `flight.js` and `buildAtis` where `windX = wind * axis[0]`,
+ * `windZ = wind * axis[1]` represent the wind velocity vector (blowing TO).
+ * @param {number} rwyHeadingDeg
+ * @param {any} settings
+ * @returns {{ headwindKt: number, crosswindKt: number, side: '' | 'rechts' | 'links' }}
+ */
+export function runwayWindComponent(rwyHeadingDeg, settings = {}) {
+  const rad = (rwyHeadingDeg * Math.PI) / 180
+  const axis = settings.live?.axis ?? [1, 0.17]
+  const wind = Number(settings.wind ?? 0)
+  const windX = wind * axis[0]
+  const windZ = wind * axis[1]
+  // Runway forward unit vector (sin, -cos) and right unit vector (cos, sin).
+  const headwind = -(windX * Math.sin(rad) + windZ * -Math.cos(rad)) * MS_TO_KT
+  const crosswind = -(windX * Math.cos(rad) + windZ * Math.sin(rad)) * MS_TO_KT
+  const crosswindKt = Math.round(Math.abs(crosswind))
+  return {
+    headwindKt: Math.round(headwind),
+    crosswindKt,
+    side: crosswindKt < 1 ? '' : crosswind > 0 ? 'rechts' : 'links',
+  }
+}
+
+/**
+ * Find the closest airborne traffic target within advisory range and vertical window.
+ * @param {any} f
+ * @param {any[]} targets
+ * @param {number} [maxDistM=6500]
+ * @param {number} [maxVertFt=1500]
+ * @returns {{ id: string, name: string, clock: number, distNm: number, relFt: number, relText: string } | null}
+ */
+export function findTrafficAdvisory(f, targets, maxDistM = 6500, maxVertFt = 1500) {
+  if (!f?.pos || !Array.isArray(targets) || targets.length === 0) return null
+  let best = null
+  let bestDist = Infinity
+  for (const t of targets) {
+    if (!t?.pos || t.pos.length < 3) continue
+    const dx = t.pos[0] - f.pos[0]
+    const dz = t.pos[2] - f.pos[2]
+    const dist = Math.hypot(dx, dz)
+    if (dist < 50 || dist > maxDistM) continue
+    const relFt = Math.round((t.pos[1] - f.pos[1]) * M_TO_FT)
+    if (Math.abs(relFt) > maxVertFt) continue
+    if (dist < bestDist) {
+      bestDist = dist
+      best = { t, dx, dz, dist, relFt }
+    }
+  }
+  if (!best) return null
+  const bearing = Math.atan2(best.dx, -best.dz)
+  const relRad = bearing - (f.heading ?? 0)
+  const relDeg = ((((relRad * 180) / Math.PI) % 360) + 360) % 360
+  const clock = Math.round(relDeg / 30) % 12 || 12
+  const distNm = Math.max(0.1, Math.round((best.dist / 1852) * 10) / 10)
+  const relText =
+    Math.abs(best.relFt) < 150
+      ? 'gleiche Höhe'
+      : `${Math.round(Math.abs(best.relFt) / 100) * 100} ft ${best.relFt > 0 ? 'höher' : 'tiefer'}`
+  return {
+    id: best.t.id ?? 'traffic',
+    name: best.t.spec?.name ?? '',
+    clock,
+    distNm,
+    relFt: best.relFt,
+    relText,
+  }
+}
+
+/**
  * Build a synthetic ATIS readout for a Swiss airport based on current weather settings.
  * @param {string} code
  * @param {any} settings
@@ -68,6 +138,9 @@ export class AtcController {
     this.approachCleared = false
     this.landingCleared = false
     this.wasLowApproach = false
+    this.lastTrafficAdvisoryTime = -Infinity
+    this.lastTrafficId = null
+    this.holdIssued = false
   }
 
   reset() {
@@ -80,6 +153,9 @@ export class AtcController {
     this.approachCleared = false
     this.landingCleared = false
     this.wasLowApproach = false
+    this.lastTrafficAdvisoryTime = -Infinity
+    this.lastTrafficId = null
+    this.holdIssued = false
   }
 
   /**
@@ -144,8 +220,9 @@ export class AtcController {
    * @param {any} settings
    * @param {any} world
    * @param {number} [now]
+   * @param {any} [trafficContext=null]
    */
-  update(f, settings = {}, world = null, now = f?.time ?? 0) {
+  update(f, settings = {}, world = null, now = f?.time ?? 0, trafficContext = null) {
     if (this.active && now >= this.active.until) this.active = null
     if (!f || f.crashed || settings.atc === false) return null
     if (f.systems && f.systems.master === false) return null
@@ -159,6 +236,11 @@ export class AtcController {
     )
     const speed = f.speed ?? 0
     const vs = f.vs ?? 0
+    const runwayBusy = Boolean(
+      trafficContext?.runwayBusy ||
+      trafficContext?.fieldTraffic?.reserved ||
+      trafficContext?.fieldTraffic?.crossing,
+    )
 
     if (f.onGround) {
       if (this.phase === 'approach' || this.phase === 'airborne') {
@@ -172,6 +254,19 @@ export class AtcController {
           'landed',
           now,
         )
+      }
+      if (!runwayBusy) this.holdIssued = false
+      if (runwayBusy && !this.takeoffCleared && speed > 1.2) {
+        if (!this.holdIssued) {
+          this.holdIssued = true
+          return this.emit(
+            code,
+            `${reg}, vor Piste ${st.rwy} warten — Piste durch Verkehr belegt.`,
+            'hold',
+            now,
+          )
+        }
+        return null
       }
       if (!this.taxiCleared && speed > 1.2 && speed < 14) {
         this.taxiCleared = true
@@ -237,17 +332,47 @@ export class AtcController {
         this.approachCleared = true
         this.phase = 'approach'
         const atis = buildAtis(code, settings)
+        const rw = runwayWindComponent(Number(airports[code]?.[4] ?? Number(st.rwy) * 10), settings)
+        const xwind = rw.crosswindKt >= 4 ? `, Seitenwind ${rw.crosswindKt} kt von ${rw.side}` : ''
         return this.emit(
           code,
-          `${reg}, Anflug Piste ${st.rwy} fortsetzen. QNH ${atis.qnh}, Wind ${atis.windKt < 1 ? 'ruhig' : `${pad(atis.windDir)}° ${atis.windKt} kt`}.`,
+          `${reg}, Anflug Piste ${st.rwy} fortsetzen. QNH ${atis.qnh}, Wind ${atis.windKt < 1 ? 'ruhig' : `${pad(atis.windDir)}° ${atis.windKt} kt`}${xwind}.`,
           'approach',
           now,
         )
       }
       if (!this.landingCleared && distance < 5200 && aglFt < 1400 && now - this.lastEmitTime > 4) {
+        if (runwayBusy) {
+          return this.emit(
+            code,
+            `${reg}, Piste ${st.rwy} belegt — Anflug abbrechen und durchstarten.`,
+            'goaround',
+            now,
+          )
+        }
         this.landingCleared = true
         this.wasLowApproach = true
         return this.emit(code, `${reg}, Landefreigabe Piste ${st.rwy}.`, 'landing', now)
+      }
+    }
+
+    // Airborne proximity traffic advisory with cooldown to avoid radio chatter spam.
+    if (
+      aglFt > 250 &&
+      trafficContext?.targets?.length &&
+      now - this.lastTrafficAdvisoryTime > 25 &&
+      now - this.lastEmitTime > 5
+    ) {
+      const adv = findTrafficAdvisory(f, trafficContext.targets)
+      if (adv && (adv.id !== this.lastTrafficId || now - this.lastTrafficAdvisoryTime > 45)) {
+        this.lastTrafficAdvisoryTime = now
+        this.lastTrafficId = adv.id
+        return this.emit(
+          code,
+          `${reg}, Verkehr auf ${adv.clock} Uhr, ${adv.distNm.toFixed(1)} NM, ${adv.relText}${adv.name ? ` (${adv.name})` : ''}.`,
+          'traffic',
+          now,
+        )
       }
     }
 
@@ -260,18 +385,29 @@ export class AtcController {
    * @param {any} settings
    * @param {any} world
    * @param {number} [now]
+   * @param {any} [trafficContext=null]
    */
-  request(f, settings = {}, world = null, now = f?.time ?? 0) {
+  request(f, settings = {}, world = null, now = f?.time ?? 0, trafficContext = null) {
     if (!f || settings.atc === false) return null
     const { code } = this.nearestStation(world, f)
     const atis = buildAtis(code, settings)
     const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
     const reg = f.spec?.reg ?? 'HB-SIM'
-    const cue = f.onGround
-      ? `Rollen/Start Piste ${st.rwy} bereit.`
-      : (f.vs ?? 0) < -0.5
-        ? `Anflug Piste ${st.rwy} frei.`
-        : `Verkehrsmeldung klar.`
+    const runwayBusy = Boolean(
+      trafficContext?.runwayBusy ||
+      trafficContext?.fieldTraffic?.reserved ||
+      trafficContext?.fieldTraffic?.crossing,
+    )
+    const adv = findTrafficAdvisory(f, trafficContext?.targets)
+    const cue = runwayBusy
+      ? `Piste ${st.rwy} derzeit belegt — warten.`
+      : adv
+        ? `Verkehr auf ${adv.clock} Uhr, ${adv.distNm.toFixed(1)} NM.`
+        : f.onGround
+          ? `Rollen/Start Piste ${st.rwy} bereit.`
+          : (f.vs ?? 0) < -0.5
+            ? `Anflug Piste ${st.rwy} frei.`
+            : `Verkehrsmeldung klar.`
     return this.emit(code, `${reg} · ${atis.text} · ${cue}`, 'atis', now, 9)
   }
 }
