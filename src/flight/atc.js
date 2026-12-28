@@ -411,4 +411,38 @@ export class AtcController {
             : `Verkehrsmeldung klar.`
     return this.emit(code, `${reg} · ${atis.text} · ${cue}`, 'atis', now, 9)
   }
+
+  /**
+   * Emit a prioritized MAYDAY / PAN-PAN emergency response with vector to nearest airport.
+   * @param {any} f
+   * @param {any} world
+   * @param {{ title: string, mayday?: boolean }} event
+   * @param {number} [now]
+   */
+  emergency(f, world, event, now = f?.time ?? 0) {
+    if (!f || !event) return null
+    const { code, distance } = this.nearestStation(world, f)
+    const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
+    const reg = f.spec?.reg ?? 'HB-SIM'
+    const pos = f.pos ?? [0, 0, 0]
+    let tx = 0
+    let tz = 0
+    if (world?.runway?.code === code) {
+      tx = world.runway.x ?? 0
+      tz = world.runway.z ?? 0
+    } else if (world?.grid?.pos && airports[code]) {
+      const p = world.grid.pos(airports[code][2], airports[code][3], 0)
+      tx = p[0]
+      tz = p[2]
+    }
+    const brg = Math.round(((Math.atan2(tx - pos[0], -(tz - pos[2])) * 180) / Math.PI + 360) % 360)
+    const tag = event.mayday ? 'MAYDAY' : 'PAN-PAN'
+    return this.emit(
+      code,
+      `${tag} bestätigt, ${reg} — ${event.title}. Piste ${st.rwy} in ${st.name} priorisiert, Kurs ${pad(brg)}°, ${(distance / 1000).toFixed(1)} km.`,
+      'emergency',
+      now,
+      11,
+    )
+  }
 }

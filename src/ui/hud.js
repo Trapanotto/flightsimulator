@@ -35,7 +35,7 @@ export function bearingDeltaDeg(targetDeg, headingDeg) {
  * @param {string} [kind]
  */
 export function radioBannerStyle(kind) {
-  if (kind === 'goaround') {
+  if (kind === 'goaround' || kind === 'emergency') {
     return { bg: '#7a1220e8', border: '#ff8a95cc', fg: '#ffe2e5' }
   }
   if (kind === 'hold' || kind === 'traffic') {
@@ -548,15 +548,16 @@ export class Instruments {
         : f.indicated > a.limit
           ? 'GESCHWINDIGKEIT'
           : ''
+    const failures = f.failures?.activeList() ?? []
     const callout = f.callout && f.time < f.callout.until
     const radio = app.atc?.active && f.time < app.atc.active.until && s.atc !== false
-    if (danger || callout || (radio && app.view === 1)) {
+    if (danger || callout || failures.length > 0 || (radio && app.view === 1)) {
       this.coverNodes ??= ['approach-aid', 'toast', 'course']
         .map((id) => document.getElementById(id))
         .filter(Boolean)
     }
     let cy =
-      danger || callout || (radio && app.view === 1)
+      danger || callout || failures.length > 0 || (radio && app.view === 1)
         ? warningTop(
             this.coverNodes.map((n) => n.getBoundingClientRect()),
             ratio,
@@ -567,6 +568,28 @@ export class Instruments {
       box(W / 2 - 120, cy, 240, 34, 6, '#ae1528eb')
       txt(danger, W / 2, cy + 17, 14)
       cy += 42
+    }
+    if (failures.length > 0) {
+      const top = failures[0]
+      const warn = top.severity === 'warning'
+      const label =
+        (warn ? 'WARNUNG' : 'STÖRUNG') +
+        ' · ' +
+        top.title +
+        (failures.length > 1 ? ' (+' + (failures.length - 1) + ')' : '')
+      const fw = Math.min(W - 60, Math.max(320, top.advice.length * 6.4 + 40, label.length * 8.2 + 40))
+      box(
+        W / 2 - fw / 2,
+        cy,
+        fw,
+        42,
+        6,
+        warn ? '#8e1120eb' : '#593608eb',
+        warn ? '#ff8a95cc' : '#ffc96ecc',
+      )
+      txt(label, W / 2, cy + 13, 12, warn ? '#ffe8ea' : '#ffe4aa', 'center', 700)
+      txt(top.advice, W / 2, cy + 30, 10.5, white, 'center', 500)
+      cy += 48
     }
     if (callout) {
       const p = f.callout.priority ?? 1

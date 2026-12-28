@@ -15,6 +15,7 @@ import { switches } from '../aircraft/systems.js'
 import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
+import { FAILURE_DEFS } from '../flight/failures.js'
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 /** @type {HTMLDialogElement} */
@@ -675,8 +676,56 @@ export function interfaceUI(app) {
     action(grid, 'Geodaten', () => network(settings))
     action(grid, 'Klangmischer', mixer)
     action(grid, 'Eingabe & Joystick', inputSettings)
+    action(grid, 'Störungen & Notfälle', () => emergencies(settings))
     action(grid, 'Steuerung anzeigen', controls)
     action(panel, 'Fertig', done, true)
+  }
+  function emergencies(back = pause) {
+    open('Störungen & Notfälle', '', back)
+    const stack = el('div', 'stack', panel)
+    const modeRow = el('label', 'row', stack)
+    const modeText = el('span', '', modeRow)
+    el('strong', '', modeText, 'Zufällige Störungen')
+    el('small', '', modeText, 'Optionale Ereignisse im Flug (Standard: Aus)')
+    const modeSel = el('select', '', modeRow)
+    const modes = [
+      ['off', 'Aus'],
+      ['rare', 'Selten'],
+      ['realistic', 'Realistisch'],
+      ['intense', 'Intensiv'],
+    ]
+    for (const [id, label] of modes) {
+      const opt = el('option', '', modeSel, label)
+      opt.value = id
+    }
+    modeSel.value = s.failureMode ?? 'off'
+    modeSel.onchange = () => {
+      s.failureMode = modeSel.value
+      app.save()
+    }
+    const f = app.flight
+    const fm = f?.failures
+    const active = fm?.activeList() ?? []
+    if (active.length) {
+      el('p', 'note', panel, 'Aktiv: ' + active.map((a) => a.title).join(' · '))
+      action(stack, 'Alle Störungen beheben', () => {
+        fm.clearAll(f)
+        notify('Alle Störungen behoben', 3500)
+        emergencies(back)
+      })
+    }
+    el('p', 'log-sub', panel, 'Gezielt für das Notfalltraining im aktuellen Flug auslösen:')
+    for (const def of Object.values(FAILURE_DEFS)) {
+      const canUse = Boolean(fm?.applicable(def.id, f) && !fm.active.has(def.id))
+      const btn = action(stack, `${def.severity === 'warning' ? '⚠ ' : '• '}${def.title}`, () => {
+        const ev = fm?.trigger(def.id, f, f.time)
+        if (ev) notify(`${ev.title} · ${ev.advice}`, 5500)
+        emergencies(back)
+      })
+      btn.title = def.advice
+      btn.disabled = !canUse
+    }
+    action(panel, 'Zurück', back, true)
   }
   function pilot() {
     app.pause()
@@ -883,6 +932,7 @@ export function interfaceUI(app) {
     action(stack, 'Steuerung', controls)
     if (!app.assignment) action(stack, 'Wetter & Zeit', weather)
     career.extra(stack)
+    action(stack, 'Störungen & Notfälle', () => emergencies(pause))
     action(stack, 'Einstellungen', settings)
     action(stack, app.start === 2 ? 'Anflug wiederholen' : 'Flug neu starten', restart)
     action(stack, 'Zur Flugauswahl', home)

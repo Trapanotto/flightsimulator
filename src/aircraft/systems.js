@@ -168,9 +168,11 @@ export class AircraftSystems {
       return 'Triebwerk läuft an'
     } else if (id === 'gear') {
       if (f.onGround) return 'Fahrwerk am Boden gesperrt'
+      if (f.gearJammed) return 'Fahrwerk klemmt — Störung aktiv'
       f.gear = !f.gear
       return f.gear ? 'Fahrwerk fährt aus' : 'Fahrwerk fährt ein'
     } else if (id === 'flaps') {
+      if (f.flapsJammed) return 'Klappen blockiert — Hydraulikdruckverlust'
       f.flaps = (f.flaps + 1) % 4
       return 'Landeklappen · ' + f.flaps
     } else if (id === 'range' || (this.fleet && (id === 'range-plus' || id === 'range-minus'))) {

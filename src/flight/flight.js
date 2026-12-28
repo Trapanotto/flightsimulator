@@ -4,6 +4,7 @@ import { aerobatics } from './aerobatics.js'
 import { wheelTurn, loading, groundFactor } from './rigid-flight.js'
 import { approach, density, engines, levelThrottle, thrust } from './performance.js'
 import { AircraftSystems } from '../aircraft/systems.js'
+import { FailureManager } from './failures.js'
 const g = 9.81
 export class Flight {
   constructor(spec, spot, start = 0) {
@@ -53,6 +54,11 @@ export class Flight {
     this.headwind = 0
     this.carry = null
     this.callout = null
+    this.pitotFrozen = null
+    this.gearJammed = false
+    this.flapsJammed = false
+    this.shakeImpulse = 0
+    this.failures = new FailureManager()
     this.wheelRadius = gearLayout(spec).r
     if (spec.id === 'heli') {
       this.flaps = 0
@@ -66,7 +72,7 @@ export class Flight {
   }
   // What the airspeed indicator shows: it reads low in thin air.
   get indicated() {
-    return this.airspeed * Math.sqrt(density(this.pos[1]))
+    return this.pitotFrozen != null ? this.pitotFrozen : this.airspeed * Math.sqrt(density(this.pos[1]))
   }
   step(dt, input, settings, terrain) {
     if (this.crashed) return
@@ -95,6 +101,7 @@ export class Flight {
     const sys = this.systems
     if (sys) {
       sys.step(dt, this, input, settings)
+      this.failures.step(dt, this, settings, this.time)
       input = {
         ...input,
         roll: sys.roll,

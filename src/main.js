@@ -1211,6 +1211,16 @@ function render(ts) {
     ui.logbook()
   }
   if (ts > audioTick) {
+    if (app.state === 'flight' && f.failures) {
+      for (const ev of f.failures.consumeEvents()) {
+        if (settings.sound) sound.alert(ev.severity, ev.id === 'birdstrike')
+        if (app.atc && settings.atc !== false) {
+          const em = app.atc.emergency(f, world, ev, f.time)
+          if (em) sound.radio(em, settings)
+        }
+        notify(`${ev.title} · ${ev.advice}`, 6500)
+      }
+    }
     if (app.state === 'flight' && app.atc) {
       const msg = app.atc.update(f, conditionsAt(f.pos), world, f.time, {
         fieldTraffic: app.circuit?.fieldTraffic,

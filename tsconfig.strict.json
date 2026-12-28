@@ -19,6 +19,7 @@
     "src/engine/weather-front.js",
     "src/flight/atc.js",
     "src/flight/data.js",
+    "src/flight/failures.js",
     "src/flight/flight-controls.js",
     "src/flight/fms.js",
     "src/flight/gamepad.js",
