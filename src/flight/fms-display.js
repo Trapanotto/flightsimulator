@@ -167,6 +167,17 @@ function drawChart(c, app, hover, keys) {
     circle(sx, sy, 10, amber, 2.5)
   }
   line(ax, ay, tx, ty, magenta, 3)
+  if (n.vnav?.status === 'PRE-TOD' && n.vnav.todDistM > 0 && n.distance > 100) {
+    const frac = clamp(1 - n.vnav.todDistM / Math.max(1, n.distance), 0.05, 0.95)
+    const [todX, todY] = screen({
+      x: f.pos[0] + (target.x - f.pos[0]) * frac,
+      z: f.pos[2] + (target.z - f.pos[2]) * frac,
+    })
+    if (todX > 22 && todX < 492 && todY > 155 && todY < 575) {
+      circle(todX, todY, 7, '#68efb0', 2.5)
+      text('TOD', todX + 12, todY - 10, 14, '#68efb0', 'left', 700)
+    }
+  }
   if (Math.hypot(tx - cx, ty - cy) > 183) {
     const a = n.brg * RAD - mapAngle
     c.save()
@@ -202,6 +213,17 @@ function drawChart(c, app, hover, keys) {
   }
   c.restore()
   c.restore()
+  if (n.vnav?.status === 'DESCENT') {
+    text(
+      'VNAV ' + n.vnav.vsReqFpm + ' FPM',
+      482,
+      176,
+      14,
+      n.vnav.vsReqFpm < -1200 ? amber : cyan,
+      'right',
+      700,
+    )
+  }
   key('north', n.north ? 'N ↑' : 'HDG ↑', 28, 161, 89, 38)
   key('minus', '−', 350, 527, 61, 44)
   key('plus', '+', 422, 527, 62, 44)

@@ -147,7 +147,12 @@ export function challengeControls(app, panel, { open, close, home, resume, resta
       const row = node(brief, 'div', 'recap-actions')
       button(row, rec ? 'Erneut fliegen' : 'Parcours starten', () => start(course, useRec), 'primary')
       if (app.spec.id !== recSpec.id) {
-        button(row, 'Mit ' + app.spec.name, () => start(course, false))
+        const clsRec = records.getForAircraft(course.id, app.spec.id)
+        button(
+          row,
+          'Mit ' + app.spec.name + (clsRec ? ' (' + fmtTime(clsRec.bestTime) + ')' : ''),
+          () => start(course, false),
+        )
       }
     }
 
@@ -174,9 +179,12 @@ export function challengeControls(app, panel, { open, close, home, resume, resta
   function finish() {
     const ch = app.challenge
     if (!ch?.result || !app.challengeCourse) return
-    const saved = records.record(app.challengeCourse, ch.result)
+    const saved = records.record(app.challengeCourse, ch.result, app.spec.id)
     ch.result.saved = saved
     report()
+  }
+  function splitsFor(courseId, aircraftId) {
+    return records.getForAircraft(courseId, aircraftId)?.splits ?? null
   }
 
   function report() {
@@ -226,5 +234,5 @@ export function challengeControls(app, panel, { open, close, home, resume, resta
   }
 
   if (entry) entry.onclick = () => board()
-  return { board, start, finish, report, leave, extra }
+  return { board, start, finish, report, leave, extra, splitsFor }
 }

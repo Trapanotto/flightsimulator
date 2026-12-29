@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { localGrid } from '../src/engine/math.js'
 import { runway } from '../src/world/runway.js'
 import { airports } from '../src/flight/data.js'
-import { apronPlan, apronStart, localPosition, crossings } from '../src/world/apron.js'
+import { apronPlan, apronStart, localPosition, crossings, runwayWindsocks } from '../src/world/apron.js'
 
 for (const code of ['LSZH', 'LSZS'])
   test(code + ' · Vorfeld, Rollwege, Haltepunkte und Standplatz', () => {
@@ -25,4 +25,7 @@ for (const code of ['LSZH', 'LSZS'])
 test('Andere Plätze behalten ihre bestehende Startposition', () => {
   assert.equal(apronStart('LSMM'), null)
   assert.equal(apronPlan({ code: 'LSMM' }), null)
+  const socks = runwayWindsocks(runway(localGrid(airports.LSGG[2], airports.LSGG[3]), 'LSGG'))
+  assert.equal(socks.length, 2)
+  assert.ok(socks.every((m) => Number.isFinite(m.a) && Math.abs(m.b) > 15))
 })

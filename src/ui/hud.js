@@ -576,7 +576,11 @@ export class Instruments {
         Math.abs(g.altDeltaM) < 12
           ? 'Höhe OK'
           : (g.altDeltaM > 0 ? '▲ ' : '▼ ') + Math.abs(g.altDeltaM) + ' m'
-      const lineTxt = `TOR ${Math.min(g.index + 1, g.total)} / ${g.total}   ·   ${String(mm).padStart(2, '0')}:${ss}   ·   ${(g.distance / 1000).toFixed(2)} km   ·   ${altTxt}`
+      const deltaTxt =
+        ch.lastDelta != null
+          ? `   ·   Δ ${ch.lastDelta <= 0 ? '−' : '+'}${Math.abs(ch.lastDelta).toFixed(1)} s`
+          : ''
+      const lineTxt = `TOR ${Math.min(g.index + 1, g.total)} / ${g.total}   ·   ${String(mm).padStart(2, '0')}:${ss}${deltaTxt}   ·   ${(g.distance / 1000).toFixed(2)} km   ·   ${altTxt}`
       const cw = Math.max(330, lineTxt.length * 6.9 + 34)
       box(W / 2 - cw / 2, cy, cw, 30, 6, '#091826e8', '#ffc96eaa')
       txt(lineTxt, W / 2, cy + 15, 11.5, gold, 'center', 700)

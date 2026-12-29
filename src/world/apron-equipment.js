@@ -286,6 +286,28 @@ export class ApronEquipment {
  }`,
     )
   }
+  drawWindsocks(world, socks, u) {
+    const gl = this.gl,
+      s = world.runway
+    if (!s || !socks?.length) return
+    if (!this.models) this.models = models(gl)
+    const shader = this.shader
+    shader.use({ ...u, board: 0 })
+    const wind = Math.atan2(u.windAxis[1], u.windAxis[0])
+    for (const m of socks) {
+      const [x, z] = localPosition(s, m.a, m.b)
+      const h = world.visibleSurface([x, 0, z])
+      if (!h || h.z < 11 || Math.hypot(x - u.eye[0], z - u.eye[2]) > 2100) continue
+      const hd = wind + 0.039 * Math.sin(u.time * 2.32 + m.a),
+        t = Math.sin(hd),
+        c = Math.cos(hd)
+      shader.set('origin', [x, h.h, z])
+      shader.set('row', 0)
+      shader.set('rot', [c, 0, t, 0, 1, 0, -t, 0, c])
+      shader.set('stretch', 1)
+      this.models[5].draw()
+    }
+  }
   draw(world, plan, u, traffic) {
     const gl = this.gl,
       s = world.runway

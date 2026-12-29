@@ -1,5 +1,5 @@
 import { basis, orient, add, mul, sub, clamp } from '../engine/math.js'
-import { apronStart, localPosition } from './apron.js'
+import { apronStart, localPosition, runwayWindsocks } from './apron.js'
 import { terminals, terminalSolids } from './airport-terminal.js'
 import { fleet } from '../flight/data.js'
 import { gearLayout } from '../aircraft/undercarriage.js'
@@ -197,7 +197,15 @@ export function airfieldSolids(out, world, lights, pos, range) {
     if (tug && near(tug.a, tug.b, 2))
       put(tug.a, tug.b, tug.yaw, (box) => box('Schlepper', [0, 0.8, 0], 1.86, 1.6, 3.2))
   }
-  if (!p || lights.strip !== s || !e) return
+  if (!p || lights.strip !== s || !e) {
+    for (const m of runwayWindsocks(s))
+      if (near(m.a, m.b, 1))
+        put(m.a, m.b, 0, (box) => {
+          box('Windsackmast', [0, 3.86, 0], 0.17, 7.72, 0.17)
+          box('Windsacksockel', [0, 0.17, 0], 1.12, 0.34, 1.12)
+        })
+    return
+  }
   for (const item of p.signs)
     if (near(item.a, item.b, 2))
       put(item.a, item.b, 0, (box) => box('Rollwegschild ' + item.label, [0, 0.6, 0], 3.3, 1.1, 0.2))

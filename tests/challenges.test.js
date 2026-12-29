@@ -126,4 +126,23 @@ test('ChallengeRecords · persists best times and keeps highest medal', () => {
 
   const reloaded = new ChallengeRecords(storage)
   assert.deepEqual(reloaded.summary(), { completed: 1, total: 6, gold: 1, silver: 0, bronze: 0 })
+
+  // Non-default aircraft class keeps its own best without overwriting standard record.
+  const jetRec = reloaded.record(
+    c,
+    { netTime: 40, medal: 'gold', accuracy: 90, splits: [8, 16] },
+    'jet',
+  )
+  assert.equal(jetRec?.bestTime, 40)
+  assert.equal(reloaded.get(c.id).bestTime, 61)
+  assert.equal(reloaded.getForAircraft(c.id, 'jet').bestTime, 40)
+
+  // Session emits sector delta against provided best splits.
+  const grid = localGrid(c.gates[0][0], c.gates[0][1])
+  const splitSession = new ChallengeSession(c, grid, [5.0])
+  const g0 = splitSession.gates[0]
+  splitSession.update(1, { pos: [g0.pos[0], g0.pos[1], g0.pos[2] + 50], time: 1 }, 1)
+  splitSession.update(2, { pos: [g0.pos[0], g0.pos[1], g0.pos[2] - 10], time: 3 }, 3)
+  assert.ok(splitSession.lastDelta != null && splitSession.lastDelta < 0)
+  assert.equal(splitSession.splits.length, 1)
 })

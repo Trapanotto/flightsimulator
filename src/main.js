@@ -236,7 +236,13 @@ function reset() {
       : null
   if (app.plan) world.runway = app.circuit.strip
   app.landing = new LandingRecorder(app.plan ? app.circuit.path.dest : world.runway)
-  app.challenge = app.challengeCourse ? new ChallengeSession(app.challengeCourse, world.grid) : null
+  app.challenge = app.challengeCourse
+    ? new ChallengeSession(
+        app.challengeCourse,
+        world.grid,
+        typeof ui !== 'undefined' ? ui.challenges.splitsFor(app.challengeCourse.id, app.spec.id) : null,
+      )
+    : null
   if (app.circuit) app.flight.systems.mapZoom = 10
   if (app.start) app.flight.heading = world.runway.heading
   const stand = app.apron && app.start === 3 && apronAircraft(app.spec) && apronStart(world.runway.code)

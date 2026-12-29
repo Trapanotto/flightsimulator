@@ -29,6 +29,15 @@ const layouts = {
 export function apronFor(code) {
   return layouts[code] ?? null
 }
+export function runwayWindsocks(s) {
+  const len = s.length ?? 1200
+  const width = s.width ?? 30
+  const offset = Math.min(180, len * 0.2)
+  return [
+    { a: offset, b: width * 0.5 + 26 },
+    { a: len - offset, b: width * 0.5 + 26 },
+  ]
+}
 export function apronStart(code) {
   const v = apronFor(code)
   return v

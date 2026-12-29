@@ -197,7 +197,7 @@ export class Navigator {
       this.origin = position(f)
     } else if (key === 'hdg') {
       const deck = s.cj4 ?? s.c172
-      if (!deck) return ''
+      if (!deck) return 'Sollkurs · ' + course(this.brg ?? 0)
       deck.hdg = Math.round(this.brg ?? 0) % 360
       return 'Kursmarke · ' + course(deck.hdg)
     }

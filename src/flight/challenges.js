@@ -211,7 +211,7 @@ export class ChallengeRecords {
   /** @param {any} [storage] */
   constructor(storage) {
     this.storage = storage
-    /** @type {Record<string, { bestTime: number, medal: string, attempts: number, bestAccuracy: number }>} */
+    /** @type {Record<string, { bestTime: number, medal: string, attempts: number, bestAccuracy: number, splits?: number[], byAircraft?: Record<string, any> }>} */
     this.data = {}
     this.memoryOnly = false
     try {
@@ -235,6 +235,23 @@ export class ChallengeRecords {
               medal: r.medal,
               attempts: r.attempts,
               bestAccuracy: clamp(r.bestAccuracy, 0, 100),
+              ...(Array.isArray(r.splits) ? { splits: r.splits.filter(Number.isFinite) } : {}),
+              ...(r.byAircraft && typeof r.byAircraft === 'object'
+                ? {
+                    byAircraft: Object.fromEntries(
+                      Object.entries(r.byAircraft).filter(
+                        ([, v]) =>
+                          v &&
+                          Number.isFinite(v.bestTime) &&
+                          v.bestTime > 0 &&
+                          typeof v.medal === 'string' &&
+                          Number.isInteger(v.attempts) &&
+                          v.attempts >= 1 &&
+                          Number.isFinite(v.bestAccuracy),
+                      ),
+                    ),
+                  }
+                : {}),
             }
           }
         }
@@ -248,22 +265,48 @@ export class ChallengeRecords {
   }
 
   /**
-   * @param {any} course
-   * @param {{ netTime: number, medal: string, accuracy: number }} result
+   * @param {string} id
+   * @param {string} aircraftId
    */
-  record(course, result) {
+  getForAircraft(id, aircraftId) {
+    const entry = this.data[id]
+    if (!entry) return null
+    if (entry.byAircraft?.[aircraftId]) return entry.byAircraft[aircraftId]
+    const course = CHALLENGES.find((c) => c.id === id)
+    return course && course.aircraft === aircraftId ? entry : null
+  }
+
+  /**
+   * @param {any} course
+   * @param {{ netTime: number, medal: string, accuracy: number, splits?: number[] }} result
+   * @param {string} [aircraftId]
+   */
+  record(course, result, aircraftId = course?.aircraft) {
     if (!course?.id || !result || !(result.netTime > 0)) return null
-    const old = this.data[course.id] ?? null
-    const isNewBest = !old || result.netTime < old.bestTime
-    const next = {
-      bestTime: old ? Math.min(old.bestTime, result.netTime) : result.netTime,
-      medal: old && medalRank(old.medal) > medalRank(result.medal) ? old.medal : result.medal,
-      attempts: (old?.attempts ?? 0) + 1,
-      bestAccuracy: old
-        ? Math.max(old.bestAccuracy, Math.round(result.accuracy))
+    const classKey = aircraftId || course.aircraft
+    const oldRoot = this.data[course.id] ?? null
+    const oldCls = oldRoot?.byAircraft?.[classKey] ?? (classKey === course.aircraft ? oldRoot : null)
+    const isNewBest = !oldCls || result.netTime < oldCls.bestTime
+    const nextSplits = Array.isArray(result.splits)
+      ? isNewBest || !Array.isArray(oldCls?.splits)
+        ? result.splits.slice()
+        : oldCls.splits
+      : oldCls?.splits
+    const nextCls = {
+      bestTime: oldCls ? Math.min(oldCls.bestTime, result.netTime) : result.netTime,
+      medal: oldCls && medalRank(oldCls.medal) > medalRank(result.medal) ? oldCls.medal : result.medal,
+      attempts: (oldCls?.attempts ?? 0) + 1,
+      bestAccuracy: oldCls
+        ? Math.max(oldCls.bestAccuracy, Math.round(result.accuracy))
         : Math.round(result.accuracy),
+      ...(Array.isArray(nextSplits) ? { splits: nextSplits } : {}),
     }
-    this.data[course.id] = next
+    const byAircraft = { ...(oldRoot?.byAircraft ?? {}), [classKey]: nextCls }
+    if (!oldRoot || classKey === course.aircraft) {
+      this.data[course.id] = { ...nextCls, byAircraft }
+    } else {
+      this.data[course.id] = { ...oldRoot, byAircraft }
+    }
     try {
       const store = this.storage ?? globalThis.localStorage
       store?.setItem?.(CHALLENGE_KEY, JSON.stringify(this.data))
@@ -271,7 +314,7 @@ export class ChallengeRecords {
     } catch {
       this.memoryOnly = true
     }
-    return { ...next, isNewBest, previousBest: old?.bestTime ?? null }
+    return { ...nextCls, isNewBest, previousBest: oldCls?.bestTime ?? null }
   }
 
   summary() {
@@ -295,8 +338,9 @@ export class ChallengeSession {
   /**
    * @param {any} course
    * @param {any} grid
+   * @param {number[] | null} [bestSplits=null]
    */
-  constructor(course, grid) {
+  constructor(course, grid, bestSplits = null) {
     this.course = course
     this.grid = grid
     /** @type {Array<{ pos: number[], nx: number, nz: number, heading: number, radius: number, state: 'active' | 'next' | 'passed' | 'missed', passedAt: number }>} */
@@ -341,6 +385,12 @@ export class ChallengeSession {
     this.banner = null
     /** @type {any} */
     this.result = null
+    /** @type {number[] | null} */
+    this.bestSplits = Array.isArray(bestSplits) ? bestSplits : null
+    /** @type {number[]} */
+    this.splits = []
+    /** @type {number | null} */
+    this.lastDelta = null
   }
 
   get netTime() {
@@ -395,13 +445,21 @@ export class ChallengeSession {
         this.bullseyes++
         this.bonusSec += 1.0
       }
+      const gateIdx = this.index
+      this.splits.push(this.netTime)
+      let deltaTxt = ''
+      if (this.bestSplits && typeof this.bestSplits[gateIdx] === 'number') {
+        const delta = this.netTime - this.bestSplits[gateIdx]
+        this.lastDelta = delta
+        deltaTxt = `  (${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(1)} s)`
+      }
       this.index++
       const next = this.gates[this.index]
       if (next) next.state = 'active'
       else return this.finalize(now)
       const kind = bullseye ? 'bullseye' : 'pass'
       this.banner = {
-        text: bullseye ? 'BULLSEYE  −1.0 s' : `TOR ${this.index} / ${this.gates.length}`,
+        text: (bullseye ? 'BULLSEYE  −1.0 s' : `TOR ${this.index} / ${this.gates.length}`) + deltaTxt,
         kind,
         until: now + 2.2,
       }
@@ -413,12 +471,20 @@ export class ChallengeSession {
       g.passedAt = now
       this.missed++
       this.penaltySec += 5.0
+      const gateIdx = this.index
+      this.splits.push(this.netTime)
+      let deltaTxt = ''
+      if (this.bestSplits && typeof this.bestSplits[gateIdx] === 'number') {
+        const delta = this.netTime - this.bestSplits[gateIdx]
+        this.lastDelta = delta
+        deltaTxt = `  (${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(1)} s)`
+      }
       this.index++
       const next = this.gates[this.index]
       if (next) next.state = 'active'
       else return this.finalize(now)
       this.banner = {
-        text: `TOR ${this.index} VERPASST  +5.0 s`,
+        text: `TOR ${this.index} VERPASST  +5.0 s` + deltaTxt,
         kind: 'miss',
         until: now + 2.5,
       }
@@ -443,6 +509,7 @@ export class ChallengeSession {
       passed: this.passed,
       missed: this.missed,
       bullseyes: this.bullseyes,
+      splits: this.splits.slice(),
       total: this.gates.length,
       accuracy,
       medal,

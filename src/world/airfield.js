@@ -1,7 +1,7 @@
 import { groundLightGLSL } from '../engine/ground-light.js'
 import { ApronEquipment } from './apron-equipment.js'
 import { pavementFunctions } from './runway.js'
-import { apronGLSL, apronPlan, localPosition, crossings } from './apron.js'
+import { apronGLSL, apronPlan, localPosition, crossings, runwayWindsocks } from './apron.js'
 import { FieldDetail } from './field-detail.js'
 import { FieldTrafficDraw } from './field-traffic-draw.js'
 import { program, texture } from '../engine/gl.js'
@@ -227,6 +227,8 @@ export class FieldLights {
       gl.depthMask(true)
       gl.disable(gl.BLEND)
       this.equipment.draw(world, this.plan, uniforms, fieldTraffic)
+    } else {
+      this.equipment.drawWindsocks(world, runwayWindsocks(strip), uniforms)
     }
     this.fieldTraffic = fieldTraffic
     if (fieldTraffic?.enabled && fieldTraffic.strip === strip) {

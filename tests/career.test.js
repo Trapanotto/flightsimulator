@@ -67,7 +67,7 @@ function fly(m) {
   assert.ok(!f.crashed, 'approach crashed')
   return { run, f }
 }
-for (const m of assignments.filter((m) => m.kind === 'landing')) {
+for (const m of assignments.filter((m) => m.kind === 'landing' && m.spec.thrust)) {
   test('Landetraining · ' + m.title, (t) => {
     const { run, f } = fly(m)
     const r = run.result
@@ -121,7 +121,9 @@ test('Karriere · einmalige Sterne, Wiederholungen, Sperren und persistente Rän
     career.complete(item, flight, v)
     assert.ok(flight.award)
   }
-  assert.equal(new Career(storage).total, 30)
+  assert.equal(new Career(storage).total, assignments.length * 3)
+  assert.equal(new Career(storage).rank, 'Alpenlegende')
+  assert.equal(assignments.length, 15)
   data.set(careerKey, '{"licence":{"best":909}}')
   assert.equal(new Career(storage).total, 0)
   const local = new Career({

@@ -2,6 +2,7 @@ import {
   assignments,
   Career,
   LandingRecords,
+  maxStars,
   medals,
   missionWeather,
   ranks,
@@ -71,6 +72,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     close()
     app.reset()
     restart()
+    if (m.failure) app.flight.failures.trigger(m.failure, app.flight, 0)
   }
   function practiceLanding(code, model) {
     app.spec = fleet.find((a) => a.id === model) ?? app.spec
@@ -87,7 +89,12 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
   function board(selected = career.next, tab = 'missions') {
     open('Karriere', 'career-board', close)
     const h = panel.querySelector('.dialogtitle')
-    const badge = node(h, 'div', 'rank-label', career.rank + '   ·   ' + career.total + ' / 30 ★')
+    const badge = node(
+      h,
+      'div',
+      'rank-label',
+      career.rank + '   ·   ' + career.total + ' / ' + maxStars + ' ★',
+    )
     const closeBtn = h.querySelector('button')
     h.insertBefore(badge, closeBtn)
     const recList = records.entries()
@@ -162,6 +169,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
         'small',
         'kicker',
         type[m.kind] +
+          (m.failure ? ' · Notfall-Szenario' : '') +
           '  /  ' +
           (m.kind === 'trip' ? tour(m.route).from + ' → ' : '') +
           m.code +
@@ -281,7 +289,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
         ? ''
         : (r.score >= last ? '+' : '') + (r.score - last) + ' Punkte zum letzten Versuch'
     const best = r.award
-      ? 'Bestwert ' + r.award.best + '   ·   ' + career.total + ' / 30 ★'
+      ? 'Bestwert ' + r.award.best + '   ·   ' + career.total + ' / ' + maxStars + ' ★'
       : r.personal
         ? r.personal.isNewBest && r.personal.previousBest != null
           ? 'Neuer Bestwert ' + r.personal.best + ' / 100'

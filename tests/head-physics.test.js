@@ -61,3 +61,51 @@ test('HeadPhysics · instrument focus attenuates motion and stays bounded at 20 
     assert.ok(cur.offset.every(Number.isFinite) && Number.isFinite(cur.pitch))
   }
 })
+
+test('HeadPhysics · longitudinal accel/brake, sideslip lateral lean, and pre-stall buffet', () => {
+  const accel = new HeadPhysics()
+  const brake = new HeadPhysics()
+  let aRes
+  let bRes
+  for (let i = 0; i < 40; i++) {
+    aRes = accel.step(
+      1 / 60,
+      { load: 1, roll: 0, speed: i * 0.25, onGround: true },
+      { headShake: true },
+      0,
+    )
+    bRes = brake.step(
+      1 / 60,
+      { load: 1, roll: 0, speed: 40 - i * 0.25, onGround: true },
+      { headShake: true },
+      0,
+    )
+  }
+  assert.ok(aRes.offset[2] < 0, `accel should lean back, got ${aRes.offset[2]}`)
+  assert.ok(bRes.offset[2] > 0, `brake should lean forward, got ${bRes.offset[2]}`)
+
+  const slip = new HeadPhysics()
+  let sRes
+  for (let i = 0; i < 40; i++) {
+    sRes = slip.step(
+      1 / 60,
+      { load: 1, roll: 0, beta: 0.35, speed: 50, onGround: false },
+      { headShake: true },
+      0,
+    )
+  }
+  assert.ok(sRes.offset[0] > 0.002)
+
+  const pre = new HeadPhysics()
+  let peakPre = 0
+  for (let i = 0; i < 30; i++) {
+    const pRes = pre.step(
+      1 / 60,
+      { load: 1, roll: 0, alpha: 0.22, speed: 40, onGround: false },
+      { headShake: true },
+      0,
+    )
+    peakPre = Math.max(peakPre, Math.hypot(...pRes.offset))
+  }
+  assert.ok(peakPre > 0.0005, `expected pre-stall buffet, got ${peakPre}`)
+})

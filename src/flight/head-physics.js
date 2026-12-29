@@ -16,6 +16,9 @@ export class HeadPhysics {
     this.phase = 0
     /** @type {any} */
     this.lastTouch = null
+    /** @type {number | null} */
+    this.lastSpeed = null
+    this.accelZ = 0
   }
 
   reset() {
@@ -27,6 +30,8 @@ export class HeadPhysics {
     this.vz = 0
     this.phase = 0
     this.lastTouch = null
+    this.lastSpeed = null
+    this.accelZ = 0
   }
 
   /**
@@ -52,9 +57,14 @@ export class HeadPhysics {
 
     const load = Number.isFinite(f.load) ? f.load : 1
     const roll = Number.isFinite(f.roll) ? f.roll : 0
-    let targetX = clamp(roll * 0.012, -0.014, 0.014)
+    const beta = Number.isFinite(f.beta) ? f.beta : 0
+    const spd = Number.isFinite(f.speed) ? f.speed : 0
+    const rawAccel = this.lastSpeed == null ? 0 : clamp((spd - this.lastSpeed) / h, -18, 18)
+    this.lastSpeed = spd
+    this.accelZ += (rawAccel - this.accelZ) * Math.min(1, h * 8)
+    let targetX = clamp(roll * 0.012 + beta * 0.018, -0.018, 0.018)
     let targetY = clamp(-(load - 1) * 0.0085, -0.024, 0.022)
-    let targetZ = 0
+    let targetZ = clamp(-this.accelZ * 0.0014, -0.014, 0.014)
 
     const p = this.phase
     if (f.onGround && (f.speed ?? 0) > 1.5) {
@@ -63,9 +73,12 @@ export class HeadPhysics {
       targetX += Math.sin(p * 13.7) * 0.0015 * r
     }
 
+    const alpha = Number.isFinite(f.alpha) ? Math.abs(f.alpha) : 0
+    const preStall = !f.onGround ? clamp((alpha - 0.17) / 0.06, 0, 1) : 0
     const gust = Number(settings?.airMass?.gust ?? 0)
     const shake =
       clamp(gust * 0.0045, 0, 0.009) +
+      preStall * 0.0045 +
       (f.stall ? 0.0055 : 0) +
       clamp(Number(f.shakeImpulse ?? 0) * 0.016, 0, 0.016)
     if (shake > 0) {
