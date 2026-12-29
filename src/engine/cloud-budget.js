@@ -1,6 +1,6 @@
 // Keep the scene, cockpit, HUD and distance samples at the selected quality.
 // Only vary the number of camera rays and only in sustained heavy weather.
-const scales = [1, 0.91, 0.82, 0.74, 0.67]
+const scales = [1, 0.88, 0.76, 0.65, 0.56]
 
 export class CloudBudget {
   constructor(gl) {
@@ -38,18 +38,20 @@ export class CloudBudget {
   sample(now, quality, gpu) {
     const dt = now - this.previous
     this.previous = now
-    if (dt < 1 || dt > 100) {
+    const measured = gpu != null && gpu > 0
+    const maxDt = this.query && measured ? 600 : 100
+    if (dt < 1 || dt > maxDt) {
       this.restart(now)
       return
     }
     // When timing queries are unavailable use only repeated long frames.
     // A display locked at 60 Hz should not trigger the fallback on its own.
-    const measured = gpu != null && gpu > 0
-    if (measured ? gpu > 9.8 || (gpu > 6.8 && dt > 19) : dt > 18) this.slow++
+    if (measured ? gpu > 8.5 || (gpu > 6.2 && dt > 19) : dt > 18) this.slow++
     if (measured ? gpu < 5.8 && dt < 18 : dt < 12) this.fast++
     this.count++
     const age = now - this.window
-    if (age < 1050 || this.count < 20) return
+    const minCount = this.query && measured ? 4 : 20
+    if (age < 1050 || this.count < minCount) return
     const limit = [4, 3, 4][quality] ?? 3
     if (this.slow > this.count * 0.43 && this.level < limit) {
       this.level++

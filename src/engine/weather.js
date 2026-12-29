@@ -87,7 +87,7 @@ export function lighting(
         (weather === 5 ? 0.795 : 1),
     visibility: live?.visibility ?? range * [0.8, 1, 1.14][quality],
     cloudLayer: [bottom, bottom + (summit - base) * cloudDepth * layerScale],
-    steps: [36, 72, 94][quality],
+    steps: [32, 56, 72][quality],
   }
 }
 export const airGLSL = `
@@ -355,7 +355,7 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   // Integrate extinction towards the sun in increasingly broad steps.
   float a=densityAt(p+sun*79.,lod*.91);
   float b=densityAt(p+sun*321.,.0);
-  float c=densityAt(p+sun*1090.,.0);
+  float c=a+b>1.35?1.:densityAt(p+sun*1090.,.0);
   float tau=.54*den+1.73*a+2.74*b+3.11*c;
   float direct=exp(-tau);
   // Successive scattering orders broaden the forward lobe. Anisotropy
@@ -470,7 +470,8 @@ void main(){
      vec3 p=eye+rd*d;
      float height=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
      float lod=1.-smoothstep(21000.,54000.,d);
-     float den=densityAt(p,lod,margin);
+     float sampleLod=probe>0.?lod:0.;
+     float den=densityAt(p,sampleLod,margin);
      if(probe<=0.&&(den>.00035||margin>-.055)){
        // Revisit the whole interval and the preceding edge, even when
        // the first few samples are transparent.

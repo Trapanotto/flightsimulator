@@ -66,8 +66,9 @@ export class PhotoAtlas {
   prepare(world, cam, quality) {
     if (!quality || !world.drawList?.length) return
     const now = performance.now()
-    if (now - this.time < 420) return
-    const size = quality === 2 ? 3072 : 2048,
+    const cooldown = cam.pos[1] > 1100 ? 750 : 420
+    if (now - this.time < cooldown) return
+    const size = quality === 2 ? 2048 : 1536,
       radius = quality === 2 ? 5000 : 3400
     const unit = 128
     const x = Math.round(cam.pos[0] / unit) * unit,

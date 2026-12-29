@@ -118,15 +118,16 @@ export class LakeMirror {
     const changed = w !== this.w || h !== this.h
     const last = this.previous
     const now = performance.now()
+    const moveLimit = Math.max(12, Math.abs(eye[1] - level) * 0.04)
     const dirty =
       changed ||
       this.hdr !== hdr ||
       !last ||
       last.level !== level ||
-      now - this.stamp > (buildings?.transitioning ? 48 : 80) ||
+      now - this.stamp > (buildings?.transitioning ? 64 : 120) ||
       last.weather !== revision ||
       Math.abs(last.pulse - u.pulse) > 0.15 ||
-      Math.hypot(...sub(eye, last.eye)) > 6 ||
+      Math.hypot(...sub(eye, last.eye)) > moveLimit ||
       dot(last.f, cam.f) < 0.9999 ||
       dot(last.r, cam.r) < 0.9998 ||
       Math.abs(last.lens[0] - lens[0]) > 0.01
@@ -173,10 +174,10 @@ export class LakeMirror {
         viewport: [w, h],
         aerialObjects: 1,
         frame: this.revision++ % 256,
-        steps: quality === 2 ? 57 : 39,
+        steps: quality === 2 ? 36 : 26,
       }
       // Terrain and windows need better resolution than soft cloud edges.
-      this.clouds.render(reflection, Math.ceil(w * 0.86), Math.ceil(h * 0.86), revision + '/' + level)
+      this.clouds.render(reflection, Math.ceil(w * 0.68), Math.ceil(h * 0.68), revision + '/' + level)
       gl.viewport(0, 0, w, h)
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
       gl.clear(gl.DEPTH_BUFFER_BIT)

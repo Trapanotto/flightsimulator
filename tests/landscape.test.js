@@ -58,6 +58,14 @@ test('Hohe CPU-Last bei schnellen Wolken löst keine unnötige Absenkung aus', (
   assert.equal(budget.level, 0)
 })
 
+test('CloudBudget senkt Auflösung bei langsamen GPU-Timer-Samples trotz 8-Frame-Abständen', () => {
+  const budget = new CloudBudget()
+  budget.query = {}
+  let t = 0
+  for (let i = 0; i < 12; i++) budget.sample((t += 150), 2, 18)
+  assert.ok(budget.level >= 1, `expected cloudBudget level >= 1, got ${budget.level}`)
+})
+
 test('Waldgruppen erhalten alle Bäume und unterscheiden Nahbereich, Ferne und verdeckte Hänge', () => {
   const points = []
   for (let i = 0; i < 50; i++) {

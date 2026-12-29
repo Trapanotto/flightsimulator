@@ -212,12 +212,15 @@ export class Environment {
     const gl = this.gl
     if (!this.capture) this.allocate()
     const far = this.eye && Math.hypot(...u.eye.map((v, i) => v - this.eye[i])) > 2500
-    const fresh = this.key !== revision || far || !this.ready
-    if (fresh) {
+    const reset = this.key !== revision || !this.ready
+    if (reset) {
       this.key = revision
       this.step = 0
       this.fresh = true
       for (let i = 0; i <= probeLevels + 1; i++) this.advance(world, u)
+    } else if (far) {
+      this.wait = 0
+      this.advance(world, u)
     } else if (this.wait > 0) this.wait--
     else this.advance(world, u)
     this.receive()
@@ -228,7 +231,7 @@ export class Environment {
     gl.bindVertexArray(null)
     const target = this.pixels ? balanceSky(this.pixels, base) : base
     this.sky =
-      this.sky && !fresh
+      this.sky && !reset
         ? this.sky.map((c, i) => c.map((v, k) => v + (target[i][k] - v) * 0.06))
         : target
     u.environmentPower = 1

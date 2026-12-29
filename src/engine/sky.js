@@ -527,7 +527,7 @@ export class Atmosphere {
     gl.clear(gl.DEPTH_BUFFER_BIT)
     this.cloudShadow.update(uniforms, settings.quality, revision)
     const scale =
-      [0.48, 0.675, 0.88][settings.quality] *
+      [0.46, 0.56, 0.66][settings.quality] *
       this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))

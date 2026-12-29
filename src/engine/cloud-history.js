@@ -28,10 +28,10 @@ vec4 lowDeck(vec3 ray,out float moment,out float first){
  float reach=mix(19800.,13500.,fractus.z);
  float a=max(0.,min(t.x,t.y)),b=min(reach,max(t.x,t.y));
  if(b<=a)return low;
- float n=steps>80.?24.:steps>45.?18.:9.;
+ float n=steps>65.?18.:steps>45.?14.:8.;
  // At grazing angles a single sample can span a whole drifting cloud.
  // Reserve extra samples for those long rays; vertical views cost as before.
- n+=floor((steps>45.?22.:13.)*smoothstep(2300.,10400.,b-a));
+ n+=floor((steps>45.?15.:9.)*smoothstep(2300.,10400.,b-a));
  float stride=(b-a)/n;
  uvec2 xy=uvec2(gl_FragCoord.xy);
  uint seed=xy.x*1664525u+xy.y*1013904223u;
