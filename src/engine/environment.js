@@ -155,6 +155,8 @@ export class Environment {
     this.cycle = 0
     this.power = 0
     this.sky = null
+    this.lastReadback = -Infinity
+    this.fenceAge = 0
   }
   allocate() {
     const gl = this.gl
@@ -217,12 +219,12 @@ export class Environment {
       this.key = revision
       this.step = 0
       this.fresh = true
-      for (let i = 0; i <= probeLevels + 1; i++) this.advance(world, u)
+      for (let i = 0; i <= probeLevels + 1; i++) this.advance(world, u, quality)
     } else if (far) {
       this.wait = 0
-      this.advance(world, u)
+      this.advance(world, u, quality)
     } else if (this.wait > 0) this.wait--
-    else this.advance(world, u)
+    else this.advance(world, u, quality)
     this.receive()
     gl.activeTexture(gl.TEXTURE0 + environmentUnit)
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.cubes[this.cycle])
@@ -237,13 +239,13 @@ export class Environment {
     u.environmentPower = 1
     u['skyCube[0]'] = this.sky.flat()
   }
-  advance(world, u) {
+  advance(world, u, quality = 1) {
     if (this.step < 6) this.face(world, u, this.step)
     else this.convolve(this.step - 6)
     this.step++
     if (this.step > 7) {
       this.step = 0
-      this.wait = 10
+      this.wait = quality === 2 ? 28 : 60
       this.ready = true
       this.fresh = false
     }
@@ -342,7 +344,11 @@ export class Environment {
     gl.viewport(0, 0, 6, 1)
     this.diffuse.use({ source: 0 })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    if (!this.fence) {
+    const now = performance.now()
+    const needReadback = !this.pixels || this.fresh || now - this.lastReadback > 8000
+    if (!this.fence && needReadback) {
+      this.lastReadback = now
+      this.fenceAge = 4
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.transfer)
       gl.readPixels(0, 0, 6, 1, gl.RGBA, gl.FLOAT, 0)
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
@@ -353,7 +359,12 @@ export class Environment {
   // Collect the six averages once the GPU has finished them, never waiting.
   receive() {
     const gl = this.gl
-    if (!this.fence || gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return
+    if (!this.fence) return
+    if (this.fenceAge > 0) {
+      this.fenceAge--
+      return
+    }
+    if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return
     gl.deleteSync(this.fence)
     this.fence = null
     this.pixels ??= new Float32Array(24)

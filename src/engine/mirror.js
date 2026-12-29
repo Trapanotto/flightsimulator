@@ -124,12 +124,13 @@ export class LakeMirror {
       this.hdr !== hdr ||
       !last ||
       last.level !== level ||
-      now - this.stamp > (buildings?.transitioning ? 64 : 120) ||
+      now - this.stamp >
+        (buildings?.transitioning ? (quality === 2 ? 64 : 90) : quality === 2 ? 120 : 180) ||
       last.weather !== revision ||
       Math.abs(last.pulse - u.pulse) > 0.15 ||
       Math.hypot(...sub(eye, last.eye)) > moveLimit ||
-      dot(last.f, cam.f) < 0.9999 ||
-      dot(last.r, cam.r) < 0.9998 ||
+      dot(last.f, cam.f) < (quality === 2 ? 0.9999 : 0.9997) ||
+      dot(last.r, cam.r) < (quality === 2 ? 0.9998 : 0.9995) ||
       Math.abs(last.lens[0] - lens[0]) > 0.01
     gl.activeTexture(gl.TEXTURE13)
     gl.bindTexture(gl.TEXTURE_2D, this.color)

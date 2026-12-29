@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.27** (Dezember 2026) führt ein **GPU-kostenbasiertes `UploadBudget` (`push(..., cost)` + `drain(..., maxCost)`)** ein und steigert die reale **Apple-M4-Streaming-Leistung (`105 m/s`, *Wolkentürme*) um +14 % FPS auf *Hoch* (`36 → 41`) und +32 % FPS auf *Ultra* (`25 → 33`)**.
+Trapanotto Flight Simulator **0.28** (Dezember 2026) beseitigt die **`100,6 ms`-Sync-Stalls in `Environment.receive()` (`gl.getBufferSubData`)**, steigert *Hoch* auf der echten **Apple M4 GPU auf `50 FPS` (+39 % seit v0.26)** und senkt die **`> 33,4 ms`-Stotterer um −87 % (`67 → 9` Frames)**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.27 (Dezember 2026)
+## Stand der Version 0.28 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| `Environment.receive()`-Stall behoben | Der Sub-Pass-Profiler auf der Apple M4 wies **`env.receive()` (`100,6 ms` max, `37,6 ms` P95, `11×` in 6 s)** als Hauptursache der Spikes in `sky.render()` nach. `src/engine/environment.js`: `4`-Frame-`fenceAge` vor `getSyncParameter`, Readback-Throttling (`8 s` / Wetterwechsel / erster Frame) und längere Cubemap-Pausen (`60` auf *Hoch* / `28` auf *Ultra*). `src/engine/mirror.js`: leicht geglättete `dirty`-Schwellen auf *Hoch* (`180 ms`, `0.9997`/`0.9995`). Service Worker auf `trapanotto-v0.28.0`. |
+| Apple-M4-Vergleich (`streaming-bench`, `105 m/s`, `Wolkentürme`) | *Hoch*: **`36 → 41 → 50 FPS` (+39 %)** · Median **`25,2 → 18,7 → 18,4 ms` (−27 %)** · P95 **`66,8 → 53,5 → 29,9 ms` (−55 %)** · P99 **`110,6 → 112,6 → 57,5 ms` (−48 %)** · Frames `> 33,4 ms`: **`67 (23 %) → 59 (18 %) → 9 (2,2 %)` (−87 %)**. *Ultra*: P99 **`248,6 → 194,1 → 138,9 ms` (−44 %)**, P95 **`93,9 → 72,8 ms`**, `glError: 0`. |
+
+## Rückblick auf Version 0.27 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.27** (Dezember 2026) führt ein **GPU-kostenbasiertes `UploadBudget` (`push(..., cost)` + `drain(..., maxCost)`)** ein und steigert die reale **Apple-M4-Streaming-Leistung (`105 m/s`, *Wolkentürme*) um +14 % FPS auf *Hoch* (`36 → 41`) und +32 % FPS auf *Ultra* (`25 → 33`)**.
+
+### Übersicht Version 0.27
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
