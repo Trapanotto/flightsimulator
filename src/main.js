@@ -31,7 +31,6 @@ import { weatherAt } from './engine/weather.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
 import { AtcController } from './flight/atc.js'
-import { ChallengeSession } from './flight/challenges.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
@@ -41,7 +40,6 @@ import { runway, landingReport } from './world/runway.js'
 import { Circuit } from './flight/circuit.js'
 import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
 import { FieldLights } from './world/airfield.js'
-import { Showcase } from './flight/showcase.js'
 import { incompleteApproach } from './flight/approach.js'
 import { follow } from './flight/aerobatics.js'
 import { Walk } from './flight/walk.js'
@@ -196,6 +194,10 @@ const loadPeople = () => (peopleLoading ??= import('./flight/people.js').then((m
 let impactMod = null
 let impactLoading = null
 const loadImpact = () => (impactLoading ??= import('./flight/impact.js').then((m) => (impactMod = m)))
+let ShowcaseClass = null
+let showcaseLoading = null
+const loadShowcase = () =>
+  (showcaseLoading ??= import('./flight/showcase.js').then((m) => (ShowcaseClass = m.Showcase)))
 const instruments = new Instruments($('instruments'))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sound.suspend()
@@ -353,13 +355,14 @@ function reset() {
       : null
   if (app.plan) world.runway = app.circuit.strip
   app.landing = new LandingRecorder(app.plan ? app.circuit.path.dest : world.runway)
-  app.challenge = app.challengeCourse
-    ? new ChallengeSession(
-        app.challengeCourse,
-        world.grid,
-        typeof ui !== 'undefined' ? ui.challenges.splitsFor(app.challengeCourse.id, app.spec.id) : null,
-      )
-    : null
+  app.challenge =
+    app.challengeCourse && typeof ui !== 'undefined'
+      ? ui.challenges.createSession(
+          app.challengeCourse,
+          world.grid,
+          ui.challenges.splitsFor(app.challengeCourse.id, app.spec.id),
+        )
+      : null
   if (app.circuit) app.flight.systems.mapZoom = 10
   if (app.start) app.flight.heading = world.runway.heading
   const stand = app.apron && app.start === 3 && apronAircraft(app.spec) && apronStart(world.runway.code)
@@ -370,7 +373,7 @@ function reset() {
     app.flight.heading += stand.turn
   }
   traffic.reset(app.flight, now)
-  app.showcase = new Showcase(app.flight, app.start)
+  app.showcase = ShowcaseClass ? new ShowcaseClass(app.flight, app.start) : null
   startAreaReady = false
   nextMenuUpdate = 0
   selectRegion()
@@ -1184,10 +1187,16 @@ function cameras(aspect, dt) {
   }
   if (app.view === 6) {
     // The film camera follows the aircraft's real pose.
-    const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
-    const { cam } = app.showcase.camera(f, aspect, zoom, yaw, tilt, elapsed)
-    cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 0.68)
-    return { cam, dir }
+    if (!app.showcase) {
+      if (ShowcaseClass) app.showcase = new ShowcaseClass(app.flight, app.start)
+      else void loadShowcase()
+    }
+    if (app.showcase) {
+      const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
+      const { cam } = app.showcase.camera(f, aspect, zoom, yaw, tilt, elapsed)
+      cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 0.68)
+      return { cam, dir }
+    }
   }
   if (app.view === 5)
     return { cam: inspectCamera(f, dir, app.detail, aspect, zoom, yaw, tilt, world), dir }

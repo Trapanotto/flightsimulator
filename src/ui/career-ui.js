@@ -404,7 +404,7 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     bar.style.setProperty('--offset', clamp(g.side, -40, 40) + '%')
     bar.classList.toggle('far', Math.abs(g.side) > runway.width * 0.5)
   }
-  return { leave, extra, update, log, backToBoard, report }
+  return { board, leave, extra, update, log, backToBoard, report }
 }
 
 // Both tracks share a time axis. The upper graph shows height above the

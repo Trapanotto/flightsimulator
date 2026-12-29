@@ -128,7 +128,7 @@ void main(){
   // their crowns instead of fading to the pale green of the photograph.
   float farWood=smoothstep(1500.,2600.,dist)*smoothstep(.0,.03,raw.g-max(raw.r,raw.b))*
     (1.-smoothstep(.27,.4,dot(raw,vec3(.235,.664,.101))));
-  if(farWood>.01){
+  if(lowPower<.5&&farWood>.01){
     float crowns=noise3(materialPos*vec3(.075,.05,.075))-.5;
     crowns+=.6*(noise3(materialPos*vec3(.21,.13,.21))-.5)*(1.-smoothstep(3.,9.,pixelScale));
     crowns*=1.-smoothstep(9.,26.,pixelScale);
@@ -214,11 +214,14 @@ void main(){
     // Bands of exposed rock interrupt the firn above the snow line.
     // The texture follows world space. Suppress frequencies below a pixel.
     float fine=1.-smoothstep(6.,33.,pixelScale);
-    vec3 fissure=materialPos*vec3(.023,.013,.027);
-    fissure.y+=.21*fissure.x-.31*fissure.z+2.8*ridge+.44*rock;
-    float strata=noise3(fissure*vec3(.27,2.8,.32))-.5;
-    float comb=noise3(fissure*vec3(2.6,.62,1.75))-.5;
-    float reliefNoise=(strata+.76*comb)*fine;
+    float reliefNoise=0.;
+    if(lowPower<.5&&fine>.01){
+      vec3 fissure=materialPos*vec3(.023,.013,.027);
+      fissure.y+=.21*fissure.x-.31*fissure.z+2.8*ridge+.44*rock;
+      float strata=noise3(fissure*vec3(.27,2.8,.32))-.5;
+      float comb=noise3(fissure*vec3(2.6,.62,1.75))-.5;
+      reliefNoise=(strata+.76*comb)*fine;
+    }
     float coverIce=smoothstep(.561,.812,pack*slope+.24*grey+ridge*.42+rock*.31+crag*.26+reliefNoise*.53+runnel*.99);
     // Snow settles in lee pockets before the sun-facing shoulders.
     // Use the unperturbed slope so drifts stay on the same terrain.
@@ -246,7 +249,7 @@ void main(){
     float peak=max(color.r,max(color.g,color.b));
     float bright=max(0.,peak-.72);
     color*=mix(1.,min(1.,(.72+.28*bright/(.28+bright))/max(.001,peak)),max(deposited,smoothstep(1920.,2200.,p.y)));
-    if(ice>.002){
+    if(lowPower<.5&&ice>.002){
       color+=ice*snowRelief(materialPos,n,rd,pixelScale,sunlit,color);
       color=mix(color,iceFractures(materialPos,surfaceNormal,pixelScale,sunlit,color),ice);
     }

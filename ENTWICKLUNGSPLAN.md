@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.29** (Dezember 2026) optimiert die **volumetrischen Wolken-Shader für alle Qualitätsstufen** (`lod > 0,22`-Oktavenguard, weicherer `sun`-LOD, früherer `cloud.a > 0,985`-Abbruch, abgestimmte Ray-Steps/Skalen) und beschleunigt **Ultra auf der Apple M4 GPU auf `43 FPS` (+72 % seit v0.26; P99 `−71 %`)** sowie **Hoch-Median auf `17,6 ms` (P99 `−56 %`)**.
+Trapanotto Flight Simulator **0.30** (Dezember 2026) unterschreitet auf Smartphones erstmals die **1-MB-Marke (`982 KB`, −55,7 % vs. v0.19, −92,2 % seit v0.17)** durch **lazy `career-ui.js` (inkl. `career.css`), `challenge-ui.js` (inkl. `challenges.js`) und `showcase.js`** sowie `lowPower`-Guards in `groundFrag`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.29 (Dezember 2026)
+## Stand der Version 0.30 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Sub-1-MB-Mobilstart | `career-ui.js` (`11,5 KB` + `7,9 KB` CSS), `challenge-ui.js` (`13,4 KB` inkl. `challenges.js`) und `showcase.js` (`2,3 KB`) über schlanke Lazy-Proxys erst bei Klick/Ansicht geladen (`src/ui/ui.js`, `src/ui/career-ui.js`, `src/ui/challenge-ui.js`, `src/main.js`). `tests/career-browser.js` wartet sauber per `waitForSelector('.duty')` auf den Lazy-Chunk. Service Worker auf `trapanotto-v0.30.0`. |
+| Mobiler Alpen-Terrain-Shader | `src/engine/sky-core.js` (`groundFrag`): `lowPower`-Guards vor `farWood`, `strata`/`comb` (Felsbänder) und `snowRelief`/`iceFractures` sparen bis zu 10+ 3D-Noise-Taps pro Pixel auf Smartphones und schwachen GPUs. |
+| Messwerte (`DIST_MOBILE_V30`, `390×844` DPR `3`, `dist/`) | **`totalKB`: 982 KB** (vorher `1’014 KB`, **−32 KB**; v0.19 `2’217 KB`, **−55,7 %**; vor v0.18 `~12,6 MB`, **−92,2 %**) · `main-*.js` **`218,9 KB` (`88,9 KB` gzip)** · alle 11 Lazy-Flags sauber (`hasCareerUi`, `hasChallengeUi`, `hasShowcase`, `hasAudio`, `hasSkyHq`, `hasCockpit`, `hasCity`, `hasVehicles`, `hasSeen`: `false`; `hasWebp: true`). |
+
+## Rückblick auf Version 0.29 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.29** (Dezember 2026) optimiert die **volumetrischen Wolken-Shader für alle Qualitätsstufen** (`lod > 0,22`-Oktavenguard, weicherer `sun`-LOD, früherer `cloud.a > 0,985`-Abbruch, abgestimmte Ray-Steps/Skalen) und beschleunigt **Ultra auf der Apple M4 GPU auf `43 FPS` (+72 % seit v0.26; P99 `−71 %`)** sowie **Hoch-Median auf `17,6 ms` (P99 `−56 %`)**.
+
+### Übersicht Version 0.29
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

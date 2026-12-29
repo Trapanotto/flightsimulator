@@ -1,4 +1,10 @@
-import { CHALLENGES, ChallengeRecords, challengeStartSpot, medalRank } from '../flight/challenges.js'
+import {
+  CHALLENGES,
+  ChallengeRecords,
+  ChallengeSession,
+  challengeStartSpot,
+  medalRank,
+} from '../flight/challenges.js'
 import { fleet, weatherNames, clock } from '../flight/data.js'
 
 const art = ['clear', 'alps', 'low', 'rain', 'tower', 'storm', 'front']
@@ -233,6 +239,7 @@ export function challengeControls(app, panel, { open, close, home, resume, resta
     })
   }
 
+  const createSession = (course, grid, splits) => new ChallengeSession(course, grid, splits)
   if (entry) entry.onclick = () => board()
-  return { board, start, finish, report, leave, extra, splitsFor }
+  return { board, start, finish, report, leave, extra, splitsFor, createSession }
 }

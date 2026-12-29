@@ -1,6 +1,4 @@
 import { instruments } from '../aircraft/fleet-systems.js'
-import { careerControls } from './career-ui.js'
-import { challengeControls } from './challenge-ui.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices } from './flight-menu.js'
 import {
   DEFAULT_KEYBINDS,
@@ -56,8 +54,51 @@ export const notify = (() => {
 })()
 export function interfaceUI(app) {
   const { settings: s } = app
-  const career = careerControls(app, panel, { open, close, home, resume, restart, refresh })
-  const challenges = challengeControls(app, panel, { open, close, home, resume, restart, refresh })
+  const deps = { open, close, home, resume, restart, refresh }
+  let realCareer = null
+  let careerLoading = null
+  const loadCareer = () =>
+    (careerLoading ??= import('./career-ui.js').then(
+      (m) => (realCareer = m.careerControls(app, panel, deps)),
+    ))
+  const careerBtn = $('career')
+  if (careerBtn) careerBtn.onclick = () => void loadCareer().then((c) => c.board())
+  const career = {
+    leave: () => realCareer?.leave(),
+    extra: (stack) => realCareer?.extra(stack),
+    update: (ts) => realCareer?.update(ts),
+    log: (p) => {
+      if (realCareer) return realCareer.log(p)
+      if (app.landing?.result) void loadCareer().then((c) => c.log(p))
+    },
+    backToBoard: () => void loadCareer().then((c) => c.backToBoard()),
+    report: () => {
+      if (realCareer) return realCareer.report()
+      void loadCareer().then((c) => c.report())
+    },
+  }
+  let realChallenges = null
+  let challengesLoading = null
+  const loadChallenges = () =>
+    (challengesLoading ??= import('./challenge-ui.js').then(
+      (m) => (realChallenges = m.challengeControls(app, panel, deps)),
+    ))
+  const challengeBtn = $('challenges')
+  if (challengeBtn) challengeBtn.onclick = () => void loadChallenges().then((c) => c.board())
+  const challenges = {
+    board: (c) => void loadChallenges().then((m) => m.board(c)),
+    start: (c, rec) => void loadChallenges().then((m) => m.start(c, rec)),
+    finish: () => realChallenges?.finish(),
+    report: () => {
+      if (realChallenges) return realChallenges.report()
+      void loadChallenges().then((m) => m.report())
+    },
+    leave: () => realChallenges?.leave(),
+    extra: (stack) => realChallenges?.extra(stack),
+    splitsFor: (id, model) => realChallenges?.splitsFor(id, model) ?? null,
+    createSession: (course, grid, splits) =>
+      realChallenges?.createSession(course, grid, splits) ?? null,
+  }
   let back = null
   let anchor = null
   function close() {

@@ -57,6 +57,7 @@ try {
   await p.waitForSelector('#hangar:not([inert])')
   await p.waitForFunction(() => document.fonts.status === 'loaded')
   await p.click('#career')
+  await p.waitForSelector('.duty')
   assert.equal(await p.locator('.duty').count(), 10)
   await p.locator('.duty').last().click()
   assert.ok(await p.locator('.briefing .primary').isDisabled())
