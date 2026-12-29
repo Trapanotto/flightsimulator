@@ -11,6 +11,7 @@ import {
 import { airports, fleet, weatherNames, clock } from '../flight/data.js'
 import { port, tour } from '../flight/voyage.js'
 import { clamp } from '../engine/math.js'
+import '@fontsource/barlow-condensed/latin-600.css'
 import './career.css'
 
 const type = { landing: 'Landetraining', circuit: 'Platzrunde', trip: 'Streckenflug' }

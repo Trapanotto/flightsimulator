@@ -11,7 +11,6 @@ import {
   weakGraphics,
 } from './engine/pacing.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
-import '@fontsource/barlow-condensed/latin-600.css'
 import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } from './engine/math.js'
 import { cj4Hints } from './aircraft/cj4-systems.js'
 import { tbmHints } from './aircraft/tbm.js'
@@ -19,18 +18,15 @@ import { c172Hints } from './aircraft/c172-systems.js'
 import { apronStart, localPosition } from './world/apron.js'
 import { World } from './world/world.js'
 import { detailViews, inspectCamera } from './flight/inspection.js'
-import { AtmosphereCore } from './engine/sky-core.js'
 import { places, fleet, launch } from './flight/data.js'
 import { Traffic } from './world/traffic.js'
 import { Storm } from './engine/storm.js'
-import { weatherAt } from './engine/weather.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
-import { Instruments } from './ui/hud.js'
 import { runway, landingReport } from './world/runway.js'
 import { Circuit } from './flight/circuit.js'
 import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
@@ -101,7 +97,15 @@ const groundEffectsMod = lazyGl(() => import('./engine/ground-effects.js').then(
 const plumeMod = lazyGl(() => import('./engine/plume.js').then((m) => m.Plume))
 const gatesMod = lazyGl(() => import('./engine/gate-renderer.js').then((m) => m.GateRenderer))
 const taxiGuideMod = lazyGl(() => import('./flight/taxi-guide.js').then((m) => m.TaxiGuide))
-let aircraft = null,
+let sky = null,
+  SkyClass = null,
+  skyLoading = null,
+  weatherAtFn = null,
+  weatherLoading = null,
+  realInstruments = null,
+  instrumentsLoading = null,
+  hudFontLoading = null,
+  aircraft = null,
   AircraftClass = null,
   aircraftLoading = null,
   lights = null,
@@ -112,6 +116,7 @@ let aircraft = null,
   flightObstacles = null,
   footObstacles = null,
   flightSceneLoading = null,
+  flightSceneReady = false,
   cockpit = null,
   CockpitClass = null,
   cockpitLoading = null,
@@ -121,6 +126,15 @@ let aircraft = null,
   interior = null,
   InteriorClass = null,
   interiorLoading = null
+const loadSky = () =>
+  (skyLoading ??= import('./engine/sky-core.js').then((m) => (SkyClass = m.AtmosphereCore)))
+const loadWeather = () =>
+  (weatherLoading ??= import('./engine/weather.js').then((m) => (weatherAtFn = m.weatherAt)))
+const loadInstruments = () =>
+  (instrumentsLoading ??= import('./ui/hud.js').then(
+    (m) => (realInstruments ??= new m.Instruments($('instruments'))),
+  ))
+const loadHudFont = () => (hudFontLoading ??= import('@fontsource/barlow-condensed/latin-600.css'))
 const loadAircraft = () =>
   (aircraftLoading ??= import('./aircraft/aircraft.js').then((m) => (AircraftClass = m.Aircraft)))
 const ensureAircraft = () => {
@@ -145,12 +159,25 @@ const loadObstacles = () =>
     return m
   }))
 function loadFlightScene() {
-  return (flightSceneLoading ??= Promise.all([loadAircraft(), loadLights(), loadObstacles()]).then(
-    () => {
-      ensureAircraft()
-      ensureLights()
-    },
-  ))
+  return (flightSceneLoading ??= Promise.all([
+    loadSky(),
+    loadWeather(),
+    loadAircraft(),
+    loadLights(),
+    loadObstacles(),
+    loadInstruments(),
+    loadHudFont(),
+  ]).then(async () => {
+    const lateBatch = graphicsReady
+    if (lateBatch) startPrograms(gl)
+    if (!sky && SkyClass) sky = new SkyClass(gl, lowStartup)
+    ensureAircraft()
+    ensureLights()
+    if (lateBatch) {
+      await finishPrograms(gl, () => new Promise((r) => requestAnimationFrame(r)))
+    }
+    flightSceneReady = true
+  }))
 }
 const loadCockpit = () =>
   (cockpitLoading ??= import('./aircraft/cockpit.js').then((m) => (CockpitClass = m.Cockpit)))
@@ -311,7 +338,14 @@ function createLiveWeatherProxy(settings, onChange) {
     },
   }
 }
-const instruments = new Instruments($('instruments'))
+const instruments = {
+  get minimap() {
+    return realInstruments?.minimap
+  },
+  draw(state, cam) {
+    realInstruments?.draw(state, cam)
+  },
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sound.suspend()
   else if (settings.sound && app.state !== 'paused' && app.state !== 'ended') sound.resume()
@@ -766,7 +800,7 @@ function keyDown(e) {
   }
   if (code === 'F9' && !app.walk) {
     e.preventDefault()
-    if (!e.repeat) notify(sky.cycleWiper(app.flight))
+    if (!e.repeat && sky) notify(sky.cycleWiper(app.flight))
     return
   }
   if (e.key.toLowerCase() === 'y' && app.plan && !app.walk) {
@@ -1072,7 +1106,8 @@ function finishImpact() {
 }
 function conditionsAt(pos) {
   if (settings.weather === 0 && !settings.live) return settings
-  const airMass = weatherAt(settings, pos, now, world.grid)
+  if (!weatherAtFn) return { ...settings, airMass: null }
+  const airMass = weatherAtFn(settings, pos, now, world.grid)
   return { ...settings, wind: airMass.wind, airMass }
 }
 function startImpact(f, unattended) {
@@ -1127,8 +1162,10 @@ function simulate(dt, ts) {
     if (
       app.state === 'loading' &&
       graphicsReady &&
+      flightSceneReady &&
       world.ready &&
       ground &&
+      sky &&
       aircraft &&
       lights &&
       flightObstacles &&
@@ -1713,17 +1750,14 @@ if (!lowStartup) await prepare(0.05)
 startPrograms(gl)
 // The largest programs go first: the driver compiles them in parallel while
 // the models are being built here.
-const sky = new AtmosphereCore(gl, lowStartup)
-if (!lowStartup) {
-  await sky.loadHighQuality()
-  sky.ensureHighQuality()
-}
 if (!lowStartup) {
   await prepare(0.08)
   await loadBuildings()
   buildings = ensureBuildings()
   await prepare(0.12)
   await loadFlightScene()
+  await sky.loadHighQuality()
+  sky.ensureHighQuality()
   await prepare(0.18)
   await loadCockpit()
   cockpit = ensureCockpit()

@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.36** (Dezember 2026) unterschreitet die **500-KB-Marke** bei der mobilen Erstladung (**`479 KB` gzipped / `776 KB` roh, −137 KB roh und −56 KB gzip in einem Sprint, `26,3×` kleiner als ungebündeltes Dev / ~0,38 s auf 4G!**) durch Verzögerung von **`Aircraft`**, **`FieldLights`** und **`ObstacleScene`** auf `lowStartup`, erzielt einen neuen **Apple-M4-Rekord auf *Hoch* (`56 FPS`, +55,6 % vs. v0.26)** und erweitert **`tsconfig.strict.json` auf `35` Module**.
+Trapanotto Flight Simulator **0.37** (Dezember 2026) senkt die mobile Erstladung auf **`428 KB` gzipped (`651 KB` roh, JS nur noch `132 KB` gzip / `319 KB` roh — −45 % JS in zwei Sprints, `29,4×` kleiner als ungebündeltes Dev / ~0,34 s auf 4G!)** durch Verzögerung von **`AtmosphereCore`**, **`weatherAt`**, **`Instruments` (`hud.js`+`minimap.js`)** und **`barlow-condensed-latin-600.woff2`** auf `lowStartup` sowie Zero-Spread-Uniform-Pfade in `src/aircraft/aircraft.js`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.36 (Dezember 2026)
+## Stand der Version 0.37 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Verzögerte Grafik-/HUD-/Font-Pfade (`src/main.js`, `career-ui.js`) | `sky-core.js` (`59,90 KB`), `weather.js` (`22,54 KB`), `snow-cover.js` (`17,44 KB`), `hud.js`+`minimap.js` (`18,19 KB`) und `barlow-condensed-latin-600.woff2` (`22,30 KB`, auch in `career-ui.js` importiert) werden auf `lowStartup` erst beim Tipp auf **«Fliegen»** via `loadFlightScene()` nachgeladen und asynchron im `lateBatch` kompiliert (**0 eager Shader-Kompilierungen im mobilen Menü!**). `main-*.js`: **`126,39 → 109,30 KB`** (`51,61 → 43,79 KB` gzip). Service Worker auf `trapanotto-v0.37.0`. |
+| Zero-Spread (`src/aircraft/aircraft.js`) | Persistente `_shadowU`, `_wetU` und `_drawU` mit `Object.assign()` in `projectShadow()`, `mirrorOnRunway()` und `draw()` statt drei per-Frame-Objekt-Spreads. |
+| Mobile E2E-Messung (`390×844` DPR `3`, `dist/`) | **`rawKB`: `651 KB`** (vorher `776 KB`, **−125 KB**) · **`gzKB`: `428 KB`** (vorher `479 KB`, **−51 KB**; `46` Requests; `html: 2`, `css: 10`, `woff2: 70`, **`js: 132` (−51 KB!)**, `webp: 212`). `437/437` Tests, `startup-test` PASS (`515–983 ms`), `touch-test` PASS, `ci-smoke` OK (`glError: 0`). |
+
+## Rückblick auf Version 0.36 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.36** (Dezember 2026) unterschreitet die **500-KB-Marke** bei der mobilen Erstladung (**`479 KB` gzipped / `776 KB` roh, −137 KB roh und −56 KB gzip in einem Sprint, `26,3×` kleiner als ungebündeltes Dev / ~0,38 s auf 4G!**) durch Verzögerung von **`Aircraft`**, **`FieldLights`** und **`ObstacleScene`** auf `lowStartup`, erzielt einen neuen **Apple-M4-Rekord auf *Hoch* (`56 FPS`, +55,6 % vs. v0.26)** und erweitert **`tsconfig.strict.json` auf `35` Module**.
+
+### Übersicht Version 0.36
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

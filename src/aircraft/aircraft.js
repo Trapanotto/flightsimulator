@@ -1362,6 +1362,9 @@ export class Aircraft {
     this.shadowSize = lowPower ? 512 : 1024
     this.liverySize = lowPower ? 1024 : 2048
     this._shadowCache = { id: null, v: new Float64Array(22) }
+    this._shadowU = {}
+    this._wetU = {}
+    this._drawU = {}
     this.shader = program(gl, planeVert, planeFrag)
     this.wet = lowPower ? null : program(gl, wetVert, wetFrag)
     this.shadow = program(gl, shadowVert, 'out vec4 frag; void main(){frag=vec4(1.);}')
@@ -1427,12 +1430,10 @@ export class Aircraft {
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    this.shadow.use({
-      ...uniforms,
-      ...rigState(flight),
-      rotation: modelMatrix(orientation),
-      gearScale: 1,
-    })
+    const su = Object.assign(this._shadowU, uniforms, rigState(flight))
+    su.rotation = modelMatrix(orientation)
+    su.gearScale = 1
+    this.shadow.use(su)
     if (flight.wreck) this.drawPieces(this.shadow, flight.wreck, flight.pos, true)
     else {
       this.shadow.set('delta', [0, 0, 0])
@@ -1471,13 +1472,11 @@ export class Aircraft {
     if (surface > -0.3 || flight.pos[1] - flight.ground > 25) return
     const gl = this.gl
     this.wet ??= program(gl, wetVert, wetFrag)
-    this.wet.use({
-      ...uniforms,
-      ...rigState(flight),
-      surface,
-      offset: sub(flight.pos, cam.pos),
-      rotation: modelMatrix(orientation),
-    })
+    const wu = Object.assign(this._wetU, uniforms, rigState(flight))
+    wu.surface = surface
+    wu.offset = sub(flight.pos, cam.pos)
+    wu.rotation = modelMatrix(orientation)
+    this.wet.use(wu)
     gl.enable(gl.DEPTH_TEST)
     this.wet.set('layers', ripples.length)
     // Nearest surface first, so that overlapping parts do not add up.
@@ -1516,29 +1515,26 @@ export class Aircraft {
     gl.enable(gl.DEPTH_TEST)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, tex)
-    shader.use({
-      ...uniforms,
-      ...rigState(flight),
-      inside: inside ? (a.id === 'sport' || a.id === 'falcon' || a.id === 'extra' ? 2 : 1) : 0,
-      aperture: +!!flight.hatch,
-      visit: +!!flight.cabinView,
-      skyhawk: a.id === 'sport' ? (inside || flight.visit172 ? 2 : 1) : 0,
-      reference: sub(flight.pos, cam.pos),
-      ...this.model.marks,
-      lengthScale: a.length / 10,
-      navLights: +(flight.systems?.nav ?? true),
-      landingLight: +!!flight.systems?.landing,
-      offset: sub(flight.pos, cam.pos),
-      rotation: modelMatrix(orientation),
-      local: identity,
-      pivot: [0, 0, 0],
-      skin: 0,
-      sceneColour: 6,
-      sceneReflection: uniforms.reflectionPass ?? 0,
-      gearScale: 1,
-      damage: flight.wreck?.hit.severity ?? 0,
-      alpha: 1,
-    })
+    const du = Object.assign(this._drawU, uniforms, rigState(flight), this.model.marks)
+    du.inside = inside ? (a.id === 'sport' || a.id === 'falcon' || a.id === 'extra' ? 2 : 1) : 0
+    du.aperture = +!!flight.hatch
+    du.visit = +!!flight.cabinView
+    du.skyhawk = a.id === 'sport' ? (inside || flight.visit172 ? 2 : 1) : 0
+    du.reference = sub(flight.pos, cam.pos)
+    du.lengthScale = a.length / 10
+    du.navLights = +(flight.systems?.nav ?? true)
+    du.landingLight = +!!flight.systems?.landing
+    du.offset = du.reference
+    du.rotation = modelMatrix(orientation)
+    du.local = identity
+    du.pivot = [0, 0, 0]
+    du.skin = 0
+    du.sceneColour = 6
+    du.sceneReflection = uniforms.reflectionPass ?? 0
+    du.gearScale = 1
+    du.damage = flight.wreck?.hit.severity ?? 0
+    du.alpha = 1
+    shader.use(du)
     if (flight.wreck) return this.drawPieces(shader, flight.wreck, cam.pos)
     body.draw()
     if (flight.gearPos > 0.04) {
