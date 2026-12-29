@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.25** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’014 KB (−44 KB vs. v0.24, −54 % vs. v0.19, −92 % seit v0.17)** durch **Lazy-Loading von `EngineAudio` (`37,7 KB`), `Impact` (`8,5 KB`) und `people.js` (`4,3 KB`)** in `src/main.js`.
+Trapanotto Flight Simulator **0.26** (Dezember 2026) bestätigt den mobilen Startpfad über **`startup-test`**, misst die **reale Apple-M4-Streaming-Leistung (`streaming-bench`)** und erweitert **`tsconfig.strict.json` auf 32 strikte Module** (`gl.js`, `photo-atlas.js`, `minimap.js`, `load-progress.js` inkl. `response.body`-Null-Guard in `lakes.js`).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.25 (Dezember 2026)
+## Stand der Version 0.26 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| `startup-test` | **PASS** — statisches Menü (`<picture>` `.backdrop` + `.jpg`-Fallback), alle 9 `480 px`-Flotten-Thumbnails (`>= 400 px`), lazy `F1` (`controls-help.js`), Nachladen/Abbruch/WebGL-Fehler (`Menü bedienbar nach 1’265 ms`). |
+| `strictNullChecks` (`32` Module) | `src/engine/gl.js`, `src/world/photo-atlas.js`, `src/ui/minimap.js` und `src/ui/load-progress.js` zu `tsconfig.strict.json` hinzugefügt; fehlender `response.body`-Guard in `src/world/lakes.js:59` behoben. |
+| Apple-M4-Messung (`streaming-bench`, `105 m/s`, `Wolkentürme`) | *Hoch*: **`36 FPS`**, Median `25,2 ms`, P95 `66,8 ms`, P99 `110,6 ms` (`worldUploaded: 299`, `worldDeferred: 0`, `glError: 0`). *Ultra*: **`25 FPS`**, Median `26,0 ms`, P95 `93,9 ms`, P99 `248,6 ms` (`worldUploaded: 618`, `worldDeferred: 0`, `glError: 0`). → Offener Fokus für **v0.27.0**: Upload-Budget/Spikes & Streaming-Glättung unter `105 m/s`. |
+
+## Rückblick auf Version 0.25 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.25** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’014 KB (−44 KB vs. v0.24, −54 % vs. v0.19, −92 % seit v0.17)** durch **Lazy-Loading von `EngineAudio` (`37,7 KB`), `Impact` (`8,5 KB`) und `people.js` (`4,3 KB`)** in `src/main.js`.
+
+### Übersicht Version 0.25
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |

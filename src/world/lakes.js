@@ -55,7 +55,7 @@ export function lakeContains(lake, lon, lat) {
 
 export async function readLakes() {
   const response = await fetch(import.meta.env.BASE_URL + 'seen.bin')
-  if (!response.ok) throw Error('Seendaten fehlen')
+  if (!response.ok || !response.body) throw Error('Seendaten fehlen')
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
   return unpackLakes(await new Response(stream).json())
 }

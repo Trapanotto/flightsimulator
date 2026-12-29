@@ -10,6 +10,7 @@
     "src/audio/engine-loops.js",
     "src/audio/vario.js",
     "src/engine/cloud-budget.js",
+    "src/engine/gl.js",
     "src/engine/ground-light.js",
     "src/engine/math.js",
     "src/engine/pacing.js",
@@ -30,7 +31,10 @@
     "src/flight/pressure.js",
     "src/flight/walk.js",
     "src/flight/wheel-forces.js",
+    "src/ui/load-progress.js",
+    "src/ui/minimap.js",
     "src/ui/settings-store.js",
-    "src/world/live-weather.js"
+    "src/world/live-weather.js",
+    "src/world/photo-atlas.js"
   ]
 }
