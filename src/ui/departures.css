@@ -457,3 +457,18 @@ dialog.launch-options .option {
     min-height: 465px;
   }
 }
+/* Skip multi-pass backdrop blurs over WebGL2 on touch/mobile GPUs. */
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  .setup-panel,
+  .launchbar {
+    background: #0b1b2ef0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+body.touch-ui .setup-panel,
+body.touch-ui .launchbar {
+  background: #0b1b2ef0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

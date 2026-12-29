@@ -56,3 +56,61 @@ test('Instruments.due throttles unchanged frames without allocating scene string
     globalThis.innerHeight = prevH
   }
 })
+
+test('syncShadowCache skips redundant FBO redraws when aircraft and sun are unchanged', async () => {
+  const { syncShadowCache } = await import('../src/aircraft/aircraft.js')
+  const cache = { id: null, v: new Float64Array(22) }
+  const makeOri = (rx = 1) => ({ r: [rx, 0, 0], u: [0, 1, 0], f: [0, 0, 1] })
+  const light = [0.4, 0.8, 0.44]
+  const flight = {
+    gearPos: 1,
+    hatch: 0,
+    spin: 0,
+    wreck: null,
+    systems: {
+      compression: 0.1,
+      flapPosition: 0,
+      roll: 0,
+      pitch: 0,
+      yaw: 0,
+      fleet: { deployment: 0, extension: 0 },
+    },
+  }
+
+  // First frame always renders
+  assert.equal(syncShadowCache(cache, 'c172', makeOri(), light, flight), false)
+  // Exact repeat skips FBO
+  assert.equal(syncShadowCache(cache, 'c172', makeOri(), light, flight), true)
+  // Sub-tolerance jitter skips FBO
+  assert.equal(syncShadowCache(cache, 'c172', makeOri(1.001), [0.401, 0.8, 0.44], flight), true)
+
+  // Orientation change > 0.002 forces re-render
+  assert.equal(syncShadowCache(cache, 'c172', makeOri(0.99), light, flight), false)
+  assert.equal(syncShadowCache(cache, 'c172', makeOri(0.99), light, flight), true)
+
+  // Aircraft switch invalidates cache
+  assert.equal(syncShadowCache(cache, 'tbm', makeOri(0.99), light, flight), false)
+
+  // Gear crossing the 0.04 draw threshold forces re-render
+  flight.gearPos = 0.041
+  assert.equal(syncShadowCache(cache, 'tbm', makeOri(0.99), light, flight), false)
+  flight.gearPos = 0.039
+  assert.equal(syncShadowCache(cache, 'tbm', makeOri(0.99), light, flight), false)
+  assert.equal(syncShadowCache(cache, 'tbm', makeOri(0.99), light, flight), true)
+
+  // Flap / hatch change forces re-render
+  flight.hatch = 0.5
+  assert.equal(syncShadowCache(cache, 'tbm', makeOri(0.99), light, flight), false)
+  flight.systems.flapPosition = 0.25
+  assert.equal(syncShadowCache(cache, 'tbm', makeOri(0.99), light, flight), false)
+
+  // Helicopter tail-rotor spin invalidates cache
+  assert.equal(syncShadowCache(cache, 'heli', makeOri(0.99), light, flight), false)
+  flight.spin = 0.1
+  assert.equal(syncShadowCache(cache, 'heli', makeOri(0.99), light, flight), false)
+
+  // Wreck always forces re-render and clears cache.id
+  flight.wreck = { hit: { severity: 1 } }
+  assert.equal(syncShadowCache(cache, 'heli', makeOri(0.99), light, flight), false)
+  assert.equal(cache.id, null)
+})

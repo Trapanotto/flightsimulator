@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.33** (Dezember 2026) senkt die mobile Erstladung auf **`545 KB` gzipped (`942 KB` roh, −92,5 % vs. v0.17 / ~0,43 s auf 4G)**, behebt den **mobilen Menü-Idle-Loop (`450 ms`)**, drosselt die **GPU hinter dem Pause-Dialog (`~7 FPS`)** und cached den **`revision`-String** in `sky-core.js`.
+Trapanotto Flight Simulator **0.34** (Dezember 2026) eliminiert teure **Vollbild-`backdrop-filter`-Blur-Pässe** auf Touch-/Mobilgeräten (`@media (hover: none) and (pointer: coarse), (max-width: 760px)` und `body.touch-ui`) und cached den **`Aircraft.projectShadow()`-FBO samt `generateMipmap`** im Stillstand und bei unveränderter Sonnen-/Fluglage.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.33 (Dezember 2026)
+## Stand der Version 0.34 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobile GPU Fill-Rate (`style.css`, `departures.css`, `landing-replay.css`) | `backdrop-filter: none` / `-webkit-backdrop-filter: none` für `.setup-panel`, `.launchbar`, `#planner`, `.round`, `dialog:not(.preview)::backdrop`, `#checklist`, `#controlHint` und `dialog.flight-replay` auf Touch-/Mobilgeräten (inkl. Landscape-Smartphones `844×390`), kompensiert durch kontraststarke dunkle Hintergründe (`#0b1b2ef0`, `#0b1929e0`, `rgba(8, 17, 28, 0.94)`). Desktop-Ansicht unverändert. |
+| Schatten-FBO-Cache (`src/aircraft/aircraft.js`) | Zero-Allocation-`syncShadowCache()` mit `Float64Array(22)` überspringt `512²`/`1024²`-Shadow-FBO-Neuaufbau und `gl.generateMipmap(TEXTURE_2D)`, solange Flugzeugmodell, Lage (`<= 0.002`), Sonne (`<= 0.002`), Fahrwerk (inkl. `0.04`-Schwelle), Tür, Klappen/Spoiler, Steuerflächen, Kompression und Heli-Heckrotor unverändert sind (Wrack erzwingt immer Neuberechnung). Mit Unit-Tests in `tests/gl-perf.test.js`. Service Worker auf `trapanotto-v0.34.0`. |
+
+## Rückblick auf Version 0.33 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.33** (Dezember 2026) senkt die mobile Erstladung auf **`545 KB` gzipped (`942 KB` roh, −92,5 % vs. v0.17 / ~0,43 s auf 4G)**, behebt den **mobilen Menü-Idle-Loop (`450 ms`)**, drosselt die **GPU hinter dem Pause-Dialog (`~7 FPS`)** und cached den **`revision`-String** in `sky-core.js`.
+
+### Übersicht Version 0.33
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

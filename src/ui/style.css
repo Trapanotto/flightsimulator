@@ -1269,3 +1269,58 @@ dialog.preview .live-weather {
 .radio-entry.is-traffic {
   border-left-color: #ffc96e;
 }
+/* Skip multi-pass fullscreen backdrop blurs over WebGL2 on touch/mobile GPUs. */
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  #planner {
+    background: #0b1929e0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .round {
+    background: rgba(12, 25, 42, 0.78);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .launchbar {
+    background: #0b1b2ef0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  dialog:not(.preview)::backdrop {
+    background: rgba(3, 12, 28, 0.62);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #checklist,
+  #controlHint {
+    background: rgba(8, 17, 28, 0.94);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+body.touch-ui #planner {
+  background: #0b1929e0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.touch-ui .round {
+  background: rgba(12, 25, 42, 0.78);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.touch-ui .launchbar {
+  background: #0b1b2ef0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.touch-ui dialog:not(.preview)::backdrop {
+  background: rgba(3, 12, 28, 0.62);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.touch-ui #checklist,
+body.touch-ui #controlHint {
+  background: rgba(8, 17, 28, 0.94);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

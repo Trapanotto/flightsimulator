@@ -59,3 +59,15 @@ dialog.flight-replay::backdrop {
     font-size: 12px;
   }
 }
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  dialog.flight-replay {
+    background: #071524f5;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+body.touch-ui dialog.flight-replay {
+  background: #071524f5;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

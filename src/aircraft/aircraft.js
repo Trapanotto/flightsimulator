@@ -1276,12 +1276,92 @@ void main(){
 // Sideways and lengthwise shift of each layer per metre of height.
 const ripples = [-3, -2, -1, 0, 1, 2, 3].map((i) => [0.035 * (((i * 3 + 14) % 7) - 3), 0.09 * i])
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+// Zero-allocation check whether the aircraft shadow FBO can be reused as-is.
+// Returns true when unchanged (skip render + generateMipmap); updates cache otherwise.
+const shadowTols = [
+  0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.005, 0.005,
+  0.01, 0.01, 0.01, 0.01, 0.03, 0.03, 0.03, 0.05,
+]
+export function syncShadowCache(cache, id, orientation, light, flight) {
+  if (flight.wreck) {
+    cache.id = null
+    return false
+  }
+  const sys = flight.systems
+  const r = orientation.r,
+    u = orientation.u,
+    f = orientation.f
+  const gearRaw = flight.gearPos > 0.04 ? flight.gearPos : 0
+  const gearOn = gearRaw > 0 ? 1 : 0
+  const door = flight.hatch || 0
+  const comp = sys?.compression ?? 0
+  const flap = sys?.flapPosition ?? 0
+  const deploy = sys?.fleet?.deployment ?? 0
+  const ext = sys?.fleet?.extension ?? 0
+  const roll = sys?.roll ?? 0
+  const pitch = sys?.pitch ?? 0
+  const yaw = sys?.yaw ?? 0
+  const spin = id === 'heli' ? flight.spin : 0
+  const v = cache.v
+  let same = cache.id === id && (v[12] > 0 ? 1 : 0) === gearOn
+  if (same) {
+    same =
+      Math.abs(v[0] - r[0]) <= shadowTols[0] &&
+      Math.abs(v[1] - r[1]) <= shadowTols[1] &&
+      Math.abs(v[2] - r[2]) <= shadowTols[2] &&
+      Math.abs(v[3] - u[0]) <= shadowTols[3] &&
+      Math.abs(v[4] - u[1]) <= shadowTols[4] &&
+      Math.abs(v[5] - u[2]) <= shadowTols[5] &&
+      Math.abs(v[6] - f[0]) <= shadowTols[6] &&
+      Math.abs(v[7] - f[1]) <= shadowTols[7] &&
+      Math.abs(v[8] - f[2]) <= shadowTols[8] &&
+      Math.abs(v[9] - light[0]) <= shadowTols[9] &&
+      Math.abs(v[10] - light[1]) <= shadowTols[10] &&
+      Math.abs(v[11] - light[2]) <= shadowTols[11] &&
+      Math.abs(v[12] - gearRaw) <= shadowTols[12] &&
+      Math.abs(v[13] - door) <= shadowTols[13] &&
+      Math.abs(v[14] - comp) <= shadowTols[14] &&
+      Math.abs(v[15] - flap) <= shadowTols[15] &&
+      Math.abs(v[16] - deploy) <= shadowTols[16] &&
+      Math.abs(v[17] - ext) <= shadowTols[17] &&
+      Math.abs(v[18] - roll) <= shadowTols[18] &&
+      Math.abs(v[19] - pitch) <= shadowTols[19] &&
+      Math.abs(v[20] - yaw) <= shadowTols[20] &&
+      Math.abs(v[21] - spin) <= shadowTols[21]
+    if (same) return true
+  }
+  cache.id = id
+  v[0] = r[0]
+  v[1] = r[1]
+  v[2] = r[2]
+  v[3] = u[0]
+  v[4] = u[1]
+  v[5] = u[2]
+  v[6] = f[0]
+  v[7] = f[1]
+  v[8] = f[2]
+  v[9] = light[0]
+  v[10] = light[1]
+  v[11] = light[2]
+  v[12] = gearRaw
+  v[13] = door
+  v[14] = comp
+  v[15] = flap
+  v[16] = deploy
+  v[17] = ext
+  v[18] = roll
+  v[19] = pitch
+  v[20] = yaw
+  v[21] = spin
+  return false
+}
 export class Aircraft {
   constructor(gl, lowPower = false) {
     this.gl = gl
     this.lowPower = lowPower
     this.shadowSize = lowPower ? 512 : 1024
     this.liverySize = lowPower ? 1024 : 2048
+    this._shadowCache = { id: null, v: new Float64Array(22) }
     this.shader = program(gl, planeVert, planeFrag)
     this.wet = lowPower ? null : program(gl, wetVert, wetFrag)
     this.shadow = program(gl, shadowVert, 'out vec4 frag; void main(){frag=vec4(1.);}')
@@ -1316,6 +1396,7 @@ export class Aircraft {
       this.model = createPlane(gl, a, false, variant, this.liverySize)
       this.id = a.id
       this.liveryVariant = variant
+      this._shadowCache.id = null
     } else if (this.liveryVariant !== variant) {
       gl.deleteTexture(this.model.tex)
       this.model.tex = livery(gl, a, this.liverySize, variant)
@@ -1339,6 +1420,7 @@ export class Aircraft {
       shadowAmount: 1 - clamp((altitude - 9) / 155),
     }
     if (uniforms.shadowAmount <= 0.001) return uniforms
+    if (syncShadowCache(this._shadowCache, a.id, orientation, light, flight)) return uniforms
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target)
     gl.viewport(0, 0, this.shadowSize, this.shadowSize)
