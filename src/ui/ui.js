@@ -6,7 +6,7 @@ import {
   KEYBIND_LABELS,
   detectGamepad,
 } from '../flight/gamepad.js'
-import { touchText } from './touch.js'
+import { touchText } from './touch-text.js'
 import { icon } from './icons.js'
 import { departureSpot, port, standAt, apronAircraft } from '../flight/voyage.js'
 import { switches } from '../aircraft/systems.js'
@@ -15,8 +15,6 @@ import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
 import { FAILURE_DEFS } from '../flight/failures.js'
-import { ATC_STATIONS } from '../flight/atc.js'
-import { formatMetar } from '../world/live-weather.js'
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 /** @type {HTMLDialogElement} */
@@ -553,7 +551,7 @@ export function interfaceUI(app) {
     if (app.liveWeather.active) {
       const live = s.live
       if (live) {
-        el('code', 'metar-line', panel, formatMetar(app.place?.airport ?? 'LSZH', live))
+        el('code', 'metar-line', panel, app.liveWeather.formatMetar(app.place?.airport ?? 'LSZH', live))
         const grid = el('div', 'live-grid', panel)
         const tiles = [
           [
@@ -774,9 +772,14 @@ export function interfaceUI(app) {
   }
   function radioMenu(back = pause) {
     open('ATC-Funk · Schweiz', '', back)
+    if (!app.atc && app.ensureAtc) {
+      app.ensureAtc().then(() => {
+        if (panel.open) radioMenu(back)
+      })
+    }
     const stInfo = app.atc?.nearestStation(app.world, app.flight)
     const code = stInfo?.code ?? 'LSZH'
-    const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
+    const st = app.atc?.station(code) ?? { callsign: 'Zürich Tower', rwy: '16/34', freq: '118.100' }
     const meta = el('div', 'radio-meta', panel)
     el('span', '', meta, `${st.callsign} · ${code} · Piste ${st.rwy}`)
     el('span', '', meta, `${st.freq} MHz`)

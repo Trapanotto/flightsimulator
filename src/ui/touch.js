@@ -1,4 +1,6 @@
 import { clamp } from '../engine/math.js'
+import { touchText } from './touch-text.js'
+export { touchText }
 
 // Thumb controls for phones and tablets. The left hand moves the power lever,
 // rudder and brake, the right hand the stick. A finger on the scenery looks
@@ -30,15 +32,6 @@ export function walkKeys([x, y], travel = stickTravel) {
   if (x > 0.35 * travel) held.push('KeyD')
   if (held.length && Math.hypot(x, y) > 0.94 * travel) held.push('ShiftLeft')
   return held
-}
-// Messages name keys that a phone does not have. Keep the rest.
-const keyboardHint = /^(?:WASD|[A-Z]|F\d+|Esc|Leertaste|Umschalt)(?:\s|$)|Maus|\bWASD\b/
-export function touchText(text) {
-  const [first, ...rest] = String(text)
-    .replace('Mit ← / →', 'Mit dem Knüppel')
-    .replace(/^WASD\s+/, '')
-    .split(/\s+·\s+/)
-  return [first, ...rest.filter((part) => !keyboardHint.test(part))].join('  ·  ')
 }
 export const leverPower = (start, dy, height) => clamp(start - dy / height)
 

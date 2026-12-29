@@ -1,7 +1,7 @@
 import { clamp } from './math.js'
 import { FrontAtlas } from './front-atlas.js'
 import { valleyFloor } from './valley-floor.js'
-import { windAtAltitude } from '../world/live-weather.js'
+import { windAtAltitude } from './wind-altitude.js'
 
 // Local coordinates in metres. The same storm-relative field is sampled by
 // the flight model and the GPU. The axis is skewed to favour eastbound

@@ -163,6 +163,13 @@ export class AtcController {
   }
 
   /**
+   * Look up static station metadata by ICAO code (falls back to LSZH).
+   * @param {string} code
+   */
+  station(code) {
+    return ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
+  }
+  /**
    * Resolve the closest airport code and horizontal distance (metres) to the aircraft.
    * @param {any} world
    * @param {any} f

@@ -1,9 +1,7 @@
 import { fmsHints } from './flight/fms.js'
 import { instruments as fleetInstruments } from './aircraft/fleet-systems.js'
 import { LandingRecorder } from './flight/career.js'
-import { LiveWeather } from './world/live-weather.js'
 import { startPrograms, finishPrograms, setAnisotropyCap } from './engine/gl.js'
-import { TouchControls } from './ui/touch.js'
 import {
   Pacer,
   graphicsName,
@@ -30,7 +28,6 @@ import { Storm } from './engine/storm.js'
 import { weatherAt } from './engine/weather.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
-import { AtcController } from './flight/atc.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
@@ -42,8 +39,6 @@ import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
 import { FieldLights } from './world/airfield.js'
 import { incompleteApproach } from './flight/approach.js'
 import { follow } from './flight/aerobatics.js'
-import { Walk } from './flight/walk.js'
-import { Boarding, boardingCamera, moveHatch, toggleHatch } from './flight/boarding.js'
 import { keyCommands, switches } from './aircraft/systems.js'
 
 /** @type {(id: string) => any} */
@@ -198,6 +193,85 @@ let ShowcaseClass = null
 let showcaseLoading = null
 const loadShowcase = () =>
   (showcaseLoading ??= import('./flight/showcase.js').then((m) => (ShowcaseClass = m.Showcase)))
+let AtcClass = null
+let atcPromise = null
+function loadAtc() {
+  return (atcPromise ??= import('./flight/atc.js').then((m) => {
+    AtcClass = m.AtcController
+    if (!app.atc) app.atc = new AtcClass()
+    return app.atc
+  }))
+}
+let boardingMod = null
+let boardingPromise = null
+function loadBoarding() {
+  return (boardingPromise ??= Promise.all([
+    import('./flight/boarding.js'),
+    import('./flight/walk.js'),
+  ]).then(([b, w]) => (boardingMod = { ...b, Walk: w.Walk })))
+}
+function createLiveWeatherProxy(settings, onChange) {
+  /** @type {any} */
+  let mod = null
+  /** @type {any} */
+  let instance = null
+  /** @type {Promise<any> | null} */
+  let loading = null
+  let pendingActive = false
+  const load = () =>
+    (loading ??= import('./world/live-weather.js').then((m) => {
+      mod = m
+      instance = new m.LiveWeather(settings, onChange)
+      if (pendingActive && !instance.active) instance.enable()
+      onChange()
+      return instance
+    }))
+  return {
+    get active() {
+      return instance ? instance.active : pendingActive
+    },
+    get failed() {
+      return instance ? instance.failed : false
+    },
+    get status() {
+      return instance ? instance.status : 'Livewetter wird geladen …'
+    },
+    enable() {
+      pendingActive = true
+      if (instance) instance.enable()
+      else void load()
+    },
+    disable() {
+      pendingActive = false
+      instance?.disable()
+    },
+    applyObservation(item, lon, lat, ts) {
+      if (instance) instance.applyObservation(item, lon, lat, ts)
+      else void load().then((w) => w.applyObservation(item, lon, lat, ts))
+    },
+    update(lon, lat, ts) {
+      if (instance) return instance.update(lon, lat, ts)
+      if (pendingActive) return load().then((w) => w.update(lon, lat, ts))
+    },
+    refresh(lon, lat, ts) {
+      if (instance) return instance.refresh(lon, lat, ts)
+      return load().then((w) => w.refresh(lon, lat, ts))
+    },
+    tick(ts) {
+      instance?.tick(ts)
+    },
+    syncClock() {
+      return instance ? instance.syncClock() : false
+    },
+    async loadSwissAirports(airportsMap, ts) {
+      const w = await load()
+      return w.loadSwissAirports(airportsMap, ts)
+    },
+    formatMetar(code, live) {
+      return mod ? mod.formatMetar(code, live) : ''
+    },
+  }
+}
 const instruments = new Instruments($('instruments'))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sound.suspend()
@@ -209,7 +283,7 @@ const app = {
   get elapsed() {
     return now
   },
-  liveWeather: new LiveWeather(settings, () => {
+  liveWeather: createLiveWeatherProxy(settings, () => {
     storm.reset()
     ui.refresh()
   }),
@@ -266,8 +340,13 @@ const app = {
   returnToSeat,
   save,
   audio,
+  ensureAtc: loadAtc,
   atcAction(kind) {
-    const msg = app.atc?.pilotAction(
+    if (!app.atc) {
+      void loadAtc()
+      return null
+    }
+    const msg = app.atc.pilotAction(
       kind,
       app.flight,
       conditionsAt(app.flight.pos),
@@ -283,16 +362,37 @@ const app = {
   },
 }
 const ui = interfaceUI(app)
-const touch = new TouchControls(app, {
-  keys,
-  bindings: () => settings.keybinds,
-  press(code) {
-    if (code[0] === '#') return operate(code.slice(1))
-    const held = keys.has(code)
-    keyDown({ code, key: code.replace('Key', ''), preventDefault() {} })
-    if (!held) keys.delete(code)
+/** @type {any} */
+let touchInstance = null
+/** @type {Promise<any> | null} */
+let touchLoading = null
+const touch = {
+  load() {
+    return (touchLoading ??= import('./ui/touch.js').then(
+      ({ TouchControls }) =>
+        (touchInstance = new TouchControls(app, {
+          keys,
+          bindings: () => settings.keybinds,
+          press(code) {
+            if (code[0] === '#') return operate(code.slice(1))
+            const held = keys.has(code)
+            keyDown({ code, key: code.replace('Key', ''), preventDefault() {} })
+            if (!held) keys.delete(code)
+          },
+        })),
+    ))
   },
-})
+  get drag() {
+    return touchInstance?.drag ?? null
+  },
+  release() {
+    touchInstance?.release()
+  },
+  update(ts) {
+    if (touchInstance) touchInstance.update(ts)
+    else if (settings.touch || app.state === 'flight') void this.load()
+  },
+}
 let now = 0,
   last = 0,
   accumulator = 0,
@@ -343,8 +443,8 @@ function reset() {
     $('error').hidden = true
   }
   storm.reset()
-  app.atc ??= new AtcController()
-  app.atc.reset()
+  if (app.atc) app.atc.reset()
+  else if (AtcClass) app.atc = new AtcClass()
   aircraft?.resetDamage()
   app.flight = new Flight(app.spec, spot, app.start)
   world.runway = runway(world.grid, app.place.airport)
@@ -404,6 +504,8 @@ function begin() {
   nextMenuUpdate = 0
   if (!fromMenu) reset()
   $('error').hidden = true
+  void loadAtc()
+  void touch.load()
   audio()
   notify('')
   launchTime = performance.now()
@@ -499,14 +601,16 @@ function hasBoarding(f) {
 }
 function transfer(to) {
   if (app.walk?.transfer) return
-  if (!app.walk && to !== 'walk' && !peopleMod) {
-    void loadPeople().then(() => transfer(to))
+  if (!boardingMod || (!app.walk && to !== 'walk' && !peopleMod)) {
+    void Promise.all([loadBoarding(), !app.walk && to !== 'walk' ? loadPeople() : null]).then(() =>
+      transfer(to),
+    )
     return
   }
   const f = app.flight
   const frame = app.view === 1 && cockpit ? cockpit.seatedFrame(f) : null
-  const route = new Boarding(f, app.walk, to, yaw, tilt, zoom, frame)
-  const walker = app.walk || (to === 'walk' ? new Walk(f.spec) : new peopleMod.Cabin(f))
+  const route = new boardingMod.Boarding(f, app.walk, to, yaw, tilt, zoom, frame)
+  const walker = app.walk || (to === 'walk' ? new boardingMod.Walk(f.spec) : new peopleMod.Cabin(f))
   walker.transfer = route
   const exit =
     f.spec.id === 'sport' ? 'Ausstieg über die Pilotentür' : 'Ausstieg über die Kabinentreppe'
@@ -530,8 +634,12 @@ function toggleWalk(quick) {
     return notify(
       'Rundgang nur mit Parkbremse und stehendem Propeller · Umschalt + U zum Abstellen und Aussteigen',
     )
+  if (!boardingMod) {
+    void loadBoarding().then(() => toggleWalk(quick))
+    return
+  }
   if (hasBoarding(f)) return transfer('walk')
-  moveTo(new Walk(f.spec), 'Rundgang · WASD gehen · Maus ziehen zum Umsehen')
+  moveTo(new boardingMod.Walk(f.spec), 'Rundgang · WASD gehen · Maus ziehen zum Umsehen')
 }
 function toggleCabin() {
   if (app.walk?.kind === 'cabin') return returnToSeat()
@@ -659,7 +767,11 @@ function keyDown(e) {
       }
     } else {
       if (code === 'KeyE' && hasBoarding(f) && app.walk?.kind === 'walk' && !app.walk.transfer) {
-        return notify(toggleHatch(f), 1500)
+        if (!boardingMod) {
+          void loadBoarding().then(() => notify(boardingMod.toggleHatch(f), 1500))
+          return
+        }
+        return notify(boardingMod.toggleHatch(f), 1500)
       }
       if (code === 'KeyI') return toggleCabin()
       if (code === 'KeyU') return toggleWalk(e.shiftKey)
@@ -1130,7 +1242,7 @@ function cameras(aspect, dt) {
     if (person.transfer) {
       const transit = person.transfer
       const frame = transit.step(f, seconds)
-      const cam = boardingCamera(f, dir, frame, aspect)
+      const cam = boardingMod.boardingCamera(f, dir, frame, aspect)
       person.inside = frame[0] > (a.id === 'sport' ? -0.624 : -0.535)
       if (transit.done) {
         moveTo(
@@ -1150,7 +1262,7 @@ function cameras(aspect, dt) {
       }
       return { cam, dir }
     }
-    if (hasBoarding(f)) moveHatch(f, seconds)
+    if (boardingMod && hasBoarding(f)) boardingMod.moveHatch(f, seconds)
     if (person.kind !== 'jump' || person.landed)
       yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * seconds * 1.79
     tilt = clamp(

@@ -87,6 +87,7 @@ export class Buildings {
     this._houses = []
     this._trees = []
     this._configured = new Set()
+    this._drawUniforms = {}
   }
   get worker() {
     return this.workers[0]?.worker ?? null
@@ -364,7 +365,10 @@ export class Buildings {
     this.timber = 1 - 0.86 * smooth((lon - 9.35) / 0.25)
   }
   draw(cam, uniforms, q, mirror = false, target = null) {
-    uniforms = { ...uniforms, ...this.photos.uniforms, timberShare: this.timber ?? 1 }
+    const u = this._drawUniforms
+    Object.assign(u, uniforms, this.photos.uniforms)
+    u.timberShare = this.timber ?? 1
+    uniforms = u
     const houses = this._houses
     const trees = this._trees
     houses.length = 0

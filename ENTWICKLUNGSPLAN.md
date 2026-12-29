@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.34** (Dezember 2026) eliminiert teure **Vollbild-`backdrop-filter`-Blur-Pässe** auf Touch-/Mobilgeräten (`@media (hover: none) and (pointer: coarse), (max-width: 760px)` und `body.touch-ui`) und cached den **`Aircraft.projectShadow()`-FBO samt `generateMipmap`** im Stillstand und bei unveränderter Sonnen-/Fluglage.
+Trapanotto Flight Simulator **0.35** (Dezember 2026) senkt die mobile Erstladung weiter auf **`535 KB` gzipped (`913 KB` roh, `js`: `240 KB` gzip, −14 KB gzip vs. v0.33)** durch Lazy-Loading von **`live-weather.js`**, **`atc.js`**, **`touch.js`** und **`boarding.js`+`walk.js`** sowie **Zero-Spread-Uniform-Pfade** in `city.js` und `sky-core.js`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.34 (Dezember 2026)
+## Stand der Version 0.35 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Lazy Splits (`main.js`, `ui.js`) | `live-weather.js` (`9,56 KB` Chunk; `windAtAltitude` nach `src/engine/wind-altitude.js` extrahiert), `atc.js` (`9,52 KB` Chunk via `station()` + `ensureAtc`), `touch.js` (`8,01 KB` Chunk; `touchText` nach `src/ui/touch-text.js` extrahiert) sowie `boarding.js` (`4,48 KB`) + `walk.js` (`2,00 KB`) + `c172-cabin.js` (`6,03 KB`) werden erst bei Bedarf/Flugstart geladen. `main-*.js`: **`219,18 → 198,14 KB`** (`89,02 → 81,17 KB` gzip), `weather-*.js`: **`64,36 → 54,70 KB`**. Service Worker auf `trapanotto-v0.35.0`. |
+| Zero-Spread-Uniform-Pfade (`city.js`, `sky-core.js`) | `Buildings.draw()`, `AtmosphereCore.render()` und `AtmosphereCore.overlay()` verwenden persistente Zielobjekte (`_drawUniforms`, `_groundUniforms`, `_overlayUniforms`) mit `Object.assign()` statt pro Frame neue `{ ...uniforms }`-Objekte zu allozieren. |
+| Mobile E2E-Messung (`390×844` DPR `3`, `dist/`) | **`rawKB`: `913 KB`** (vorher `942 KB`, **−29 KB**) · **`gzKB`: `535 KB`** (vorher `545 KB`, **−10 KB**; `html: 2`, `css: 10`, `woff2: 70`, **`js: 240` (−14 KB)**, `webp: 212`). `437/437` Unit-Tests, `startup-test` PASS, `touch-test` PASS, `ci-smoke` OK (`glError: 0`). |
+
+## Rückblick auf Version 0.34 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.34** (Dezember 2026) eliminiert teure **Vollbild-`backdrop-filter`-Blur-Pässe** auf Touch-/Mobilgeräten (`@media (hover: none) and (pointer: coarse), (max-width: 760px)` und `body.touch-ui`) und cached den **`Aircraft.projectShadow()`-FBO samt `generateMipmap`** im Stillstand und bei unveränderter Sonnen-/Fluglage.
+
+### Übersicht Version 0.34
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

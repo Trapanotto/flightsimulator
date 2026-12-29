@@ -400,6 +400,8 @@ export class AtmosphereCore {
     this.lowPower = lowPower
     this._hq = hq
     this._hqPromise = null
+    this._groundUniforms = {}
+    this._overlayUniforms = {}
     this.frame = 0
     this.snowCover = null
     this.cumulusRequested = false
@@ -739,7 +741,9 @@ export class AtmosphereCore {
       uniforms.rain = local.wet
       uniforms.windSpeed = local.wind + 3
     }
-    world.draw(this.ground, { ...uniforms, noiseTex: 6 })
+    const gu = Object.assign(this._groundUniforms, uniforms)
+    gu.noiseTex = 6
+    world.draw(this.ground, gu)
     this.groundCover?.draw(world, uniforms, settings.quality, cam.pos[1] - flight.ground)
     if (local) uniforms.rain = local.rain
     // The terrain already composes the sky and water masks. Draw later
@@ -775,7 +779,9 @@ export class AtmosphereCore {
     gl.disable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
-    const u = { ...uniforms, inCabin: +inside, slipstream: Math.min(160, speed) }
+    const u = Object.assign(this._overlayUniforms, uniforms)
+    u.inCabin = +inside
+    u.slipstream = Math.min(160, speed)
     gl.bindVertexArray(null)
     if (uniforms.rain) {
       if (this.optics.enabled && this.shower) this.shower.draw(u)
