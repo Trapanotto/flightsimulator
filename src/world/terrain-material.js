@@ -3,13 +3,14 @@ import { snowGLSL } from '../engine/snow-cover.js'
 // The shared 64³ volume already supplies the weather and foliage noise.
 // Keep its red channel byte-exact. Central differences in GBA give a
 // coherent normal at each mip without six extra shader reads per layer.
-export function gradientVolume(data) {
+export function gradientVolume(data, size = 64) {
+  const shift = Math.round(Math.log2(size))
   const result = new Uint8Array(data.length * 4)
   for (let i = 0; i < data.length; i++) {
     result[4 * i] = data[i]
     for (let axis = 0; axis < 3; axis++) {
-      const stride = 1 << (axis * 6),
-        mask = 63 * stride
+      const stride = 1 << (axis * shift),
+        mask = (size - 1) * stride
       const base = i & ~mask
       const a = data[base | ((i + stride) & mask)]
       const b = data[base | ((i - stride) & mask)]

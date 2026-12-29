@@ -515,7 +515,7 @@ export class Instruments {
             '   ·   ' +
             world.drawList.length +
             ' TILES   ·   ' +
-            app.buildings.tiles.size +
+            (app.buildings?.tiles.size ?? 0) +
             ' 3D',
           34,
           hudCompact ? 58 : 81,

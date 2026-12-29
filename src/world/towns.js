@@ -3,7 +3,7 @@ export async function readPacked(name) {
   if (!r.ok) throw Error(name + ' ' + r.status)
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
-export function townLights(gl) {
+export function townLights(gl, lazy = false) {
   const tex = gl.createTexture()
   const upload = (w, h, data) => {
     gl.activeTexture(gl.TEXTURE0 + 16)
@@ -16,12 +16,19 @@ export function townLights(gl) {
     gl.activeTexture(gl.TEXTURE0)
   }
   upload(4, 4, new Uint8Array(16))
-  readPacked('settlements')
-    .then((b) => {
-      if (b.byteLength !== 4096 * 3072) throw Error('Lichtdaten')
-      upload(4096, 3072, new Uint8Array(b))
-    })
-    .catch((e) => console.warn('Siedlungen', e))
+  let started = false
+  const load = () => {
+    if (started) return
+    started = true
+    readPacked('settlements')
+      .then((b) => {
+        if (b.byteLength !== 4096 * 3072) throw Error('Lichtdaten')
+        upload(4096, 3072, new Uint8Array(b))
+      })
+      .catch((e) => console.warn('Siedlungen', e))
+  }
+  if (!lazy) load()
+  return load
 }
 // Walls receive the same evening light as the terrain around them: blue in
 // the shade of a mountain, orange where the low sun still reaches them.

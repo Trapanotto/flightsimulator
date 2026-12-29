@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.17** (Dezember 2026) optimiert gezielt **Bildrate, VRAM-Verbrauch und Akkuverbrauch** auf Mobilgeräten und schwachen Laptops (integrierte GPUs, wenig RAM/Kerne) ohne Einbussen in den Stufen *Hoch* und *Ultra*.
+Trapanotto Flight Simulator **0.18** (Dezember 2026) halbiert bzw. drittelt den Startaufwand auf Mobilgeräten und *Leistung*-Systemen drastisch durch **Lazy Shader-/Asset-Ladung** (ohne 6-MB-`cumulus.bin`, `settlements.bin` oder 30+ nicht benötigte Shader beim Start), ergänzt ein physikalisches **Föhn-/Leewellen-Mikrowetter** in den Alpen und rendert den gesamten Strassen- und Schiffsverkehr über **GPU-Instancing** in maximal 3 Draw-Calls.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.17 (Dezember 2026)
+## Stand der Version 0.18 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| Ultra-schneller Mobilstart | Auf *Leistung* / Mobilgeräten startet `Atmosphere` (`src/engine/sky.js`) nur mit den Kern-Shadern und `1×1`-Dummy-Texturen (`bindDummyTextures`); `Optics`, `SunMaps`, `CloudShadow`, `LakeMirror`, `Environment`, `SurfaceMaps`, `GroundCover`, `Shower`, `Windshield`, `WeatherMap`, `cumulus.bin` (6 MB) und `settlements.bin` (2,9 MB, `src/world/towns.js`) werden erst bei Bedarf nachgeladen. Das 3D-Rauschvolumen sinkt von `64³` auf `32³` (`8×` weniger Arbeit & VRAM, `gradientVolume` in `src/world/terrain-material.js`). `Buildings`, `SurfaceTraffic`, `Interior`, `TaxiGuide`, `GroundEffects`, `Plume` und `GateRenderer` starten ebenfalls lazy (`src/main.js`). |
+| Föhn- & Leewellen-Mikrowetter | `foehnEffect()` (`src/engine/weather-front.js`) erzeugt bei starkem Wind (`>= 6 m/s`) im Alpenrelief (> 550 m Talhöhe) periodische Leewellen-Auf-/Abwinde (`±2,2 m/s`, ~9 km Wellenlänge) und zusätzliche Rotor-Böigkeit, gekoppelt an Live- und manuelles Wetter. |
+| GPU-Instancing für Verkehr | `SurfaceTraffic` (`src/world/vehicles.js`) bündelt alle sichtbaren Autos, Lieferwagen und Schiffe in 3 wiederverwendbaren Instanzpuffern und zeichnet sie mit höchstens 3 `gl.drawElementsInstanced`-Calls statt 50–120 Einzel-Draws. |
+| GitHub Pages Deployment | Automatisches Deployment über `.github/workflows/pages.yml` nach `https://trapanotto.github.io/flightsimulator/` nach vollständiger CI-Prüfung (`format:check`, `lint`, `typecheck`, `test`, `build --base=/flightsimulator/`, `ci-smoke`). |
+
+## Rückblick auf Version 0.17 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.17** (Dezember 2026) optimiert gezielt **Bildrate, VRAM-Verbrauch und Akkuverbrauch** auf Mobilgeräten und schwachen Laptops (integrierte GPUs, wenig RAM/Kerne) ohne Einbussen in den Stufen *Hoch* und *Ultra*.
+
+### Übersicht Version 0.17
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |

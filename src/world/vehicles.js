@@ -63,6 +63,53 @@ function box(g, x, y, z, w, h, d, c) {
     x,
   )
 }
+function instancedVehicle(gl, shape) {
+  const vao = gl.createVertexArray()
+  gl.bindVertexArray(vao)
+  const vb = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shape.v), gl.STATIC_DRAW)
+  const ib = gl.createBuffer()
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib)
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(shape.i), gl.STATIC_DRAW)
+  const layout = [3, 3, 4, 2]
+  const stride = 48
+  let off = 0
+  layout.forEach((size, i) => {
+    gl.enableVertexAttribArray(i)
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, off)
+    off += size * 4
+  })
+  const inst = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, inst)
+  for (let i = 0; i < 3; i++) {
+    gl.enableVertexAttribArray(4 + i)
+    gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 48, i * 16)
+    gl.vertexAttribDivisor(4 + i, 1)
+  }
+  gl.bindVertexArray(null)
+  const count = shape.i.length
+  return {
+    vao,
+    buf: inst,
+    count,
+    data: new Float32Array(12 * 16),
+    draw(values) {
+      const n = values.length / 12
+      if (!n) return
+      if (values.length > this.data.length) {
+        let cap = this.data.length
+        while (cap < values.length) cap *= 2
+        this.data = new Float32Array(cap)
+      }
+      this.data.set(values)
+      gl.bindVertexArray(vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, inst)
+      gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, values.length), gl.STREAM_DRAW)
+      gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0, n)
+    },
+  }
+}
 function automobile(gl, van) {
   const g = new Shape()
   panels(
@@ -111,7 +158,7 @@ function automobile(gl, van) {
     }
     if (van) box(g, side * 0.947, 1.442, 0.771, 0.044, 0.45, 1.524, glass)
   }
-  return g.build(gl)
+  return instancedVehicle(gl, g)
 }
 function ferry(gl) {
   const g = new Shape()
@@ -162,7 +209,7 @@ function ferry(gl) {
     for (let z = -15; z <= 16; z += 2.43)
       g.tube([s * 4.394, 2.24, z], [s * 4.394, 3.395, z], 0.05, white)
   }
-  return g.build(gl)
+  return instancedVehicle(gl, g)
 }
 
 const vertex =
@@ -171,24 +218,27 @@ const vertex =
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 material;
-uniform vec3 origin;
-uniform vec2 forward;
-uniform float scale;
-uniform vec2 attitude;
+layout(location=4) in vec4 iOriginScale;
+layout(location=5) in vec4 iOrient;
+layout(location=6) in vec4 iColorBoat;
 flat out vec4 paint;
+flat out vec3 bodyColor;
+flat out float boat;
 out vec3 local,vpos,n;
-vec3 rotateVehicle(vec3 p){
+vec3 rotateVehicle(vec3 p, vec2 forward, vec2 attitude){
  p.xy=mat2(cos(attitude.y),sin(attitude.y),-sin(attitude.y),cos(attitude.y))*p.xy;
  p.yz=mat2(cos(attitude.x),sin(attitude.x),-sin(attitude.x),cos(attitude.x))*p.yz;
  return vec3(-forward.y*p.x-forward.x*p.z,p.y,forward.x*p.x-forward.y*p.z);
 }
 void main(){
  local=pos;
- n=rotateVehicle(normal);
- vpos=origin+rotateVehicle(pos*scale)-eye;
+ n=rotateVehicle(normal,iOrient.xy,iOrient.zw);
+ vpos=iOriginScale.xyz+rotateVehicle(pos*iOriginScale.w,iOrient.xy,iOrient.zw)-eye;
  vpos.y-=dot(vpos.xz,vpos.xz)/12742000.;
  gl_Position=project(vpos,1.,99000.);
  paint=material;
+ bodyColor=iColorBoat.rgb;
+ boat=iColorBoat.a;
 }`
 const fragment =
   viewGLSL +
@@ -196,9 +246,9 @@ const fragment =
   materialsGLSL +
   `
 flat in vec4 paint;
+flat in vec3 bodyColor;
+flat in float boat;
 in vec3 local,vpos,n;
-uniform vec3 bodyColor;
-uniform float boat;
 out vec4 frag;
 void main(){
  vec3 base=paint.a==2.?bodyColor:paint.rgb;
@@ -322,8 +372,9 @@ export class SurfaceTraffic {
     const actors = this.local.update(world, cam, s, u, this.network)
     const lights = [],
       waves = []
+    /** @type {number[][]} */
+    const batches = [[], [], []]
     this.cars = this.boats = 0
-    this.model.use(u)
     for (const v of items) {
       const { x, y, z, dx, dz, ship, visibility, seed } = v
       const pos = [x, y, z]
@@ -354,27 +405,24 @@ export class SurfaceTraffic {
       } else if (ship || distance < detailMax) {
         const phase = u.time * 1.17 + seed * 22
         if (ship) pos[1] += 0.097 * Math.sin(phase)
-        this.model.set(
-          'attitude',
-          ship ? [0.009 * Math.cos(phase), 0.016 * Math.sin(phase * 0.71)] : [v.tilt ?? 0, 0],
+        const attX = ship ? 0.009 * Math.cos(phase) : (v.tilt ?? 0)
+        const attY = ship ? 0.016 * Math.sin(phase * 0.71) : 0
+        const col = ship ? [0.064, 0.168, 0.248] : colors[Math.floor(seed * colors.length)]
+        const bucket = ship ? 2 : seed < 0.186 ? 1 : 0
+        batches[bucket].push(
+          pos[0],
+          pos[1],
+          pos[2],
+          scale,
+          dx,
+          dz,
+          attX,
+          attY,
+          col[0],
+          col[1],
+          col[2],
+          +ship,
         )
-        this.model.set('origin', pos)
-        this.model.set('forward', place.forward)
-        this.model.set('scale', scale)
-        this.model.set('boat', +ship)
-        this.model.set(
-          'bodyColor',
-          ship ? [0.064, 0.168, 0.248] : colors[Math.floor(seed * colors.length)],
-        )
-        const object = this.objects[ship ? 2 : seed < 0.186 ? 1 : 0]
-        object.draw()
-        if (distance < 700)
-          u.movers?.push({
-            id: `${v.seed}-${v.speed}`,
-            pose: [-dz * scale, 0, dx * scale, 0, scale, 0, -dx * scale, 0, -dz * scale],
-            pos: pos.slice(),
-            draw: () => object.draw(),
-          })
       }
       if (Math.max(u.night, u.dusk) > 0.05) {
         const front = dx * delta[0] + dz * delta[2] < 0
@@ -415,6 +463,13 @@ export class SurfaceTraffic {
         lights.push(x, y + (model === 'follow' ? 2.44 : 3.39), z, Math.PI + seed)
       if (model === 'express' && seed === 0) lights.push(x + cos * 8.7, y + 1.7, z + sin * 8.7, 1)
       if (model === 'tower') lights.push(x, y + 129.7, z, -1)
+    }
+    if (batches[0].length || batches[1].length || batches[2].length) {
+      this.model.use(u)
+      for (let k = 0; k < 3; k++) {
+        if (batches[k].length) this.objects[k].draw(batches[k])
+      }
+      gl.bindVertexArray(null)
     }
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)

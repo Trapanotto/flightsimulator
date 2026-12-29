@@ -11,7 +11,7 @@ import { GroundCover } from '../world/ground-cover.js'
 import { cliffGLSL } from '../world/cliff-mesh.js'
 import { SnowCover } from './snow-cover.js'
 import { Optics } from './optics.js'
-import { Environment, skyFillGLSL } from './environment.js'
+import { Environment, analyticSky, environmentUnit, skyFillGLSL, surfaceUnit } from './environment.js'
 import { materialsGLSL, surfaceMaps } from './materials.js'
 import { program } from './gl.js'
 import { runwayShader, numberTexture } from '../world/runway.js'
@@ -346,30 +346,99 @@ void main(){
   vec3 colour=vec3(.82,.887,.96)*(.22+.78*light+.69*pulse);
   frag=vec4(colour,rain*streak*(1.-.49*inCabin));
 }`
+function bindDummyTextures(gl) {
+  for (const unit of [14, 15, 29]) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1, 1)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  }
+  const zero = new Uint8Array(4)
+  for (const unit of [21, 24]) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, zero)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  }
+  gl.activeTexture(gl.TEXTURE0 + surfaceUnit)
+  const arr = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, arr)
+  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, zero)
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+
+  gl.activeTexture(gl.TEXTURE0 + environmentUnit)
+  const cube = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube)
+  for (let i = 0; i < 6; i++) {
+    gl.texImage2D(
+      gl.TEXTURE_CUBE_MAP_POSITIVE_X + i,
+      0,
+      gl.RGBA8,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      zero,
+    )
+  }
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.activeTexture(gl.TEXTURE0)
+}
 export class Atmosphere {
-  constructor(gl) {
+  constructor(gl, lowPower = false) {
     this.gl = gl
-    this.weatherMap = new WeatherMap(gl)
-    this.shower = new Shower(gl)
-    this.windshield = new Windshield(gl)
-    townLights(gl)
-    this.sunMaps = new SunMaps(gl)
+    this.lowPower = lowPower
     this.frame = 0
     this.snowCover = null
-    this.optics = new Optics(gl, full, viewGLSL)
+    this.cumulusRequested = false
+    this.loadTowns = townLights(gl, lowPower)
     this.sky = program(gl, full, viewGLSL + cloudShader)
     this.backdrop = program(gl, full, backdrop)
     this.layers = new CloudPass(gl, full, this.sky)
     this.cloudBudget = new CloudBudget(gl)
-    this.cloudShadow = new CloudShadow(gl, full, viewGLSL)
-    this.mirror = new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
-    this.environment = new Environment(gl, full, this.layers, this.backdrop, this.mirror.terrain)
-    this.surfaces = surfaceMaps(gl, full)
     this.ground = program(gl, groundVert, groundFrag)
     fractureTexture(gl)
-    this.groundCover = new GroundCover(gl, viewGLSL)
     this.drops = program(gl, full, rainFrag)
-    const data = new Uint8Array(64 ** 3)
+    if (lowPower) {
+      bindDummyTextures(gl)
+      this.weatherMap = null
+      this.shower = null
+      this.windshield = null
+      this.sunMaps = null
+      this.cloudShadow = null
+      this.mirror = null
+      this.environment = null
+      this.surfaces = null
+      this.groundCover = null
+      this.optics = { enabled: false, response: { hdr: false }, begin() {}, resolve() {}, finish() {} }
+      this._opticsReal = false
+    } else {
+      this.weatherMap = new WeatherMap(gl)
+      this.shower = new Shower(gl)
+      this.windshield = new Windshield(gl)
+      this.sunMaps = new SunMaps(gl)
+      this.optics = new Optics(gl, full, viewGLSL)
+      this._opticsReal = true
+      this.cloudShadow = new CloudShadow(gl, full, viewGLSL)
+      this.mirror = new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
+      this.environment = new Environment(gl, full, this.layers, this.backdrop, this.mirror.terrain)
+      this.surfaces = surfaceMaps(gl, full)
+      this.groundCover = new GroundCover(gl, viewGLSL)
+    }
+    const noiseSize = lowPower ? 32 : 64
+    const data = new Uint8Array(noiseSize ** 3)
     let seed = 723
     for (let i = 0; i < data.length; i++) {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -379,7 +448,18 @@ export class Atmosphere {
     // the larger, mipmapped gradient texture for the terrain pass only.
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, data)
+    gl.texImage3D(
+      gl.TEXTURE_3D,
+      0,
+      gl.R8,
+      noiseSize,
+      noiseSize,
+      noiseSize,
+      0,
+      gl.RED,
+      gl.UNSIGNED_BYTE,
+      data,
+    )
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.activeTexture(gl.TEXTURE6)
     gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
@@ -387,33 +467,61 @@ export class Atmosphere {
       gl.TEXTURE_3D,
       0,
       gl.RGBA8,
-      64,
-      64,
-      64,
+      noiseSize,
+      noiseSize,
+      noiseSize,
       0,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
-      gradientVolume(data),
+      gradientVolume(data, noiseSize),
     )
     gl.generateMipmap(gl.TEXTURE_3D)
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     this.cloudVolume = gl.createTexture()
-    const upload = (size, cells) => {
-      gl.activeTexture(gl.TEXTURE9)
-      gl.bindTexture(gl.TEXTURE_3D, this.cloudVolume)
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, size, size, size, 0, gl.RGB, gl.UNSIGNED_BYTE, cells)
-      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      gl.activeTexture(gl.TEXTURE0)
+    let cloudSeed = data
+    if (cloudSeed.length < 3 * 32 ** 3) {
+      cloudSeed = new Uint8Array(3 * 32 ** 3)
+      cloudSeed.set(data, 0)
+      cloudSeed.set(data, data.length)
+      cloudSeed.set(data, data.length * 2)
     }
-    upload(32, data.subarray(0, 3 * 32 ** 3))
+    this._uploadCloudVolume(32, cloudSeed.subarray(0, 3 * 32 ** 3))
+    if (!lowPower) this.loadCumulus()
+    gl.activeTexture(gl.TEXTURE0)
+  }
+  _uploadCloudVolume(size, cells) {
+    const gl = this.gl
+    gl.activeTexture(gl.TEXTURE9)
+    gl.bindTexture(gl.TEXTURE_3D, this.cloudVolume)
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, size, size, size, 0, gl.RGB, gl.UNSIGNED_BYTE, cells)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.activeTexture(gl.TEXTURE0)
+  }
+  loadCumulus() {
+    if (this.cumulusRequested) return
+    this.cumulusRequested = true
     fetch(import.meta.env.BASE_URL + 'cumulus.bin', { priority: 'low' })
       .then((r) => r.arrayBuffer())
       .then((buf) => {
         if (buf.byteLength !== 128 ** 3 * 3) throw Error('Unvollständiges Wolkenvolumen')
-        upload(128, new Uint8Array(buf))
+        this._uploadCloudVolume(128, new Uint8Array(buf))
       })
       .catch((e) => console.warn('Wolken im Ersatzmodus', e))
-    gl.activeTexture(gl.TEXTURE0)
+  }
+  ensureHighQuality() {
+    if (this._opticsReal) return
+    const gl = this.gl
+    this._opticsReal = true
+    this.optics = new Optics(gl, full, viewGLSL)
+    this.sunMaps ??= new SunMaps(gl)
+    this.cloudShadow ??= new CloudShadow(gl, full, viewGLSL)
+    this.mirror ??= new LakeMirror(gl, full, viewGLSL, groundVert, this.layers, this.backdrop)
+    this.environment ??= new Environment(gl, full, this.layers, this.backdrop, this.mirror.terrain)
+    this.surfaces ??= surfaceMaps(gl, full)
+    this.groundCover ??= new GroundCover(gl, viewGLSL)
+    this.shower ??= new Shower(gl)
+    this.loadCumulus()
+    this.loadTowns?.()
   }
   render(
     cam,
@@ -438,12 +546,15 @@ export class Atmosphere {
     gl.activeTexture(gl.TEXTURE0)
     const floor = valleyFloor(world.grid, cam.pos)
     const lightState = lighting(settings, floor)
+    if (settings.quality > 0) this.ensureHighQuality()
+    if (lightState.dusk > 0.05 || lightState.night > 0.05) this.loadTowns?.()
     const { sun } = lightState
     const local = settings.weather === 6 ? weatherAt(settings, cam.pos, time, world.grid) : null
-    const frontMotion = this.weatherMap.state(settings, time, cam.pos)
+    if (settings.weather === 6) this.weatherMap ??= new WeatherMap(gl)
+    const frontMotion = this.weatherMap ? this.weatherMap.state(settings, time, cam.pos) : [0, 0, 0, 0]
     this.airframe = flight
     this.direction = direction
-    if (local || lightState.rain)
+    if (this.shower && (local || lightState.rain))
       this.shower.move(cam.pos, time, local?.wind ?? settings.wind, lightState.windAxis)
     const liveSnow = Boolean(
       settings.live &&
@@ -459,6 +570,16 @@ export class Atmosphere {
     const width = gl.drawingBufferWidth,
       height = gl.drawingBufferHeight
     const river = world.grid.pos ? riverFrame(world.grid) : null
+    const sunUniforms = this.sunMaps
+      ? this.sunMaps.update(world, buildings, cam, settings, sun, flight.ground)
+      : {
+          microSun: 29,
+          nearSun: 14,
+          farSun: 15,
+          sunBasis: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          areas: [65, 810, 13200],
+          shadowPass: 0,
+        }
     const uniforms = {
       hdrSky: this.optics.response.hdr && settings.quality > 0,
       streamOrigin: river ? [river.x, river.z, river.k] : [1e6, 1e6, 1],
@@ -471,7 +592,7 @@ export class Atmosphere {
       frontMotion,
       frontSun: frontSun(cam.pos, frontMotion, lightState, (p) => world.visibleSurface(p)),
       frontMap: 21,
-      frontOrigin: this.weatherMap.origin ?? [0, 0],
+      frontOrigin: this.weatherMap?.origin ?? [0, 0],
       towns: 16,
       geoUV: [
         (world.grid.lon - 5.25) / 6,
@@ -479,7 +600,7 @@ export class Atmosphere {
         1 / (6 * world.grid.east),
         1 / (2.8 * world.grid.north),
       ],
-      ...this.sunMaps.update(world, buildings, cam, settings, sun, flight.ground),
+      ...sunUniforms,
       ...strike,
       frame: this.frame++ % 256,
       skyMap: 5,
@@ -538,7 +659,12 @@ export class Atmosphere {
       world.grid.lat,
     ].join('/')
     gl.clear(gl.DEPTH_BUFFER_BIT)
-    this.cloudShadow.update(uniforms, settings.quality, revision)
+    if (this.cloudShadow) this.cloudShadow.update(uniforms, settings.quality, revision)
+    else {
+      uniforms.shadowColumns = 24
+      uniforms.columnPlane = [0, 0, 0, 0]
+      uniforms.columnWind = [0, 0]
+    }
     const scale =
       [0.36, 0.56, 0.66][settings.quality] *
       this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
@@ -546,10 +672,17 @@ export class Atmosphere {
       h = Math.max(1, Math.round(height * scale))
     this.layers.render(uniforms, w, h, revision)
     this.cloudBudget.end()
-    if (settings.quality) this.surfaces()
+    if (settings.quality && this.surfaces) this.surfaces()
     uniforms.motionBlur = settings.motionBlur
-    this.environment.update(world, uniforms, settings.quality, revision, this.optics.response.hdr)
-    this.mirror.render(
+    if (this.environment)
+      this.environment.update(world, uniforms, settings.quality, revision, this.optics.response.hdr)
+    else {
+      uniforms.environmentMap = environmentUnit
+      uniforms.surfaceMaps = surfaceUnit
+      uniforms.environmentPower = 0
+      uniforms['skyCube[0]'] = analyticSky(uniforms).flat()
+    }
+    this.mirror?.render(
       world,
       cam,
       uniforms,
@@ -559,6 +692,10 @@ export class Atmosphere {
       this.optics.response.hdr,
     )
     this.optics.begin(width, height, settings.quality, uniforms, revision)
+    if (!this.optics.enabled) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.bindVertexArray(null)
+    }
     uniforms.reflectionPass = +this.optics.enabled
     gl.viewport(0, 0, width, height)
     this.backdrop.use(uniforms)
@@ -571,7 +708,7 @@ export class Atmosphere {
       uniforms.windSpeed = local.wind + 3
     }
     world.draw(this.ground, { ...uniforms, noiseTex: 6 })
-    this.groundCover.draw(world, uniforms, settings.quality)
+    this.groundCover?.draw(world, uniforms, settings.quality)
     if (local) uniforms.rain = local.rain
     // The terrain already composes the sky and water masks. Draw later
     // objects through the same extinction field as the ground behind them.
@@ -579,13 +716,21 @@ export class Atmosphere {
     return uniforms
   }
   cycleWiper(f) {
+    this.windshield ??= new Windshield(this.gl)
     this.windshield.select(f)
     return this.windshield.water.wiper.cycle(f.systems.master)
   }
   overlay(uniforms, inside, speed, cockpit) {
+    if (
+      !this.windshield &&
+      (uniforms.rain > 0 || (inside && ['liner', 'twin', 'heli'].includes(this.airframe?.spec?.id)))
+    ) {
+      this.windshield = new Windshield(this.gl)
+    }
     const glass = this.windshield
-    glass.update(this.airframe, this.direction, uniforms, inside)
-    const showGlass = inside && (glass.water.count || glass.water.wiper.present)
+    if (!glass && !uniforms.rain) return
+    if (glass) glass.update(this.airframe, this.direction, uniforms, inside)
+    const showGlass = glass && inside && (glass.water.count || glass.water.wiper.present)
     if (!uniforms.rain && !showGlass) return
     const gl = this.gl
     gl.disable(gl.DEPTH_TEST)
@@ -594,7 +739,7 @@ export class Atmosphere {
     const u = { ...uniforms, inCabin: +inside, slipstream: Math.min(160, speed) }
     gl.bindVertexArray(null)
     if (uniforms.rain) {
-      if (this.optics.enabled) this.shower.draw(u)
+      if (this.optics.enabled && this.shower) this.shower.draw(u)
       else {
         this.drops.use(u)
         gl.drawArrays(gl.TRIANGLES, 0, 3)

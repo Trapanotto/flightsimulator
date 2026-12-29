@@ -19,7 +19,7 @@ function background(network, grid, lon, lat, scale) {
     north: lat + size / (2 * north),
     south: lat - size / (2 * north),
   }
-  for (const lake of lakeCandidates(network.lakes ?? [], bounds)) {
+  for (const lake of lakeCandidates(network?.lakes ?? [], bounds)) {
     c.beginPath()
     for (const ring of lake.rings) {
       c.moveTo((ring[0] - lon) * east, (lat - ring[1]) * north)
@@ -37,7 +37,7 @@ function background(network, grid, lon, lat, scale) {
   const roads = [new Path2D(), new Path2D(), new Path2D()]
   for (let x = Math.floor(bounds.west * 10); x <= Math.floor(bounds.east * 10); x++)
     for (let y = Math.floor(bounds.south * 10); y <= Math.floor(bounds.north * 10); y++) {
-      for (const r of network.tiles?.get(x + 1000 * y) ?? []) {
+      for (const r of network?.tiles?.get(x + 1000 * y) ?? []) {
         if (
           !roads[r.kind] ||
           seen.has(r) ||
@@ -86,12 +86,12 @@ export class MiniMap {
     if (
       this.grid !== grid ||
       this.scale !== scale ||
-      this.tiles !== network.tiles ||
+      this.tiles !== network?.tiles ||
       Math.abs(px(this.lon)) > 42 ||
       Math.abs(py(this.lat)) > 42
     ) {
       this.chart = background(network, grid, lon, lat, scale)
-      Object.assign(this, { lon, lat, scale, grid, tiles: network.tiles })
+      Object.assign(this, { lon, lat, scale, grid, tiles: network?.tiles })
     }
     const factor = Math.min(1, width / 865, height / 598)
     c.save()

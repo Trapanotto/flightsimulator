@@ -9,6 +9,7 @@ import {
   bakeFront,
   fieldSize,
   regionalWeather,
+  foehnEffect,
 } from '../src/engine/weather-front.js'
 import { Storm, stormCore } from '../src/engine/storm.js'
 
@@ -163,4 +164,25 @@ test('Regionale Mikrowetterzellen variieren sanft mit Talnebel am Morgen', () =>
     assert.ok(Math.abs(cur.valleyFog - prev.valleyFog) < 0.08)
     prev = cur
   }
+})
+
+test('Föhn- und Leewellen-Mikrowetter wirkt nur bei starkem Wind im alpinen Geländeraster', () => {
+  const samedan = localGrid(9.878102, 46.527025)
+  const calm = { weather: 1, hour: 13, wind: 2 }
+  assert.equal(foehnEffect(calm, [0, 2600, 0], 0, samedan).active, false)
+  assert.equal(foehnEffect({ ...calm, wind: 12 }, [0, 2600, 0], 0, null).active, false)
+
+  const windy = { weather: 1, hour: 13, wind: 12 }
+  let minUp = Infinity
+  let maxUp = -Infinity
+  let maxGust = 0
+  for (let x = 0; x <= 12000; x += 500) {
+    const f = foehnEffect(windy, [x, 2600, 0], 0, samedan)
+    assert.equal(f.active, true)
+    minUp = Math.min(minUp, f.updraft)
+    maxUp = Math.max(maxUp, f.updraft)
+    maxGust = Math.max(maxGust, f.gustDelta)
+  }
+  assert.ok(maxUp > 0.5 && minUp < -0.5, `expected lee-wave oscillation, got [${minUp}, ${maxUp}]`)
+  assert.ok(maxGust > 0.05 && maxGust <= 0.18)
 })

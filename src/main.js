@@ -97,7 +97,15 @@ const settings = /** @type {any} */ (
 )
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
-let aircraft, cockpit, buildings
+let aircraft,
+  cockpit,
+  buildings = null,
+  interior = null,
+  taxiGuide = null,
+  street = null,
+  plume = null,
+  groundEffects = null,
+  gates = null
 const storm = new Storm()
 const traffic = new Traffic()
 let graphicsReady = false
@@ -128,7 +136,7 @@ const app = {
   },
   traffic,
   get network() {
-    return street.network
+    return street?.network ?? null
   },
   world,
   get buildings() {
@@ -1191,8 +1199,10 @@ function render(ts) {
     // No scene draw, scripted aircraft motion or engine sound behind the static menu.
     // Keep the flight's tile tree and GPU resources for the first visible frame.
     if (!startAreaReady) startAreaReady = menuProgress(world, app.lod, ts)
-    if (graphicsReady && startAreaReady)
+    if (graphicsReady && startAreaReady && settings.buildings) {
+      buildings ??= new Buildings(gl)
       buildings.prepare(world, cam, settings, cam.pos[1] - ground, [dir.f[0], dir.f[2], f.speed])
+    }
     if (app.state === 'loading' && graphicsReady && ts - launchTime > 14000) {
       home()
       fault(
@@ -1219,27 +1229,41 @@ function render(ts) {
     heightAt,
     (d, pan) => sound.thunder(d, pan),
   )
-  buildings.prepare(world, cam, settings, app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt, [
-    dir.f[0],
-    dir.f[2],
-    f.speed,
-  ])
+  if (settings.buildings || buildings) {
+    buildings ??= new Buildings(gl)
+    buildings.prepare(world, cam, settings, app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt, [
+      dir.f[0],
+      dir.f[2],
+      f.speed,
+    ])
+  }
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
-  buildings.draw(cam, uniforms, settings.quality, false, sky.optics)
+  buildings?.draw(cam, uniforms, settings.quality, false, sky.optics)
   lights.draw(
     world,
     cam,
-    { ...uniforms, ...buildings.photos.uniforms, grassRows: [0, 4, 8][settings.quality] },
+    {
+      ...uniforms,
+      ...(buildings?.photos.uniforms ?? {}),
+      grassRows: [0, 4, 8][settings.quality],
+    },
     app.circuit?.fieldTraffic,
   )
   if (!replay) {
     traffic.update(f, dir, now, settings, heightAt)
     airspace.draw(traffic, cam, uniforms)
   }
-  street.draw(world, cam, settings, uniforms)
+  if (settings.roadTraffic || settings.ships) {
+    street ??= new SurfaceTraffic(gl)
+    street.draw(world, cam, settings, uniforms)
+  }
   if (!replay) {
+    groundEffects ??= new GroundEffects(gl)
     groundEffects.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
-    taxiGuide.draw(app, uniforms)
+    if (app.circuit?.taxi) {
+      taxiGuide ??= new TaxiGuide(gl)
+      taxiGuide.draw(app, uniforms)
+    }
   }
   // Whoever is falling carries the camera, otherwise the aircraft does.
   uniforms.own = jumped
@@ -1264,12 +1288,21 @@ function render(ts) {
     if (settings.quality && !inside) aircraft.mirrorOnRunway(f, dir, cam, uniforms)
     aircraft.draw(f, dir, cam, uniforms, inside)
   }
-  if (!replay)
+  if (!replay && groundEffects)
     groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
-  if (!replay && app.challenge) gates.draw(app.challenge, { ...uniforms, time: f.time }, now)
-  if (f.wreck && !replay) plume.draw(f.wreck, cam, uniforms, settings.quality)
+  if (!replay && app.challenge) {
+    gates ??= new GateRenderer(gl)
+    gates.draw(app.challenge, { ...uniforms, time: f.time }, now)
+  }
+  if (f.wreck && !replay) {
+    plume ??= new Plume(gl)
+    plume.draw(f.wreck, cam, uniforms, settings.quality)
+  }
   sky.overlay(uniforms, inside, f.speed, cockpit)
-  if (app.walk && !replay) interior.draw(app, cam, uniforms, dir, cockpit, ts)
+  if (app.walk && !replay) {
+    interior ??= new Interior(gl)
+    interior.draw(app, cam, uniforms, dir, cockpit, ts)
+  }
   if (inside) cockpit.draw(app, uniforms, dir, ts)
   sky.optics.finish(uniforms, settings.quality)
   if (replay) {
@@ -1366,28 +1399,33 @@ $('hangar').inert = false
 
 // The interactive menu and the terrain workers are running before the first
 // batch of scene shaders. All batches yield to input and to the tile queue.
-await prepare(0.05)
+const lowStartup = settings.quality === 0 || mobile
+if (!lowStartup) await prepare(0.05)
 startPrograms(gl)
 // The largest programs go first: the driver compiles them in parallel while
 // the models are being built here.
-const sky = new Atmosphere(gl)
-await prepare(0.08)
-buildings = new Buildings(gl)
-await prepare(0.12)
+const sky = new Atmosphere(gl, lowStartup)
+if (!lowStartup) {
+  await prepare(0.08)
+  buildings = new Buildings(gl)
+  await prepare(0.12)
+}
 aircraft = new Aircraft(gl)
-await prepare(0.18)
+if (!lowStartup) await prepare(0.18)
 cockpit = new Cockpit(gl)
-const interior = new Interior(gl)
-await prepare(0.22)
 const lights = new FieldLights(gl)
 const flightObstacles = new ObstacleScene(),
   footObstacles = new ObstacleScene()
-const taxiGuide = new TaxiGuide(gl)
-const street = new SurfaceTraffic(gl)
 const airspace = new Airspace(gl)
-const plume = new Plume(gl)
-const groundEffects = new GroundEffects(gl)
-const gates = new GateRenderer(gl)
+if (!lowStartup) {
+  interior = new Interior(gl)
+  await prepare(0.22)
+  taxiGuide = new TaxiGuide(gl)
+  street = new SurfaceTraffic(gl)
+  plume = new Plume(gl)
+  groundEffects = new GroundEffects(gl)
+  gates = new GateRenderer(gl)
+}
 await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total))
 await prepare(1, 'Startgebiet wird geladen')
 if (app.state === 'loading') launchTime = performance.now()

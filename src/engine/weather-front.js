@@ -106,12 +106,47 @@ export function regionalWeather(settings, pos, time, grid) {
   return { cell, gust, updraft, valleyFog, windDelta }
 }
 
+/**
+ * Smooth alpine Foehn / lee-wave vertical air motion and rotor gustiness.
+ * Active only when a local terrain grid is present and wind speed >= 6 m/s
+ * in elevated alpine terrain (valley floor > 550 m).
+ * @param {any} settings
+ * @param {number[]} pos
+ * @param {number} time
+ * @param {any} grid
+ */
+export function foehnEffect(settings, pos, time, grid) {
+  const wind = settings?.wind ?? 0
+  if (!grid || Math.abs(wind) < 6) return { active: false, updraft: 0, gustDelta: 0 }
+  const floor = valleyFloor(grid, pos)
+  if (floor <= 550) return { active: false, updraft: 0, gustDelta: 0 }
+  const agl = (pos?.[1] ?? floor) - floor
+  const band = smooth(300, 750, agl) * (1 - smooth(2100, 2600, agl))
+  if (band <= 0.001) return { active: false, updraft: 0, gustDelta: 0 }
+  const axis = settings?.live?.axis ?? [1, 0.17]
+  const len = Math.hypot(axis[0], axis[1]) || 1
+  const ax = axis[0] / len
+  const az = axis[1] / len
+  const along = (pos?.[0] ?? 0) * ax + (pos?.[2] ?? 0) * az
+  const strength = clamp((Math.abs(wind) - 6) / 10)
+  const wave = Math.sin((along - time * 1.4) * ((Math.PI * 2) / 9000))
+  const valleyGain = smooth(550, 1200, floor)
+  const updraft = clamp(wave * (1.1 + 1.1 * strength) * band * valleyGain, -2.2, 2.2)
+  const gustDelta = clamp(
+    (0.06 + 0.12 * strength) * band * valleyGain * (0.5 + 0.5 * Math.abs(wave)),
+    0,
+    0.18,
+  )
+  return { active: true, updraft, gustDelta }
+}
+
 export function weatherAt(settings, pos, time, grid) {
   const wind = settings.wind ?? 0
   if (settings.live) {
     const { rain, gust, visibility } = settings.live
     if (grid) {
       const wAlt = windAtAltitude(settings.live, pos?.[1] ?? settings.live.elevation ?? 0)
+      const fhn = foehnEffect({ ...settings, wind: wAlt.speed }, pos, time, grid)
       const snow = Boolean(
         settings.live.snow ||
         (rain > 0 && (pos?.[1] ?? 0) >= (settings.live.freezingLevelM ?? Infinity)),
@@ -124,8 +159,8 @@ export function weatherAt(settings, pos, time, grid) {
         cell: rain,
         snow,
         fog: clamp(1 - visibility / 5000),
-        gust,
-        updraft: 0,
+        gust: clamp(gust + fhn.gustDelta),
+        updraft: fhn.updraft,
         visibility,
       }
     }
@@ -145,14 +180,15 @@ export function weatherAt(settings, pos, time, grid) {
     const baseVis = [53000, 41500, 25900, 9100, 40100, 13400][settings.weather] ?? 41500
     if (grid && settings.weather >= 1 && settings.weather <= 5) {
       const reg = regionalWeather(settings, pos, time, grid)
+      const fhn = foehnEffect(settings, pos, time, grid)
       return {
         wind: Math.max(0, wind + reg.windDelta),
         rain,
         wet: rain,
         cell: rain,
         fog: reg.valleyFog,
-        gust: reg.gust,
-        updraft: reg.updraft,
+        gust: clamp(reg.gust + fhn.gustDelta),
+        updraft: reg.updraft + fhn.updraft,
         visibility: 1 / (1 / baseVis + reg.valleyFog * 0.00028),
       }
     }
