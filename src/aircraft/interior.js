@@ -324,6 +324,7 @@ export class Interior {
     this.body = new Skydiver(gl)
     this.canopy = new Parachute(gl)
     this.lounge = null
+    this._interiorU = {}
   }
   draw(app, cam, uniforms, dir, cockpit, ts) {
     const person = app.walk
@@ -353,20 +354,19 @@ export class Interior {
       return
     }
     const lens = [cam.tan * cam.aspect, cam.tan]
-    shader.use({
-      ...uniforms,
-      view: steadyView(cameraMatrix(person.local), lens, uniforms),
-      airframe: modelMatrix(dir),
-      rotation: modelMatrix(basis(0)),
-      offset: mul(person.pos, -1),
-      lens,
-      instruments: 0,
-      sun: [dot(uniforms.sun, dir.r), dot(uniforms.sun, dir.u), -dot(uniforms.sun, dir.f)],
-      room: [person.width, person.height, person.pitch],
-      brightness: uniforms.light,
-      time: uniforms.time,
-      inflation: -1,
-    })
+    const iu = Object.assign(this._interiorU, uniforms)
+    iu.view = steadyView(cameraMatrix(person.local), lens, uniforms)
+    iu.airframe = modelMatrix(dir)
+    iu.rotation = modelMatrix(basis(0))
+    iu.offset = mul(person.pos, -1)
+    iu.lens = lens
+    iu.instruments = 0
+    iu.sun = [dot(uniforms.sun, dir.r), dot(uniforms.sun, dir.u), -dot(uniforms.sun, dir.f)]
+    iu.room = [person.width, person.height, person.pitch]
+    iu.brightness = uniforms.light
+    iu.time = uniforms.time
+    iu.inflation = -1
+    shader.use(iu)
     this.cabin.draw()
   }
 }

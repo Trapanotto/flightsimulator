@@ -19,6 +19,7 @@
     "src/engine/valley-floor.js",
     "src/engine/weather-front.js",
     "src/engine/wind-altitude.js",
+    "src/flight/airport-spots.js",
     "src/flight/atc.js",
     "src/flight/challenges.js",
     "src/flight/data.js",

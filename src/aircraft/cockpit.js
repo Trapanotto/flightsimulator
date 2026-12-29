@@ -496,6 +496,7 @@ export class Cockpit {
     /** @type {any} */
     this.navigator = null
     this.headPhysics = new HeadPhysics()
+    this._cockpitU = {}
     const pane = new Shape()
     pane.surface(
       22,
@@ -716,28 +717,27 @@ export class Cockpit {
     }
     const drives = (s.c172 ? this.display.skyhawk : this.display.fleet)?.drives ?? []
     const shaft = (i) => [drives[i] ?? 0, drives[i + 1] ?? 0, drives[i + 2] ?? 0, drives[i + 3] ?? 0]
-    shader.use({
-      shaftA: shaft(0),
-      shaftB: shaft(4),
-      shaftC: shaft(8),
-      pedestal: model.labels ? 19 : 0,
-      display: 0,
-      offset: [0, 0, 0],
-      rotation: identity,
-      head,
-      visiting: +!!(visitor || s.c172),
-      ...uniforms,
-      airframe: modelMatrix(dir),
-      view: steadyView(cameraMatrix(cam), [cam.tan * cam.aspect, cam.tan], uniforms),
-      lens: [cam.tan * cam.aspect, cam.tan],
-      sunlight: [dot(dir.r, uniforms.sun), dot(dir.u, uniforms.sun), -dot(dir.f, uniforms.sun)],
-      brightness: uniforms.light,
-      lamps: +s.panel,
-      tbm: +!!s.tbm,
-      skyhawk: +!!s.c172,
-      citation: s.cj4?.brightness ?? 0,
-      radio: +s.screens,
-    })
+    const cu = Object.assign(this._cockpitU, uniforms)
+    cu.shaftA = shaft(0)
+    cu.shaftB = shaft(4)
+    cu.shaftC = shaft(8)
+    cu.pedestal = model.labels ? 19 : 0
+    cu.display = 0
+    cu.offset = [0, 0, 0]
+    cu.rotation = identity
+    cu.head = head
+    cu.visiting = +!!(visitor || s.c172)
+    cu.airframe = modelMatrix(dir)
+    cu.view = steadyView(cameraMatrix(cam), [cam.tan * cam.aspect, cam.tan], uniforms)
+    cu.lens = [cam.tan * cam.aspect, cam.tan]
+    cu.sunlight = [dot(dir.r, uniforms.sun), dot(dir.u, uniforms.sun), -dot(dir.f, uniforms.sun)]
+    cu.brightness = uniforms.light
+    cu.lamps = +s.panel
+    cu.tbm = +!!s.tbm
+    cu.skyhawk = +!!s.c172
+    cu.citation = s.cj4?.brightness ?? 0
+    cu.radio = +s.screens
+    shader.use(cu)
     if (!visitor) {
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)

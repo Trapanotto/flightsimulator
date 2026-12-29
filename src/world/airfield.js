@@ -138,6 +138,7 @@ export class FieldLights {
     this.buffer = null
     this.board = null
     this.traffic = null
+    this._pavementU = {}
     if (!lowPower) this.init()
   }
   init() {
@@ -219,12 +220,11 @@ export class FieldLights {
       this.board ??= paintedStands(gl)
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, this.board)
-      this.pavement.use({
-        ...uniforms,
-        standBoards: 0,
-        runwayBusy: this.runwayBusy,
-        jetParked: +!fieldTraffic?.enabled,
-      })
+      const pu = Object.assign(this._pavementU, uniforms)
+      pu.standBoards = 0
+      pu.runwayBusy = this.runwayBusy
+      pu.jetParked = +!fieldTraffic?.enabled
+      this.pavement.use(pu)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(false)

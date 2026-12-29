@@ -8,7 +8,7 @@ import {
 } from '../flight/gamepad.js'
 import { touchText } from './touch-text.js'
 import { icon } from './icons.js'
-import { departureSpot, port, standAt, apronAircraft } from '../flight/voyage.js'
+import { port, standAt, apronAircraft } from '../flight/airport-spots.js'
 import { switches } from '../aircraft/systems.js'
 import { liveryOptions } from '../aircraft/livery.js'
 import { places, airports, weatherNames, clock } from '../flight/data.js'
@@ -1251,16 +1251,25 @@ export function interfaceUI(app) {
     action(stack, 'Zur Flugauswahl', home)
     refresh()
   }
+  /** @type {any} */
+  let voyageMod = null
   function applyPlan(plan) {
     close()
     if (!plan) {
       const place = places.find((p) => p.airport === app.place.airport)
       return choose(place)
     }
+    if (!voyageMod) {
+      void import('../flight/voyage.js').then((m) => {
+        voyageMod = m
+        applyPlan(plan)
+      })
+      return
+    }
     app.plan = plan
     app.apron = plan.apron
     app.practice = false
-    app.place = departureSpot(plan)
+    app.place = voyageMod.departureSpot(plan)
     app.start = plan.start
     app.reset()
     refresh()
@@ -1271,7 +1280,11 @@ export function interfaceUI(app) {
       refresh()
     }
     try {
-      const { planner } = await import('./route-panel.js')
+      const [{ planner }, voyage] = await Promise.all([
+        import('./route-panel.js'),
+        import('../flight/voyage.js'),
+      ])
+      voyageMod = voyage
       if (app.state !== (live ? 'paused' : 'home')) return
       planner({ app, panel, open, back: live ? resume : close, apply: applyPlan, live })
     } catch (err) {

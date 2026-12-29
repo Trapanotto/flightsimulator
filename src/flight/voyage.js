@@ -5,6 +5,8 @@ import { runway } from '../world/runway.js'
 import { TaxiRoute } from './taxi.js'
 import { JourneyFields } from '../world/field-traffic-slots.js'
 import { profiles } from '../aircraft/systems.js'
+import { apronAircraft, standAt, port } from './airport-spots.js'
+export { apronAircraft, standAt, port }
 
 // Fictional sightseeing routes for the game. Geographic coordinates allow
 // a change of runway, map zoom or aircraft without moving any intermediate fix.
@@ -110,14 +112,6 @@ export function validPlan(p) {
         t.lat <= 48.1,
     )
   )
-}
-export const apronAircraft = (spec) => spec.id === 'falcon' || spec.id === 'sport'
-export function standAt(code) {
-  return code === 'LSZH' ? 'E5' : code === 'LSZS' ? 'S5' : null
-}
-export function port(code) {
-  const [name, number, lon, lat, , alt] = airports[code]
-  return { name, number, lon, lat, alt, label: code, airport: code }
 }
 export function track(plan, grid = localGrid(...airports[plan.from].slice(2, 4))) {
   const origin = port(plan.from),

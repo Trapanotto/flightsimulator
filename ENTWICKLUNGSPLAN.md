@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.37** (Dezember 2026) senkt die mobile Erstladung auf **`428 KB` gzipped (`651 KB` roh, JS nur noch `132 KB` gzip / `319 KB` roh — −45 % JS in zwei Sprints, `29,4×` kleiner als ungebündeltes Dev / ~0,34 s auf 4G!)** durch Verzögerung von **`AtmosphereCore`**, **`weatherAt`**, **`Instruments` (`hud.js`+`minimap.js`)** und **`barlow-condensed-latin-600.woff2`** auf `lowStartup` sowie Zero-Spread-Uniform-Pfade in `src/aircraft/aircraft.js`.
+Trapanotto Flight Simulator **0.38** (Dezember 2026) unterschreitet **`600 KB` roh** bei der mobilen Erstladung (**`402 KB` gzipped / `589 KB` roh, JS nur noch `106 KB` gzip / `257 KB` roh — −55,8 % JS in drei Sprints, `21,4×` kleiner roh als ungebündeltes Dev / ~0,32 s auf 4G!**) durch Extraktion von `airport-spots.js` sowie Lazy-Loading von **`voyage.js`**, **`circuit.js`**, **`career.js`**, **`storm.js`+`weather-front.js`** und **`touch.js`** (erst ab `loading`/`flight`), plus Zero-Spread in den restlichen Draw-Pässen.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.37 (Dezember 2026)
+## Stand der Version 0.38 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Lazy Splits (`airport-spots.js`, `main.js`, `ui.js`) | `apronAircraft`, `standAt` und `port` nach `src/flight/airport-spots.js` (strikte TS-Liste auf **`36` Module** erweitert) extrahiert. Dadurch werden `voyage.js` (`15,34 KB`), `field-traffic.js` (`9,23 KB`), `circuit.js` (`4,07 KB`), `career.js` (`9,14 KB`), `storm.js`+`weather-front.js` (`9,84 KB`) und `touch.js` (`8,01 KB`, erst ab `loading`/`flight`) komplett vom mobilen Menü entfernt. `main-*.js`: **`109,30 → 105,47 KB`** (`42,16 KB` gzip), Build in **`270 ms`**. Service Worker auf `trapanotto-v0.38.0`. |
+| Restliche Zero-Spread-Uniform-Pfade | Persistente Zielobjekte mit `Object.assign()` in `airfield.js` (`_pavementU`), `ground-effects.js` (`_plumeU`), `taxi-guide.js` (`_guideU`), `cockpit.js` (`_cockpitU`), `interior.js` (`_interiorU`) und `main.js` (`gateUniforms`). |
+| Mobile E2E-Messung (`390×844` DPR `3`, `dist/`) | **`rawKB`: `589 KB`** (vorher `651 KB`, **−62 KB**) · **`gzKB`: `402 KB`** (vorher `428 KB`, **−26 KB**; `42` Requests; `html: 2`, `css: 10`, `woff2: 70`, **`js: 106` (−26 KB!)**, `webp: 212`). `437/437` Tests, `startup-test` PASS (`1002–1641 ms`), `touch-test` PASS, `ci-smoke` OK (`glError: 0`). |
+| Apple-M4-Benchmark (`streaming-bench`) | *Hoch*: **`51 FPS`**, Median **`19,0 ms`**, P95 **`28,2 ms`**, P99 **`37,2 ms`**, **Max `54,6 ms` (−62 % vs. v0.26!)**, `>33,4 ms`: `8/405 (2,0 %)`. *Ultra*: **`41 FPS`**, P99 **`61,1 ms`**, `glError: 0`. |
+
+## Rückblick auf Version 0.37 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.37** (Dezember 2026) senkt die mobile Erstladung auf **`428 KB` gzipped (`651 KB` roh, JS nur noch `132 KB` gzip / `319 KB` roh — −45 % JS in zwei Sprints, `29,4×` kleiner als ungebündeltes Dev / ~0,34 s auf 4G!)** durch Verzögerung von **`AtmosphereCore`**, **`weatherAt`**, **`Instruments` (`hud.js`+`minimap.js`)** und **`barlow-condensed-latin-600.woff2`** auf `lowStartup` sowie Zero-Spread-Uniform-Pfade in `src/aircraft/aircraft.js`.
+
+### Übersicht Version 0.37
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

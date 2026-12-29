@@ -1,6 +1,5 @@
 import { fmsHints } from './flight/fms.js'
 import { instruments as fleetInstruments } from './aircraft/fleet-systems.js'
-import { LandingRecorder } from './flight/career.js'
 import { startPrograms, finishPrograms, setAnisotropyCap } from './engine/gl.js'
 import {
   Pacer,
@@ -20,7 +19,6 @@ import { World } from './world/world.js'
 import { detailViews, inspectCamera } from './flight/inspection.js'
 import { places, fleet, launch } from './flight/data.js'
 import { Traffic } from './world/traffic.js'
-import { Storm } from './engine/storm.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
@@ -28,8 +26,7 @@ import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
 import { runway, landingReport } from './world/runway.js'
-import { Circuit } from './flight/circuit.js'
-import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
+import { apronAircraft } from './flight/airport-spots.js'
 import { incompleteApproach } from './flight/approach.js'
 import { follow } from './flight/aerobatics.js'
 import { keyCommands, switches } from './aircraft/systems.js'
@@ -158,6 +155,46 @@ const loadObstacles = () =>
     footObstacles ??= new m.ObstacleScene()
     return m
   }))
+let storm = null,
+  stormLoading = null,
+  LandingRecorderClass = null,
+  careerLoading = null,
+  voyageMod = null,
+  voyageLoading = null,
+  CircuitClass = null,
+  circuitLoading = null
+const loadStorm = () =>
+  (stormLoading ??= import('./engine/storm.js').then((m) => (storm ??= new m.Storm())))
+const loadCareerMod = () =>
+  (careerLoading ??= import('./flight/career.js').then(
+    (m) => (LandingRecorderClass = m.LandingRecorder),
+  ))
+const loadVoyageMod = () =>
+  (voyageLoading ??= import('./flight/voyage.js').then((m) => (voyageMod = m)))
+const loadCircuitMod = () =>
+  (circuitLoading ??= import('./flight/circuit.js').then((m) => (CircuitClass = m.Circuit)))
+function ensureFlightModes() {
+  if (!storm) void loadStorm()
+  if (!LandingRecorderClass) void loadCareerMod()
+  if (app.plan && !app.circuit) {
+    if (voyageMod) {
+      app.circuit = new voyageMod.Voyage(app.plan, app.flight, world.grid)
+      world.runway = app.circuit.strip
+      app.flight.systems.mapZoom = 10
+      app.landing = LandingRecorderClass ? new LandingRecorderClass(app.circuit.path.dest) : null
+    } else void loadVoyageMod()
+  } else if (!app.plan && app.practice && !app.circuit) {
+    if (CircuitClass) {
+      app.circuit = new CircuitClass(world.runway, app.apron)
+      app.flight.systems.mapZoom = 10
+    } else void loadCircuitMod()
+  }
+  if (!app.landing && LandingRecorderClass) {
+    app.landing = new LandingRecorderClass(
+      app.plan && app.circuit ? app.circuit.path.dest : world.runway,
+    )
+  }
+}
 function loadFlightScene() {
   return (flightSceneLoading ??= Promise.all([
     loadSky(),
@@ -167,6 +204,10 @@ function loadFlightScene() {
     loadObstacles(),
     loadInstruments(),
     loadHudFont(),
+    loadStorm(),
+    loadCareerMod(),
+    app.plan ? loadVoyageMod() : null,
+    !app.plan && app.practice ? loadCircuitMod() : null,
   ]).then(async () => {
     const lateBatch = graphicsReady
     if (lateBatch) startPrograms(gl)
@@ -203,7 +244,6 @@ const ensureInterior = () => {
   void loadInterior()
   return null
 }
-const storm = new Storm()
 const traffic = new Traffic()
 let graphicsReady = false
 let startAreaReady = false
@@ -357,7 +397,7 @@ const app = {
     return now
   },
   liveWeather: createLiveWeatherProxy(settings, () => {
-    storm.reset()
+    storm?.reset()
     ui.refresh()
   }),
   setWeather(index) {
@@ -365,7 +405,7 @@ const app = {
     if (settings.weather === index) return
     settings.weather = index
     settings.frontEpoch = index === 6 ? now : 0
-    storm.reset()
+    storm?.reset()
   },
   traffic,
   get network() {
@@ -463,7 +503,7 @@ const touch = {
   },
   update(ts) {
     if (touchInstance) touchInstance.update(ts)
-    else if (settings.touch || app.state === 'flight') void this.load()
+    else if (app.state === 'flight' || app.state === 'loading') void this.load()
   },
 }
 let now = 0,
@@ -515,19 +555,25 @@ function reset() {
     loadTime = performance.now()
     $('error').hidden = true
   }
-  storm.reset()
+  storm?.reset()
   if (app.atc) app.atc.reset()
   else if (AtcClass) app.atc = new AtcClass()
   aircraft?.resetDamage()
   app.flight = new Flight(app.spec, spot, app.start)
   world.runway = runway(world.grid, app.place.airport)
   app.circuit = app.plan
-    ? new Voyage(app.plan, app.flight, world.grid)
+    ? voyageMod
+      ? new voyageMod.Voyage(app.plan, app.flight, world.grid)
+      : (void loadVoyageMod(), null)
     : app.practice
-      ? new Circuit(world.runway, app.apron)
+      ? CircuitClass
+        ? new CircuitClass(world.runway, app.apron)
+        : (void loadCircuitMod(), null)
       : null
-  if (app.plan) world.runway = app.circuit.strip
-  app.landing = new LandingRecorder(app.plan ? app.circuit.path.dest : world.runway)
+  if (app.plan && app.circuit) world.runway = app.circuit.strip
+  app.landing = LandingRecorderClass
+    ? new LandingRecorderClass(app.plan && app.circuit ? app.circuit.path.dest : world.runway)
+    : null
   app.challenge =
     app.challengeCourse && typeof ui !== 'undefined'
       ? ui.challenges.createSession(
@@ -578,6 +624,7 @@ function begin() {
   if (!fromMenu) reset()
   $('error').hidden = true
   void loadFlightScene()
+  ensureFlightModes()
   void loadAtc()
   void touch.load()
   audio()
@@ -1158,7 +1205,10 @@ function simulate(dt, ts) {
     const areaWait = fastLaunch ? 1200 : 4000
     const lodWait = fastLaunch ? 2200 : 5500
     const minLod = app.start ? (fastLaunch ? 11 : 13) : fastLaunch ? 9 : 10
-    if (app.state === 'loading' && !flightSceneLoading) void loadFlightScene()
+    if (app.state === 'loading') {
+      if (!flightSceneLoading) void loadFlightScene()
+      ensureFlightModes()
+    }
     if (
       app.state === 'loading' &&
       graphicsReady &&
@@ -1170,6 +1220,10 @@ function simulate(dt, ts) {
       lights &&
       flightObstacles &&
       footObstacles &&
+      storm &&
+      LandingRecorderClass &&
+      (!app.plan || app.circuit) &&
+      (!app.practice || app.circuit) &&
       (startAreaReady || ts - launchTime > areaWait) &&
       ((f.onGround ? (world.visibleSurface(f.pos)?.z ?? 0) : ground.z) >= minLod ||
         ts - launchTime > lodWait)
@@ -1298,9 +1352,9 @@ function simulate(dt, ts) {
       startImpact(f, false)
       break
     }
-    if (app.plan && app.landing.rwy !== app.circuit.path.dest)
-      app.landing = new LandingRecorder(app.circuit.path.dest)
-    app.landing.update(f, wasAirborne)
+    if (app.plan && app.landing?.rwy !== app.circuit.path.dest && LandingRecorderClass)
+      app.landing = new LandingRecorderClass(app.circuit.path.dest)
+    app.landing?.update(f, wasAirborne)
     if (wasAirborne && f.onGround) notify(landingReport(f, world.runway), 5500)
   }
   const disconnect = f.systems?.c172?.pilot?.takeAlert?.() || f.systems?.cj4?.pilot?.takeAlert?.()
@@ -1439,6 +1493,7 @@ let pausedKey = ''
 let pacedQuality = -1
 const lowered = new Set()
 const lightUniforms = {}
+const gateUniforms = {}
 function render(ts) {
   if (document.hidden) {
     last = ts
@@ -1639,7 +1694,9 @@ function render(ts) {
       app.view === 0 || app.view >= 4 || !!app.walk,
     )
   if (!replay && app.challenge) {
-    gatesMod.ensure()?.draw(app.challenge, { ...uniforms, time: f.time }, now)
+    const gu = Object.assign(gateUniforms, uniforms)
+    gu.time = f.time
+    gatesMod.ensure()?.draw(app.challenge, gu, now)
   }
   if (f.wreck && !replay) {
     plumeMod.ensure()?.draw(f.wreck, cam, uniforms, settings.quality)
@@ -1667,7 +1724,7 @@ function render(ts) {
     !app.walk
   ) {
     app.circuit.reported = true
-    if (app.plan) app.circuit.saved = saveFlight(app.circuit.record)
+    if (app.plan && voyageMod) app.circuit.saved = voyageMod.saveFlight(app.circuit.record)
     ui.logbook()
   }
   if (ts > audioTick) {

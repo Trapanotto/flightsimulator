@@ -178,6 +178,7 @@ export class GroundEffects {
     this.wake = new GroundWake()
     this.marks = new Instances(gl, trackVertex, trackFragment, 1720)
     this.plumes = new Instances(gl, plumeVertex, plumeFragment, 2760)
+    this._plumeU = {}
   }
   surface(f, world, cam, uniforms, settings, state) {
     this.wake.update(f, world, settings, state)
@@ -227,6 +228,9 @@ export class GroundEffects {
       data[end++] = p.opacity * Math.min(1, Math.max(0, p.depth - 0.85 * p.r) / (0.7 * p.r + 0.1))
       data[end++] = p.seed
     }
-    this.plumes.draw(end, { ...uniforms, terrainDepth: 7, hasDepth: +depth })
+    const pu = Object.assign(this._plumeU, uniforms)
+    pu.terrainDepth = 7
+    pu.hasDepth = +depth
+    this.plumes.draw(end, pu)
   }
 }

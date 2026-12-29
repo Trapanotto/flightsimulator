@@ -49,6 +49,7 @@ export class TaxiGuide {
   constructor(gl) {
     this.gl = gl
     this.program = program(gl, vertex, fragment)
+    this._guideU = {}
     this.vao = gl.createVertexArray()
     gl.bindVertexArray(this.vao)
     this.buffer = gl.createBuffer()
@@ -98,7 +99,11 @@ export class TaxiGuide {
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
-    this.program.use({ ...uniforms, progress: t.s, finish, occupied: +t.occupied })
+    const gu = Object.assign(this._guideU, uniforms)
+    gu.progress = t.s
+    gu.finish = finish
+    gu.occupied = +t.occupied
+    this.program.use(gu)
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count)
     gl.depthMask(true)
     gl.disable(gl.BLEND)
