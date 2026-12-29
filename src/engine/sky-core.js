@@ -142,7 +142,8 @@ void main(){
   float near=1.-smoothstep(550.,8500.,dist);
   // Fracture planes and bedding follow local relief, independent of the
   // orthophoto orientation. Fade small details before they shimmer.
-  float stone=outcrop(materialPos,pixelScale,rough*near,raw,n);
+  float stone=lowPower<.5?outcrop(materialPos,pixelScale,rough*near,raw,n):
+    (noise3(materialPos*.06)-.5)*.34*rough*near*(1.-smoothstep(8.,24.,pixelScale));
   float runnel=0.;
   float massif=smoothstep(930.,2130.,materialPos.y)*(1.-smoothstep(.54,.98,surfaceNormal.y))*
     (1.-smoothstep(12.,65.,pixelScale));

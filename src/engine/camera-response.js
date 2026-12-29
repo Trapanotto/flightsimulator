@@ -366,13 +366,13 @@ export class CameraResponse {
       u.light * (1 - u.night) * (1 - 0.81 * u.rain) * (0.35 + 0.65 * Math.max(u.warmth, u.cover))
     const shafts = power > 0.025 && !!u.shadowPass
     u.view = this.view
-    if (shafts) this.draw(air, this.air, { ...u, depthMap: 7, sampleCount: q === 2 ? 20 : 12 })
+    if (shafts) this.draw(air, this.air, { ...u, depthMap: 7, sampleCount: q === 2 ? 20 : 8 })
     this.bind(25, air.tex)
     this.draw({ tex: lit, w, h }, shading, {
       ...u,
       sceneMap: 6,
       depthMap: 7,
-      traceSteps: q === 2 ? 39 : 25,
+      traceSteps: q === 2 ? 39 : 18,
       airPower: shafts ? power : 0,
       scattering: 25,
     })
@@ -452,7 +452,7 @@ export class CameraResponse {
         extent: [hw, hh],
         lamp: turn(u.view, u.sun),
         slices: q === 2 ? 3 : 2,
-        marches: q === 2 ? 10 : 7,
+        marches: q === 2 ? 10 : 5,
         phase: u.frame % 8,
         day,
       })

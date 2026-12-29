@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.31** (Dezember 2026) eliminiert **Cascade-0-Shadow-Rebuilds über `180 m AGL`**, **`GroundCover`-8,6-ms-Spikes** und senkt den mobilen Tile-Cache auf **`160` Kacheln** — auf der Apple M4 GPU sinkt **Hoch-P99 auf `29,1 ms` (−74 % seit v0.26)**, **Max auf `63,6 ms` (−56 %)** und **`> 33,4 ms`-Stotterer auf nur `3 / 414` (`0,7 %`, −96 %!)**; **Ultra-P99 sinkt auf `63,3 ms` (−75 %)**.
+Trapanotto Flight Simulator **0.32** (Dezember 2026) senkt die ***Hoch*-Post-FX-Raymarches (`airVolume: 8`, `SSR: 18`, `SSAO: 5`)** und ergänzt einen **`outcrop`-Fast-Path auf Mobilgeräten** — *Ultra* erreicht auf der Apple M4 GPU neue Bestwerte (**`43 FPS` (+72 %)**, P95 **`41,6 ms` (−56 %)**, P99 **`59,3 ms` (−76 %)**) und die mobile Erstladung überträgt real nur **`582 KB` gzipped (`978 KB` roh)**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.31 (Dezember 2026)
+## Stand der Version 0.32 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| *Hoch*-Post-FX & mobiler `outcrop` | `src/engine/camera-response.js`: `airVolume` `12 → 8`, `SSR` `25 → 18`, `SSAO` `7 → 5` auf *Hoch* (`Ultra` unverändert). `src/engine/sky-core.js`: vereinfachter Fels-`noise3`-Fast-Path statt 7+ Oktaven `outcrop()` auf `lowPower`. Dual-Array-PCF in `landlight.js` wurde nach gemessener M4-Regression (`46–48 FPS`, `Ultra 22–33 FPS`) bewusst zurückgerollt. Service Worker auf `trapanotto-v0.32.0`. |
+| Apple-M4-Messung (`streaming-bench`, `105 m/s`, `Wolkentürme`) | *Ultra*: **`43 FPS` (+72 % vs. v0.26)** · P95 **`41,6 ms` (−56 %)** · P99 **`59,3 ms` (−76 %, 4,2× schneller!)**. *Hoch*: **`47 FPS`**, Median **`17,8 ms` (−29 %)**, P99 **`44,8 ms` (−59 %)**, `glError: 0`. |
+| Mobile E2E-Messung (`390×844` DPR `3`, `dist/`) | **`rawKB`: `978 KB`** · **`gzKB`: `582 KB`** (`html: 2`, `css: 10`, `woff2: 70`, `js: 254`, `webp: 250`) · **`49` Requests** — auf 4G (10 Mbit/s) **~0,46 s** reiner Netzwerktransfer! |
+
+## Rückblick auf Version 0.31 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.31** (Dezember 2026) eliminiert **Cascade-0-Shadow-Rebuilds über `180 m AGL`**, **`GroundCover`-8,6-ms-Spikes** und senkt den mobilen Tile-Cache auf **`160` Kacheln** — auf der Apple M4 GPU sinkt **Hoch-P99 auf `29,1 ms` (−74 % seit v0.26)**, **Max auf `63,6 ms` (−56 %)** und **`> 33,4 ms`-Stotterer auf nur `3 / 414` (`0,7 %`, −96 %!)**; **Ultra-P99 sinkt auf `63,3 ms` (−75 %)**.
+
+### Übersicht Version 0.31
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
