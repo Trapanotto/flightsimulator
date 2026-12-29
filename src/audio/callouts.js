@@ -81,6 +81,13 @@ export class CalloutTracker {
     if (f.stall && this.ready('stall', now, 2.4)) {
       fired.push({ id: 'stall', text: 'STALL', priority: 3, speech: 'Stall' })
     }
+    if (
+      f.spec.id === 'heli' &&
+      (f.systems?.fleet?.nr ?? 1) < 0.88 &&
+      this.ready('lowrotor', now, 2.2)
+    ) {
+      fired.push({ id: 'lowrotor', text: 'LOW ROTOR', priority: 4, speech: 'Low rotor' })
+    }
 
     const avionics = f.systems?.avionics !== false
     if (avionics) {
@@ -215,6 +222,30 @@ export function playCallout(ctx, dest, event, level = 0.9, masterVolume = 1) {
     // Classic GPWS double whoop-whoop.
     tone(620, 1180, 0, 0.24, 0.22, 'sawtooth')
     tone(620, 1180, 0.3, 0.24, 0.22, 'sawtooth')
+  } else if (event.id === 'lowrotor') {
+    // Helicopter low-rotor RPM urgent alternating horn.
+    tone(1320, 1320, 0, 0.11, 0.2, 'square')
+    tone(940, 940, 0.12, 0.11, 0.2, 'square')
+    tone(1320, 1320, 0.24, 0.11, 0.2, 'square')
+    tone(940, 940, 0.36, 0.11, 0.2, 'square')
+  } else if (event.id === 'overg' || event.id === 'overspeed') {
+    // Structural envelope warning double chime/clacker.
+    tone(
+      event.id === 'overspeed' ? 1480 : 1120,
+      event.id === 'overspeed' ? 1280 : 920,
+      0,
+      0.1,
+      0.2,
+      'sawtooth',
+    )
+    tone(
+      event.id === 'overspeed' ? 1480 : 1120,
+      event.id === 'overspeed' ? 1280 : 920,
+      0.14,
+      0.1,
+      0.2,
+      'sawtooth',
+    )
   } else if (event.id === 'stall') {
     // Rhythmic stall horn cricket.
     tone(880, 865, 0, 0.14, 0.16, 'square')

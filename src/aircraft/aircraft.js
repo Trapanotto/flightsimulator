@@ -253,7 +253,7 @@ export class Shape {
     return mesh(gl, new Float32Array(this.v), new Uint32Array(this.i), [3, 3, 4, 2])
   }
 }
-export function createPlane(gl, a, distant = false) {
+export function createPlane(gl, a, distant = false, variant = 0) {
   const body = new Shape(),
     gear = new Shape(),
     rotor = new Shape(),
@@ -746,7 +746,7 @@ export function createPlane(gl, a, distant = false) {
       marks: body.marks,
       body: body.build(gl),
       far: body.simplified(a.span / 90).build(gl),
-      tex: livery(gl, a, 512),
+      tex: livery(gl, a, 512, variant),
     }
   return {
     marks: body.marks,
@@ -756,7 +756,7 @@ export function createPlane(gl, a, distant = false) {
     prop: rotor.build(gl),
     disc: pivots.length ? disc.build(gl) : null,
     pivots,
-    tex: livery(gl, a),
+    tex: livery(gl, a, 2048, variant),
   }
 }
 // The wing atlas stores span and chord. Use these coordinates for hinges
@@ -1302,21 +1302,26 @@ export class Aircraft {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.activeTexture(gl.TEXTURE0)
   }
-  prepare(a) {
+  prepare(a, variant = 0) {
     const gl = this.gl
     if (this.id !== a.id) {
       if (this.model) {
         for (const part of ['body', 'gear', 'prop', 'disc']) this.model[part]?.dispose()
         gl.deleteTexture(this.model.tex)
       }
-      this.model = createPlane(gl, a)
+      this.model = createPlane(gl, a, false, variant)
       this.id = a.id
+      this.liveryVariant = variant
+    } else if (this.liveryVariant !== variant) {
+      gl.deleteTexture(this.model.tex)
+      this.model.tex = livery(gl, a, 2048, variant)
+      this.liveryVariant = variant
     }
   }
-  projectShadow(flight, orientation, light) {
+  projectShadow(flight, orientation, light, variant = 0) {
     const gl = this.gl,
       a = flight.spec
-    this.prepare(a)
+    this.prepare(a, variant)
     const altitude = flight.pos[1] - flight.ground
     const radius = (flight.wreck ? 2.15 : 0.68) * Math.max(a.span, a.length)
     const x = norm(cross([0, 1, 0], light)),

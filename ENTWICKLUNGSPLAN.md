@@ -1,10 +1,24 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.15** (Dezember 2026) erweitert das Gesamtsystem nach einer 8-Domänen-Standanalyse (Phasen 0–3): Karriere-Saison 2, klassenspezifische Alpen-Parcours-Bestzeiten mit Sektor-Deltas, interaktives Schweizer ATC-Funkmenü, gruppierte Einstellungen mit HUD-Dichtemodi (`full`/`compact`/`off`), strukturelle Überlastungs-/Overspeed-Warnung, massiver GPU-/Wolken-Schub auf Apple M4 sowie geschärfte TypeScript-Prüfung inklusive `src/main.js`.
+Trapanotto Flight Simulator **0.16** (Dezember 2026) baut das World-Streaming auf einen Multi-Worker-Pool mit automatischer Wiederherstellung aus, ergänzt 3 wählbare Lackierungen pro Flugzeugmuster (sofortiger Texturtausch ohne Geometrie-Rebuild), führt typgerechte Walkaround-Kollisionsgrenzen für alle 9 Flugzeuge ein, fügt einen Schneekristall-Scheibenmodus sowie `LOW ROTOR`- und Hüllkurven-Warntöne (`OVER-G`/`OVERSPEED`) hinzu und gleicht die TBM-Checkliste und Doku ab.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.15 (Dezember 2026)
+## Stand der Version 0.16 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| Multi-Worker-City-Pool | `Buildings` (`src/world/city.js`) verteilt `.b3dm`/`.i3dm`-Dekodierung auf 1–3 parallele `city.worker.js`-Instanzen (Slot 0 reserviert für Scans & `.json`-Manifeste). Bei Worker-Abstürzen werden nur betroffene Jobs mit 30-s-Backoff zurückgesetzt und der Slot automatisch neu gestartet. |
+| 3 Lackierungen pro Flugzeug | 27 Schweizer/Alpen-Lackierungen (`LIVERY_VARIANTS` in `src/aircraft/livery.js`, z. B. *Rega-Stil*, *Edelweiss*, *Patrouille*, *Gletscher*, *Alpingold*, *Nachtblau*). Auswahl unter *Einstellungen → Flug, Cockpit & HUD*, persistent in `src/ui/settings-store.js`, sofortiger Texturwechsel im Flug ohne Geometrie-Rebuild (`src/aircraft/aircraft.js`). |
+| Walkaround, TBM-Checkliste & Doku | Typgerechte Kollisionsgrenzen (`aircraftWalk` in `src/flight/walk.js`) für alle 9 Muster inkl. H125, A320, CJ4, King Air, ASK 21 B, Pitts und EXTRA. TBM-Checkliste prüft zusätzlich `Generator` (`tbm-gen`) und `Zapfluft & Klima` (`tbm-bleed`); [Flotte.md](docs/Flotte.md) dokumentiert nun alle 5 TBM-MFD-Seiten inkl. `AIR`. |
+| Schneescheibe & Aural-Warnings | Frost-/Schneekristall-Darstellung auf der Windschutzscheibe oberhalb der `0°`-Grenze (`src/engine/windshield.js`, `src/engine/sky.js`) mit langsamerem Anhaften. H125-`LOW ROTOR`-Alarm (`nr < 0.88`, Priorität 4) in `src/audio/callouts.js` sowie akustische `OVER-G`-/`OVERSPEED`-Warnung in `src/audio/audio.js`. |
+| Strict TypeScript | `src/flight/walk.js` in `tsconfig.strict.json` aufgenommen (27 Kernmodule mit `strictNullChecks: true`). |
+
+## Rückblick auf Version 0.15 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.15** (Dezember 2026) erweitert das Gesamtsystem nach einer 8-Domänen-Standanalyse (Phasen 0–3): Karriere-Saison 2, klassenspezifische Alpen-Parcours-Bestzeiten mit Sektor-Deltas, interaktives Schweizer ATC-Funkmenü, gruppierte Einstellungen mit HUD-Dichtemodi (`full`/`compact`/`off`), strukturelle Überlastungs-/Overspeed-Warnung, massiver GPU-/Wolken-Schub auf Apple M4 sowie geschärfte TypeScript-Prüfung inklusive `src/main.js`.
+
+### Übersicht Version 0.15
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |

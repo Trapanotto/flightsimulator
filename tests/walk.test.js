@@ -1,8 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Walk, accessible } from '../src/flight/walk.js'
+import { Walk, accessible, aircraftWalk } from '../src/flight/walk.js'
 import { Flight } from '../src/flight/flight.js'
 import { fleet, places, launch } from '../src/flight/data.js'
+
+test('Rundgang · aircraftWalk sperrt Rumpf/Flügel für alle 9 Muster und lässt Aussenstart frei', () => {
+  for (const spec of fleet) {
+    assert.equal(aircraftWalk(spec, 0, 0), false, `${spec.id} origin should be blocked`)
+    const w = new Walk(spec)
+    assert.equal(aircraftWalk(spec, w.x, w.z), true, `${spec.id} start point should be free`)
+  }
+  const liner = fleet.find((a) => a.id === 'liner')
+  assert.equal(aircraftWalk(liner, 14, 0), false, 'A320 wing should be blocked')
+  assert.equal(aircraftWalk(liner, 22, 0), true, 'outside A320 wingtip should be free')
+
+  const heli = fleet.find((a) => a.id === 'heli')
+  assert.equal(aircraftWalk(heli, 0, 5.5), false, 'H125 tail boom should be blocked')
+  assert.equal(aircraftWalk(heli, 4, 0), true, 'beside H125 should be free')
+})
 
 test('Rundgang · Propeller, Flügel und Rumpf begrenzen die Bewegung', () => {
   const w = new Walk()

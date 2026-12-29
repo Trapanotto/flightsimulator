@@ -444,7 +444,17 @@ export class Atmosphere {
     this.direction = direction
     if (local || lightState.rain)
       this.shower.move(cam.pos, time, local?.wind ?? settings.wind, lightState.windAxis)
-    const shade = aircraft.projectShadow(flight, direction, sun)
+    const liveSnow = Boolean(
+      settings.live &&
+      (settings.live.snow ||
+        (lightState.rain > 0 && cam.pos[1] >= (settings.live.freezingLevelM ?? Infinity))),
+    )
+    const shade = aircraft.projectShadow(
+      flight,
+      direction,
+      sun,
+      settings.liveries?.[flight.spec.id] ?? 0,
+    )
     const width = gl.drawingBufferWidth,
       height = gl.drawingBufferHeight
     const river = world.grid.pos ? riverFrame(world.grid) : null
@@ -453,6 +463,7 @@ export class Atmosphere {
       streamOrigin: river ? [river.x, river.z, river.k] : [1e6, 1e6, 1],
       surfaceWind: settings.live?.axis ?? [0.978, 0.208],
       ...lightState,
+      snow: +liveSnow,
       snowState: (this.snowCover ??= new SnowCover()).step(world.grid, settings, time),
       basin: valleyGradient(world.grid, cam.pos, floor),
       frontMotion,

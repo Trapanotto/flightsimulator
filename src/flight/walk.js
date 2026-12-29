@@ -26,9 +26,34 @@ export function skyhawkWalk(x, z) {
   return true
 }
 
+// Aircraft-specific walkaround keep-out bounds in local metres.
+export function aircraftWalk(spec, x, z) {
+  if (!spec || spec.id === 'falcon') return accessible(x, z)
+  if (spec.id === 'sport') return skyhawkWalk(x, z)
+  const maxR = Math.max(24, spec.span * 0.95 + 8, spec.length * 0.85 + 8)
+  if (Math.hypot(x, z) > maxR) return false
+  const side = Math.abs(x)
+  if (spec.id === 'heli') {
+    if (side < 1.55 && z > -2.9 && z < 2.2) return false
+    if (side < 0.72 && z >= 2.2 && z < 7.2) return false
+    return true
+  }
+  const halfLen = spec.length * 0.52
+  const halfSpan = spec.span * 0.5 + 0.55
+  const fuseHalf = Math.max(0.85, spec.length * (spec.id === 'liner' ? 0.068 : 0.088))
+  const wingFore = spec.id === 'sail' ? -1.1 : -spec.length * 0.18
+  const wingAft = spec.id === 'sail' ? 0.75 : spec.length * 0.16
+  const tailSpan = Math.min(spec.span * 0.24, spec.length * 0.26) + 0.4
+  if (side < fuseHalf && z > -halfLen && z < halfLen) return false
+  if (side < halfSpan && z > wingFore && z < wingAft) return false
+  if (side < tailSpan && z > halfLen - spec.length * 0.21 && z < halfLen) return false
+  return true
+}
+
 export class Walk {
   constructor(spec) {
     this.kind = 'walk'
+    this.spec = spec ?? null
     this.skyhawk = spec?.id === 'sport'
     this.scale = spec ? Math.max(1, spec.length / 10.2, spec.span / 10.9) : 1
     this.x = -8.25 * this.scale
@@ -51,8 +76,7 @@ export class Walk {
     const speed = (dt * (fast ? 3.6 : 1.78)) / Math.max(1, Math.hypot(forward, right))
     const nextX = this.x + speed * (forward * Math.sin(yaw) + right * Math.cos(yaw))
     const nextZ = this.z + speed * (-forward * Math.cos(yaw) + right * Math.sin(yaw))
-    const free = (x, z) =>
-      this.skyhawk ? skyhawkWalk(x, z) : accessible(x / this.scale, z / this.scale)
+    const free = (x, z) => aircraftWalk(this.spec, x, z)
     const x = free(nextX, this.z) && clear(nextX - this.x, 0) ? nextX : this.x
     const z = free(x, nextZ) && clear(x - this.x, nextZ - this.z) ? nextZ : this.z
     const distance = Math.hypot(x - this.x, z - this.z)

@@ -4,6 +4,7 @@ import { CalloutTracker, CALLOUT_ALTITUDES } from '../src/audio/callouts.js'
 import { buildEngineLoop, loopFamilyFor } from '../src/audio/engine-loops.js'
 import { acousticScene, valleyAcoustics } from '../src/audio/acoustic-scene.js'
 import { varioAudioParams } from '../src/audio/vario.js'
+import { liveryOptions, schemeFor } from '../src/aircraft/livery.js'
 import { fleet } from '../src/flight/data.js'
 
 const byId = (id) => fleet.find((s) => s.id === id)
@@ -234,4 +235,30 @@ test('AcousticScene · couples C172 rpm, H125 vortex, birdstrike power, and A320
   assert.equal(aState.jetSources, true)
   assert.ok(aState.fanR > 0.7 && aState.fanL === 0)
   assert.ok(aState.power >= 0.72)
+})
+
+test('Callouts · H125 LOW ROTOR fires below 0.88 nr and stays quiet at nominal rpm', () => {
+  const tracker = new CalloutTracker()
+  const ok = flightState('heli', { pos: [0, 300, 0], systems: { master: true, fleet: { nr: 0.98 } } })
+  assert.equal(tracker.update(ok, 1.0), null)
+
+  const low = flightState('heli', { pos: [0, 300, 0], systems: { master: true, fleet: { nr: 0.78 } } })
+  const ev = tracker.update(low, 2.0)
+  assert.equal(ev?.id, 'lowrotor')
+  assert.equal(ev?.text, 'LOW ROTOR')
+  assert.equal(ev?.priority, 4)
+})
+
+test('Livery · provides 3 named variants per aircraft and clamps variant index', () => {
+  for (const spec of fleet) {
+    const opts = liveryOptions(spec.id)
+    assert.equal(opts.length, 3, `${spec.id} should have 3 liveries`)
+    for (const v of opts) {
+      assert.ok(
+        v.name && v.colour.startsWith('#') && v.trim.startsWith('#') && v.accent.startsWith('#'),
+      )
+    }
+    assert.equal(schemeFor(spec.id, -5), opts[0])
+    assert.equal(schemeFor(spec.id, 99), opts[2])
+  }
 })

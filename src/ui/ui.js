@@ -13,6 +13,7 @@ import { touchText } from './touch.js'
 import { icon } from './icons.js'
 import { departureSpot, port, standAt, apronAircraft } from '../flight/voyage.js'
 import { switches } from '../aircraft/systems.js'
+import { liveryOptions } from '../aircraft/livery.js'
 import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
@@ -836,6 +837,22 @@ export function interfaceUI(app) {
     hudSel.value = s.hudMode ?? 'full'
     hudSel.onchange = () => {
       s.hudMode = hudSel.value
+      app.save()
+      refresh()
+    }
+    const liverySel = el(
+      'select',
+      '',
+      row(`Lackierung (${app.spec.name})`, 'Sofortiger Farbwechsel ohne Neustart'),
+    )
+    const variants = liveryOptions(app.spec.id)
+    variants.forEach((v, i) => {
+      const opt = el('option', '', liverySel, v.name)
+      opt.value = String(i)
+    })
+    liverySel.value = String(s.liveries?.[app.spec.id] ?? 0)
+    liverySel.onchange = () => {
+      s.liveries = { ...(s.liveries ?? {}), [app.spec.id]: Number(liverySel.value) || 0 }
       app.save()
       refresh()
     }

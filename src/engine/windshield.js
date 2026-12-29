@@ -50,7 +50,7 @@ void main(){
 const beadFragment = `
 uniform sampler2D behind;
 uniform vec2 viewport;
-uniform float light,pulse,panel,night,landing;
+uniform float light,pulse,panel,night,landing,snow;
 in vec2 local;
 flat in vec2 axis;
 flat in vec4 bead;
@@ -100,6 +100,13 @@ void main(){
  col+=vec3(1.,.63,.32)*panel*focus*(.055+.24*night);
  col+=white*night*(.057*edge+.218*landing*hot+.12*sparkle);
  col+=night*max(lens,pool)*smoothstep(.22,.58,max(lens.r,lens.g));
+ if(snow>.5){
+  float hex=1.+.22*cos(6.*atan(q.y,q.x)+seed*12.);
+  float flake=1.-smoothstep(hex*.62-aa,hex+aa,r);
+  vec3 frost=vec3(.88,.93,.99)*(.22+.78*light+.65*pulse)+vec3(.14,.18,.24)*night*(1.+landing);
+  col=mix(col,frost,flake*.88);
+  border=max(border,flake*.92);
+ }
  frag=vec4(col,border*fade*bead.z*mix(.54,.93,smoothstep(.001,.004,bead.w)));
 }`
 
@@ -293,7 +300,11 @@ export class Windshield {
       }
       return
     }
-    const flow = glassFlow(dir, f.speed, u.windSpeed - 3, u.windAxis)
+    const baseFlow = glassFlow(dir, f.speed, u.windSpeed - 3, u.windAxis)
+    const flow =
+      u.snow > 0.5
+        ? { ...baseFlow, across: baseFlow.across * 0.25, along: baseFlow.along * 0.2 }
+        : baseFlow
     if (inside || wet.count) {
       this.water.step(dt, u.rain, flow, !!f.systems.master)
     } else {

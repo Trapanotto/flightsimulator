@@ -14,7 +14,7 @@ import { request } from './world.js'
 import { viewGLSL } from '../engine/sky.js'
 import { materialsGLSL } from '../engine/materials.js'
 
-import { dot, sub } from '../engine/math.js'
+import { clamp, dot, sub } from '../engine/math.js'
 
 // Keep decoded tiles in the cache when turning, but reject their draw calls
 // outside the current three-dimensional camera frustum.
@@ -80,9 +80,52 @@ export class Buildings {
     this.next = 0
     this.quays = null
     this.uploads = new UploadBudget()
+    /** @type {Array<{ worker: Worker, load: number, jobs: Map<string, number> }>} */
+    this.workers = []
+    this.workerFailures = 0
     this._houses = []
     this._trees = []
     this._configured = new Set()
+  }
+  get worker() {
+    return this.workers[0]?.worker ?? null
+  }
+  createWorkerSlot(index) {
+    const worker = new Worker(new URL('./city.worker.js', import.meta.url), { type: 'module' })
+    /** @type {{ worker: Worker, load: number, jobs: Map<string, number> }} */
+    const slot = { worker, load: 0, jobs: new Map() }
+    worker.onmessage = (e) => {
+      const url = e.data?.url
+      if (url && slot.jobs.delete(url)) slot.load = Math.max(0, slot.load - 1)
+      this.receive(e.data)
+    }
+    worker.onerror = (e) => {
+      e.preventDefault()
+      this.workerFailures++
+      console.warn('Gebäude-Worker neu gestartet:', e.message)
+      const now = performance.now()
+      for (const [jobUrl, jobId] of slot.jobs) {
+        if (jobId === this.id) {
+          this.inflight.delete(jobUrl)
+          this.failed.set(jobUrl, now + 30000)
+        }
+      }
+      slot.jobs.clear()
+      slot.load = 0
+      try {
+        slot.worker.terminate()
+      } catch {}
+      if (this.workerFailures > 6) {
+        this.disabled = true
+        this.clear()
+        return
+      }
+      if (this.workers[index] === slot) {
+        this.workers[index] = this.createWorkerSlot(index)
+        if (index === 0) this.next = 0
+      }
+    }
+    return slot
   }
   clear() {
     for (const tile of this.structures()) tile.dispose()
@@ -102,8 +145,13 @@ export class Buildings {
     this.quays = null
     this.uploads.clear()
     this.id++
-    this.worker?.terminate()
-    this.worker = null
+    for (const slot of this.workers) {
+      slot.jobs.clear()
+      try {
+        slot.worker.terminate()
+      } catch {}
+    }
+    this.workers = []
   }
   receive(m) {
     if (m.id !== this.id) return
@@ -175,7 +223,17 @@ export class Buildings {
       request(url, ctrl.signal, this.urgent.has(url) ? 'high' : 'auto')
         .then((r) => r.arrayBuffer())
         .then((buffer) => {
-          if (this.id === id) this.worker.postMessage({ id, url, buffer, grid: this.grid }, [buffer])
+          if (this.id !== id || !this.workers.length) return
+          let slot = this.workers[0]
+          if (!url.endsWith('.json') && this.workers.length > 1) {
+            slot = this.workers[1]
+            for (let i = 2; i < this.workers.length; i++) {
+              if (this.workers[i].load < slot.load) slot = this.workers[i]
+            }
+          }
+          slot.load++
+          slot.jobs.set(url, id)
+          slot.worker.postMessage({ id, url, buffer, grid: this.grid }, [buffer])
         })
         .catch(() => {
           if (this.id !== id) return
@@ -211,17 +269,11 @@ export class Buildings {
       this.distant.prepare(world, cam, settings.quality, agl, motion, now, this.tiles)
       return
     }
-    if (!this.worker) {
+    if (!this.workers.length) {
       const { lat, lon, east, north } = world.grid
       this.grid = { lat, lon, east, north }
-      this.worker = new Worker(new URL('./city.worker.js', import.meta.url), { type: 'module' })
-      this.worker.onmessage = (e) => this.receive(e.data)
-      this.worker.onerror = (e) => {
-        this.disabled = true
-        this.clear()
-        console.warn('Gebäude nicht verfügbar', e.message)
-        e.preventDefault()
-      }
+      const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
+      this.workers = Array.from({ length: count }, (_, i) => this.createWorkerSlot(i))
     }
     const q = settings.quality
     const turned = this.scan && dot(cam.f, this.scan.forward) < 0.57
@@ -243,7 +295,7 @@ export class Buildings {
         this.distant.retain(now)
       }
       this.scan = scan
-      this.worker.postMessage({ scan, id: this.id })
+      this.workers[0]?.worker.postMessage({ scan, id: this.id })
     }
 
     const altitude = cityHeight(agl)

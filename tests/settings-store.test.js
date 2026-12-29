@@ -84,3 +84,23 @@ test('SettingsStore · persists valid hudMode and falls back to full on invalid 
     assert.equal(createSettings(() => 'falcon', false).hudMode, 'full')
   })
 })
+
+test('SettingsStore · persists valid livery variants per aircraft and sanitizes invalid entries', () => {
+  withMocks((store) => {
+    const s = createSettings(() => 'heli', false)
+    assert.deepEqual(s.liveries, {})
+    s.liveries = { heli: 1, liner: 2, falcon: 0 }
+    saveSettings(s)
+    assert.deepEqual(createSettings(() => 'heli', false).liveries, { heli: 1, liner: 2, falcon: 0 })
+
+    store.set(
+      SETTINGS_KEY,
+      JSON.stringify({
+        pacing: 2,
+        quality: 1,
+        liveries: { heli: 2, bad: 9, neg: -1, str: '1' },
+      }),
+    )
+    assert.deepEqual(createSettings(() => 'heli', false).liveries, { heli: 2 })
+  })
+})

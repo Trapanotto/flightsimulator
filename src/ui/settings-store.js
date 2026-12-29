@@ -31,6 +31,7 @@ const PERSISTED_KEYS = [
   'headShake',
   'timeCycle',
   'hudMode',
+  'liveries',
   'keybinds',
   'gamepadDeadzone',
   'gamepadSensitivity',
@@ -77,6 +78,7 @@ export function createSettings(getSpecId, weak = handheld()) {
     headShake: true,
     timeCycle: false,
     hudMode: 'full',
+    liveries: {},
     keybinds: { ...DEFAULT_KEYBINDS },
     gamepadDeadzone: DEFAULT_INPUT_CONFIG.deadzone,
     gamepadSensitivity: DEFAULT_INPUT_CONFIG.sensitivity,
@@ -101,6 +103,13 @@ export function loadSettings(settings) {
       Object.assign(settings, current, restoreControls(prefs))
       settings.keybinds = normalizeKeybinds(keybinds)
       if (!['full', 'compact', 'off'].includes(settings.hudMode)) settings.hudMode = 'full'
+      const cleanLiveries = {}
+      if (prefs.liveries && typeof prefs.liveries === 'object' && !Array.isArray(prefs.liveries)) {
+        for (const [id, val] of Object.entries(prefs.liveries)) {
+          if (val === 0 || val === 1 || val === 2) cleanLiveries[id] = val
+        }
+      }
+      settings.liveries = cleanLiveries
     }
   } catch {}
   return settings

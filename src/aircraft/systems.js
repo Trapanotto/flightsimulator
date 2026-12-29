@@ -288,6 +288,12 @@ export class AircraftSystems {
           this.running,
         ],
         ['Avionik einschalten', 'avionics', this.screens],
+        ...(this.tbm
+          ? [
+              ['Generator ein', 'tbm-gen', this.tbm.generator],
+              ['Zapfluft & Klima', 'tbm-bleed', this.tbm.bleed],
+            ]
+          : []),
         ['Positionslichter ein', 'nav', this.nav],
         ['Landescheinwerfer ein', 'landing', this.landing],
         ['Klappen auf Stufe 1', 'flaps', f.flaps === 1],

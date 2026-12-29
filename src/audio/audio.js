@@ -19,6 +19,7 @@ export class EngineAudio {
   constructor() {
     this.callouts = new CalloutTracker()
     this.vario = new GliderVarioAudio()
+    this.lastEnvelopeUntil = -Infinity
     /** @type {Map<string, AudioBuffer>} */
     this.loopBuffers = new Map()
     /** @type {{ family: string, src: AudioBufferSourceNode, gain: GainNode, filter: BiquadFilterNode } | null} */
@@ -419,6 +420,26 @@ export class EngineAudio {
       if (event) {
         f.callout = { text: event.text, priority: event.priority, until: f.time + 2.1 }
         playCallout(this.ctx, this.out, event, calloutLevel, volume)
+      }
+      if (
+        f.callout &&
+        (f.callout.text === 'OVER-G' || f.callout.text === 'OVERSPEED') &&
+        f.time < f.callout.until &&
+        f.callout.until !== this.lastEnvelopeUntil
+      ) {
+        this.lastEnvelopeUntil = f.callout.until
+        playCallout(
+          this.ctx,
+          this.out,
+          {
+            id: f.callout.text === 'OVER-G' ? 'overg' : 'overspeed',
+            text: f.callout.text,
+            priority: 3,
+            speech: f.callout.text === 'OVER-G' ? 'Over G' : 'Overspeed',
+          },
+          calloutLevel,
+          volume,
+        )
       }
     } else if (!playing) {
       this.callouts.reset()

@@ -48,12 +48,13 @@ Der [Hersteller](https://www.tbm.aero/page/tbm960) beschreibt die Einhebelbedien
 
 ![Mittleres Triebwerksdisplay, Fluglage und Schalter](TBM-Antrieb.webp)
 
-In der Instrumentenansicht mit **V** schaltet ein Klick unter dem mittleren Bildschirm zwischen vier Seiten um.
+In der Instrumentenansicht mit **V** schaltet ein Klick unter dem mittleren Bildschirm zwischen fünf Seiten um.
 
 | Seite | Funktionen im Spiel |
 | --- | --- |
 | MAP | Karte, Weg zum nächsten Ziel und kompakte Triebwerksanzeige |
 | ENGINE | Leistung, Propellerdrehzahl, Temperatur, Tankinhalt, Verbrauch, Hebelstellung und rechnerische Restflugzeit bei gleichbleibender Leistung |
+| AIR | Kabinenhöhe, Differenzdruck, Zielplatzhöhe, Aussentemperatur, Zapfluft (`BLEED`) und Kabinentemperatur |
 | ELEC | Stromversorgung, Batteriespannung, Ladung und Stromfluss. Auf GEN klicken, um zwischen Generatorautomatik und Batteriebetrieb zu wechseln. |
 | CHECK | Aktive Checkliste mit den noch offenen Schritten |
 

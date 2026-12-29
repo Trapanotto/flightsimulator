@@ -18,6 +18,173 @@ export const schemes = {
   bi: { colour: '#fb5717', trim: '#142744', accent: '#ffd148', label: [2.567, 0.295, 0.985, 0.067] },
   extra: { colour: '#7529bb', trim: '#250f4a', accent: '#ff489c', label: [2.39, 0.245, 1.46, 0.099] },
 }
+/**
+ * Three selectable liveries per aircraft id: index 0 matches the original
+ * reference scheme exactly; 1 and 2 offer Swiss/Alpine alternates.
+ */
+export const LIVERY_VARIANTS = {
+  falcon: [
+    { name: 'Standard', ...schemes.falcon },
+    {
+      name: 'Nachtblau',
+      colour: '#153a6e',
+      trim: '#08182e',
+      accent: '#69d9ff',
+      label: schemes.falcon.label,
+    },
+    {
+      name: 'Alpingold',
+      colour: '#1f5446',
+      trim: '#0c2620',
+      accent: '#f3c35c',
+      label: schemes.falcon.label,
+    },
+  ],
+  sport: [
+    { name: 'Standard', ...schemes.sport },
+    {
+      name: 'Alpenrot',
+      colour: '#d11c2b',
+      trim: '#590b15',
+      accent: '#f6d17a',
+      label: schemes.sport.label,
+    },
+    {
+      name: 'Gletscher',
+      colour: '#0f6a72',
+      trim: '#072c36',
+      accent: '#8df0d0',
+      label: schemes.sport.label,
+    },
+  ],
+  jet: [
+    { name: 'Standard', ...schemes.jet },
+    {
+      name: 'Alpenrot',
+      colour: '#b8172c',
+      trim: '#1b1d28',
+      accent: '#f0f4f8',
+      label: schemes.jet.label,
+    },
+    {
+      name: 'Executive',
+      colour: '#2f3948',
+      trim: '#0e141c',
+      accent: '#e5b963',
+      label: schemes.jet.label,
+    },
+  ],
+  heli: [
+    { name: 'Standard', ...schemes.heli },
+    {
+      name: 'Rega-Stil',
+      colour: '#e0162b',
+      trim: '#f2f5fa',
+      accent: '#1d2733',
+      label: schemes.heli.label,
+    },
+    {
+      name: 'Gletscher',
+      colour: '#1e5b8a',
+      trim: '#0c2238',
+      accent: '#84e4ff',
+      label: schemes.heli.label,
+    },
+  ],
+  sail: [
+    { name: 'Standard', ...schemes.sail },
+    {
+      name: 'Alpenrot',
+      colour: '#dc2032',
+      trim: '#5c0c14',
+      accent: '#ffd985',
+      label: schemes.sail.label,
+    },
+    {
+      name: 'Nachtblau',
+      colour: '#1b3f73',
+      trim: '#0a1c38',
+      accent: '#8ad8ff',
+      label: schemes.sail.label,
+    },
+  ],
+  liner: [
+    { name: 'Standard', ...schemes.liner },
+    {
+      name: 'Edelweiss',
+      colour: '#d61c2e',
+      trim: '#16263b',
+      accent: '#f8fafc',
+      label: schemes.liner.label,
+    },
+    {
+      name: 'Nachtblau',
+      colour: '#102b54',
+      trim: '#081529',
+      accent: '#e5bf69',
+      label: schemes.liner.label,
+    },
+  ],
+  twin: [
+    { name: 'Standard', ...schemes.twin },
+    {
+      name: 'Alpenrot',
+      colour: '#b81a2a',
+      trim: '#1a202c',
+      accent: '#f2d38a',
+      label: schemes.twin.label,
+    },
+    {
+      name: 'Gletscher',
+      colour: '#1b4f78',
+      trim: '#0a2034',
+      accent: '#7ce2f4',
+      label: schemes.twin.label,
+    },
+  ],
+  bi: [
+    { name: 'Standard', ...schemes.bi },
+    {
+      name: 'Patrouille',
+      colour: '#d61428',
+      trim: '#0f1f3d',
+      accent: '#f8faff',
+      label: schemes.bi.label,
+    },
+    {
+      name: 'Alpingold',
+      colour: '#c98810',
+      trim: '#1d222e',
+      accent: '#fff0b8',
+      label: schemes.bi.label,
+    },
+  ],
+  extra: [
+    { name: 'Standard', ...schemes.extra },
+    {
+      name: 'Patrouille',
+      colour: '#dc1429',
+      trim: '#162033',
+      accent: '#ffffff',
+      label: schemes.extra.label,
+    },
+    {
+      name: 'Gletscher',
+      colour: '#0c7fa6',
+      trim: '#06263b',
+      accent: '#6cf2d8',
+      label: schemes.extra.label,
+    },
+  ],
+}
+export function liveryOptions(id) {
+  return LIVERY_VARIANTS[id] ?? LIVERY_VARIANTS.falcon
+}
+export function schemeFor(id, variant = 0) {
+  const list = liveryOptions(id)
+  const idx = Math.max(0, Math.min(list.length - 1, Math.trunc(Number(variant) || 0)))
+  return list[idx]
+}
 export const pigment = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 export function hullUV(scale) {
   return (u, v, [, y, z]) => [
@@ -25,12 +192,12 @@ export function hullUV(scale) {
     Math.max(5, Math.min(507, 296 - (191 * y) / scale)),
   ]
 }
-export function livery(gl, a, size = 2048) {
+export function livery(gl, a, size = 2048, variant = 0) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const c = canvas.getContext('2d')
   c.scale(size / 2048, size / 2048)
-  const { colour, trim, accent } = schemes[a.id]
+  const { colour, trim, accent } = schemeFor(a.id, variant)
   const fill = (x, y, w, h, col) => {
     c.fillStyle = col
     c.fillRect(x, y, w, h)
