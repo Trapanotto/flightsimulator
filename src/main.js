@@ -36,14 +36,11 @@ import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
-import { Impact, strike } from './flight/impact.js'
-import { EngineAudio } from './audio/audio.js'
 import { Instruments } from './ui/hud.js'
 import { runway, landingReport } from './world/runway.js'
 import { Circuit } from './flight/circuit.js'
 import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
 import { FieldLights } from './world/airfield.js'
-import { Cabin, Jumper } from './flight/people.js'
 import { Showcase } from './flight/showcase.js'
 import { incompleteApproach } from './flight/approach.js'
 import { follow } from './flight/aerobatics.js'
@@ -152,8 +149,54 @@ const traffic = new Traffic()
 let graphicsReady = false
 let startAreaReady = false
 const heightAt = (p) => world.elevation(p)?.h
-const instruments = new Instruments($('instruments')),
-  sound = new EngineAudio()
+let realSound = null
+let soundLoading = null
+const loadSound = () =>
+  (soundLoading ??= import('./audio/audio.js').then(
+    ({ EngineAudio }) => (realSound = new EngineAudio()),
+  ))
+const sound = {
+  start() {
+    return loadSound().then((s) => s.start())
+  },
+  mute() {
+    realSound?.mute()
+  },
+  suspend() {
+    realSound?.suspend()
+  },
+  resume() {
+    realSound?.resume()
+  },
+  click(id) {
+    realSound?.click(id)
+  },
+  radio(msg, s) {
+    realSound?.radio(msg, s)
+  },
+  chime(kind) {
+    realSound?.chime(kind)
+  },
+  alert(sev, bird) {
+    realSound?.alert(sev, bird)
+  },
+  impact(sev, s) {
+    realSound?.impact(sev, s)
+  },
+  thunder(d, pan) {
+    realSound?.thunder(d, pan)
+  },
+  update(...args) {
+    realSound?.update(...args)
+  },
+}
+let peopleMod = null
+let peopleLoading = null
+const loadPeople = () => (peopleLoading ??= import('./flight/people.js').then((m) => (peopleMod = m)))
+let impactMod = null
+let impactLoading = null
+const loadImpact = () => (impactLoading ??= import('./flight/impact.js').then((m) => (impactMod = m)))
+const instruments = new Instruments($('instruments'))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sound.suspend()
   else if (settings.sound && app.state !== 'paused' && app.state !== 'ended') sound.resume()
@@ -453,10 +496,14 @@ function hasBoarding(f) {
 }
 function transfer(to) {
   if (app.walk?.transfer) return
+  if (!app.walk && to !== 'walk' && !peopleMod) {
+    void loadPeople().then(() => transfer(to))
+    return
+  }
   const f = app.flight
   const frame = app.view === 1 && cockpit ? cockpit.seatedFrame(f) : null
   const route = new Boarding(f, app.walk, to, yaw, tilt, zoom, frame)
-  const walker = app.walk || (to === 'walk' ? new Walk(f.spec) : new Cabin(f))
+  const walker = app.walk || (to === 'walk' ? new Walk(f.spec) : new peopleMod.Cabin(f))
   walker.transfer = route
   const exit =
     f.spec.id === 'sport' ? 'Ausstieg über die Pilotentür' : 'Ausstieg über die Kabinentreppe'
@@ -487,11 +534,19 @@ function toggleCabin() {
   if (app.walk?.kind === 'cabin') return returnToSeat()
   if (app.flight.onGround && app.flight.speed > 1) return notify('Vor dem Aufstehen anhalten')
   if (hasBoarding(app.flight)) return transfer('cabin')
-  moveTo(new Cabin(app.flight), 'Kabine · Maus ziehen zum Umsehen · I zum Sitz')
+  if (!peopleMod) {
+    void loadPeople().then(() => toggleCabin())
+    return
+  }
+  moveTo(new peopleMod.Cabin(app.flight), 'Kabine · Maus ziehen zum Umsehen · I zum Sitz')
 }
 function jump() {
   if (app.flight.onGround) return notify('Am Boden mit U aussteigen')
-  moveTo(new Jumper(app.flight), 'Freier Fall · Leertaste öffnet den Schirm')
+  if (!peopleMod) {
+    void loadPeople().then(() => jump())
+    return
+  }
+  moveTo(new peopleMod.Jumper(app.flight), 'Freier Fall · Leertaste öffnet den Schirm')
 }
 function operate(id) {
   const f = app.flight
@@ -866,8 +921,12 @@ function conditionsAt(pos) {
   return { ...settings, wind: airMass.wind, airMass }
 }
 function startImpact(f, unattended) {
+  if (!impactMod) {
+    void loadImpact()
+    return
+  }
   f.crashed = true
-  f.wreck = new Impact(f, aircraft.model, heightAt, conditionsAt(f.pos))
+  f.wreck = new impactMod.Impact(f, aircraft.model, heightAt, conditionsAt(f.pos))
   f.systems.landing = false
   f.systems.nav = false
   if (unattended) return
@@ -920,6 +979,7 @@ function simulate(dt, ts) {
     ) {
       app.state = 'flight'
       void loadCockpit()
+      void loadImpact()
       if (settings.buildings) void loadBuildings()
       ui.refresh()
       const hint =
@@ -1006,7 +1066,7 @@ function simulate(dt, ts) {
       continue
     }
     if (wasAirborne && f.pos[1] - ground.h < Math.max(f.spec.length, f.spec.span)) {
-      f.contact = strike(f, heightAt)
+      f.contact = impactMod ? impactMod.strike(f, heightAt) : null
       if (f.contact) f.crashed = true
     }
     f.step(h, control, unattended, ground.h)
@@ -1487,6 +1547,7 @@ if (!lowStartup) {
   interior = ensureInterior()
   await prepare(0.22)
   await Promise.all([
+    loadImpact(),
     taxiGuideMod.prefetch(),
     streetMod.prefetch(),
     plumeMod.prefetch(),

@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.24** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’058 KB (−231 KB vs. v0.23, −52 % vs. v0.19, −91,6 % seit v0.17)** durch die **Auslagerung aller High-Quality-Himmels-/Optik-Passes (`sky-hq.js`)**, **`480 px` Flotten-Thumbnails (−159 KB)** und **lazy `controls-help.js`**.
+Trapanotto Flight Simulator **0.25** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’014 KB (−44 KB vs. v0.24, −54 % vs. v0.19, −92 % seit v0.17)** durch **Lazy-Loading von `EngineAudio` (`37,7 KB`), `Impact` (`8,5 KB`) und `people.js` (`4,3 KB`)** in `src/main.js`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.24 (Dezember 2026)
+## Stand der Version 0.25 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| Lazy Audio, People & Impact | `EngineAudio` (`src/audio/audio.js`, `37,7 KB`) über einen schlanken Lazy-Proxy in `src/main.js` erst beim ersten Ton-Start geladen. `Cabin`/`Jumper` (`src/flight/people.js`, `4,3 KB`) erst beim Aufstehen/Absprung, `Impact`/`strike` (`src/flight/impact.js`, `8,5 KB`) erst beim Flugstart. Service Worker auf `trapanotto-v0.25.0`. |
+| Messwerte (`DIST_MOBILE_V25`, `390×844` DPR `3`, `dist/`) | **`totalKB`: 1’014 KB** (vorher `1’058 KB`, **−44 KB**; vor v0.18 `~12,6 MB`, **−92,0 %**) · `main-*.js` **`253,2 KB`** (`102 KB` gzip) · Build **`536 ms`** · `hasAudio: false`, `hasImpact: false`, `hasSkyHq: false`, `hasCockpit: false`, `hasCity: false`, `hasVehicles: false`, `hasSeen: false`, `hasWebp: true`. |
+
+## Rückblick auf Version 0.24 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.24** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’058 KB (−231 KB vs. v0.23, −52 % vs. v0.19, −91,6 % seit v0.17)** durch die **Auslagerung aller High-Quality-Himmels-/Optik-Passes (`sky-hq.js`)**, **`480 px` Flotten-Thumbnails (−159 KB)** und **lazy `controls-help.js`**.
+
+### Übersicht Version 0.24
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |
