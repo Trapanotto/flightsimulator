@@ -17,6 +17,7 @@ import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
 import { FAILURE_DEFS } from '../flight/failures.js'
+import { formatMetar } from '../world/live-weather.js'
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 /** @type {HTMLDialogElement} */
@@ -461,16 +462,111 @@ export function interfaceUI(app) {
     weatherOptions()
     action(panel, 'Fertig', close, true)
   }
+  function swissWeather(back = weather) {
+    open('Livewetter · Schweiz', '', back)
+    const status = el(
+      'p',
+      'log-sub',
+      panel,
+      'Aktuelle Open-Meteo-Daten für alle 9 Flugplätze werden geladen …',
+    )
+    const list = el('div', 'swiss-weather-list', panel)
+    app.liveWeather
+      .loadSwissAirports(airports)
+      .then((items) => {
+        status.textContent = `${items.length} Schweizer Flugplätze · Modellwetter für die Simulation (5 min Cache)`
+        list.replaceChildren()
+        for (const item of items) {
+          const row = el('div', 'swiss-weather-row', list)
+          const head = el('div', 'swiss-weather-head', row)
+          el('strong', '', head, `${item.name} · ${item.code}`)
+          el(
+            'span',
+            'swiss-weather-badge',
+            head,
+            `${Math.round(item.direction)}° / ${Math.round(item.wind * 1.944)} kt · ${Math.round(item.temperature)} °C`,
+          )
+          el('code', 'metar-line', row, item.metar)
+          const btn = action(row, 'Dort starten', () => {
+            app.place = port(item.code)
+            app.start = 1
+            app.plan = null
+            app.practice = false
+            app.apron = false
+            app.liveWeather.enable()
+            app.reset()
+            close()
+            refresh()
+          })
+          btn.classList.add('swiss-go')
+        }
+      })
+      .catch(() => {
+        status.textContent = 'Wetterdienst aktuell nicht erreichbar. Bitte später erneut versuchen.'
+      })
+    action(panel, 'Zurück', back, true)
+  }
   function weatherOptions() {
     if (app.liveWeather.active) {
+      const live = s.live
+      if (live) {
+        el('code', 'metar-line', panel, formatMetar(app.place?.airport ?? 'LSZH', live))
+        const grid = el('div', 'live-grid', panel)
+        const tiles = [
+          [
+            'Wind / Böen',
+            `${Math.round(live.direction)}° / ${Math.round(live.wind * 1.944)} kt` +
+              (live.gust > 0.05 ? ` (G ${Math.round((live.wind + live.gust * 12) * 1.944)})` : ''),
+          ],
+          ['Sichtweite', `${(live.visibility / 1000).toFixed(1)} km`],
+          ['Wolkenbasis', `${Math.round(live.base)} m MSL`],
+          [
+            'Temp / Taupunkt',
+            `${Math.round(live.temperature)}° / ${Math.round(live.dewPoint ?? live.temperature)}°C`,
+          ],
+          ['QNH', live.qnh ? `${live.qnh} hPa` : 'Standard'],
+          [
+            '0°-Grenze / Eis',
+            `${Math.round(live.freezingLevelM ?? 2000)} m · ` +
+              (live.icingRisk === 'moderate'
+                ? 'mässig'
+                : live.icingRisk === 'light'
+                  ? 'leicht'
+                  : 'keine'),
+          ],
+        ]
+        for (const [k, v] of tiles) {
+          const tile = el('div', 'live-tile', grid)
+          el('small', '', tile, k)
+          el('strong', '', tile, v)
+        }
+      }
+      const actions = el('div', 'live-actions', panel)
+      if (live) {
+        action(actions, 'Jetzt aktualisieren', () => {
+          const [lon, lat] = app.world?.grid
+            ? app.world.grid.geo(app.flight.pos)
+            : [app.place.lon, app.place.lat]
+          app.liveWeather.refresh(lon, lat)
+          refresh()
+        })
+        action(actions, `Echtzeit (${live.time})`, () => {
+          app.liveWeather.syncClock()
+          refresh()
+          weather()
+        })
+      }
+      action(actions, '9 Schweizer Plätze', () => swissWeather(weather))
       el(
         'p',
         'note',
         panel,
-        'Bewölkung, Sicht, Niederschlag und Bodenwind werden alle 15 Minuten und bei grösseren Ortswechseln aktualisiert. Die Tageszeit bleibt frei wählbar.',
+        'Bewölkung, Sicht, Niederschlag, QNH und Wind (inkl. Höhenwind) werden alle 15 Minuten und bei grösseren Ortswechseln weich überblendet.',
       )
       return
     }
+    const boardRow = el('div', 'live-actions', panel)
+    action(boardRow, 'Livewetter · 9 Schweizer Plätze', () => swissWeather(weather))
     if (s.weather === 6)
       slider('Front bei Flugbeginn', -12, 12, 0.5, 'frontOffset', (x) =>
         x === 0

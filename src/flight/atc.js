@@ -99,7 +99,7 @@ export function findTrafficAdvisory(f, targets, maxDistM = 6500, maxVertFt = 150
 export function buildAtis(code, settings = {}) {
   const station = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
   const weatherIdx = Math.max(0, Math.min(weatherNames.length - 1, settings.weather ?? 0))
-  const qnh = seaLevelPressure(weatherIdx)
+  const qnh = seaLevelPressure(weatherIdx, settings.live)
   const axis = settings.live?.axis ?? [1, 0.17]
   const windMs = Math.abs(settings.wind ?? 0)
   const windKt = Math.round(windMs * MS_TO_KT)
@@ -108,7 +108,10 @@ export function buildAtis(code, settings = {}) {
   const windDir = windKt < 1 ? 0 : (Math.round(((windRad * 180) / Math.PI + 360) / 10) * 10) % 360
   const windText = windKt < 1 ? 'Wind ruhig' : `Wind ${pad(windDir)}° mit ${windKt} kt`
   const sky = weatherNames[weatherIdx]
-  const text = `${station.name} ATIS · Piste ${station.rwy} · ${windText} · ${sky} · QNH ${qnh} hPa`
+  const livePart = settings.live
+    ? ` · Sicht ${(settings.live.visibility / 1000).toFixed(1)} km · ${Math.round(settings.live.temperature)}°C`
+    : ''
+  const text = `${station.name} ATIS · Piste ${station.rwy} · ${windText} · ${sky}${livePart} · QNH ${qnh} hPa`
   return {
     code: code in ATC_STATIONS ? code : 'LSZH',
     freq: station.freq,

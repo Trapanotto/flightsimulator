@@ -1112,6 +1112,7 @@ function render(ts) {
     gl.viewport(0, 0, w, h)
   }
   if (app.liveWeather.active && !document.hidden) {
+    app.liveWeather.tick()
     const [lon, lat] = world.grid.geo(app.walk?.kind === 'jump' ? app.walk.pos : app.flight.pos)
     app.liveWeather.update(lon, lat)
   }

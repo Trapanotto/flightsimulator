@@ -190,10 +190,10 @@ export class AircraftSystems {
   // Outside pressure for the adjustable altimeters. A crew that starts with
   // running engines has already set it. After a cold start it is up to the
   // pilot. A change of weather reaches the instruments over about a minute.
-  sensePressure(dt, weather) {
+  sensePressure(dt, weather, live = null) {
     const gauge = this.c172 ?? this.cj4
     if (!gauge) return
-    const qnh = seaLevelPressure(weather)
+    const qnh = seaLevelPressure(weather, live)
     if (this.sensed) gauge.qnh = damp(gauge.qnh, qnh, 0.05, dt)
     else {
       gauge.qnh = qnh
@@ -202,7 +202,7 @@ export class AircraftSystems {
     }
   }
   step(dt, f, input, settings) {
-    this.sensePressure(dt, settings?.weather)
+    this.sensePressure(dt, settings?.weather, settings?.live)
     this.fms.sample(dt, f)
     if (this.cj4) this.cj4.step(dt, this, f)
     else if (this.fleet) this.fleet.step(dt, this, f, input, settings)

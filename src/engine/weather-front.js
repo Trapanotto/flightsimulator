@@ -1,6 +1,7 @@
 import { clamp } from './math.js'
 import { FrontAtlas } from './front-atlas.js'
 import { valleyFloor } from './valley-floor.js'
+import { windAtAltitude } from '../world/live-weather.js'
 
 // Local coordinates in metres. The same storm-relative field is sampled by
 // the flight model and the GPU. The axis is skewed to favour eastbound
@@ -109,6 +110,24 @@ export function weatherAt(settings, pos, time, grid) {
   const wind = settings.wind ?? 0
   if (settings.live) {
     const { rain, gust, visibility } = settings.live
+    if (grid) {
+      const wAlt = windAtAltitude(settings.live, pos?.[1] ?? settings.live.elevation ?? 0)
+      const snow = Boolean(
+        settings.live.snow ||
+        (rain > 0 && (pos?.[1] ?? 0) >= (settings.live.freezingLevelM ?? Infinity)),
+      )
+      return {
+        wind: wAlt.speed,
+        rain,
+        wet: rain,
+        cell: rain,
+        snow,
+        fog: clamp(1 - visibility / 5000),
+        gust,
+        updraft: 0,
+        visibility,
+      }
+    }
     return {
       wind,
       rain,

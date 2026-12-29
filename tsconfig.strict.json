@@ -29,6 +29,7 @@
     "src/flight/poh-calibration.js",
     "src/flight/pressure.js",
     "src/flight/wheel-forces.js",
-    "src/ui/settings-store.js"
+    "src/ui/settings-store.js",
+    "src/world/live-weather.js"
   ]
 }

@@ -1,7 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LiveWeather, observation, weatherURL } from '../src/world/live-weather.js'
+import {
+  LiveWeather,
+  batchWeatherURL,
+  blendLive,
+  formatMetar,
+  observation,
+  weatherURL,
+  windAtAltitude,
+} from '../src/world/live-weather.js'
 import { lighting, weatherAt } from '../src/engine/weather.js'
+import { seaLevelPressure } from '../src/flight/pressure.js'
+import { buildAtis } from '../src/flight/atc.js'
+import { localGrid } from '../src/engine/math.js'
 
 const current = {
   time: '2026-12-13T12:15',
@@ -88,4 +99,119 @@ test('Livewetter · verspätete Antwort überschreibt keine manuellen Einstellun
   release(Response.json(report))
   await pending
   assert.deepEqual(settings, manual)
+})
+
+test('Livewetter 2.0 · QNH, Taupunkt, 0°-Grenze, Icing, METAR und Höhenwind', () => {
+  const full = {
+    elevation: 424,
+    current: {
+      ...current,
+      pressure_msl: 1004.2,
+      cloud_cover_low: 80,
+      cloud_cover_mid: 60,
+      cloud_cover_high: 20,
+      wind_speed_80m: 9.5,
+      wind_direction_80m: 285,
+    },
+  }
+  const obs = observation(full)
+  assert.equal(obs.qnh, 1004)
+  assert.ok(obs.dewPoint <= obs.temperature && obs.dewPoint > -5)
+  assert.equal(obs.freezingLevelM, 424)
+  assert.equal(obs.icingRisk, 'moderate')
+  assert.equal(obs.layers.low, 0.8)
+  assert.equal(obs.wind80, 9.5)
+  assert.equal(obs.localHour, 12.25)
+
+  const metar = formatMetar('LSZH', obs)
+  assert.match(metar, /^LSZH 1215Z 27012G\d\dKT 3600 SN OVC\d{3} M02\/M02 Q1004$/)
+
+  // Altitude wind shear blends surface -> 80m -> aloft veering.
+  const low = windAtAltitude(obs, 424)
+  const mid = windAtAltitude(obs, 574)
+  const high = windAtAltitude(obs, 2924)
+  assert.ok(Math.abs(low.speed - 6) < 1e-6)
+  assert.ok(Math.abs(mid.speed - 9.5) < 1e-6)
+  assert.ok(high.speed > mid.speed)
+
+  // Real QNH flows into seaLevelPressure and ATIS.
+  assert.equal(seaLevelPressure(3, obs), 1004)
+  const atis = buildAtis('LSZH', { weather: 3, wind: 6, live: obs })
+  assert.equal(atis.qnh, 1004)
+  assert.match(atis.text, /QNH 1004 hPa/)
+
+  // Grid-enabled weatherAt applies altitude wind & freezing-level snow.
+  const grid = localGrid(8.53, 47.47)
+  const rainObs = observation({
+    elevation: 424,
+    current: { ...full.current, temperature_2m: 6, snowfall: 0, weather_code: 61 },
+  })
+  const aloft = weatherAt({ weather: 3, wind: 6, live: rainObs }, [0, 2200, 0], 0, grid)
+  assert.ok(aloft.wind > 9)
+  assert.equal(aloft.snow, true)
+})
+
+test('Livewetter 2.0 · weiches Überblenden, Batch-URL, 9-Platz-Cache und Uhrzeitsync', async () => {
+  const from = observation({
+    elevation: 424,
+    current: { ...current, wind_direction_10m: 350, pressure_msl: 1008 },
+  })
+  const to = observation({
+    elevation: 424,
+    current: { ...current, wind_direction_10m: 10, wind_speed_10m: 10, pressure_msl: 1020 },
+  })
+  const mid = blendLive(from, to, 0.5)
+  assert.ok(
+    mid.direction < 5 || mid.direction > 355,
+    `shortest arc should pass through 0°, got ${mid.direction}`,
+  )
+  assert.equal(mid.qnh, 1014)
+  assert.ok(Math.abs(mid.wind - 8) < 0.05)
+
+  const url = batchWeatherURL([
+    [8.53, 47.47],
+    [9.88, 46.53],
+  ])
+  assert.match(url, /latitude=47\.47%2C46\.53/)
+  assert.match(url, /pressure_msl/)
+
+  const settings = { ...manual }
+  let calls = 0
+  const service = new LiveWeather(
+    settings,
+    () => {},
+    async (reqUrl) => {
+      calls++
+      if (reqUrl.includes('47.47%2C46.53')) return Response.json([report, report])
+      return Response.json(
+        calls === 1
+          ? { elevation: 424, current: { ...current, pressure_msl: 1008 } }
+          : { elevation: 424, current: { ...current, pressure_msl: 1020, wind_speed_10m: 10 } },
+      )
+    },
+  )
+  service.enable()
+  await service.update(8.5, 47.4, 1000)
+  assert.equal(settings.live.qnh, 1008)
+  assert.equal(service.syncClock(), true)
+  assert.equal(settings.hour, 12.25)
+
+  // Refresh starts a smooth 12 s transition.
+  await service.refresh(8.5, 47.4, 2000)
+  assert.ok(service.transition)
+  service.tick(8000)
+  assert.equal(settings.live.qnh, 1014)
+  service.tick(15000)
+  assert.equal(settings.live.qnh, 1020)
+  assert.equal(service.transition, null)
+
+  // 9-airport batch cache avoids redundant requests within 5 minutes.
+  const map = { LSZH: ['Zürich', '16', 8.53, 47.47], LSZS: ['Samedan', '03', 9.88, 46.53] }
+  const first = await service.loadSwissAirports(map, 20000)
+  const beforeCalls = calls
+  const second = await service.loadSwissAirports(map, 60000)
+  assert.equal(first.length, 2)
+  assert.equal(second.length, 2)
+  assert.equal(calls, beforeCalls)
+  assert.match(first[0].metar, /^LSZH /)
 })
