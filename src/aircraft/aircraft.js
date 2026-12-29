@@ -1334,6 +1334,7 @@ export class Aircraft {
       mask: 3,
       shadowAmount: 1 - clamp((altitude - 9) / 155),
     }
+    if (uniforms.shadowAmount <= 0.001) return uniforms
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target)
     gl.viewport(0, 0, 1024, 1024)

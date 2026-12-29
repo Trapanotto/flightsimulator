@@ -261,7 +261,7 @@ export class Buildings {
     // A GPU stall or a background tab must not skip the entire fade.
     this.clock += Math.min(instant - this.prev, 70)
     this.prev = instant
-    this.uploads.drain(1.8, !settings.buildings || agl > 3100)
+    this.uploads.drain(settings.quality === 0 ? 1.0 : 1.8, !settings.buildings || agl > 3100)
     const now = this.clock
     if (agl > 3100) {
       this.queue.length = 0
@@ -272,7 +272,8 @@ export class Buildings {
     if (!this.workers.length) {
       const { lat, lon, east, north } = world.grid
       this.grid = { lat, lon, east, north }
-      const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
+      const cores = navigator.hardwareConcurrency || 4
+      const count = cores <= 4 || settings.quality === 0 ? 1 : clamp(Math.floor(cores / 3), 1, 3)
       this.workers = Array.from({ length: count }, (_, i) => this.createWorkerSlot(i))
     }
     const q = settings.quality

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Pacer, handheld, renderScale, weakGraphics } from '../src/engine/pacing.js'
+import { Pacer, handheld, lowMemoryDevice, renderScale, weakGraphics } from '../src/engine/pacing.js'
 
 const run = (pacer, seconds, frameTime) => {
   for (let t = 0; t < seconds * 1000;) {
@@ -33,7 +33,7 @@ test('Pixelzahl am Desktop wie bisher, am Telefon nach Fläche begrenzt', () => 
   assert.equal(renderScale({ width: 2560, height: 1440, density: 1, quality: 1 }), 2240 / 2560)
   const phone = { width: 390, height: 844, density: 3, quality: 0, mobile: true }
   const s = renderScale(phone)
-  assert.ok(Math.abs(s * s * 390 * 844 - 0.92e6) < 2)
+  assert.ok(Math.abs(s * s * 390 * 844 - 0.64e6) < 2)
   assert.equal(
     handheld((q) => q === '(pointer: coarse)'),
     true,
@@ -61,6 +61,9 @@ test('Schwache Grafik wird am Namen erkannt', () => {
     'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
     'Adreno (TM) 650',
     'Mali-G78',
+    'GeForce MX250',
+    'Samsung Xclipse 920',
+    'Immortalis-G715',
     'Google SwiftShader',
   ])
     assert.equal(weakGraphics(name), true, name)
@@ -83,4 +86,11 @@ test('VSync-Plateau bei 33.3 ms testet einen tieferen Schritt statt sofort aufzu
   for (let i = 0; i < 45; i++) p.frame(33.3)
   assert.ok(p.scale < 0.75, `expected deeper probe, got ${p.scale}`)
   assert.equal(p.exhausted, false)
+})
+
+test('lowMemoryDevice erkennt Geräte mit wenig RAM oder wenigen CPU-Kernen', () => {
+  assert.equal(lowMemoryDevice({ deviceMemory: 4, hardwareConcurrency: 8 }), true)
+  assert.equal(lowMemoryDevice({ deviceMemory: 8, hardwareConcurrency: 4 }), true)
+  assert.equal(lowMemoryDevice({ deviceMemory: 8, hardwareConcurrency: 8 }), false)
+  assert.equal(lowMemoryDevice(null), false)
 })

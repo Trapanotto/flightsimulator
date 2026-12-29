@@ -76,7 +76,7 @@ export class Instruments {
     ].join()
     // On a slow device the interval has to exceed one frame to save anything.
     const frame = Math.min(46, 1000 / Math.max(1, app.fps || 60))
-    const wait = !s.quality || frame > 22 ? Math.max(24, 1.5 * frame) : 0
+    const wait = !s.quality ? Math.max(48, 2 * frame) : frame > 22 ? Math.max(24, 1.5 * frame) : 0
     if (scene === this.scene && !app.drag && now - this.drawn < wait) return false
     this.scene = scene
     this.drawn = now
@@ -88,7 +88,7 @@ export class Instruments {
     const { flight: f, spec: a, settings: s, world } = app
     const w = innerWidth,
       h = innerHeight,
-      scale = Math.min(2, devicePixelRatio)
+      scale = !s.quality || s.touch ? Math.min(1.25, devicePixelRatio) : Math.min(2, devicePixelRatio)
     const ratio = clamp(Math.min(w / 1330, h / 790), 0.64, 1.65)
     // Assign the same integers we compare. The canvas setters truncate
     // fractional sizes, resetting the drawing buffer on every frame at 125%.

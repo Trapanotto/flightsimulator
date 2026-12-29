@@ -104,3 +104,13 @@ test('SettingsStore · persists valid livery variants per aircraft and sanitizes
     assert.deepEqual(createSettings(() => 'heli', false).liveries, { heli: 2 })
   })
 })
+
+test('SettingsStore · weak/mobile devices default to power-saving graphics and traffic off', () => {
+  withMocks(() => {
+    const s = createSettings(() => 'falcon', true)
+    assert.equal(s.quality, 0)
+    assert.equal(s.motionBlur, false)
+    assert.equal(s.roadTraffic, false)
+    assert.equal(s.ships, false)
+  })
+})

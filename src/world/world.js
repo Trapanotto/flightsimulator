@@ -263,7 +263,7 @@ export class World {
     this.preview = preview
     const now = performance.now()
     if (now < this.time) return
-    this.time = now + (preview ? 70 : 130)
+    this.time = now + (preview ? 70 : quality === 0 ? 200 : 130)
     const { grid } = this,
       frame = ++this.frame
     const [px, py, pz] = cam.pos,
@@ -393,7 +393,8 @@ export class World {
       if (t.last < frame - 1) prune.push(t)
     }
     prune.sort((a, b) => a.last - b.last)
-    for (const t of prune) if (this.nodes.size > 370 || t.last < frame - 180) this.remove(t)
+    const maxNodes = quality === 0 ? 220 : 370
+    for (const t of prune) if (this.nodes.size > maxNodes || t.last < frame - 180) this.remove(t)
     this.drawList = []
     this.casters = []
     const collect = (t) => {

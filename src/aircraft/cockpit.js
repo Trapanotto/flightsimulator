@@ -660,7 +660,15 @@ export class Cockpit {
         this.texHeight = canvas.height
       } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
       gl.generateMipmap(gl.TEXTURE_2D)
-      this.next = ts + 1000 / (app.flight.systems.tbm ? 25 : 18)
+      const hz =
+        app.settings?.quality === 0
+          ? app.flight.systems.tbm
+            ? 12
+            : 10
+          : app.flight.systems.tbm
+            ? 25
+            : 18
+      this.next = ts + 1000 / hz
     }
   }
   draw(app, uniforms, dir, ts, visitor = null) {

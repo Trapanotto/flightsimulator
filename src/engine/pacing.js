@@ -2,7 +2,7 @@
 // fewer pixels keep the controls responsive without another quality level.
 const slow = 1000 / 38
 const quick = 1000 / 55
-const smallest = 0.55
+const smallest = 0.48
 
 export class Pacer {
   constructor() {
@@ -87,10 +87,17 @@ export class Pacer {
 // Browsers may hide the name, then the pacer has to find out.
 export function weakGraphics(name) {
   return (
-    /swiftshader|llvmpipe|softpipe|basic render|mali|adreno|powervr|videocore/i.test(name) ||
+    /swiftshader|llvmpipe|softpipe|basic render|mali|adreno|powervr|videocore|xclipse|immortalis|geforce mx|gt \d{3}m|radeon\s+vega/i.test(
+      name,
+    ) ||
     (/intel/i.test(name) && !/\barc\b/i.test(name)) ||
     /radeon(\(tm\))? (r[2-7] |vega \d+ )?graphics/i.test(name)
   )
+}
+export function lowMemoryDevice(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  const mem = /** @type {any} */ (nav)?.deviceMemory
+  const cores = nav?.hardwareConcurrency
+  return Boolean((mem && mem <= 4) || (cores && cores <= 4))
 }
 export function graphicsName(gl) {
   const info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -100,8 +107,8 @@ export function graphicsName(gl) {
 export function handheld(match = (q) => matchMedia(q).matches) {
   return match('(pointer: coarse)') && !match('(any-pointer: fine)')
 }
-const widths = [1440, 2240, 3840]
-const pixels = [0.92e6, 1.9e6, 3.7e6]
+const widths = [1280, 2240, 3840]
+const pixels = [0.64e6, 1.85e6, 3.7e6]
 // Device pixels per CSS pixel. Upright phones are limited by their area.
 export function renderScale({ width, height, density, quality, mobile, pace = 1 }) {
   const limits = [density, widths[quality] / width]

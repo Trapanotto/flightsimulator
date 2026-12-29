@@ -102,6 +102,7 @@ uniform vec2 viewport;
 uniform vec3 parentUV;
 uniform float detailMix;
 uniform float reflectionPass;
+uniform float lowPower;
 in vec2 uv;
 in vec3 vpos,N;
 out vec4 frag;
@@ -151,7 +152,7 @@ void main(){
   float runnel=0.;
   float massif=smoothstep(930.,2130.,materialPos.y)*(1.-smoothstep(.54,.98,surfaceNormal.y))*
     (1.-smoothstep(12.,65.,pixelScale));
-  if(massif>.002){
+  if(lowPower<.5&&massif>.002){
     // Eroded chutes run downhill through broad bands of uplifted rock.
     // These structures are tens of metres apart, still visible from cruise.
     vec3 cut=materialPos;
@@ -203,7 +204,7 @@ void main(){
       vec3 shingle=mix(vec3(.466,.441,.374),vec3(.24,.227,.208),wet)*diffuse*light;
       color=mix(color,shingle,.73*edge*(1.-.63*water));
     }
-    color*=1.+rubble(materialPos,surfaceNormal,pixelScale,raw,1.-shadow,edge);
+    if(lowPower<.5)color*=1.+rubble(materialPos,surfaceNormal,pixelScale,raw,1.-shadow,edge);
   }
 
   // Broken snow fields collect on benches and gullies. Sample in metres
@@ -463,6 +464,7 @@ export class Atmosphere {
       streamOrigin: river ? [river.x, river.z, river.k] : [1e6, 1e6, 1],
       surfaceWind: settings.live?.axis ?? [0.978, 0.208],
       ...lightState,
+      lowPower: +(settings.quality === 0),
       snow: +liveSnow,
       snowState: (this.snowCover ??= new SnowCover()).step(world.grid, settings, time),
       basin: valleyGradient(world.grid, cam.pos, floor),
@@ -538,7 +540,7 @@ export class Atmosphere {
     gl.clear(gl.DEPTH_BUFFER_BIT)
     this.cloudShadow.update(uniforms, settings.quality, revision)
     const scale =
-      [0.46, 0.56, 0.66][settings.quality] *
+      [0.36, 0.56, 0.66][settings.quality] *
       this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))

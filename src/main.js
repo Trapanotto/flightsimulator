@@ -4,7 +4,14 @@ import { LandingRecorder } from './flight/career.js'
 import { LiveWeather } from './world/live-weather.js'
 import { startPrograms, finishPrograms } from './engine/gl.js'
 import { TouchControls } from './ui/touch.js'
-import { Pacer, graphicsName, handheld, renderScale, weakGraphics } from './engine/pacing.js'
+import {
+  Pacer,
+  graphicsName,
+  handheld,
+  lowMemoryDevice,
+  renderScale,
+  weakGraphics,
+} from './engine/pacing.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
 import '@fontsource/barlow-condensed/latin-600.css'
 import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } from './engine/math.js'
@@ -56,9 +63,10 @@ import { keyCommands, switches } from './aircraft/systems.js'
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 const canvas = $('scene')
+const mobile = handheld()
 await prepare(0)
 const gl = canvas.getContext('webgl2', {
-  antialias: true,
+  antialias: !mobile,
   alpha: false,
   powerPreference: 'high-performance',
 })
@@ -84,9 +92,8 @@ canvas.addEventListener('webglcontextrestored', () => {
 })
 
 const pacer = new Pacer()
-const mobile = handheld()
 const settings = /** @type {any} */ (
-  createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)))
+  createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)) || lowMemoryDevice())
 )
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
@@ -1102,6 +1109,11 @@ let nextMenuUpdate = 0
 let pacedQuality = -1
 const lowered = new Set()
 function render(ts) {
+  if (document.hidden) {
+    last = ts
+    requestAnimationFrame(render)
+    return
+  }
   const dt = clamp((ts - last) * 0.001, 0.001, 0.1)
   if (pacedQuality !== settings.quality || !settings.adaptive) pacer.reset()
   else if (app.state === 'flight') pacer.frame(ts - last)
@@ -1166,7 +1178,7 @@ function render(ts) {
   const jumped = !replay && app.walk?.kind === 'jump'
   const ground = jumped ? app.walk.ground : f.ground
   const inMenu = app.state === 'home' || app.state === 'loading'
-  world.flush(inMenu || !world.ready, 2.2)
+  world.flush(inMenu || !world.ready, settings.quality === 0 ? 1.2 : 2.2)
   world.select(
     cam,
     settings.quality,

@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.16** (Dezember 2026) baut das World-Streaming auf einen Multi-Worker-Pool mit automatischer Wiederherstellung aus, ergänzt 3 wählbare Lackierungen pro Flugzeugmuster (sofortiger Texturtausch ohne Geometrie-Rebuild), führt typgerechte Walkaround-Kollisionsgrenzen für alle 9 Flugzeuge ein, fügt einen Schneekristall-Scheibenmodus sowie `LOW ROTOR`- und Hüllkurven-Warntöne (`OVER-G`/`OVERSPEED`) hinzu und gleicht die TBM-Checkliste und Doku ab.
+Trapanotto Flight Simulator **0.17** (Dezember 2026) optimiert gezielt **Bildrate, VRAM-Verbrauch und Akkuverbrauch** auf Mobilgeräten und schwachen Laptops (integrierte GPUs, wenig RAM/Kerne) ohne Einbussen in den Stufen *Hoch* und *Ultra*.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.16 (Dezember 2026)
+## Stand der Version 0.17 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| Auflösung, Fillrate & Erkennung | `Pacer` skaliert bei thermischer Drosselung bis `0.48` (`src/engine/pacing.js`). Stufe *Leistung* auf `1280 px` Breite (−21 % Pixel auf Laptops) und `0.64 MP` Mobilfläche (−30 % Fillrate). `antialias: false` auf Mobilgeräten, Hintergrund-Tab pausiert den Render-Loop komplett (`document.hidden`). `weakGraphics()` erweitert (`MX`, `GT *M`, `Xclipse`, `Immortalis`, `Radeon Vega`) + `lowMemoryDevice()` (`<= 4 GB` RAM oder `<= 4` Kerne); schwache Geräte starten ohne Motion-Blur, Strassen- und Schiffsverkehr. |
+| GPU-Pässe & Shader (`Leistung`) | Wolkenauflösung *Leistung* `0.46 → 0.36` (−39 % Pixel), Wolken-Steps `32 → 22`, `lowDeck`-Steps `8+9 → 5+5`. `groundFrag` überspringt auf *Leistung* (`lowPower`) ~15 teure 3D-Noise-Samples (`massif`-Erosion & `rubble`). `Aircraft.projectShadow()` überspringt den `1024×1024`-FBO- und Mipmap-Pass über ~164 m AGL (`shadowAmount <= 0.001`). |
+| HUD & Cockpit-Uploads | 2D-HUD-Canvas auf *Leistung*/Touch auf `DPR <= 1.25` gedeckelt und Update-Intervall auf `>= 48 ms` gedrosselt (`src/ui/hud.js`). Cockpit-Display-Redraw, `texSubImage2D` und `generateMipmap` auf *Leistung* halbiert (`12 Hz` TBM / `10 Hz` übrige, `src/aircraft/cockpit.js`). |
+| Gelände, Stadt & Verkehr | Gelände-LOD-Select `200 ms`, `maxNodes = 220` (−40 % VRAM) und GPU-Upload-Budget `1.2 ms` auf *Leistung* (`src/world/world.js`, `src/main.js`). Stadt-Upload `1.0 ms` und max. 1 Draco-WASM-Worker bei `<= 4` Kernen oder *Leistung* (`src/world/city.js`). Wiederverwendbarer `Float32Array`-Lichtpuffer, reduzierte Cull-Distanzen (`1450 m` Autos / `2600 m` Schiffe) und keine `lampBeam`-Lichtkegel auf *Leistung* (`src/world/vehicles.js`). |
+
+## Rückblick auf Version 0.16 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.16** (Dezember 2026) baut das World-Streaming auf einen Multi-Worker-Pool mit automatischer Wiederherstellung aus, ergänzt 3 wählbare Lackierungen pro Flugzeugmuster (sofortiger Texturtausch ohne Geometrie-Rebuild), führt typgerechte Walkaround-Kollisionsgrenzen für alle 9 Flugzeuge ein, fügt einen Schneekristall-Scheibenmodus sowie `LOW ROTOR`- und Hüllkurven-Warntöne (`OVER-G`/`OVERSPEED`) hinzu und gleicht die TBM-Checkliste und Doku ab.
+
+### Übersicht Version 0.16
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |

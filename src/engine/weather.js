@@ -87,7 +87,7 @@ export function lighting(
         (weather === 5 ? 0.795 : 1),
     visibility: live?.visibility ?? range * [0.8, 1, 1.14][quality],
     cloudLayer: [bottom, bottom + (summit - base) * cloudDepth * layerScale],
-    steps: [32, 56, 72][quality],
+    steps: [22, 56, 72][quality],
   }
 }
 export const airGLSL = `

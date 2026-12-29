@@ -50,15 +50,15 @@ export function createSettings(getSpecId, weak = handheld()) {
     // Fewer pixels, then a lighter setting when the device cannot keep up.
     adaptive: true,
     touch: handheld(),
-    motionBlur: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    motionBlur: !weak && !matchMedia('(prefers-reduced-motion: reduce)').matches,
     hour: 14.5,
     quality: weak ? 0 : 1,
     buildings: true,
     traffic: true,
     trails: true,
     minimap: true,
-    roadTraffic: true,
-    ships: true,
+    roadTraffic: !weak,
+    ships: !weak,
     ...restoreControls(),
     get assist() {
       return getSpecId() === 'heli' ? this.rotorAssist : this.wingAssist

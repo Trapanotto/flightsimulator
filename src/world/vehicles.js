@@ -309,9 +309,14 @@ export class SurfaceTraffic {
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
     gl.bindVertexArray(null)
+    this.lightBuf = new Float32Array(256)
   }
   draw(world, cam, s, u) {
     const gl = this.gl
+    const low = !s.quality
+    const carMax = low ? 1450 : 3650
+    const detailMax = low ? 900 : 1740
+    const shipMax = low ? 2600 : 5800
     this.network.update(world, cam, s, u.time)
     const items = this.network.vehicles
     const actors = this.local.update(world, cam, s, u, this.network)
@@ -324,7 +329,7 @@ export class SurfaceTraffic {
       const pos = [x, y, z]
       const delta = sub(pos, cam.pos),
         distance = Math.hypot(...delta)
-      if (dot(delta, cam.f) < distance * 0.23 - 55 || distance > (ship ? 5800 : 3650)) continue
+      if (dot(delta, cam.f) < distance * 0.23 - 55 || distance > (ship ? shipMax : carMax)) continue
       const size = ship ? (seed < 0.61 ? 0.762 : 1.19) : 1
       const scale = size * Math.min(1, visibility * 3)
       if (scale < 0.012) continue
@@ -334,7 +339,7 @@ export class SurfaceTraffic {
         this.boats++
       } else this.cars++
       const large = !ship && v.kind > 0 && seed > 0.77 && !v.bridge
-      if (large && distance < 1740) {
+      if (large && distance < detailMax) {
         actors.push({
           model: v.kind === 1 && seed > 0.87 ? 'bus' : 'lorry',
           x,
@@ -346,7 +351,7 @@ export class SurfaceTraffic {
           seed,
           alpha: visibility,
         })
-      } else if (ship || distance < 1740) {
+      } else if (ship || distance < detailMax) {
         const phase = u.time * 1.17 + seed * 22
         if (ship) pos[1] += 0.097 * Math.sin(phase)
         this.model.set(
@@ -374,7 +379,7 @@ export class SurfaceTraffic {
       if (Math.max(u.night, u.dusk) > 0.05) {
         const front = dx * delta[0] + dz * delta[2] < 0
         const along = ship ? 0 : (front ? 1 : -1) * (large ? 4.68 : 2.42)
-        if (!ship && !large && distance < 430)
+        if (!low && !ship && !large && distance < 430)
           actors.push({ model: 'lampBeam', x, y, z, cos: dx, sin: dz, tilt: v.tilt, alpha: visibility })
         for (const b of [-1, 1]) {
           const sx = ship ? 4.21 : 0.739
@@ -425,10 +430,16 @@ export class SurfaceTraffic {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 34)
     }
     if (lights.length) {
+      if (lights.length > this.lightBuf.length) {
+        let cap = this.lightBuf.length
+        while (cap < lights.length) cap *= 2
+        this.lightBuf = new Float32Array(cap)
+      }
+      this.lightBuf.set(lights)
       this.flare.use(u)
       gl.bindVertexArray(this.vao)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vb)
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lights), gl.STREAM_DRAW)
+      gl.bufferData(gl.ARRAY_BUFFER, this.lightBuf.subarray(0, lights.length), gl.STREAM_DRAW)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE)
       gl.drawArrays(gl.POINTS, 0, lights.length / 4)
     }
