@@ -1,6 +1,6 @@
 import { landscapeGLSL } from '../engine/landlight.js'
 import { program } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { partitionForest, drawStands } from './forest-batches.js'
 import { snowGLSL } from '../engine/snow-cover.js'
 import { speciesGLSL } from './forest-species.js'

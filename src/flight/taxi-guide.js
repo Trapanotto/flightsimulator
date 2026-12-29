@@ -1,5 +1,5 @@
 import { program } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { localPosition } from '../world/apron.js'
 import { atDistance } from './taxi.js'
 

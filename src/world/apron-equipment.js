@@ -6,7 +6,7 @@ import { markingsGLSL } from '../aircraft/markings.js'
 import { gearLayout } from '../aircraft/undercarriage.js'
 import { Shape, createPlane } from '../aircraft/aircraft.js'
 import { program, texture } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 
 const metal = [0.376, 0.397, 0.441],

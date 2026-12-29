@@ -4,7 +4,7 @@ import { Shape } from '../aircraft/aircraft.js'
 import { terminals, tower, engadin, drawDockPanel, dockMessage } from './airport-terminal.js'
 import { localPosition, apronStart } from './apron.js'
 import { program, texture } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 
 const black = [0.042, 0.059, 0.078],

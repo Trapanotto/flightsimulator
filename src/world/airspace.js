@@ -1,6 +1,6 @@
 import { markingsGLSL } from '../aircraft/markings.js'
 import { program } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 import { createPlane } from '../aircraft/aircraft.js'
 import { sub, dot, modelMatrix } from '../engine/math.js'

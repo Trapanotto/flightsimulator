@@ -1,7 +1,7 @@
 import { mesh, program } from '../engine/gl.js'
 import { UploadBudget } from '../engine/upload-budget.js'
 import { request } from './world.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { cityHorizon, districtLimits, districts, StreamPace } from './district-grid.js'
 import { speciesGLSL } from './forest-species.js'
 import { photoGLSL } from './photo-atlas.js'

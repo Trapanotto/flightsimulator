@@ -1,6 +1,6 @@
 import { apronFor, crossings } from './apron.js'
 import { program } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { photoGLSL } from './photo-atlas.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 

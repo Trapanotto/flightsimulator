@@ -1,6 +1,6 @@
 import { texture, program } from '../engine/gl.js'
 import { landscapeGLSL } from '../engine/landlight.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 import { shoreWalkers } from './promenade.js'
 import { quayModels } from './quay-models.js'

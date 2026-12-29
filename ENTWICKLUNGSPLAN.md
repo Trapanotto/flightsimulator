@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.23** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’289 KB (−65 KB vs. v0.22, −42 % vs. v0.19, −90 % seit v0.17)** durch **Lazy-Loading der 6 reinen Flugmodule** über `lazyGl()`, **wiederverwendetes `OffscreenCanvas` in der `MiniMap`** und **allokationsfreies HUD-Throttling + Gradient-Cache**.
+Trapanotto Flight Simulator **0.24** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’058 KB (−231 KB vs. v0.23, −52 % vs. v0.19, −91,6 % seit v0.17)** durch die **Auslagerung aller High-Quality-Himmels-/Optik-Passes (`sky-hq.js`)**, **`480 px` Flotten-Thumbnails (−159 KB)** und **lazy `controls-help.js`**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.23 (Dezember 2026)
+## Stand der Version 0.24 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| `sky-core.js` / `sky-hq.js` Split | `Optics`, `CloudShadow`, `LakeMirror`, `GroundCover`, `Shower` und `Windshield` (inkl. `camera-response.js`, `temporal.js`, `lake-waves.js`, `glass-water.js`) in `src/engine/sky-hq.js` ausgelagert (`sky-hq` `35,6 KB` + `camera-response` `25,8 KB` + `optics` `14,9 KB`). 16 `viewGLSL`-Imports auf `sky-core.js` umgestellt; `sky.js` bleibt als synchroner Kompatibilitäts-Wrapper für alle Render-Tests. `sky-core` sinkt von `199 KB` auf `60 KB`. |
+| Flotten-Thumbnails & Lazy Hilfe | Alle 9 `public/fleet/*.webp` auf `480 px` WebP q72 skaliert (`282 KB → 123 KB`, **−159 KB / −56 %**; `naturalWidth === 480 >= 400`). `controls-help.js` in `src/ui/ui.js` per `import()` erst bei `F1`/Hilfe geladen. Service Worker auf `trapanotto-v0.24.0`. |
+| Messwerte (`DIST_MOBILE_V24`, `390×844` DPR `3`, `dist/`) | **`totalKB`: 1’058 KB** (vorher `1’289 KB`, **−231 KB / −17,9 %**; vor v0.18 `~12,6 MB`, **−91,6 %**) · Build **`463 ms`** · `hasSkyHq: false`, `hasControlsHelp: false`, `hasCockpit: false`, `hasCity: false`, `hasVehicles: false`, `hasWebp: true`, `hasSeen: false`. |
+
+## Rückblick auf Version 0.23 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.23** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’289 KB (−65 KB vs. v0.22, −42 % vs. v0.19, −90 % seit v0.17)** durch **Lazy-Loading der 6 reinen Flugmodule** über `lazyGl()`, **wiederverwendetes `OffscreenCanvas` in der `MiniMap`** und **allokationsfreies HUD-Throttling + Gradient-Cache**.
+
+### Übersicht Version 0.23
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |

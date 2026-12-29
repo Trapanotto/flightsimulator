@@ -1,5 +1,5 @@
 import { program } from './gl.js'
-import { viewGLSL } from './sky.js'
+import { viewGLSL } from './sky-core.js'
 
 const MAJOR = 28
 const MINOR = 10

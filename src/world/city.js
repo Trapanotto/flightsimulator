@@ -11,7 +11,7 @@ import { Quays } from './quays.js'
 import { solid } from './solid.js'
 import { numerals } from './old-town.js'
 import { request } from './world.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 
 import { clamp, dot, sub } from '../engine/math.js'

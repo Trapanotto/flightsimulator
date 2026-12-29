@@ -5,7 +5,7 @@ import { mainWing, turbofan } from './wing.js'
 import { livery, hullUV, schemes, pigment } from './livery.js'
 import { mesh, program } from '../engine/gl.js'
 import { PI, add, sub, mul, cross, norm, mix, clamp, modelMatrix, orient } from '../engine/math.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 import { materialsGLSL } from '../engine/materials.js'
 

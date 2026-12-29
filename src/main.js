@@ -23,7 +23,7 @@ import { apronStart, localPosition } from './world/apron.js'
 import { World } from './world/world.js'
 import { detailViews, inspectCamera } from './flight/inspection.js'
 import { Aircraft } from './aircraft/aircraft.js'
-import { Atmosphere } from './engine/sky.js'
+import { AtmosphereCore } from './engine/sky-core.js'
 import { places, fleet, launch } from './flight/data.js'
 import { Traffic } from './world/traffic.js'
 import { Storm } from './engine/storm.js'
@@ -1460,7 +1460,11 @@ if (!lowStartup) await prepare(0.05)
 startPrograms(gl)
 // The largest programs go first: the driver compiles them in parallel while
 // the models are being built here.
-const sky = new Atmosphere(gl, lowStartup)
+const sky = new AtmosphereCore(gl, lowStartup)
+if (!lowStartup) {
+  await sky.loadHighQuality()
+  sky.ensureHighQuality()
+}
 if (!lowStartup) {
   await prepare(0.08)
   await loadBuildings()

@@ -2,7 +2,6 @@ import { instruments } from '../aircraft/fleet-systems.js'
 import { careerControls } from './career-ui.js'
 import { challengeControls } from './challenge-ui.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices } from './flight-menu.js'
-import { renderControlsHelp } from './controls-help.js'
 import {
   DEFAULT_KEYBINDS,
   DEFAULT_INPUT_CONFIG,
@@ -710,7 +709,9 @@ export function interfaceUI(app) {
   }
   function controls(done) {
     const onBack = typeof done === 'function' ? done : app.state === 'home' ? settings : pause
-    renderControlsHelp(panel, el, open, onBack)
+    void import('./controls-help.js').then(({ renderControlsHelp }) =>
+      renderControlsHelp(panel, el, open, onBack),
+    )
   }
   function mixer() {
     open('Klangmischer', '', settings)

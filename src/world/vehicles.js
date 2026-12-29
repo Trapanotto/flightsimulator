@@ -1,7 +1,7 @@
 import { program } from '../engine/gl.js'
 import { Shape } from '../aircraft/aircraft.js'
 import { landscapeGLSL } from '../engine/landlight.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 import { Mobility } from './routes.js'
 import { LocalLife } from './living-motion.js'

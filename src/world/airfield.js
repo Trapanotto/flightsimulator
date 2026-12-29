@@ -5,7 +5,7 @@ import { apronGLSL, apronPlan, localPosition, crossings, runwayWindsocks } from 
 import { FieldDetail } from './field-detail.js'
 import { FieldTrafficDraw } from './field-traffic-draw.js'
 import { program, texture } from '../engine/gl.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 
 // Game lighting layout derived from the selected strip's axes. It is not

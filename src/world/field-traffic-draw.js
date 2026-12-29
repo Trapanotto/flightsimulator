@@ -3,7 +3,7 @@ import { localPosition } from './apron.js'
 import { program, texture } from '../engine/gl.js'
 import { markingsGLSL } from '../aircraft/markings.js'
 import { add, basis, clamp, dot, modelMatrix, orient, sub } from '../engine/math.js'
-import { viewGLSL } from '../engine/sky.js'
+import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 import { gearLayout } from '../aircraft/undercarriage.js'
 

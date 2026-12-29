@@ -1,5 +1,5 @@
 import { program } from './gl.js'
-import { viewGLSL } from './sky.js'
+import { viewGLSL } from './sky-core.js'
 import { sub, dot } from './math.js'
 
 // Camera-facing, velocity-aligned streaks and soft, evolving dust puffs.
