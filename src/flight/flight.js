@@ -59,6 +59,8 @@ export class Flight {
     this.flapsJammed = false
     this.shakeImpulse = 0
     this.iceAccretion = 0
+    this.overloadTime = 0
+    this.lastEnvelopeWarn = -Infinity
     this.failures = new FailureManager()
     this.wheelRadius = gearLayout(spec).r
     if (spec.id === 'heli') {
@@ -308,6 +310,32 @@ export class Flight {
     p[2] += dt * vz
     if (!heli) this.vs += verticalWind
     p[1] += dt * this.vs
+    if (!this.onGround && !heli) {
+      const gLimit =
+        a.id === 'extra' ? 10 : a.id === 'bi' ? 6.5 : a.id === 'liner' || a.id === 'twin' ? 3.8 : 4.8
+      const overG = Math.abs(this.load ?? 1) > gLimit
+      const overSpd = this.indicated > a.limit * 1.05
+      if (overG || overSpd) {
+        if (this.time - this.lastEnvelopeWarn > 2.2) {
+          this.lastEnvelopeWarn = this.time
+          this.callout = {
+            text: overG ? 'OVER-G' : 'OVERSPEED',
+            priority: 3,
+            until: this.time + 2.2,
+          }
+        }
+        if (Math.abs(this.load ?? 1) > gLimit * 1.35) {
+          this.overloadTime += dt
+          if (this.overloadTime > 2.2 && !this.failures.active.has('hydraulic')) {
+            this.failures.trigger('hydraulic', this, this.time)
+          }
+        } else {
+          this.overloadTime = Math.max(0, this.overloadTime - dt * 0.5)
+        }
+      } else {
+        this.overloadTime = Math.max(0, this.overloadTime - dt)
+      }
+    }
     if (heli && this.onGround && this.vs > 0 && sys.power > 0.57 && !sys.parking) {
       this.onGround = false
       this.carry = [-windX, -windZ]

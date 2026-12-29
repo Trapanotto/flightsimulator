@@ -45,6 +45,8 @@ export class World {
   constructor(gl) {
     this.gl = gl
     this.stream = stream
+    /** @type {any} */
+    this.runway = null
     this.baseTexture = texture(gl, new ImageData(new Uint8ClampedArray([95, 103, 82, 255]), 1, 1))
     this.activePhotos = 0
     this.photos = []

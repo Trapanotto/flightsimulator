@@ -67,3 +67,20 @@ test('SettingsStore · migrates legacy assist flag and ignores corrupt JSON', ()
     assert.equal(safe.quality, 1)
   })
 })
+
+test('SettingsStore · persists valid hudMode and falls back to full on invalid value', () => {
+  withMocks((store) => {
+    const s = createSettings(() => 'falcon', false)
+    assert.equal(s.hudMode, 'full')
+    s.hudMode = 'compact'
+    saveSettings(s)
+    assert.equal(createSettings(() => 'falcon', false).hudMode, 'compact')
+
+    s.hudMode = 'off'
+    saveSettings(s)
+    assert.equal(createSettings(() => 'falcon', false).hudMode, 'off')
+
+    store.set(SETTINGS_KEY, JSON.stringify({ pacing: 2, quality: 1, hudMode: 'bogus' }))
+    assert.equal(createSettings(() => 'falcon', false).hudMode, 'full')
+  })
+})

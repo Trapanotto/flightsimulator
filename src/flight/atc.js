@@ -446,4 +446,119 @@ export class AtcController {
       11,
     )
   }
+
+  /**
+   * Handle an interactive pilot radio action from the ATC menu (`atis`,
+   * `clearance`, `goaround`, `divert`, `mayday`).
+   * @param {'atis' | 'clearance' | 'goaround' | 'divert' | 'mayday'} action
+   * @param {any} f
+   * @param {any} settings
+   * @param {any} world
+   * @param {number} [now]
+   * @param {any} [trafficContext=null]
+   */
+  pilotAction(action, f, settings = {}, world = null, now = f?.time ?? 0, trafficContext = null) {
+    if (!f || settings.atc === false) return null
+    if (f.systems && (f.systems.master === false || f.systems.avionics === false)) return null
+    if (action === 'atis') return this.request(f, settings, world, now, trafficContext)
+    if (action === 'mayday') {
+      return this.emergency(f, world, { title: 'Piloten-Notruf', mayday: true }, now)
+    }
+
+    const { code } = this.nearestStation(world, f)
+    const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
+    const reg = f.spec?.reg ?? 'HB-SIM'
+    const atis = buildAtis(code, settings)
+    const runwayBusy = Boolean(
+      trafficContext?.runwayBusy ||
+      trafficContext?.fieldTraffic?.reserved ||
+      trafficContext?.fieldTraffic?.crossing,
+    )
+
+    if (action === 'goaround') {
+      this.approachCleared = false
+      this.landingCleared = false
+      this.wasLowApproach = false
+      this.phase = 'airborne'
+      return this.emit(
+        code,
+        `${reg}, Durchstarten bestätigt. Auf Sicherheitshöhe steigen und auf Platzrunde zurückkehren.`,
+        'goaround',
+        now,
+        8,
+      )
+    }
+
+    if (action === 'clearance') {
+      if (runwayBusy) {
+        this.holdIssued = true
+        return this.emit(
+          code,
+          `${reg}, warten — Piste ${st.rwy} in ${st.name} derzeit durch Verkehr belegt.`,
+          'hold',
+          now,
+          8,
+        )
+      }
+      const rw = runwayWindComponent(Number(airports[code]?.[4] ?? Number(st.rwy) * 10), settings)
+      const xwind = rw.crosswindKt >= 4 ? `, Seitenwind ${rw.crosswindKt} kt von ${rw.side}` : ''
+      if (f.onGround) {
+        this.takeoffCleared = true
+        this.phase = 'takeoff'
+        return this.emit(
+          code,
+          `${reg}, Startfreigabe Piste ${st.rwy}. QNH ${atis.qnh}, ${atis.windKt < 1 ? 'Wind ruhig' : `Wind ${pad(atis.windDir)}° ${atis.windKt} kt`}${xwind}.`,
+          'takeoff',
+          now,
+          8,
+        )
+      }
+      this.approachCleared = true
+      this.landingCleared = true
+      this.wasLowApproach = true
+      this.phase = 'approach'
+      return this.emit(
+        code,
+        `${reg}, Landefreigabe Piste ${st.rwy}. QNH ${atis.qnh}, ${atis.windKt < 1 ? 'Wind ruhig' : `Wind ${pad(atis.windDir)}° ${atis.windKt} kt`}${xwind}.`,
+        'landing',
+        now,
+        8,
+      )
+    }
+
+    if (action === 'divert') {
+      const pos = f.pos ?? [0, 0, 0]
+      let altCode = ''
+      let altDist = Infinity
+      let altX = 0
+      let altZ = 0
+      const grid = world?.grid
+      for (const [candidate, info] of Object.entries(airports)) {
+        if (candidate === code || !(candidate in ATC_STATIONS)) continue
+        const p = grid?.pos ? grid.pos(info[2], info[3], 0) : [0, 0, 0]
+        const dist = Math.hypot(pos[0] - p[0], pos[2] - p[2])
+        if (dist < altDist) {
+          altDist = dist
+          altCode = candidate
+          altX = p[0]
+          altZ = p[2]
+        }
+      }
+      if (!altCode) return null
+      const altSt = ATC_STATIONS[altCode]
+      const altAtis = buildAtis(altCode, settings)
+      const brg = Math.round(
+        ((Math.atan2(altX - pos[0], -(altZ - pos[2])) * 180) / Math.PI + 360) % 360,
+      )
+      return this.emit(
+        code,
+        `${reg}, Ausweichplatz ${altSt.name} (${altCode}), Kurs ${pad(brg)}°, ${(altDist / 1000).toFixed(1)} km · Piste ${altSt.rwy} · QNH ${altAtis.qnh} hPa.`,
+        'divert',
+        now,
+        10,
+      )
+    }
+
+    return null
+  }
 }

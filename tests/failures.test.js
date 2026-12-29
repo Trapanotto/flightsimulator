@@ -192,3 +192,30 @@ test('Failures · belly landing, tick-rate-independent hydraulic, twin OEI, and 
   assert.ok(msg.includes('enteist'))
   assert.equal(c172.pitotFrozen, null)
 })
+
+test('Envelope protection · emits OVERSPEED and OVER-G callouts and triggers hydraulic failure on sustained overload', () => {
+  const zeroIn = { power: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, trim: 0 }
+
+  // Overspeed callout (> 1.05 * limit indicated).
+  const fast = airborne('falcon')
+  fast.speed = fast.spec.limit * 1.4
+  fast.step(1 / 60, zeroIn, { weather: 0, assist: true, wind: 0 }, 424)
+  assert.equal(fast.callout?.text, 'OVERSPEED')
+  assert.equal(fast.callout?.priority, 3)
+
+  // Over-G callout + sustained overload (> 1.35 * gLimit for > 2.2s) triggers hydraulic failure.
+  const heavy = airborne('liner')
+  const pullIn = { power: 0, brake: 0, pitch: 1, yaw: 0, roll: 0, trim: 0 }
+  for (let i = 0; i < 160; i++) {
+    // Steady 5.3 G (> 1.35 * 3.8 = 5.13 G) without stalling or overspeeding.
+    heavy.speed = heavy.spec.limit
+    heavy.pos[1] = 1600
+    heavy.ground = 424
+    heavy.pitch = 0.2
+    heavy.gamma = 0
+    heavy.step(1 / 60, pullIn, { weather: 0, assist: true, wind: 0 }, 424)
+  }
+  assert.equal(heavy.callout?.text, 'OVER-G')
+  assert.equal(heavy.callout?.priority, 3)
+  assert.ok(heavy.failures.active.has('hydraulic'))
+})

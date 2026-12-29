@@ -30,6 +30,7 @@ const PERSISTED_KEYS = [
   'failureMode',
   'headShake',
   'timeCycle',
+  'hudMode',
   'keybinds',
   'gamepadDeadzone',
   'gamepadSensitivity',
@@ -75,6 +76,7 @@ export function createSettings(getSpecId, weak = handheld()) {
     failureMode: 'off',
     headShake: true,
     timeCycle: false,
+    hudMode: 'full',
     keybinds: { ...DEFAULT_KEYBINDS },
     gamepadDeadzone: DEFAULT_INPUT_CONFIG.deadzone,
     gamepadSensitivity: DEFAULT_INPUT_CONFIG.sensitivity,
@@ -98,6 +100,7 @@ export function loadSettings(settings) {
       delete current.pacing
       Object.assign(settings, current, restoreControls(prefs))
       settings.keybinds = normalizeKeybinds(keybinds)
+      if (!['full', 'compact', 'off'].includes(settings.hudMode)) settings.hudMode = 'full'
     }
   } catch {}
   return settings

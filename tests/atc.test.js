@@ -249,3 +249,60 @@ test('ATC · nearestStation switches across Swiss airports in free flight and av
   assert.equal(atc.update(noAvionics, { atc: true, weather: 0, wind: 0 }, world, 5), null)
   assert.equal(atc.request(noAvionics, { atc: true, weather: 0, wind: 0 }, world, 5), null)
 })
+
+test('ATC · pilotAction handles atis, clearance, goaround, divert, and mayday', () => {
+  const atc = new AtcController()
+  const gridWorld = {
+    runway: { code: 'LSZH', x: 0, z: 0 },
+    grid: {
+      pos: (lon, lat) => [(lon - 8.53) * 76000, 0, -(lat - 47.47) * 111150],
+    },
+  }
+  const s = { atc: true, weather: 1, wind: 6, live: { axis: [1, 0] } }
+  const groundFlight = makeFlight({ onGround: true, time: 2 })
+
+  // Silenced when ATC disabled or avionics off.
+  assert.equal(atc.pilotAction('atis', groundFlight, { atc: false }, gridWorld, 2), null)
+  assert.equal(
+    atc.pilotAction(
+      'clearance',
+      makeFlight({ systems: { master: true, avionics: false } }),
+      s,
+      gridWorld,
+      2,
+    ),
+    null,
+  )
+
+  const atis = atc.pilotAction('atis', groundFlight, s, gridWorld, 3)
+  assert.equal(atis?.kind, 'atis')
+
+  const hold = atc.pilotAction('clearance', groundFlight, s, gridWorld, 4, {
+    fieldTraffic: { reserved: true },
+  })
+  assert.equal(hold?.kind, 'hold')
+
+  const takeoff = atc.pilotAction('clearance', groundFlight, s, gridWorld, 5)
+  assert.equal(takeoff?.kind, 'takeoff')
+  assert.equal(atc.takeoffCleared, true)
+
+  const airFlight = makeFlight({ onGround: false, pos: [0, 1200, -1500], time: 6 })
+  const landing = atc.pilotAction('clearance', airFlight, s, gridWorld, 6)
+  assert.equal(landing?.kind, 'landing')
+  assert.equal(atc.landingCleared, true)
+
+  const ga = atc.pilotAction('goaround', airFlight, s, gridWorld, 7)
+  assert.equal(ga?.kind, 'goaround')
+  assert.equal(atc.landingCleared, false)
+  assert.equal(atc.phase, 'airborne')
+
+  const divert = atc.pilotAction('divert', airFlight, s, gridWorld, 8)
+  assert.equal(divert?.kind, 'divert')
+  assert.ok(divert.text.includes('Ausweichplatz'))
+  assert.ok(divert.text.includes('QNH'))
+  assert.ok(!divert.text.includes('(LSZH)'))
+
+  const mayday = atc.pilotAction('mayday', airFlight, s, gridWorld, 9)
+  assert.equal(mayday?.kind, 'emergency')
+  assert.ok(mayday.text.includes('MAYDAY'))
+})

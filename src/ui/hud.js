@@ -52,6 +52,11 @@ export class Instruments {
     this.cells = null
     this.minimap = null
     this.coverNodes = null
+    this.coverTop = 90
+    this.coverStamp = -Infinity
+    this.coverSize = ''
+    this.liveNode = null
+    this.lastLiveText = ''
     this.drawn = 0
     this.scene = ''
   }
@@ -67,6 +72,7 @@ export class Instruments {
       app.view,
       app.showMap,
       !!app.walk,
+      s.hudMode ?? 'full',
     ].join()
     // On a slow device the interval has to exceed one frame to save anything.
     const frame = Math.min(46, 1000 / Math.max(1, app.fps || 60))
@@ -96,6 +102,9 @@ export class Instruments {
     c.scale(ratio, ratio)
     const W = w / ratio,
       H = h / ratio
+    const hudMode = s.hudMode ?? 'full'
+    const hudMinimal = hudMode === 'off'
+    const hudCompact = hudMode === 'compact'
     const knots = f.indicated * 1.94384,
       ft = f.pos[1] * 3.28084,
       vs = f.vs * 196.85
@@ -434,7 +443,7 @@ export class Instruments {
       txt(label, 34, 37, 17, white, 'left', 700)
       shadow(0)
       return
-    } else if (app.view !== 1) {
+    } else if (app.view !== 1 && !hudMinimal) {
       const narrow = s.touch && W < 840
       compass(
         narrow ? W * 0.29 : W / 2,
@@ -455,7 +464,7 @@ export class Instruments {
           cyan,
         )
       if (!s.touch) dial(W - 120, base, ft, 20000, 'ALT', 'FT', Math.round(agl) + ' AGL', teal)
-      if (!small && !s.touch) {
+      if (!small && !s.touch && !hudCompact) {
         const display = [
           [a.id === 'heli' ? 'KOLL' : 'PWR', Math.round(100 * f.throttle) + '%'],
           ['V/S', Math.round(vs) + ' ft/m'],
@@ -485,64 +494,66 @@ export class Instruments {
         circle(W / 2, H / 2, 3, null, white)
       }
     }
-    shadow(6)
-    txt(a.name, 34, 36, 17, white, 'left', 700)
-    txt(a.reg + '    /    ' + clock(s.hour) + ' LT', 34, 58, 11, white, 'left')
-    if (app.liveWeather?.active)
-      txt(
-        (app.liveWeather.failed ? '' : 'LIVE  ') + app.liveWeather.status,
-        34,
-        s.debug ? 103 : 81,
-        11,
-        app.liveWeather.failed ? gold : teal,
-        'left',
-      )
-    if (s.debug)
-      txt(
-        app.fps +
-          ' FPS   ·   LOD ' +
-          app.lod +
-          '   ·   ' +
-          world.drawList.length +
-          ' TILES   ·   ' +
-          app.buildings.tiles.size +
-          ' 3D',
-        34,
-        81,
-        11,
-        cyan,
-        'left',
-      )
-    shadow(0)
-    if (
-      !app.walk &&
-      !f.onGround &&
-      (f.spec.id === 'extra' || f.spec.id === 'bi' || Math.abs((f.load ?? 1) - 1) > 0.45)
-    ) {
-      const gLoad = Number.isFinite(f.load) ? f.load : 1
-      const gColor =
-        Math.abs(gLoad) >= 6 || gLoad < -2.5
-          ? '#ff6b7a'
-          : Math.abs(gLoad) >= 4 || gLoad < -1
-            ? gold
-            : white
-      const gy = s.debug ? 116 : app.liveWeather?.active ? 98 : 76
-      box(34, gy, 72, 22, 5, dark, '#ffffff38')
-      txt(gLoad.toFixed(1) + ' G', 70, gy + 11, 11, gColor, 'center', 700)
-    }
-    if (!app.navVisible && app.showMap && app.circuit?.taxi && app.circuit.visible) {
-      c.save()
-      const factor = Math.min(1.14, (W * 0.38) / 410, (H * 0.39) / 242)
-      c.translate(W - 410 * factor - 32, 92)
-      c.scale(factor, factor)
-      box(-6, -6, 422, 254, 11, '#07121de3', '#ffffff48')
-      taxiMap(c, f, app.circuit.taxi)
-      c.restore()
-    } else if (!app.navVisible && app.showMap && !app.walk)
-      map(30, 104, Math.min(362, W * 0.45), Math.min(300, H * 0.38), 10)
-    else if (!app.navVisible && s.minimap) {
-      this.minimap ??= new MiniMap()
-      this.minimap.draw(c, app, W, H, { box, line, txt, circle })
+    if (!hudMinimal) {
+      shadow(6)
+      txt(a.name, 34, 36, 17, white, 'left', 700)
+      if (!hudCompact) txt(a.reg + '    /    ' + clock(s.hour) + ' LT', 34, 58, 11, white, 'left')
+      if (!hudCompact && app.liveWeather?.active)
+        txt(
+          (app.liveWeather.failed ? '' : 'LIVE  ') + app.liveWeather.status,
+          34,
+          s.debug ? 103 : 81,
+          11,
+          app.liveWeather.failed ? gold : teal,
+          'left',
+        )
+      if (s.debug)
+        txt(
+          app.fps +
+            ' FPS   ·   LOD ' +
+            app.lod +
+            '   ·   ' +
+            world.drawList.length +
+            ' TILES   ·   ' +
+            app.buildings.tiles.size +
+            ' 3D',
+          34,
+          hudCompact ? 58 : 81,
+          11,
+          cyan,
+          'left',
+        )
+      shadow(0)
+      if (
+        !app.walk &&
+        !f.onGround &&
+        (f.spec.id === 'extra' || f.spec.id === 'bi' || Math.abs((f.load ?? 1) - 1) > 0.45)
+      ) {
+        const gLoad = Number.isFinite(f.load) ? f.load : 1
+        const gColor =
+          Math.abs(gLoad) >= 6 || gLoad < -2.5
+            ? '#ff6b7a'
+            : Math.abs(gLoad) >= 4 || gLoad < -1
+              ? gold
+              : white
+        const gy = hudCompact ? (s.debug ? 74 : 54) : s.debug ? 116 : app.liveWeather?.active ? 98 : 76
+        box(34, gy, 72, 22, 5, dark, '#ffffff38')
+        txt(gLoad.toFixed(1) + ' G', 70, gy + 11, 11, gColor, 'center', 700)
+      }
+      if (!app.navVisible && app.showMap && app.circuit?.taxi && app.circuit.visible) {
+        c.save()
+        const factor = Math.min(1.14, (W * 0.38) / 410, (H * 0.39) / 242)
+        c.translate(W - 410 * factor - 32, 92)
+        c.scale(factor, factor)
+        box(-6, -6, 422, 254, 11, '#07121de3', '#ffffff48')
+        taxiMap(c, f, app.circuit.taxi)
+        c.restore()
+      } else if (!app.navVisible && app.showMap && !app.walk)
+        map(30, 104, Math.min(362, W * 0.45), Math.min(300, H * 0.38), 10)
+      else if (!app.navVisible && s.minimap && !hudCompact) {
+        this.minimap ??= new MiniMap()
+        this.minimap.draw(c, app, W, H, { box, line, txt, circle })
+      }
     }
     const danger = f.stall
       ? 'STRÖMUNGSABRISS'
@@ -555,19 +566,24 @@ export class Instruments {
     const ch = app.challenge && !app.challenge.finished && !app.walk ? app.challenge : null
     const callout = f.callout && f.time < f.callout.until
     const radio = app.atc?.active && f.time < app.atc.active.until && s.atc !== false
-    if (danger || callout || failures.length > 0 || ch || (radio && app.view === 1)) {
+    const needsCover = danger || callout || failures.length > 0 || ch || (radio && app.view === 1)
+    const sizeKey = `${Math.round(W)}x${Math.round(H)}`
+    const stampNow = performance.now()
+    if (needsCover) {
       this.coverNodes ??= ['approach-aid', 'toast', 'course']
         .map((id) => document.getElementById(id))
         .filter(Boolean)
+      if (this.coverSize !== sizeKey || stampNow - this.coverStamp > 250) {
+        this.coverSize = sizeKey
+        this.coverStamp = stampNow
+        this.coverTop = warningTop(
+          this.coverNodes.map((n) => n.getBoundingClientRect()),
+          ratio,
+          h,
+        )
+      }
     }
-    let cy =
-      danger || callout || failures.length > 0 || ch || (radio && app.view === 1)
-        ? warningTop(
-            this.coverNodes.map((n) => n.getBoundingClientRect()),
-            ratio,
-            h,
-          )
-        : 90
+    let cy = needsCover ? this.coverTop : 90
     if (ch) {
       const g = ch.guidance(f)
       const mm = Math.floor(g.netTime / 60)
@@ -641,6 +657,16 @@ export class Instruments {
       const y = app.view === 1 ? cy : H - 142
       box(W / 2 - maxW / 2, y, maxW, 28, 6, style.bg, style.border)
       txt(lineText.slice(0, 110), W / 2, y + 14, 11, style.fg, 'center', 600)
+    }
+    const liveMsg =
+      danger ||
+      (failures.length > 0 ? failures[0].title : '') ||
+      (callout ? f.callout.text : '') ||
+      (radio ? `${app.atc.active.station}: ${app.atc.active.text}` : '')
+    if (liveMsg !== this.lastLiveText) {
+      this.lastLiveText = liveMsg
+      this.liveNode ??= document.getElementById('hud-live')
+      if (this.liveNode) this.liveNode.textContent = liveMsg
     }
     if (app.drag?.steer) {
       const { x, y, dx, dy } = app.drag

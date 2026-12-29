@@ -12,6 +12,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable", "WebWorker"]
   },
   "include": [
+    "src/main.js",
     "src/engine/**/*.js",
     "src/audio/**/*.js",
     "src/flight/**/*.js",

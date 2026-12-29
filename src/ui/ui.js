@@ -17,6 +17,7 @@ import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
 import { FAILURE_DEFS } from '../flight/failures.js'
+import { ATC_STATIONS } from '../flight/atc.js'
 import { formatMetar } from '../world/live-weather.js'
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
@@ -728,10 +729,54 @@ export function interfaceUI(app) {
     )
     action(panel, 'Fertig', settings, true)
   }
+  function radioMenu(back = pause) {
+    open('ATC-Funk · Schweiz', '', back)
+    const stInfo = app.atc?.nearestStation(app.world, app.flight)
+    const code = stInfo?.code ?? 'LSZH'
+    const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
+    const meta = el('div', 'radio-meta', panel)
+    el('span', '', meta, `${st.callsign} · ${code} · Piste ${st.rwy}`)
+    el('span', '', meta, `${st.freq} MHz`)
+    if (s.atc === false) {
+      el('p', 'note', panel, 'ATC-Funk ist in den Einstellungen ausgeschaltet.')
+    } else if (
+      app.flight?.systems &&
+      (app.flight.systems.master === false || app.flight.systems.avionics === false)
+    ) {
+      el('p', 'note', panel, 'Funkgerät ohne Strom — Hauptschalter und Avionik einschalten.')
+    }
+    const stack = el('div', 'stack', panel)
+    const send = (label, kind) => {
+      const btn = action(stack, label, () => {
+        const msg = app.atcAction?.(kind)
+        if (msg) notify(`${msg.freq} ${msg.station} · ${msg.text}`, 6000)
+        else notify('Keine Funkverbindung (ATC aus oder Avionik stromlos).', 3500)
+        radioMenu(back)
+      })
+      btn.disabled = s.atc === false
+    }
+    send('ATIS / Wetter abfragen · F6', 'atis')
+    send(app.flight?.onGround ? 'Startfreigabe anfordern' : 'Landefreigabe anfordern', 'clearance')
+    send('Durchstarten melden (Go-Around)', 'goaround')
+    send('Ausweichflugplatz anfragen (Divert)', 'divert')
+    send('MAYDAY · Notfall erklären', 'mayday')
+    const hist = app.atc?.history ?? []
+    if (hist.length) {
+      el('h3', 'settings-group', panel, 'Funkverlauf')
+      const list = el('div', 'radio-history', panel)
+      for (const m of hist.slice(0, 6)) {
+        const item = el('div', `radio-entry is-${m.kind}`, list)
+        el('small', '', item, `${m.freq} · ${m.station}`)
+        el('div', '', item, m.text)
+      }
+    }
+    action(panel, 'Zurück', back, true)
+  }
   function settings() {
     const done = app.state === 'home' ? close : pause
     open('Einstellungen', '', done)
     const grid = el('div', 'stack', panel)
+    const group = (title) => el('h3', 'settings-group', grid, title)
     const row = (label, info) => {
       const r = el('label', 'row', grid),
         t = el('span', '', r)
@@ -739,6 +784,18 @@ export function interfaceUI(app) {
       if (info) el('small', '', t, info)
       return r
     }
+    const addToggle = (name, info, key) => {
+      const box = el('input', 'switch', row(name, info))
+      box.type = 'checkbox'
+      box.checked = s[key]
+      box.onchange = () => {
+        s[key] = box.checked
+        if (key === 'sound') app.audio()
+        app.save()
+        refresh()
+      }
+    }
+    group('Grafik & Leistung')
     const select = el(
       'select',
       '',
@@ -753,45 +810,65 @@ export function interfaceUI(app) {
       s.quality = select.selectedIndex
       app.save()
     }
-    for (const [name, info, key] of [
+    addToggle(
+      'Auflösung anpassen',
+      'Weniger Bildpunkte, dann eine tiefere Grafikstufe, wenn das Gerät zu langsam ist',
+      'adaptive',
+    )
+    addToggle('Bewegungsunschärfe', 'Kurze Belichtung wie bei einer Filmkamera', 'motionBlur')
+    addToggle('Gebäude und Bäume', '3D-Gebäude im Tiefflug, Bäume ab Stufe Hoch', 'buildings')
+    addToggle('Flugdaten', 'Bildrate und Geländestufe anzeigen', 'debug')
+
+    group('Flug, Cockpit & HUD')
+    const hudSel = el(
+      'select',
+      '',
+      row('HUD-Anzeige', 'Instrumente im Blickfeld oder nur Warnungen und Funk'),
+    )
+    for (const [val, label] of [
+      ['full', 'Vollständig'],
+      ['compact', 'Kompakt'],
+      ['off', 'Minimal (nur Warnungen)'],
+    ]) {
+      const opt = el('option', '', hudSel, label)
+      opt.value = val
+    }
+    hudSel.value = s.hudMode ?? 'full'
+    hudSel.onchange = () => {
+      s.hudMode = hudSel.value
+      app.save()
+      refresh()
+    }
+    const assistEntry =
       app.spec.id === 'heli'
         ? ['Flughelfer H125', 'Stabilisierung mit aktivem SAS · L', 'assist']
-        : ['Flughelfer', 'Automatisch aufrichten und trimmen · L', 'assist'],
-      ['Fallschirmautomatik', 'Schirm in Bodennähe automatisch öffnen', 'autoChute'],
-      ['Gebäude und Bäume', '3D-Gebäude im Tiefflug, Bäume ab Stufe Hoch', 'buildings'],
-      ['Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound'],
-      ['ATC-Funk & ATIS', 'Turmfunk, Freigaben und Wetteransage · F6', 'atc'],
-      ['Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning'],
-      [
-        'Auflösung anpassen',
-        'Weniger Bildpunkte, dann eine tiefere Grafikstufe, wenn das Gerät zu langsam ist',
-        'adaptive',
-      ],
-      ['Touch-Steuerung', 'Schubhebel, Knüppel und Tasten auf dem Bildschirm', 'touch'],
-      ['Bewegungsunschärfe', 'Kurze Belichtung wie bei einer Filmkamera', 'motionBlur'],
-      ['Flugverkehr', 'Simulierte Flüge in der Umgebung und auf der Karte', 'traffic'],
-      ['Strassenverkehr', 'Autos, Busse, Lastwagen, Züge und Trams', 'roadTraffic'],
-      ['Schiffsverkehr', 'Passagierschiffe und Boote an der Limmat', 'ships'],
-      ['Kondensstreifen', 'In kalter Höhenluft · am Gotthard direkt sichtbar', 'trails'],
-      ['Minimap', 'Kleine Navigationskarte im Flug · Umschalt + M', 'minimap'],
-      ['Kopfbewegung im Cockpit', 'G-Kräfte, Aufsetzstoss, Rollen und Böen sanft spüren', 'headShake'],
-      ['Tageszeit läuft weiter', 'Sonnenstand wandert im Flug langsam weiter (20×)', 'timeCycle'],
-      ['Flugdaten', 'Bildrate und Geländestufe anzeigen', 'debug'],
-    ]) {
-      const box = el('input', 'switch', row(name, info))
-      box.type = 'checkbox'
-      box.checked = s[key]
-      box.onchange = () => {
-        s[key] = box.checked
-        if (key === 'sound') app.audio()
-        app.save()
-        refresh()
-      }
-    }
-    action(grid, 'Geodaten', () => network(settings))
+        : ['Flughelfer', 'Automatisch aufrichten und trimmen · L', 'assist']
+    addToggle(assistEntry[0], assistEntry[1], assistEntry[2])
+    addToggle('Fallschirmautomatik', 'Schirm in Bodennähe automatisch öffnen', 'autoChute')
+    addToggle(
+      'Kopfbewegung im Cockpit',
+      'G-Kräfte, Aufsetzstoss, Rollen und Böen sanft spüren',
+      'headShake',
+    )
+    addToggle('Tageszeit läuft weiter', 'Sonnenstand wandert im Flug langsam weiter (20×)', 'timeCycle')
+
+    group('Welt & Verkehr')
+    addToggle('Flugverkehr', 'Simulierte Flüge in der Umgebung und auf der Karte', 'traffic')
+    addToggle('Strassenverkehr', 'Autos, Busse, Lastwagen, Züge und Trams', 'roadTraffic')
+    addToggle('Schiffsverkehr', 'Passagierschiffe und Boote an der Limmat', 'ships')
+    addToggle('Kondensstreifen', 'In kalter Höhenluft · am Gotthard direkt sichtbar', 'trails')
+    addToggle('Blitze', 'Lichtblitze und Donner beim Gewitter', 'lightning')
+    addToggle('Minimap', 'Kleine Navigationskarte im Flug · Umschalt + M', 'minimap')
+
+    group('Audio, Funk & Steuerung')
+    addToggle('Ton', 'Triebwerk, Wind, Fahrwerk und Wetter', 'sound')
+    addToggle('ATC-Funk & ATIS', 'Turmfunk, Freigaben und Wetteransage · F6', 'atc')
+    addToggle('Touch-Steuerung', 'Schubhebel, Knüppel und Tasten auf dem Bildschirm', 'touch')
     action(grid, 'Klangmischer', mixer)
     action(grid, 'Eingabe & Joystick', inputSettings)
+    action(grid, 'ATC-Funk & Verlauf', () => radioMenu(settings))
     action(grid, 'Störungen & Notfälle', () => emergencies(settings))
+    action(grid, 'Geodaten', () => network(settings))
     action(grid, 'Steuerung anzeigen', controls)
     action(panel, 'Fertig', done, true)
   }
@@ -1046,6 +1123,7 @@ export function interfaceUI(app) {
     action(stack, 'Pilot und Kabine', pilot)
     action(stack, 'Steuerung', controls)
     if (!app.assignment) action(stack, 'Wetter & Zeit', weather)
+    action(stack, 'ATC-Funk · F6', () => radioMenu(pause))
     career.extra(stack)
     challenges.extra(stack)
     action(stack, 'Störungen & Notfälle', () => emergencies(pause))

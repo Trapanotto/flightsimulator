@@ -53,6 +53,7 @@ import { Walk } from './flight/walk.js'
 import { Boarding, boardingCamera, moveHatch, toggleHatch } from './flight/boarding.js'
 import { keyCommands, switches } from './aircraft/systems.js'
 
+/** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 const canvas = $('scene')
 await prepare(0)
@@ -84,7 +85,9 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 const pacer = new Pacer()
 const mobile = handheld()
-const settings = createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)))
+const settings = /** @type {any} */ (
+  createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)))
+)
 const world = new World(gl)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
 let aircraft, cockpit, buildings
@@ -124,7 +127,7 @@ const app = {
   get buildings() {
     return buildings
   },
-  place: places[0],
+  place: /** @type {any} */ (places[0]),
   spec: fleet[0],
   start: 0,
   apron: false,
@@ -162,6 +165,21 @@ const app = {
   returnToSeat,
   save,
   audio,
+  atcAction(kind) {
+    const msg = app.atc?.pilotAction(
+      kind,
+      app.flight,
+      conditionsAt(app.flight.pos),
+      world,
+      app.flight.time,
+      {
+        fieldTraffic: app.circuit?.fieldTraffic,
+        targets: traffic.targets,
+      },
+    )
+    if (msg) sound.radio(msg, settings)
+    return msg ?? null
+  },
 }
 const ui = interfaceUI(app)
 const touch = new TouchControls(app, {
@@ -469,14 +487,8 @@ function keyDown(e) {
   if (code === 'F6' && !app.walk) {
     e.preventDefault()
     if (!e.repeat) {
-      const msg = app.atc?.request(app.flight, conditionsAt(app.flight.pos), world, app.flight.time, {
-        fieldTraffic: app.circuit?.fieldTraffic,
-        targets: traffic.targets,
-      })
-      if (msg) {
-        sound.radio(msg, settings)
-        notify(`${msg.freq} ${msg.station} · ${msg.text}`, 6500)
-      }
+      const msg = app.atcAction('atis')
+      if (msg) notify(`${msg.freq} ${msg.station} · ${msg.text}`, 6500)
     }
     return
   }
@@ -1051,11 +1063,11 @@ function cameras(aspect, dt) {
     const tan = 0.302,
       distance = (Math.max(53, size * 3.2) * zoom) / Math.min(1, aspect / 1.37)
     const angle = Math.min(0.362, aspect * 0.207)
-    const cam = {
+    const cam = /** @type {any} */ ({
       ...basis(f.heading + Math.PI + angle + yaw, clamp(-0.137 - 0.51 * camPitch + tilt, -1.45, 1.4)),
       tan,
       aspect,
-    }
+    })
     const focus = add(mul(cam.r, 0.305 * aspect * tan * distance), mul(cam.u, -0.026 * distance))
     cam.pos = sub(sub(f.pos, mul(cam.f, distance)), focus)
     cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 1.6)

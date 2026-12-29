@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.14** (Dezember 2026) ist ein Schweizer Flugsimulator für Desktop- und Mobilbrowser mit eigener WebGL2-Engine. Neu sind der 3D **Alpen-Parcours** mit leuchtenden Tor-Slaloms, das System für **Störungen & Notfälle** inklusive MAYDAY-Turmfunk sowie physikalische Cockpit-Kopfbewegung und optionale fortschreitende Tageszeit.
+Trapanotto Flight Simulator **0.15** (Dezember 2026) erweitert das Gesamtsystem nach einer 8-Domänen-Standanalyse (Phasen 0–3): Karriere-Saison 2, klassenspezifische Alpen-Parcours-Bestzeiten mit Sektor-Deltas, interaktives Schweizer ATC-Funkmenü, gruppierte Einstellungen mit HUD-Dichtemodi (`full`/`compact`/`off`), strukturelle Überlastungs-/Overspeed-Warnung, massiver GPU-/Wolken-Schub auf Apple M4 sowie geschärfte TypeScript-Prüfung inklusive `src/main.js`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.14 (Dezember 2026)
+## Stand der Version 0.15 (Dezember 2026)
+
+| Bereich | Umgesetzte Neuerungen |
+| --- | --- |
+| Einstellungen, HUD & Barrierefreiheit | Einstellungen in vier klare Gruppen gegliedert (*Grafik & Leistung*, *Flug, Cockpit & HUD*, *Welt & Verkehr*, *Audio, Funk & Steuerung*). Drei HUD-Dichtemodi (`full`, `compact`, `off`), persistiert in `src/ui/settings-store.js`. Gecachte `getBoundingClientRect()`-Abfrage (max. alle 250 ms) und Screenreader-Ausgabe über `#hud-live` (`aria-live="assertive"`). |
+| Interaktives Schweizer ATC-Menü | Neues Funkmenü (`radioMenu` in `src/ui/ui.js`, `pilotAction` in `src/flight/atc.js`, `app.atcAction` in `src/main.js`) für ATIS, Start-/Landefreigabe, Durchstarten, Ausweichplatz (inkl. Kurs, Distanz, Piste & QNH) und MAYDAY-Notruf sowie die letzten 6 Funksprüche. `F6` nutzt denselben Pfad. |
+| Karriere 2, Parcours & Flughäfen | Karriere-Saison 2 mit 5 neuen Missionen (15 total / 45 ★, Ränge *Chefpilot* & *Alpenlegende*). Alpen-Parcours mit klassenspezifischen Bestzeiten (`byAircraft`), Tor-Zwischenzeiten (`splits`) und Live-Delta im HUD. Windsäcke und Kollider auf allen 9 Schweizer Flugplätzen (`runwayWindsocks`). |
+| Flugphysik & Cockpit-Gefühl | Strukturelle Hüllkurve mit `OVER-G`-/`OVERSPEED`-Callouts und Hydraulikschaden bei anhaltender Extrembelastung (`src/flight/flight.js`). Pacejka-/Kamm-/Aquaplaning-Bremskraft (`wheelBrakeDecel`), reale Dichtehöhe (`OAT`+`QNH`), Vereisung, weiche Bauchlandung bei geklemmtem Fahrwerk und `HeadPhysics` 2.0. |
+| GPU, Wolken & Streaming | Apple-M4-Optimierung (ANGLE Metal, `streaming-bench`, 105 m/s, Wolkentürme): **Hoch** 22 → **44 FPS** (Median 41,3 → **18,6 ms**, P99 242,3 → **80,4 ms**); **Ultra** 6 → **26 FPS** (Median 152,3 → **25,7 ms**, P99 508,4 → **183,0 ms**). Inkrementelles IBL, repariertes `CloudBudget`-Timer-Sampling, VRAM-`release()` (`1×1`), 403-Cooldown/Offline-Cache und `worker.onerror`-Wiederherstellung. |
+| Audio, FMS & TypeScript | Voll gekoppeltes Hybrid-DSP (u. a. Stereo-L/R-Turbinen, Reverse, Spoiler-Pfeifen, H125-Vortex, samplegenaues LFO-Vario), grüner FMS-`TOD`-Marker & `VNAV FPM`. `src/main.js` in `tsconfig.json` aufgenommen, Kern-Interfaces in `src/types.d.ts` ergänzt, `strictNullChecks` auf 26 Kernmodule ausgeweitet. |
+
+## Rückblick auf Version 0.14 (Dezember 2026)
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |

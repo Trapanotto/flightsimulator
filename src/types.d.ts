@@ -37,3 +37,58 @@ export interface CameraState {
   f: number[]
   tan?: number
 }
+
+export interface LiveWeatherObs {
+  time?: string
+  wind: number
+  direction: number
+  axis: [number, number]
+  gust?: number
+  wind80?: number
+  dir80?: number
+  visibility: number
+  base: number
+  temperature: number
+  dewPoint?: number
+  qnh?: number
+  freezingLevelM?: number
+  icingRisk?: 'none' | 'light' | 'moderate' | string
+  layers?: Array<{ base: number; top: number; cover: number }>
+  blending?: boolean
+  metar?: string
+}
+
+export interface FlightSettings {
+  weather: number
+  hour: number
+  quality: number
+  wind: number
+  sound: boolean
+  atc: boolean
+  assist: boolean
+  hudMode?: 'full' | 'compact' | 'off'
+  failureMode?: 'off' | 'rare' | 'realistic' | 'intense'
+  headShake?: boolean
+  timeCycle?: boolean
+  adaptive?: boolean
+  buildings?: boolean
+  traffic?: boolean
+  roadTraffic?: boolean
+  ships?: boolean
+  trails?: boolean
+  minimap?: boolean
+  lightning?: boolean
+  motionBlur?: boolean
+  touch?: boolean
+  debug?: boolean
+  live?: LiveWeatherObs | null
+}
+
+export interface AtcMessage {
+  time: number
+  freq: string
+  station: string
+  text: string
+  kind: string
+  until?: number
+}
