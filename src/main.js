@@ -16,11 +16,9 @@ import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } fro
 import { cj4Hints } from './aircraft/cj4-systems.js'
 import { tbmHints } from './aircraft/tbm.js'
 import { c172Hints } from './aircraft/c172-systems.js'
-import { ObstacleScene, pushback } from './world/obstacles.js'
 import { apronStart, localPosition } from './world/apron.js'
 import { World } from './world/world.js'
 import { detailViews, inspectCamera } from './flight/inspection.js'
-import { Aircraft } from './aircraft/aircraft.js'
 import { AtmosphereCore } from './engine/sky-core.js'
 import { places, fleet, launch } from './flight/data.js'
 import { Traffic } from './world/traffic.js'
@@ -36,7 +34,6 @@ import { Instruments } from './ui/hud.js'
 import { runway, landingReport } from './world/runway.js'
 import { Circuit } from './flight/circuit.js'
 import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
-import { FieldLights } from './world/airfield.js'
 import { incompleteApproach } from './flight/approach.js'
 import { follow } from './flight/aerobatics.js'
 import { keyCommands, switches } from './aircraft/systems.js'
@@ -77,7 +74,8 @@ const pacer = new Pacer()
 const weakDevice = mobile || weakGraphics(graphicsName(gl)) || lowMemoryDevice()
 setAnisotropyCap(gl, weakDevice ? 4 : 16)
 const settings = /** @type {any} */ (createSettings(() => app.spec.id, weakDevice))
-const world = new World(gl, settings.quality === 0 || mobile)
+const lowStartup = settings.quality === 0 || mobile
+const world = new World(gl, lowStartup)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
 function lazyGl(load) {
   let Cls = null,
@@ -103,7 +101,17 @@ const groundEffectsMod = lazyGl(() => import('./engine/ground-effects.js').then(
 const plumeMod = lazyGl(() => import('./engine/plume.js').then((m) => m.Plume))
 const gatesMod = lazyGl(() => import('./engine/gate-renderer.js').then((m) => m.GateRenderer))
 const taxiGuideMod = lazyGl(() => import('./flight/taxi-guide.js').then((m) => m.TaxiGuide))
-let aircraft,
+let aircraft = null,
+  AircraftClass = null,
+  aircraftLoading = null,
+  lights = null,
+  FieldLightsClass = null,
+  lightsLoading = null,
+  obstaclesMod = null,
+  obstaclesLoading = null,
+  flightObstacles = null,
+  footObstacles = null,
+  flightSceneLoading = null,
   cockpit = null,
   CockpitClass = null,
   cockpitLoading = null,
@@ -113,6 +121,37 @@ let aircraft,
   interior = null,
   InteriorClass = null,
   interiorLoading = null
+const loadAircraft = () =>
+  (aircraftLoading ??= import('./aircraft/aircraft.js').then((m) => (AircraftClass = m.Aircraft)))
+const ensureAircraft = () => {
+  if (aircraft) return aircraft
+  if (AircraftClass) return (aircraft = new AircraftClass(gl, lowStartup))
+  void loadAircraft()
+  return null
+}
+const loadLights = () =>
+  (lightsLoading ??= import('./world/airfield.js').then((m) => (FieldLightsClass = m.FieldLights)))
+const ensureLights = () => {
+  if (lights) return lights
+  if (FieldLightsClass) return (lights = new FieldLightsClass(gl, lowStartup))
+  void loadLights()
+  return null
+}
+const loadObstacles = () =>
+  (obstaclesLoading ??= import('./world/obstacles.js').then((m) => {
+    obstaclesMod = m
+    flightObstacles ??= new m.ObstacleScene()
+    footObstacles ??= new m.ObstacleScene()
+    return m
+  }))
+function loadFlightScene() {
+  return (flightSceneLoading ??= Promise.all([loadAircraft(), loadLights(), loadObstacles()]).then(
+    () => {
+      ensureAircraft()
+      ensureLights()
+    },
+  ))
+}
 const loadCockpit = () =>
   (cockpitLoading ??= import('./aircraft/cockpit.js').then((m) => (CockpitClass = m.Cockpit)))
 const loadBuildings = () =>
@@ -504,6 +543,7 @@ function begin() {
   nextMenuUpdate = 0
   if (!fromMenu) reset()
   $('error').hidden = true
+  void loadFlightScene()
   void loadAtc()
   void touch.load()
   audio()
@@ -1083,11 +1123,16 @@ function simulate(dt, ts) {
     const areaWait = fastLaunch ? 1200 : 4000
     const lodWait = fastLaunch ? 2200 : 5500
     const minLod = app.start ? (fastLaunch ? 11 : 13) : fastLaunch ? 9 : 10
+    if (app.state === 'loading' && !flightSceneLoading) void loadFlightScene()
     if (
       app.state === 'loading' &&
       graphicsReady &&
       world.ready &&
       ground &&
+      aircraft &&
+      lights &&
+      flightObstacles &&
+      footObstacles &&
       (startAreaReady || ts - launchTime > areaWait) &&
       ((f.onGround ? (world.visibleSurface(f.pos)?.z ?? 0) : ground.z) >= minLod ||
         ts - launchTime > lodWait)
@@ -1185,7 +1230,7 @@ function simulate(dt, ts) {
       if (f.contact) f.crashed = true
     }
     f.step(h, control, unattended, ground.h)
-    const pushing = pushback(f, h, control, push)
+    const pushing = obstaclesMod.pushback(f, h, control, push)
     const stop = previous && flightObstacles.resolve(f, previous, !wasAirborne, pushing)
     if (stop?.halt) {
       app.circuit?.taxi?.disengage()
@@ -1356,6 +1401,7 @@ let pausedDrawn = 0
 let pausedKey = ''
 let pacedQuality = -1
 const lowered = new Set()
+const lightUniforms = {}
 function render(ts) {
   if (document.hidden) {
     last = ts
@@ -1510,16 +1556,10 @@ function render(ts) {
   }
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
   buildings?.draw(cam, uniforms, settings.quality, false, sky.optics)
-  lights.draw(
-    world,
-    cam,
-    {
-      ...uniforms,
-      ...(buildings?.photos.uniforms ?? {}),
-      grassRows: [0, 4, 8][settings.quality],
-    },
-    app.circuit?.fieldTraffic,
-  )
+  Object.assign(lightUniforms, uniforms)
+  if (buildings?.photos.uniforms) Object.assign(lightUniforms, buildings.photos.uniforms)
+  lightUniforms.grassRows = [0, 4, 8][settings.quality]
+  lights.draw(world, cam, lightUniforms, app.circuit?.fieldTraffic)
   if (!replay && (settings.traffic || settings.trails)) {
     traffic.update(f, dir, now, settings, heightAt)
     airspaceMod.ensure()?.draw(traffic, cam, uniforms)
@@ -1669,7 +1709,6 @@ $('hangar').inert = false
 
 // The interactive menu and the terrain workers are running before the first
 // batch of scene shaders. All batches yield to input and to the tile queue.
-const lowStartup = settings.quality === 0 || mobile
 if (!lowStartup) await prepare(0.05)
 startPrograms(gl)
 // The largest programs go first: the driver compiles them in parallel while
@@ -1684,16 +1723,11 @@ if (!lowStartup) {
   await loadBuildings()
   buildings = ensureBuildings()
   await prepare(0.12)
-}
-aircraft = new Aircraft(gl, lowStartup)
-if (!lowStartup) {
+  await loadFlightScene()
   await prepare(0.18)
   await loadCockpit()
   cockpit = ensureCockpit()
 }
-const lights = new FieldLights(gl, lowStartup)
-const flightObstacles = new ObstacleScene(),
-  footObstacles = new ObstacleScene()
 if (!lowStartup) {
   await airspaceMod.prefetch()
   airspaceMod.ensure()
