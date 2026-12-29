@@ -655,17 +655,41 @@ export class AtmosphereCore {
       this.revHourEpoch = (this.revHourEpoch ?? 0) + 1
     }
     const blending = Boolean(settings.live?.blending)
-    const revision = [
-      settings.weather,
-      settings.weather === 6 ? settings.frontOffset : 0,
-      settings.weather === 6 ? settings.frontEpoch : 0,
-      this.revHourEpoch,
-      blending ? 'blend' : settings.wind,
-      blending ? 'blend' : settings.live?.time,
-      ...(blending ? ['blend'] : uniforms.cloudLayer),
-      world.grid.lon,
-      world.grid.lat,
-    ].join('/')
+    const fo = settings.weather === 6 ? settings.frontOffset : 0
+    const fe = settings.weather === 6 ? settings.frontEpoch : 0
+    const rw = blending ? 'blend' : settings.wind
+    const lt = blending ? 'blend' : settings.live?.time
+    const c0 = blending ? 'blend' : uniforms.cloudLayer[0]
+    const c1 = blending ? 'blend' : uniforms.cloudLayer[1]
+    const prevRev = this._revParts
+    if (
+      !prevRev ||
+      prevRev[0] !== settings.weather ||
+      prevRev[1] !== fo ||
+      prevRev[2] !== fe ||
+      prevRev[3] !== this.revHourEpoch ||
+      prevRev[4] !== rw ||
+      prevRev[5] !== lt ||
+      prevRev[6] !== c0 ||
+      prevRev[7] !== c1 ||
+      prevRev[8] !== world.grid.lon ||
+      prevRev[9] !== world.grid.lat
+    ) {
+      this._revParts = [
+        settings.weather,
+        fo,
+        fe,
+        this.revHourEpoch,
+        rw,
+        lt,
+        c0,
+        c1,
+        world.grid.lon,
+        world.grid.lat,
+      ]
+      this._revStr = this._revParts.join('/')
+    }
+    const revision = this._revStr
     gl.clear(gl.DEPTH_BUFFER_BIT)
     if (this.cloudShadow) this.cloudShadow.update(uniforms, settings.quality, revision)
     else {

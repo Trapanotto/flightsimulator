@@ -126,13 +126,72 @@ svg {
 #planner.active svg {
   color: #65e3ff;
 }
-
+#career,
+#challenges {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 17px;
+  border-radius: 24px;
+  font-weight: 640;
+  font-size: 14px;
+  border: 1px solid #fbd49280;
+  background: #172335db;
+  color: #ffe2a4;
+}
+#challenges {
+  border-color: #69e5ff70;
+  color: #c9f4ff;
+}
+#career:hover {
+  background: #42382a;
+}
+#challenges:hover {
+  background: #1c3a50;
+}
+#career svg,
+#challenges svg {
+  width: 19px;
+  height: 19px;
+}
+#career i,
+#challenges i {
+  display: contents;
+}
+@media (max-width: 960px) {
+  #career,
+  #challenges {
+    padding: 0 12px;
+  }
+  #career span,
+  #challenges span {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
+  #career,
+  #challenges {
+    justify-content: center;
+    padding: 0;
+    height: 36px;
+    width: 36px;
+  }
   #planner {
     padding: 0 10px;
     height: 36px;
   }
   #planner span {
+    display: none;
+  }
+}
+@media (max-width: 495px) {
+  #career,
+  #challenges {
+    width: clamp(30px, 9vw, 36px);
+    height: clamp(30px, 9vw, 36px);
+  }
+  header #fullscreen {
     display: none;
   }
 }

@@ -1240,6 +1240,8 @@ function cameras(aspect, dt) {
   return { cam, dir }
 }
 let nextMenuUpdate = 0
+let pausedDrawn = 0
+let pausedKey = ''
 let pacedQuality = -1
 const lowered = new Set()
 function render(ts) {
@@ -1277,7 +1279,8 @@ function render(ts) {
     requestAnimationFrame(render)
     return
   }
-  nextMenuUpdate = ts + (app.state === 'home' && startAreaReady && world.surroundingsReady ? 450 : 65)
+  nextMenuUpdate =
+    ts + (app.state === 'home' && startAreaReady && (lowStartup || world.surroundingsReady) ? 450 : 65)
   frames++
   if (ts - frameStart > 660) {
     app.fps = Math.round((frames * 1000) / (ts - frameStart))
@@ -1298,6 +1301,32 @@ function render(ts) {
     canvas.width = w
     canvas.height = h
     gl.viewport(0, 0, w, h)
+  }
+  if ((app.state === 'paused' || app.state === 'ended') && !app.replay) {
+    const key =
+      w +
+      ':' +
+      h +
+      ':' +
+      settings.quality +
+      ':' +
+      settings.weather +
+      ':' +
+      settings.hour +
+      ':' +
+      settings.buildings +
+      ':' +
+      app.view +
+      ':' +
+      (settings.liveries?.[app.spec.id] ?? 0)
+    if (key === pausedKey && ts - pausedDrawn < 140) {
+      requestAnimationFrame(render)
+      return
+    }
+    pausedKey = key
+    pausedDrawn = ts
+  } else {
+    pausedKey = ''
   }
   if (app.liveWeather.active && !document.hidden) {
     app.liveWeather.tick()

@@ -20,7 +20,7 @@ const server = await createServer({
             `
             const ui = interfaceUI(app)
             window.jumpState=()=>app.walk && ({time:app.walk.time,inflation:app.walk.inflation,external:app.walk.external});
-            window.warming=()=>({ready:startAreaReady,drawn:world.drawList.length,missing:world.missingImages,lod:app.lod,gl:gl.getError(),time:app.showcase.time})
+            window.warming=()=>({ready:startAreaReady,drawn:world.drawList.length,missing:world.missingImages,lod:app.lod,gl:gl.getError(),time:app.showcase?.time??0})
             window.mapState=()=>({ready:!!instruments.minimap?.chart,mini:settings.minimap,full:app.showMap})
             window.steering=()=>({assist:settings.assist,roll:app.flight.roll,rate:app.flight.rollRate,
               physics:!!app.flight.dynamics,hour:settings.hour,time:app.flight.time,autoChute:settings.autoChute})

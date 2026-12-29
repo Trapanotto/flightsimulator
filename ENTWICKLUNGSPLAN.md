@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.32** (Dezember 2026) senkt die ***Hoch*-Post-FX-Raymarches (`airVolume: 8`, `SSR: 18`, `SSAO: 5`)** und ergänzt einen **`outcrop`-Fast-Path auf Mobilgeräten** — *Ultra* erreicht auf der Apple M4 GPU neue Bestwerte (**`43 FPS` (+72 %)**, P95 **`41,6 ms` (−56 %)**, P99 **`59,3 ms` (−76 %)**) und die mobile Erstladung überträgt real nur **`582 KB` gzipped (`978 KB` roh)**.
+Trapanotto Flight Simulator **0.33** (Dezember 2026) senkt die mobile Erstladung auf **`545 KB` gzipped (`942 KB` roh, −92,5 % vs. v0.17 / ~0,43 s auf 4G)**, behebt den **mobilen Menü-Idle-Loop (`450 ms`)**, drosselt die **GPU hinter dem Pause-Dialog (`~7 FPS`)** und cached den **`revision`-String** in `sky-core.js`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.32 (Dezember 2026)
+## Stand der Version 0.33 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Akku & Idle (`main.js`, `sky-core.js`) | Mobiler Menü-Idle auf `lowStartup` wechselt nach `startAreaReady` sauber auf `450 ms` (statt dauerhaft `65 ms` ohne `surroundings`). Statischer Pause-/Ended-Dialog (`!app.replay`) drosselt volle 3D-Renders auf `140 ms` (~7 FPS), reagiert aber sofort auf Einstellungs-/Grössenänderungen. `AtmosphereCore.render()` cached `this._revStr` ohne per-Frame-Array/`.join()`. Service Worker auf `trapanotto-v0.33.0`. |
+| Single-Gen WebP-Optimierung | `alpine-valley.webp` (`95 → 63 KB`, `1120×630` q64 direkt aus `.jpg`), `alpine-dawn.webp` (`57 → 38 KB`), alle 9 `fleet/*.webp` sauber aus `67b4a1e` (`720 px`) neu codiert (`123 → 118 KB`, `480 px` q64). `tests/startup.js:23` prüft `app.showcase?.time ?? 0`. |
+| Mobile E2E-Messung (`390×844` DPR `3`, `dist/`) | **`rawKB`: `942 KB`** (vorher `978 KB`, **−36 KB**) · **`gzKB`: `545 KB`** (vorher `582 KB`, **−37 KB**; `html: 2`, `css: 10`, `woff2: 70`, `js: 254`, `webp: 211`) · **23× kleiner** als ungebündeltes Dev (`~12,6 MB`). |
+
+## Rückblick auf Version 0.32 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.32** (Dezember 2026) senkt die ***Hoch*-Post-FX-Raymarches (`airVolume: 8`, `SSR: 18`, `SSAO: 5`)** und ergänzt einen **`outcrop`-Fast-Path auf Mobilgeräten** — *Ultra* erreicht auf der Apple M4 GPU neue Bestwerte (**`43 FPS` (+72 %)**, P95 **`41,6 ms` (−56 %)**, P99 **`59,3 ms` (−76 %)**) und die mobile Erstladung überträgt real nur **`582 KB` gzipped (`978 KB` roh)**.
+
+### Übersicht Version 0.32
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

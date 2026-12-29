@@ -52,39 +52,6 @@
 #checklist .check-switch:hover kbd {
   background: white;
 }
-#career,
-#challenges {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 44px;
-  padding: 0 17px;
-  border-radius: 24px;
-  font-weight: 640;
-  font-size: 14px;
-  border: 1px solid #fbd49280;
-  background: #172335db;
-  color: #ffe2a4;
-}
-#challenges {
-  border-color: #69e5ff70;
-  color: #c9f4ff;
-}
-#career:hover {
-  background: #42382a;
-}
-#challenges:hover {
-  background: #1c3a50;
-}
-#career svg,
-#challenges svg {
-  width: 19px;
-  height: 19px;
-}
-#career i,
-#challenges i {
-  display: contents;
-}
 dialog.career-board,
 dialog.debrief {
   width: min(963px, 95vw);
@@ -371,24 +338,7 @@ body:has(#approach-aid:not([hidden])) #toast {
   top: calc(clamp(79px, 11vh, 166px) + 52px);
   max-width: 55%;
 }
-@media (max-width: 960px) {
-  #career,
-  #challenges {
-    padding: 0 12px;
-  }
-  #career span,
-  #challenges span {
-    display: none;
-  }
-}
 @media (max-width: 760px) {
-  #career,
-  #challenges {
-    justify-content: center;
-    padding: 0;
-    height: 36px;
-    width: 36px;
-  }
   .duty-layout {
     display: flex;
     flex-direction: column;
@@ -428,14 +378,6 @@ body:has(#approach-aid:not([hidden])) #toast {
   }
 }
 @media (max-width: 495px) {
-  #career,
-  #challenges {
-    width: clamp(30px, 9vw, 36px);
-    height: clamp(30px, 9vw, 36px);
-  }
-  header #fullscreen {
-    display: none;
-  }
   .rank-label {
     max-width: 98px;
   }
