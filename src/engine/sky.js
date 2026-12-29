@@ -409,7 +409,7 @@ export class Atmosphere {
     this.layers = new CloudPass(gl, full, this.sky)
     this.cloudBudget = new CloudBudget(gl)
     this.ground = program(gl, groundVert, groundFrag)
-    fractureTexture(gl)
+    fractureTexture(gl, lowPower ? 128 : 256)
     this.drops = program(gl, full, rainFrag)
     if (lowPower) {
       bindDummyTextures(gl)

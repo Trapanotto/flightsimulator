@@ -68,7 +68,8 @@ await prepare(0)
 const gl = canvas.getContext('webgl2', {
   antialias: !mobile,
   alpha: false,
-  powerPreference: 'high-performance',
+  powerPreference: mobile ? 'low-power' : 'high-performance',
+  failIfMajorPerformanceCaveat: false,
 })
 function fault(text) {
   $('load').hidden = true
@@ -1441,3 +1442,8 @@ await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total
 await prepare(1, 'Startgebiet wird geladen')
 if (app.state === 'loading') launchTime = performance.now()
 graphicsReady = true
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+  setTimeout(() => {
+    navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {})
+  }, 2000)
+}

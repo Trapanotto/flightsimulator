@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleTerrain } from '../src/world/quantized.js'
-import { gradientVolume } from '../src/world/terrain-material.js'
+import { fractureField, gradientVolume } from '../src/world/terrain-material.js'
 import { rasterLakes } from '../src/world/lakes.js'
 
 test('Suchraster liefert dieselbe Höhe wie die vollständige Suche', () => {
@@ -56,4 +56,16 @@ test('rasterLakes nutzt 256 px im lowPower-Modus (4× weniger Aufwand als 512 px
   const hi = rasterLakes([lake], mesh, 536, 358, 10, 2000, 2000, false)
   assert.equal(low?.size, 256)
   assert.equal(hi?.size, 512)
+})
+
+test('fractureField erzeugt kompakte 128×128-Textur für Mobilgeräte', () => {
+  const f = fractureField(128)
+  assert.equal(f.length, 128 * 128 * 4)
+  let min = 255
+  let max = 0
+  for (let i = 0; i < f.length; i += 4) {
+    if (f[i] < min) min = f[i]
+    if (f[i] > max) max = f[i]
+  }
+  assert.ok(max - min > 100)
 })

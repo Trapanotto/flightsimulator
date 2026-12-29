@@ -16,12 +16,17 @@ streamOptions.disk = new TileCache()
 export const stream = new GeoStream(async (url, options) => await fetch(url, options), streamOptions)
 export const request = stream.request.bind(stream)
 let template = base + '20250101/{z}/{x}/{y}.terrain?v=1.43646.0'
-request(base + 'layer.json')
-  .then((r) => r.json())
-  .then((meta) => {
-    template = base + meta.tiles[0].replace('{version}', meta.version)
-  })
-  .catch(() => {})
+let metaRequested = false
+function loadTerrainMeta() {
+  if (metaRequested) return
+  metaRequested = true
+  request(base + 'layer.json')
+    .then((r) => r.json())
+    .then((meta) => {
+      template = base + meta.tiles[0].replace('{version}', meta.version)
+    })
+    .catch(() => {})
+}
 export function terrainURL(z, x, y) {
   return template
     .replace('{z}', String(z))
@@ -46,6 +51,7 @@ export class World {
     this.gl = gl
     this.lowPower = lowPower
     this.stream = stream
+    loadTerrainMeta()
     /** @type {any} */
     this.runway = null
     this.baseTexture = texture(gl, new ImageData(new Uint8ClampedArray([95, 103, 82, 255]), 1, 1))

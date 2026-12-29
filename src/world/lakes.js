@@ -109,12 +109,19 @@ export function rasterLakes(lakes, t, x, y, z, w, h, lowPower = false) {
   const coverage = new Uint8Array(size * size)
   const ids = new Uint8Array(size * size)
   const histogram = new Uint32Array(256)
-  for (let i = 0; i < coverage.length; i++) {
-    const input = (Math.floor(i / size) + pad) * stride + pad + (i % size)
-    coverage[i] = pixels[4 * input + 3]
-    if (coverage[i] > 127) {
-      histogram[(ids[i] = pixels[4 * input])]++
-      count++
+  for (let py = 0; py < size; py++) {
+    const outRow = py * size
+    const inRow = (py + pad) * stride + pad
+    for (let px = 0; px < size; px++) {
+      const i = outRow + px
+      const a = pixels[4 * (inRow + px) + 3]
+      coverage[i] = a
+      if (a > 127) {
+        const id = pixels[4 * (inRow + px)]
+        ids[i] = id
+        histogram[id]++
+        count++
+      }
     }
   }
   if (!count) return null
@@ -141,19 +148,29 @@ export function rasterLakes(lakes, t, x, y, z, w, h, lowPower = false) {
     dz = h / size
   const coast = shoreField(distance, pixels, stride, dx, dz)
   const half = 0.5 * Math.min(dx, dz)
-  for (let i = 0; i < coverage.length; i++) {
-    foam[i * 2] = coverage[i]
-    if (!coast || !coverage[i]) continue
-    const input = (Math.floor(i / size) + pad) * stride + pad + (i % size)
-    foam[i * 2 + 1] = Math.round(255 * clamp(1 - (distance[input] - half) / shoalWidth))
+  for (let py = 0; py < size; py++) {
+    const outRow = py * size
+    const inRow = (py + pad) * stride + pad
+    for (let px = 0; px < size; px++) {
+      const i = outRow + px
+      const cov = coverage[i]
+      foam[i * 2] = cov
+      if (coast && cov) {
+        foam[i * 2 + 1] = Math.round(255 * clamp(1 - (distance[inRow + px] - half) / shoalWidth))
+      }
+    }
   }
   // R already distinguishes land from water. Reuse G for the dry half of
   // the shoreline at close range without expanding the texture or transfer.
-  if (coast && z >= 14 && shoreField(distance, pixels, stride, dx, dz, true)) {
-    for (let i = 0; i < coverage.length; i++) {
-      if (coverage[i]) continue
-      const input = (Math.floor(i / size) + pad) * stride + pad + (i % size)
-      foam[i * 2 + 1] = Math.round(255 * clamp(1 - (distance[input] - half) / shoalWidth))
+  if (!lowPower && coast && z >= 14 && shoreField(distance, pixels, stride, dx, dz, true)) {
+    for (let py = 0; py < size; py++) {
+      const outRow = py * size
+      const inRow = (py + pad) * stride + pad
+      for (let px = 0; px < size; px++) {
+        const i = outRow + px
+        if (coverage[i]) continue
+        foam[i * 2 + 1] = Math.round(255 * clamp(1 - (distance[inRow + px] - half) / shoalWidth))
+      }
     }
   }
   return {

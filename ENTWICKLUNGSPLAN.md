@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.19** (Dezember 2026) senkt den Startaufwand auf Mobilgeräten und schwachen Laptops auf **7 statt 69 eager Shader-Programme (−90 %)**, verschiebt `Cockpit`, `Airspace`, `FieldLights` und `Aircraft.wet` in Lazy-Initialisierung, verkleinert Seemasken und Lackierungen im *Leistung*-Modus drastisch und komprimiert die Hero-Startbilder um **−44 %**.
+Trapanotto Flight Simulator **0.20** (Dezember 2026) optimiert die **Produktions-Ladezeit und Wiederbesuche auf Smartphones** durch einen versionierten Static-Asset-Service-Worker (`public/sw.js`, nur HTTPS), `powerPreference: 'low-power'` auf Mobilgeräten, Lazy-Loading für versteckte Szenen- und untere Flotten-Bilder, eine `4×` schnellere `128×128`-`fractureTexture`, optimierte `rasterLakes()`-Schleifen und verzögertes `layer.json`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.19 (Dezember 2026)
+## Stand der Version 0.20 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| Wiederbesuch-Cache (`sw.js`) | Versionierter HTTPS-Service-Worker (`public/sw.js`, `trapanotto-v0.20.0`): `cache-first` für gehashte `assets/*`, `stale-while-revalidate` für HTML/Bilder/Fonts/Binaries; Cross-Origin-APIs und Livewetter bleiben unberührt. Registrierung verzögert (2 s nach `graphicsReady`). |
+| Mobil-GPU & Lazy-Bilder | `powerPreference: 'low-power'` + `failIfMajorPerformanceCaveat: false` auf Mobilgeräten (`src/main.js`). `loading="lazy"` + `decoding="async"` für versteckte `.tour-grid`-Karten (**−114 KB** beim Erststart, `src/ui/departure-picker.js`) und untere Flotten-Karten (`src/ui/flight-menu.js`, `fetchPriority` auf ersten zwei Karten). |
+| Schnellerer Start & Worker-CPU | `fractureTexture(gl, 128)` auf `lowPower` (**4× schneller & 4× weniger VRAM**, `src/world/terrain-material.js`, `src/engine/sky.js`). `rasterLakes()` (`src/world/lakes.js`) ohne `Math.floor(i/size)`/`%` in den 262k-Pixel-Schleifen und ohne zweiten `inland`-Pass im `lowPower`-Modus. `layer.json` wird erst im `World`-Konstruktor geladen (`src/world/world.js`). |
+
+## Rückblick auf Version 0.19 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.19** (Dezember 2026) senkt den Startaufwand auf Mobilgeräten und schwachen Laptops auf **7 statt 69 eager Shader-Programme (−90 %)**, verschiebt `Cockpit`, `Airspace`, `FieldLights` und `Aircraft.wet` in Lazy-Initialisierung, verkleinert Seemasken und Lackierungen im *Leistung*-Modus drastisch und komprimiert die Hero-Startbilder um **−44 %**.
+
+### Übersicht Version 0.19
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |

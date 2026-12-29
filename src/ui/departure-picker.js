@@ -108,6 +108,8 @@ export function departurePicker(app, choose, option) {
     card.dataset.scene = scene.key
     const thumb = new Image()
     thumb.alt = ''
+    thumb.loading = 'lazy'
+    thumb.decoding = 'async'
     thumb.src = import.meta.env.BASE_URL + 'tour-' + scene.key + '.jpg'
     const title = document.createElement('strong')
     title.textContent = scene.label

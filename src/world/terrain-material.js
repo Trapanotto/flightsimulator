@@ -76,10 +76,20 @@ export function fractureField(size = 256) {
   return field
 }
 
-export function fractureTexture(gl) {
+export function fractureTexture(gl, size = 256) {
   gl.activeTexture(gl.TEXTURE0 + 23)
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, fractureField())
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA8,
+    size,
+    size,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    fractureField(size),
+  )
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.activeTexture(gl.TEXTURE0)

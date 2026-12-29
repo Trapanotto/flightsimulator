@@ -124,7 +124,7 @@ export function fleetMenu(root, select) {
   empty.textContent = 'Kein passendes Flugzeug gefunden.'
   root.append(empty)
   grid.onkeydown = navigateChoices
-  const items = fleet.map((a) => {
+  const items = fleet.map((a, idx) => {
     const card = document.createElement('button')
     card.className = 'option aircraft-option'
     card.innerHTML =
@@ -134,6 +134,8 @@ export function fleetMenu(root, select) {
     const img = card.querySelector('img')
     img.src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
     img.decoding = 'async'
+    if (idx >= 4) img.loading = 'lazy'
+    img.fetchPriority = idx < 2 ? 'high' : 'low'
     const short = shortNames[a.id] || a.name
     card.querySelector('strong').textContent = short
     card.querySelector('small').textContent = a.id === 'twin' ? 'Turboprop' : String(a.type)
