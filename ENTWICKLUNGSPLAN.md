@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.21** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’599 KB (−24 % vs. v0.20, −87 % seit v0.17)** durch **WebP-Hero-Bilder** mit `.jpg`-Fallback, **lazy `seen.bin`** im Terrain-Worker, einen konfigurierbaren **Anisotropie-Deckel (`4×` auf schwachen GPUs/Mobilgeräten)**, VRAM-Freigabe & Skalierung im `PhotoAtlas` sowie `Hoch`-Optimierungen bei Wald-Detailreichweite und Bloom-Stufen.
+Trapanotto Flight Simulator **0.22** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’354 KB (−245 KB vs. v0.21, −89 % seit v0.17)** durch **dynamisches Code-Splitting für `Cockpit`, `Buildings` und `Interior`** sowie automatisches Rolldown-Chunking ohne breite Verzeichnis-Regexes (`vite.config.js`).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.21 (Dezember 2026)
+## Stand der Version 0.22 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| Dynamische Lazy-Chunks | `Cockpit` (`src/aircraft/cockpit.js`), `Buildings` (`src/world/city.js`) und `Interior` (`src/aircraft/interior.js`) werden in `src/main.js` per `import()` erst bei Bedarf (Flugstart, Cockpit-Ansicht, Kabine/Rundgang) bzw. nach dem Menü-Unlock auf Desktop geladen. Sichere Null-Guards in `ensureCockpit()`, `ensureBuildings()` und `ensureInterior()`. |
+| Sauberes Rolldown-Splitting | Entfernen der zu breiten `codeSplitting.groups`-Regexes aus `vite.config.js` (zuvor zog `aircraft-fleet` versehentlich `engine`/`sky.js` und alle Display-Module an). Ergebnis: echte Lazy-Chunks `cockpit` (`124 KB` / `53 KB` gzip), `city` (`76 KB` / `30 KB` gzip) und `interior` (`38 KB` / `16 KB` gzip). Service Worker auf `trapanotto-v0.22.0`. |
+| Messwerte (`DIST_MOBILE_V22`, `390×844` DPR `3`, `dist/`) | **`totalKB`: 1’354 KB** (vorher `1’599 KB`, **−245 KB / −15 %**; vor v0.18 `~12,6 MB`, **−89 %**) · `hasCockpit: false`, `hasCity: false`, `hasInterior: false`, `hasWebp: true`, `hasSeen: false`. |
+
+## Rückblick auf Version 0.21 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.21** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’599 KB (−24 % vs. v0.20, −87 % seit v0.17)** durch **WebP-Hero-Bilder** mit `.jpg`-Fallback, **lazy `seen.bin`** im Terrain-Worker, einen konfigurierbaren **Anisotropie-Deckel (`4×` auf schwachen GPUs/Mobilgeräten)**, VRAM-Freigabe & Skalierung im `PhotoAtlas` sowie `Hoch`-Optimierungen bei Wald-Detailreichweite und Bloom-Stufen.
+
+### Übersicht Version 0.21
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |

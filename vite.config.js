@@ -9,22 +9,7 @@ export default defineConfig({
   server: { watch: { ignored: ['**/.playwright/**'] } },
   build: {
     rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            { name: 'aircraft-fleet', test: /src\/aircraft\/fleet-/ },
-            { name: 'aircraft', test: /src\/aircraft\// },
-            { name: 'engine', test: /src\/engine\// },
-            { name: 'world', test: /src\/world\// },
-            { name: 'flight', test: /src\/flight\// },
-            { name: 'audio', test: /src\/audio\// },
-            {
-              name: 'ui',
-              test: /src\/ui\/(?!landing-replay\.js$|route-panel\.js$|stream-panel\.js$)/,
-            },
-          ],
-        },
-      },
+      output: {},
     },
   },
   optimizeDeps: {
