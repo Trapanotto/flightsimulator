@@ -58,27 +58,50 @@ export class Instruments {
     this.liveNode = null
     this.lastLiveText = ''
     this.drawn = 0
-    this.scene = ''
+    this._w = 0
+    this._h = 0
+    this._state = ''
+    this._hud = false
+    this._view = -1
+    this._showMap = false
+    this._walk = false
+    this._hudMode = ''
+    this._compassGrad = null
+    this._compassGradWidth = -1
   }
   // Numbers and needles stay readable at half the picture rate. The canvas
   // covers the whole screen, so every repaint is expensive on a slow device.
   due(app, now) {
     const { settings: s } = app
-    const scene = [
-      innerWidth,
-      innerHeight,
-      app.state,
-      app.hud,
-      app.view,
-      app.showMap,
-      !!app.walk,
-      s.hudMode ?? 'full',
-    ].join()
+    const w = innerWidth,
+      h = innerHeight,
+      state = app.state,
+      hud = app.hud,
+      view = app.view,
+      showMap = app.showMap,
+      walk = !!app.walk,
+      hudMode = s.hudMode ?? 'full'
+    const same =
+      w === this._w &&
+      h === this._h &&
+      state === this._state &&
+      hud === this._hud &&
+      view === this._view &&
+      showMap === this._showMap &&
+      walk === this._walk &&
+      hudMode === this._hudMode
     // On a slow device the interval has to exceed one frame to save anything.
     const frame = Math.min(46, 1000 / Math.max(1, app.fps || 60))
     const wait = !s.quality ? Math.max(48, 2 * frame) : frame > 22 ? Math.max(24, 1.5 * frame) : 0
-    if (scene === this.scene && !app.drag && now - this.drawn < wait) return false
-    this.scene = scene
+    if (same && !app.drag && now - this.drawn < wait) return false
+    this._w = w
+    this._h = h
+    this._state = state
+    this._hud = hud
+    this._view = view
+    this._showMap = showMap
+    this._walk = walk
+    this._hudMode = hudMode
     this.drawn = now
     return true
   }
@@ -177,12 +200,16 @@ export class Instruments {
     const compass = (x, y, width) => {
       c.save()
       c.translate(x, y)
-      const rect = c.createLinearGradient(-width / 2, 0, width / 2, 0)
-      rect.addColorStop(0, '#0e1d2d00')
-      rect.addColorStop(0.32, dark)
-      rect.addColorStop(0.68, dark)
-      rect.addColorStop(1, '#0e1d2d00')
-      box(-width / 2, -16, width, 47, 0, rect)
+      if (this._compassGradWidth !== width || !this._compassGrad) {
+        const g = c.createLinearGradient(-width / 2, 0, width / 2, 0)
+        g.addColorStop(0, '#0e1d2d00')
+        g.addColorStop(0.32, dark)
+        g.addColorStop(0.68, dark)
+        g.addColorStop(1, '#0e1d2d00')
+        this._compassGrad = g
+        this._compassGradWidth = width
+      }
+      box(-width / 2, -16, width, 47, 0, this._compassGrad)
       for (let i = Math.floor(hdg / 5) * 5 - 45; i <= hdg + 45; i += 5) {
         const left = ((i - hdg) * width) / 90
         if (Math.abs(left) > width * 0.48 || Math.abs(left) < 30) continue

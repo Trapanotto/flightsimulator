@@ -27,3 +27,32 @@ test('anisotropyInfo clamps to hardware maximum and handles missing extension', 
   const glNone = { getExtension: () => null, getParameter: () => 0 }
   assert.equal(anisotropyInfo(glNone), null)
 })
+
+test('Instruments.due throttles unchanged frames without allocating scene strings', async () => {
+  const prevW = globalThis.innerWidth
+  const prevH = globalThis.innerHeight
+  globalThis.innerWidth = 390
+  globalThis.innerHeight = 844
+  try {
+    const { Instruments } = await import('../src/ui/hud.js')
+    const hud = new Instruments({ getContext: () => ({}) })
+    const app = {
+      state: 'flight',
+      hud: true,
+      view: 0,
+      showMap: false,
+      walk: null,
+      drag: null,
+      fps: 60,
+      settings: { quality: 0, hudMode: 'full' },
+    }
+    assert.equal(hud.due(app, 100), true)
+    assert.equal(hud.due(app, 120), false)
+    assert.equal(hud.due(app, 160), true)
+    app.settings.hudMode = 'compact'
+    assert.equal(hud.due(app, 165), true)
+  } finally {
+    globalThis.innerWidth = prevW
+    globalThis.innerHeight = prevH
+  }
+})

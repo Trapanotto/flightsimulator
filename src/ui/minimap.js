@@ -4,10 +4,9 @@ import { lakeCandidates } from '../world/lakes.js'
 // North-up chart. Reuse the road and lake vectors already held by surface
 // traffic. No map requests compete with the landscape or the full M chart.
 const size = 344
-function background(network, grid, lon, lat, scale) {
-  const chart = new OffscreenCanvas(2 * size, 2 * size)
+function background(chart, network, grid, lon, lat, scale) {
   const c = chart.getContext('2d')
-  c.scale(2, 2)
+  c.setTransform(2, 0, 0, 2, 0, 0)
   c.fillStyle = '#102536'
   c.fillRect(0, 0, size, size)
   c.translate(size / 2, size / 2)
@@ -74,6 +73,7 @@ export class MiniMap {
     this.lon = 0
     this.lat = 0
     this.own = null
+    this.chart = null
   }
   draw(c, app, width, height, { box, line, txt, circle }) {
     const f = app.flight,
@@ -84,13 +84,15 @@ export class MiniMap {
     const px = (a) => (a - lon) * grid.east * scale
     const py = (b) => (lat - b) * grid.north * scale
     if (
+      !this.chart ||
       this.grid !== grid ||
       this.scale !== scale ||
       this.tiles !== network?.tiles ||
       Math.abs(px(this.lon)) > 42 ||
       Math.abs(py(this.lat)) > 42
     ) {
-      this.chart = background(network, grid, lon, lat, scale)
+      this.chart ??= new OffscreenCanvas(2 * size, 2 * size)
+      background(this.chart, network, grid, lon, lat, scale)
       Object.assign(this, { lon, lat, scale, grid, tiles: network?.tiles })
     }
     const factor = Math.min(1, width / 865, height / 598)

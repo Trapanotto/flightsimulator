@@ -25,29 +25,23 @@ import { detailViews, inspectCamera } from './flight/inspection.js'
 import { Aircraft } from './aircraft/aircraft.js'
 import { Atmosphere } from './engine/sky.js'
 import { places, fleet, launch } from './flight/data.js'
-import { SurfaceTraffic } from './world/vehicles.js'
 import { Traffic } from './world/traffic.js'
-import { Airspace } from './world/airspace.js'
 import { Storm } from './engine/storm.js'
 import { weatherAt } from './engine/weather.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { Flight } from './flight/flight.js'
 import { AtcController } from './flight/atc.js'
 import { ChallengeSession } from './flight/challenges.js'
-import { GateRenderer } from './engine/gate-renderer.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
 import { Impact, strike } from './flight/impact.js'
-import { Plume } from './engine/plume.js'
-import { GroundEffects } from './engine/ground-effects.js'
 import { EngineAudio } from './audio/audio.js'
 import { Instruments } from './ui/hud.js'
 import { runway, landingReport } from './world/runway.js'
 import { Circuit } from './flight/circuit.js'
 import { Voyage, saveFlight, apronAircraft } from './flight/voyage.js'
-import { TaxiGuide } from './flight/taxi-guide.js'
 import { FieldLights } from './world/airfield.js'
 import { Cabin, Jumper } from './flight/people.js'
 import { Showcase } from './flight/showcase.js'
@@ -95,22 +89,40 @@ setAnisotropyCap(gl, weakDevice ? 4 : 16)
 const settings = /** @type {any} */ (createSettings(() => app.spec.id, weakDevice))
 const world = new World(gl, settings.quality === 0 || mobile)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
+function lazyGl(load) {
+  let Cls = null,
+    promise = null,
+    instance = null
+  const prefetch = () => (promise ??= load().then((c) => (Cls = c)))
+  return {
+    get value() {
+      return instance
+    },
+    prefetch,
+    ensure() {
+      if (instance) return instance
+      if (Cls) return (instance = new Cls(gl))
+      void prefetch()
+      return null
+    },
+  }
+}
+const airspaceMod = lazyGl(() => import('./world/airspace.js').then((m) => m.Airspace))
+const streetMod = lazyGl(() => import('./world/vehicles.js').then((m) => m.SurfaceTraffic))
+const groundEffectsMod = lazyGl(() => import('./engine/ground-effects.js').then((m) => m.GroundEffects))
+const plumeMod = lazyGl(() => import('./engine/plume.js').then((m) => m.Plume))
+const gatesMod = lazyGl(() => import('./engine/gate-renderer.js').then((m) => m.GateRenderer))
+const taxiGuideMod = lazyGl(() => import('./flight/taxi-guide.js').then((m) => m.TaxiGuide))
 let aircraft,
   cockpit = null,
   CockpitClass = null,
   cockpitLoading = null,
-  airspace = null,
   buildings = null,
   BuildingsClass = null,
   buildingsLoading = null,
   interior = null,
   InteriorClass = null,
-  interiorLoading = null,
-  taxiGuide = null,
-  street = null,
-  plume = null,
-  groundEffects = null,
-  gates = null
+  interiorLoading = null
 const loadCockpit = () =>
   (cockpitLoading ??= import('./aircraft/cockpit.js').then((m) => (CockpitClass = m.Cockpit)))
 const loadBuildings = () =>
@@ -165,7 +177,7 @@ const app = {
   },
   traffic,
   get network() {
-    return street?.network ?? null
+    return streetMod.value?.network ?? null
   },
   world,
   get buildings() {
@@ -1296,20 +1308,14 @@ function render(ts) {
   )
   if (!replay && (settings.traffic || settings.trails)) {
     traffic.update(f, dir, now, settings, heightAt)
-    airspace ??= new Airspace(gl)
-    airspace.draw(traffic, cam, uniforms)
+    airspaceMod.ensure()?.draw(traffic, cam, uniforms)
   }
   if (settings.roadTraffic || settings.ships) {
-    street ??= new SurfaceTraffic(gl)
-    street.draw(world, cam, settings, uniforms)
+    streetMod.ensure()?.draw(world, cam, settings, uniforms)
   }
   if (!replay) {
-    groundEffects ??= new GroundEffects(gl)
-    groundEffects.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
-    if (app.circuit?.taxi) {
-      taxiGuide ??= new TaxiGuide(gl)
-      taxiGuide.draw(app, uniforms)
-    }
+    groundEffectsMod.ensure()?.surface(f, world, cam, uniforms, conditionsAt(f.pos), app.state)
+    if (app.circuit?.taxi) taxiGuideMod.ensure()?.draw(app, uniforms)
   }
   // Whoever is falling carries the camera, otherwise the aircraft does.
   uniforms.own = jumped
@@ -1334,15 +1340,18 @@ function render(ts) {
     if (settings.quality && !inside) aircraft.mirrorOnRunway(f, dir, cam, uniforms)
     aircraft.draw(f, dir, cam, uniforms, inside)
   }
-  if (!replay && groundEffects)
-    groundEffects.draw(cam, uniforms, sky.optics.enabled, app.view === 0 || app.view >= 4 || !!app.walk)
+  if (!replay && groundEffectsMod.value)
+    groundEffectsMod.value.draw(
+      cam,
+      uniforms,
+      sky.optics.enabled,
+      app.view === 0 || app.view >= 4 || !!app.walk,
+    )
   if (!replay && app.challenge) {
-    gates ??= new GateRenderer(gl)
-    gates.draw(app.challenge, { ...uniforms, time: f.time }, now)
+    gatesMod.ensure()?.draw(app.challenge, { ...uniforms, time: f.time }, now)
   }
   if (f.wreck && !replay) {
-    plume ??= new Plume(gl)
-    plume.draw(f.wreck, cam, uniforms, settings.quality)
+    plumeMod.ensure()?.draw(f.wreck, cam, uniforms, settings.quality)
   }
   sky.overlay(uniforms, inside, f.speed, cockpit)
   if (app.walk && !replay) {
@@ -1468,15 +1477,23 @@ const lights = new FieldLights(gl, lowStartup)
 const flightObstacles = new ObstacleScene(),
   footObstacles = new ObstacleScene()
 if (!lowStartup) {
-  airspace = new Airspace(gl)
+  await airspaceMod.prefetch()
+  airspaceMod.ensure()
   await loadInterior()
   interior = ensureInterior()
   await prepare(0.22)
-  taxiGuide = new TaxiGuide(gl)
-  street = new SurfaceTraffic(gl)
-  plume = new Plume(gl)
-  groundEffects = new GroundEffects(gl)
-  gates = new GateRenderer(gl)
+  await Promise.all([
+    taxiGuideMod.prefetch(),
+    streetMod.prefetch(),
+    plumeMod.prefetch(),
+    groundEffectsMod.prefetch(),
+    gatesMod.prefetch(),
+  ])
+  taxiGuideMod.ensure()
+  streetMod.ensure()
+  plumeMod.ensure()
+  groundEffectsMod.ensure()
+  gatesMod.ensure()
 }
 await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total))
 await prepare(1, 'Startgebiet wird geladen')

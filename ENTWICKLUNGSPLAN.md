@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.22** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’354 KB (−245 KB vs. v0.21, −89 % seit v0.17)** durch **dynamisches Code-Splitting für `Cockpit`, `Buildings` und `Interior`** sowie automatisches Rolldown-Chunking ohne breite Verzeichnis-Regexes (`vite.config.js`).
+Trapanotto Flight Simulator **0.23** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’289 KB (−65 KB vs. v0.22, −42 % vs. v0.19, −90 % seit v0.17)** durch **Lazy-Loading der 6 reinen Flugmodule** über `lazyGl()`, **wiederverwendetes `OffscreenCanvas` in der `MiniMap`** und **allokationsfreies HUD-Throttling + Gradient-Cache**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.22 (Dezember 2026)
+## Stand der Version 0.23 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| Lazy Flugmodule (`lazyGl()`) | `Airspace` (`6,7 KB`), `SurfaceTraffic` (`21,7 KB`), `GroundEffects` (`12,3 KB`), `Plume` (`7,4 KB`), `GateRenderer` (`3,7 KB`) und `TaxiGuide` (`2,9 KB`) in `src/main.js` erst bei Bedarf geladen (Desktop-Warmup weiterhin vorab). Service Worker auf `trapanotto-v0.23.0`. |
+| Zero-Alloc HUD & Minimap | `MiniMap` (`src/ui/minimap.js`) recycelt ein persistentes `688×688`-`OffscreenCanvas` statt bei jedem 42-px-Versatz `~1,9 MB` neu zu allokieren (`setTransform(2, 0, 0, 2, 0, 0)`). `Instruments` (`src/ui/hud.js`) cached den Kompass-Gradienten und ersetzt `[...].join()` in `due()` durch direkte Feldvergleiche (Unit-Test in `tests/gl-perf.test.js`). |
+| Messwerte (`DIST_MOBILE_V23`, `390×844` DPR `3`, `dist/`) | **`totalKB`: 1’289 KB** (vorher `1’354 KB`, **−65 KB / −4,8 %**; vor v0.18 `~12,6 MB`, **−89,8 %**) · `hasVehicles: false`, `hasAirspace: false`, `hasCockpit: false`, `hasCity: false`, `hasWebp: true`, `hasSeen: false`. |
+
+## Rückblick auf Version 0.22 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.22** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’354 KB (−245 KB vs. v0.21, −89 % seit v0.17)** durch **dynamisches Code-Splitting für `Cockpit`, `Buildings` und `Interior`** sowie automatisches Rolldown-Chunking ohne breite Verzeichnis-Regexes (`vite.config.js`).
+
+### Übersicht Version 0.22
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |
