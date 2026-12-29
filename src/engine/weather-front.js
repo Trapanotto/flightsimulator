@@ -118,6 +118,7 @@ export function weatherAt(settings, pos, time, grid) {
       )
       return {
         wind: wAlt.speed,
+        axis: wAlt.axis,
         rain,
         wet: rain,
         cell: rain,

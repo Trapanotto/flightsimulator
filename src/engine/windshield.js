@@ -286,7 +286,7 @@ export class Windshield {
       if (wet.wiper.present) wet.wiper.step(dt, 0, !!f.systems.master)
       return
     }
-    const flow = glassFlow(dir, f.speed, u.windSpeed - 3)
+    const flow = glassFlow(dir, f.speed, u.windSpeed - 3, u.windAxis)
     if (inside || wet.count) {
       this.water.step(dt, u.rain, flow, !!f.systems.master)
     } else {

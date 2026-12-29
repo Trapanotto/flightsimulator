@@ -198,6 +198,10 @@ export class SkyhawkSystems {
     }
     if (name === 'alt' || name === 'pitot') {
       this[name] = !this[name]
+      if (name === 'pitot' && this.pitot && f.failures?.active?.has('pitot')) {
+        f.failures.clear('pitot', f)
+        return 'Staurohrheizung ein · Pitot enteist'
+      }
       return (name === 'alt' ? 'Generator' : 'Staurohrheizung') + (this[name] ? ' ein' : ' aus')
     }
     if (!s.screens) return 'Avionik ohne Strom'

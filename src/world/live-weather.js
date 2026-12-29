@@ -54,7 +54,56 @@ export function batchWeatherURL(coords) {
   return 'https://api.open-meteo.com/v1/forecast?' + params
 }
 
-export function observation({ current: c, elevation }) {
+/**
+ * Compute Europe/Zurich UTC offset in seconds (+7200 CEST, +3600 CET).
+ * @param {number} y
+ * @param {number} m 1-based month
+ * @param {number} d day of month
+ * @param {number} hh local hour
+ */
+function zurichOffsetSeconds(y, m, d, hh) {
+  if (m < 3 || m > 10) return 3600
+  if (m > 3 && m < 10) return 7200
+  const lastSunday = (month) => {
+    const lastDay = new Date(Date.UTC(y, month, 0))
+    return lastDay.getUTCDate() - lastDay.getUTCDay()
+  }
+  const ls = lastSunday(m)
+  if (m === 3) {
+    if (d < ls) return 3600
+    if (d > ls) return 7200
+    return hh >= 3 ? 7200 : 3600
+  }
+  if (d < ls) return 7200
+  if (d > ls) return 3600
+  return hh >= 2 ? 3600 : 7200
+}
+
+/**
+ * Create an abort signal with a timeout, with fallbacks for older browsers.
+ * @param {number} ms
+ * @param {AbortSignal} [outer]
+ */
+function timeoutSignal(ms, outer) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(new DOMException('Timeout', 'TimeoutError')), ms)
+  const onOuter = () => ctrl.abort(outer?.reason)
+  if (outer) {
+    if (outer.aborted) {
+      clearTimeout(timer)
+      ctrl.abort(outer.reason)
+    } else {
+      outer.addEventListener('abort', onOuter, { once: true })
+    }
+  }
+  const cleanup = () => {
+    clearTimeout(timer)
+    outer?.removeEventListener('abort', onOuter)
+  }
+  return { signal: ctrl.signal, cleanup }
+}
+
+export function observation({ current: c, elevation, utc_offset_seconds }) {
   if (
     !c ||
     !Number.isFinite(elevation) ||
@@ -110,6 +159,17 @@ export function observation({ current: c, elevation }) {
   const hh = Number(time.slice(0, 2))
   const mm = Number(time.slice(3, 5))
   const localHour = Number.isFinite(hh) && Number.isFinite(mm) ? hh + mm / 60 : 12
+  const yy = Number(c.time.slice(0, 4))
+  const mo = Number(c.time.slice(5, 7))
+  const dd = Number(c.time.slice(8, 10))
+  const offsetSec = Number.isFinite(utc_offset_seconds)
+    ? utc_offset_seconds
+    : zurichOffsetSeconds(yy, mo, dd, hh)
+  const utcDate = new Date(Date.UTC(yy, mo - 1, dd, hh, mm) - offsetSec * 1000)
+  const utcTime =
+    String(utcDate.getUTCDate()).padStart(2, '0') +
+    String(utcDate.getUTCHours()).padStart(2, '0') +
+    String(utcDate.getUTCMinutes()).padStart(2, '0')
   return {
     name,
     weather,
@@ -135,6 +195,7 @@ export function observation({ current: c, elevation }) {
     // Estimate the condensation level above the model's ground, never the aircraft.
     base: Math.max(500, elevation + clamp((100 - c.relative_humidity_2m) * 25, 120, 3600)),
     time,
+    utcTime,
     localHour,
   }
 }
@@ -152,7 +213,7 @@ function fmtMetarTemp(t) {
  */
 export function formatMetar(code, live) {
   const station = (code || 'LSZH').toUpperCase().slice(0, 4)
-  const timeTok = String(live?.time ?? '12:00').replace(':', '') + 'Z'
+  const timeTok = (live?.utcTime ?? String(live?.time ?? '12:00').replace(':', '')) + 'Z'
   const windKt = Math.round((live?.wind ?? 0) * MS_TO_KT)
   const gustKt = Math.round(((live?.wind ?? 0) + (live?.gust ?? 0) * 12) * MS_TO_KT)
   let windTok = '00000KT'
@@ -221,6 +282,25 @@ export function blendLive(from, to, t) {
   const lerp = (a, b) => a + (b - a) * s
   const dDelta = (((to.direction ?? 0) - (from.direction ?? 0) + 540) % 360) - 180
   const direction = ((from.direction ?? 0) + dDelta * s + 360) % 360
+  const d80Delta =
+    (((to.dir80 ?? to.direction ?? 0) - (from.dir80 ?? from.direction ?? 0) + 540) % 360) - 180
+  const dir80 = ((from.dir80 ?? from.direction ?? 0) + d80Delta * s + 360) % 360
+  const wind80 = lerp(from.wind80 ?? from.wind ?? 0, to.wind80 ?? to.wind ?? 0)
+  const fromLayers = from.layers ?? {
+    low: from.cover ?? 0,
+    mid: (from.cover ?? 0) * 0.6,
+    high: (from.cover ?? 0) * 0.3,
+  }
+  const toLayers = to.layers ?? {
+    low: to.cover ?? 0,
+    mid: (to.cover ?? 0) * 0.6,
+    high: (to.cover ?? 0) * 0.3,
+  }
+  const layers = {
+    low: lerp(fromLayers.low, toLayers.low),
+    mid: lerp(fromLayers.mid, toLayers.mid),
+    high: lerp(fromLayers.high, toLayers.high),
+  }
   const rad = direction * RAD
   const pick = s >= 0.5 ? to : from
   const qnh =
@@ -231,6 +311,9 @@ export function blendLive(from, to, t) {
     ...pick,
     cover: lerp(from.cover ?? 0, to.cover ?? 0),
     wind: lerp(from.wind ?? 0, to.wind ?? 0),
+    wind80,
+    dir80,
+    layers,
     gust: lerp(from.gust ?? 0, to.gust ?? 0),
     rain: lerp(from.rain ?? 0, to.rain ?? 0),
     visibility: lerp(from.visibility ?? 10000, to.visibility ?? 10000),
@@ -242,6 +325,7 @@ export function blendLive(from, to, t) {
     qnh,
     direction,
     axis: [-Math.sin(rad), Math.cos(rad)],
+    blending: u < 1,
   }
 }
 
@@ -269,7 +353,38 @@ export class LiveWeather {
     this.transition = null
     /** @type {{ time: number, items: any[] } | null} */
     this.swissCache = null
+    /** @type {Promise<any[]> | null} */
+    this.swissPromise = null
     this.swissLoading = false
+  }
+  /**
+   * Apply an already-loaded observation (e.g. from the 9-airport board) without double-fetching.
+   * @param {any} item
+   * @param {number} lon
+   * @param {number} lat
+   * @param {number} [now]
+   */
+  applyObservation(item, lon, lat, now = Date.now()) {
+    if (!item) return
+    const live = {
+      ...item,
+      name: item.weatherName ?? item.name,
+    }
+    this.controller?.abort()
+    this.controller = null
+    this.transition = null
+    this.position = [lon, lat]
+    this.last = now
+    this.next = now + minute
+    this.failed = false
+    Object.assign(this.settings, {
+      live,
+      weather: live.weather,
+      wind: live.wind,
+      baseShift: 0,
+      cloudDepth: 1,
+    })
+    this.changed()
   }
   enable() {
     if (this.active) return
@@ -331,46 +446,60 @@ export class LiveWeather {
     if (this.swissCache && now - this.swissCache.time < 5 * minute) {
       return this.swissCache.items
     }
+    if (this.swissPromise) return this.swissPromise
     const entries = Object.entries(airportsMap)
     /** @type {Array<[number, number]>} */
     const coords = entries.map(([, a]) => [a[2], a[3]])
     this.swissLoading = true
-    try {
-      const response = await this.send(batchWeatherURL(coords), {
-        signal: AbortSignal.timeout(8500),
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
-      })
-      if (!response.ok) throw Error('Wetterdienst ' + response.status)
-      const json = await response.json()
-      const list = Array.isArray(json) ? json : [json]
-      const items = []
-      for (let i = 0; i < entries.length && i < list.length; i++) {
-        const entry = entries[i]
-        if (!entry) continue
-        const [code, info] = entry
-        const obs = observation(list[i])
-        items.push({
-          ...obs,
-          weatherName: obs.name,
-          code,
-          name: info[0],
-          rwy: info[1],
-          metar: formatMetar(code, obs),
+    const req = (async () => {
+      const { signal, cleanup } = timeoutSignal(8500)
+      try {
+        const response = await this.send(batchWeatherURL(coords), {
+          signal,
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
         })
+        if (!response.ok) throw Error('Wetterdienst ' + response.status)
+        const json = await response.json()
+        const list = Array.isArray(json) ? json : [json]
+        const items = []
+        for (let i = 0; i < entries.length && i < list.length; i++) {
+          const entry = entries[i]
+          if (!entry) continue
+          const [code, info] = entry
+          try {
+            const obs = observation(list[i])
+            items.push({
+              ...obs,
+              weatherName: obs.name,
+              code,
+              name: info[0],
+              rwy: info[1],
+              metar: formatMetar(code, obs),
+            })
+          } catch {
+            // Skip a single malformed station instead of failing the whole board.
+          }
+        }
+        if (!items.length) throw Error('Keine gültigen Wetterdaten')
+        this.swissCache = { time: now, items }
+        return items
+      } finally {
+        cleanup()
+        this.swissLoading = false
+        this.swissPromise = null
       }
-      this.swissCache = { time: now, items }
-      return items
-    } finally {
-      this.swissLoading = false
-    }
+    })()
+    this.swissPromise = req
+    return req
   }
   async load(lon, lat, now) {
     const controller = (this.controller = new AbortController())
+    const { signal, cleanup } = timeoutSignal(8500, controller.signal)
     this.changed()
     try {
       const response = await this.send(weatherURL(lon, lat), {
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]),
+        signal,
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
       })
@@ -405,6 +534,7 @@ export class LiveWeather {
       this.position = null
       this.next = now + 5 * minute
     } finally {
+      cleanup()
       if (this.controller === controller) {
         this.controller = null
         this.changed()

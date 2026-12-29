@@ -9,12 +9,12 @@ const modes = ['Automatik', 'Aus', 'Intervall', 'Langsam', 'Schnell']
 const equipped = new Set(['liner', 'twin', 'heli'])
 const angleAt = (phase) => blade.parked + 0.5 * blade.travel * (1 - Math.cos(phase * 2 * Math.PI))
 
-export function glassFlow(dir, speed, wind) {
-  // Project gravity and a west wind onto the raked pane in body coordinates.
+export function glassFlow(dir, speed, wind, axis = [1, 0.17]) {
+  // Project gravity and wind onto the raked pane in body coordinates.
   // Air speed is already relative to the airmass. Keep the gust component
   // small at cruise and let the boundary layer fan out to the sides.
   const a = clamp(speed / 108, 0, 2)
-  const lateral = (wind * (dir.r[0] + 0.17 * dir.r[2])) / (1 + 2.2 * a)
+  const lateral = (wind * (axis[0] * dir.r[0] + axis[1] * dir.r[2])) / (1 + 2.2 * a)
   return {
     across: -0.118 * dir.r[1] + 0.0057 * lateral,
     along: -0.118 * (dir.u[1] - 0.64 * dir.f[1]) + 0.015 * a + 0.53 * a * a,

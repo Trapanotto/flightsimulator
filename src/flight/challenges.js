@@ -159,8 +159,9 @@ const DEG = 180 / Math.PI
  * @param {number} netTime
  * @returns {'gold' | 'silver' | 'bronze' | 'finished'}
  */
-export function medalFor(course, netTime) {
-  if (netTime <= course.gold) return 'gold'
+export function medalFor(course, netTime, missed = 0, total = 0) {
+  if (total > 0 && (missed >= total || missed > Math.floor(total / 2))) return 'finished'
+  if (netTime <= course.gold && missed === 0) return 'gold'
   if (netTime <= course.silver) return 'silver'
   if (netTime <= course.bronze) return 'bronze'
   return 'finished'
@@ -431,7 +432,7 @@ export class ChallengeSession {
   finalize(now) {
     this.finished = true
     const netTime = this.netTime
-    const medal = medalFor(this.course, netTime)
+    const medal = medalFor(this.course, netTime, this.missed, this.gates.length)
     const accuracy = this.passed > 0 ? Math.round((this.accuracySum / this.passed) * 100) : 0
     this.result = {
       courseId: this.course.id,

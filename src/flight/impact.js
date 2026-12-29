@@ -34,17 +34,20 @@ function surface(sample, p, fallback) {
   const dz = sample([p[0], p[1], p[2] + 1.4]) ?? h
   return { h, n: norm([h - dx, 1.4, h - dz]) }
 }
-export function velocity(f, wind = 0) {
+export function velocity(f, wind = 0, axis = [1, 0.17]) {
+  if (f.spec.id === 'heli' && Number.isFinite(f.systems?.fleet?.vx)) {
+    return [f.systems.fleet.vx + wind * axis[0], f.vs, f.systems.fleet.vz + wind * axis[1]]
+  }
   const v = mul(f.path?.f ?? basis(f.heading, f.spec.id === 'heli' ? 0 : f.gamma).f, f.speed)
-  return [v[0] + wind, f.vs, v[2] + wind * 0.17]
+  return [v[0] + wind * axis[0], f.vs, v[2] + wind * axis[1]]
 }
-export function impactType(f, sample, wind) {
+export function impactType(f, sample, wind, axis = [1, 0.17]) {
   const contact = f.contact ?? {
     name: f.gearPos < 0.82 ? 'Rumpf' : 'Fahrwerk',
     point: [f.pos[0], f.ground, f.pos[2]],
   }
   const n = contact.normal ?? surface(sample, contact.point, f.ground).n
-  const v = velocity(f, f.onGround ? 0 : wind)
+  const v = velocity(f, f.onGround ? 0 : wind, axis)
   const normal = Math.max(0, -dot(v, n))
   const speed = Math.hypot(...v)
   const wing = ['links', 'rechts'].includes(contact.name)
@@ -172,7 +175,8 @@ function tumble(b, omega, dt) {
 }
 export class Impact {
   constructor(f, model, sample, settings) {
-    this.hit = impactType(f, sample, settings.wind)
+    const axis = settings.airMass?.axis ?? settings.live?.axis ?? [1, 0.17]
+    this.hit = impactType(f, sample, settings.wind, axis)
     this.sample = sample
     this.wet = settings.airMass ? settings.airMass.wet > 0.28 : [3, 5].includes(settings.weather)
     this.age = 0
@@ -180,7 +184,6 @@ export class Impact {
     this.size = Math.max(f.spec.length, f.spec.span)
     this.seed = 107 + Math.floor(f.speed * 97)
     this.origin = this.hit.contact.point.slice()
-    const axis = settings.live?.axis ?? [1, 0.17]
     this.wind = mul([axis[0], 0, axis[1]], settings.wind ?? 0)
     this.heading = Math.atan2(this.hit.v[0], -this.hit.v[2])
     this.geometry = splitAirframe(model, f, this.hit)

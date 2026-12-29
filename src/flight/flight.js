@@ -82,8 +82,9 @@ export class Flight {
     const assist = settings.assist
     this.time += dt
     const { time: t } = this
-    const windX = settings.wind * (settings.live?.axis?.[0] ?? 1) || 0,
-      windZ = settings.wind * (settings.live?.axis?.[1] ?? 0.17) || 0
+    const windAxis = settings.airMass?.axis ?? settings.live?.axis
+    const windX = settings.wind * (windAxis?.[0] ?? 1) || 0,
+      windZ = settings.wind * (windAxis?.[1] ?? 0.17) || 0
     const rolling = this.onGround
     this.headwind =
       rolling && !heli ? windZ * Math.cos(this.heading) - windX * Math.sin(this.heading) : 0
@@ -153,6 +154,7 @@ export class Flight {
     const groundTurn = Math.min(this.speed * 0.12, 0.58, (5.2 - 2.05 * wet) / Math.max(1, this.speed))
     const rudder = input.yaw * (this.onGround ? groundTurn : heli ? 0.91 : 0.21)
     let turn = rudder
+    this.wheelBrakeDecel = null
     if (this.onGround && !assist && !heli) turn = wheelTurn(this, dt, rudder, input.brake, settings)
     else if (this.onGround && !heli && this.wheelSlip) {
       // Friction takes time to remove a crosswind component at touchdown.
@@ -181,7 +183,11 @@ export class Flight {
       this.alpha = clamp(this.pitch - this.gamma, -0.69, 0.69)
       this.stall = this.alpha > 0.218 && !this.onGround
       const separation = clamp((Math.abs(this.alpha) - 0.215) / 0.245)
-      const cl = clamp((0.24 + this.alpha * 4.25 + flap) * (1 - separation * 0.81), -0.88, 1.3)
+      const cl = clamp(
+        (0.24 + this.alpha * 4.25 + flap) * (1 - separation * 0.81),
+        -0.88,
+        1.3 + flap * 1.4,
+      )
       // The manual flight model already includes ground effect. Blend in
       // the cushion on assisted approaches as the wing nears the surface.
       const cushion =
@@ -190,7 +196,8 @@ export class Flight {
       this.load = lift
       const drive = forceScale * thrust(a, sys?.power ?? this.throttle, s, rho)
       const { cd0, induced } = engines[a.id]
-      const brakeDrag = input.brake * (this.onGround ? 0 : 0.048)
+      const hasAirbrake = a.id === 'sail' || a.id === 'liner' || a.id === 'jet' || a.id === 'twin'
+      const brakeDrag = !this.onGround && hasAirbrake ? input.brake * 0.048 : 0
       const drag =
         g *
         q *
@@ -208,8 +215,11 @@ export class Flight {
         const slip = clamp(Math.abs(this.wheelSlip) / 5)
         traction = (0.22 + 0.78 * contact) * (1 - 0.27 * clamp(lift)) * (1 - 0.38 * slip ** 2)
       }
+      const bellyFriction = this.onGround && this.gearPos < 0.82 ? 2.6 : 0
+      const brakeTerm =
+        this.wheelBrakeDecel != null ? this.wheelBrakeDecel : input.brake * (3.6 - 1.1 * wet) * traction
       const friction = this.onGround
-        ? 0.22 + input.brake * (3.6 - 1.1 * wet) * traction + (sys?.fleet?.reverseForce ?? 0)
+        ? 0.22 + brakeTerm + (sys?.fleet?.reverseForce ?? 0) + bellyFriction
         : 0
       this.speed = clamp(
         this.speed + dt * (drive - drag - g * Math.sin(this.gamma) - friction),
@@ -298,12 +308,14 @@ export class Flight {
       p[1] = this.ground + a.clearance + 0.001
     if (this.onGround || p[1] <= this.ground + a.clearance) {
       if (!this.onGround) {
+        const bellyOk =
+          Boolean(this.gearJammed) && this.vs > -2.5 && Math.abs(this.roll) < 0.12 && this.pitch > -0.06
         if (
           this.vs < -5.8 ||
-          this.gearPos < 0.82 ||
+          (this.gearPos < 0.82 && !bellyOk) ||
           Math.abs(this.roll) > 0.27 ||
           this.pitch < -0.18 ||
-          (heli ? this.speed > 14 : this.speed > a.stall * 1.8)
+          (heli ? Math.hypot(vx, vz) > 14 : this.speed > a.stall * 1.8)
         ) {
           this.crashed = true
           return

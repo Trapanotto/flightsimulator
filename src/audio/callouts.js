@@ -187,7 +187,7 @@ export class CalloutTracker {
  * @param {{ id: string, text: string, priority: number, speech: string }} event
  * @param {number} [level=0.9]
  */
-export function playCallout(ctx, dest, event, level = 0.9) {
+export function playCallout(ctx, dest, event, level = 0.9, masterVolume = 1) {
   if (!ctx || !dest || !event) return
   const gainScale = clamp(level, 0, 1)
   if (gainScale <= 0.01) return
@@ -246,7 +246,7 @@ export function playCallout(ctx, dest, event, level = 0.9) {
       utter.lang = 'en-US'
       utter.rate = event.priority >= 3 ? 1.18 : 1.05
       utter.pitch = event.id === 'retard' ? 0.92 : 1.0
-      utter.volume = clamp(gainScale * 0.65, 0, 1)
+      utter.volume = clamp(gainScale * clamp(masterVolume, 0, 1) * 0.65, 0, 1)
       speechSynthesis.speak(utter)
     }
   } catch {

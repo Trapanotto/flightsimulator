@@ -119,3 +119,76 @@ test('ATC · emergency() issues prioritized MAYDAY and PAN-PAN clearances', () =
   const pan = atc.emergency(f, world, FAILURE_DEFS.pitot, 20)
   assert.ok(pan?.text.includes('PAN-PAN'))
 })
+
+test('Failures · belly landing, tick-rate-independent hydraulic, twin OEI, and C172 pitot heat', () => {
+  const input = { power: 0, brake: 0, pitch: 1, yaw: 0, roll: 1, trim: 0 }
+
+  // Soft belly landing with jammed gear survives; hard belly landing crashes.
+  const softBelly = airborne('falcon')
+  softBelly.failures.trigger('gear', softBelly, 1)
+  softBelly.gear = false
+  softBelly.gearPos = 0.2
+  softBelly.ground = 424
+  softBelly.pos[1] = 424 + softBelly.spec.clearance - 0.1
+  softBelly.vs = -1.8
+  softBelly.roll = 0.04
+  softBelly.pitch = 0.03
+  softBelly.speed = 42
+  softBelly.step(
+    1 / 60,
+    { power: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, trim: 0 },
+    { weather: 0, assist: true, wind: 0 },
+    424,
+  )
+  assert.equal(softBelly.crashed, false)
+  assert.equal(softBelly.onGround, true)
+
+  const hardBelly = airborne('falcon')
+  hardBelly.failures.trigger('gear', hardBelly, 1)
+  hardBelly.gearPos = 0.2
+  hardBelly.ground = 424
+  hardBelly.pos[1] = 424 + hardBelly.spec.clearance - 0.1
+  hardBelly.vs = -4.0
+  hardBelly.step(
+    1 / 60,
+    { power: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, trim: 0 },
+    { weather: 0, assist: true, wind: 0 },
+    424,
+  )
+  assert.equal(hardBelly.crashed, true)
+
+  // Hydraulic failure stays capped at ~0.62/0.65 even over many 120 Hz steps (no decay to 0.15).
+  const hyd = airborne('falcon')
+  hyd.failures.trigger('hydraulic', hyd, 1)
+  for (let i = 0; i < 120; i++) {
+    hyd.step(1 / 120, input, { weather: 0, assist: true, wind: 0 }, 424)
+  }
+  assert.ok(hyd.systems.roll > 0.5 && hyd.systems.roll <= 0.62 + 1e-6, `roll=${hyd.systems.roll}`)
+  assert.ok(hyd.systems.pitch > 0.5 && hyd.systems.pitch <= 0.65 + 1e-6, `pitch=${hyd.systems.pitch}`)
+
+  // CJ4 OEI kills only engine 0; engine 1 keeps generating thrust.
+  const cj4 = airborne('jet')
+  cj4.throttle = 0.8
+  cj4.failures.trigger('engine', cj4, 1)
+  for (let i = 0; i < 30; i++) {
+    cj4.step(
+      1 / 60,
+      { power: 0, brake: 0, pitch: 0, yaw: 0, roll: 0, trim: 0 },
+      { weather: 0, assist: true, wind: 0 },
+      424,
+    )
+  }
+  assert.equal(cj4.systems.cj4.engines[0].power, 0)
+  assert.ok(cj4.systems.cj4.engines[1].power > 0.1)
+  assert.ok(cj4.systems.power > 0.05)
+
+  // C172 pitot heat clears pitot icing failure.
+  const c172 = airborne('sport')
+  c172.systems.master = true
+  c172.failures.trigger('pitot', c172, 1)
+  assert.ok(c172.pitotFrozen != null)
+  c172.systems.c172.pitot = false
+  const msg = c172.systems.c172.operate('c172-pitot', c172.systems, c172)
+  assert.ok(msg.includes('enteist'))
+  assert.equal(c172.pitotFrozen, null)
+})

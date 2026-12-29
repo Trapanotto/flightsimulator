@@ -433,7 +433,7 @@ export class LandingRecorder {
     }
     const p = this.rwy.relative(f.pos[0], f.pos[2])
     r.rollout = Math.max(r.rollout, p.along - r.along)
-    if (!p.inside && f.speed > 10 && r.success) {
+    if (!p.inside && f.speed > 12.2 && r.success) {
       r.success = false
       r.score = 0
       r.advice = 'Beim Ausrollen die Piste verlassen. Schub früher abbauen und mit B bremsen.'

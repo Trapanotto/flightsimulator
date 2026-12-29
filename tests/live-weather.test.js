@@ -124,7 +124,13 @@ test('Livewetter 2.0 · QNH, Taupunkt, 0°-Grenze, Icing, METAR und Höhenwind',
   assert.equal(obs.localHour, 12.25)
 
   const metar = formatMetar('LSZH', obs)
-  assert.match(metar, /^LSZH 1215Z 27012G\d\dKT 3600 SN OVC\d{3} M02\/M02 Q1004$/)
+  assert.match(metar, /^LSZH 131115Z 27012G\d\dKT 3600 SN OVC\d{3} M02\/M02 Q1004$/)
+  const summerObs = observation({
+    elevation: 424,
+    current: { ...full.current, time: '2026-07-15T14:30' },
+  })
+  assert.equal(summerObs.utcTime, '151230')
+  assert.match(formatMetar('LSZH', summerObs), /^LSZH 151230Z /)
 
   // Altitude wind shear blends surface -> 80m -> aloft veering.
   const low = windAtAltitude(obs, 424)
@@ -149,6 +155,7 @@ test('Livewetter 2.0 · QNH, Taupunkt, 0°-Grenze, Icing, METAR und Höhenwind',
   const aloft = weatherAt({ weather: 3, wind: 6, live: rainObs }, [0, 2200, 0], 0, grid)
   assert.ok(aloft.wind > 9)
   assert.equal(aloft.snow, true)
+  assert.ok(Array.isArray(aloft.axis) && aloft.axis.length === 2)
 })
 
 test('Livewetter 2.0 · weiches Überblenden, Batch-URL, 9-Platz-Cache und Uhrzeitsync', async () => {
@@ -167,6 +174,8 @@ test('Livewetter 2.0 · weiches Überblenden, Batch-URL, 9-Platz-Cache und Uhrze
   )
   assert.equal(mid.qnh, 1014)
   assert.ok(Math.abs(mid.wind - 8) < 0.05)
+  assert.equal(mid.blending, true)
+  assert.ok(mid.layers && Number.isFinite(mid.wind80) && Number.isFinite(mid.dir80))
 
   const url = batchWeatherURL([
     [8.53, 47.47],

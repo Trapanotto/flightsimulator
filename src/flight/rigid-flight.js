@@ -82,6 +82,7 @@ export function wheelTurn(f, dt, target, brake, settings) {
   f.yawRate = res.yawRate
   f.wheelSlip = res.wheelSlip
   f.wheels = res.wheels
+  f.wheelBrakeDecel = res.brakeDecel
   return f.yawRate
 }
 function begin(f, profile, density) {

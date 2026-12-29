@@ -1,4 +1,5 @@
 import { mesh, program } from '../engine/gl.js'
+import { UploadBudget } from '../engine/upload-budget.js'
 import { request } from './world.js'
 import { viewGLSL } from '../engine/sky.js'
 import { cityHorizon, districtLimits, districts, StreamPace } from './district-grid.js'
@@ -51,6 +52,7 @@ export class Districts {
     this.failed = new Map()
     this.pace = new StreamPace()
     this.queue = []
+    this.uploads = new UploadBudget()
     this.next = 0
     this.clock = 0
     this.rendered = 0
@@ -68,6 +70,7 @@ export class Districts {
     }
     this.tiles.clear()
     this.failed.clear()
+    this.uploads.clear()
     this.queue = []
     this.rendered = this.received = this.next = 0
     this.atlas = null
@@ -113,26 +116,38 @@ export class Districts {
       this.failed.set(key, performance.now() + 120000)
       console.warn('Gebäudegrundrisse', error)
     } else {
-      const gpu = count ? mesh(this.gl, vertices, indices, [4, 2]) : null
-      const plants = data.trees.length ? treesGPU(this.gl, data.trees) : null
-      this.tiles.set(key, {
-        ...task.tile,
-        plants,
-        gpu,
-        count,
-        stops,
-        changed: this.clock,
-        last: this.clock,
-        start: 0,
-        wanted: true,
-        fade: 0,
-      })
+      const trees = data.trees
+      const tile = task.tile
+      const prio = tile.score ?? 10
+      this.uploads.push(
+        prio,
+        () => {
+          if (!this.worker || this.tiles.has(key)) return
+          const gpu = count ? mesh(this.gl, vertices, indices, [4, 2]) : null
+          const plants = trees.length ? treesGPU(this.gl, trees) : null
+          this.tiles.set(key, {
+            ...tile,
+            plants,
+            gpu,
+            count,
+            stops,
+            changed: this.clock,
+            last: this.clock,
+            start: 0,
+            wanted: true,
+            fade: 0,
+          })
+        },
+        undefined,
+        key,
+      )
     }
     this.pump()
   }
   prepare(world, cam, q, agl, motion, clock, detail) {
     this.clock = clock
     this.rendered = 0
+    this.uploads.drain(2.0)
     this.loadingNear = detail.size < 55
     this.active = false
     if (this.disabled || !world.ready || agl > 5920) {

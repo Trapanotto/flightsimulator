@@ -137,7 +137,7 @@ export function readGamepadInput(gamepads, config = DEFAULT_INPUT_CONFIG) {
     }
   }
 
-  const brake = Math.max(btnPressed(buttons[0]) ? 1 : 0, btnValue(buttons[6]) > 0.7 ? 1 : 0)
+  const brake = btnPressed(buttons[0]) || btnPressed(buttons[4]) ? 1 : 0
 
   return {
     roll,

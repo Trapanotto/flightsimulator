@@ -392,7 +392,8 @@ export class CameraResponse {
       gl.polygonOffset(-1, -2)
       this.mover.use({
         nearMap: 11,
-        view: this.jittered,
+        view: u.view,
+        clipView: this.jittered,
         lastView: prev?.view ?? u.view,
         lens: u.lens,
         lastLens: prev?.lens ?? u.lens,

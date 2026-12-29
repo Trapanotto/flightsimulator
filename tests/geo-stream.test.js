@@ -113,6 +113,30 @@ test('HTTP 403 · blockiert sofort alle weiteren Abrufe und verwirft die Wartesc
   assert.equal(s.active.size, 0)
   assert.equal(s.size, 0)
 })
+test('HTTP 403 Cooldown läuft ab und abgelaufene Disk-Kacheln dienen als Offline-Fallback', async () => {
+  let now = 0
+  const s = new GeoStream(async () => new Response(null, { status: 403 }), { clock: () => now })
+  await assert.rejects(s.request('x'), /403/)
+  assert.equal(s.blocked, true)
+  now = 181000
+  assert.equal(s.blocked, false)
+
+  const disk = {
+    async read(key, opts) {
+      if (key === url && opts?.allowStale)
+        return { data: new Blob(['stale']), expires: Date.now() - 5000, stale: true }
+      return undefined
+    },
+  }
+  const offline = new GeoStream(
+    async () => {
+      throw Error('offline')
+    },
+    { disk },
+  )
+  assert.equal(await (await offline.request(url)).text(), 'stale')
+  assert.equal(offline.stats().diskHits, 1)
+})
 test('HTTP 429 · Retry-After wird auch bei dringender Piste eingehalten', async () => {
   let now = 0
   const s = new GeoStream(

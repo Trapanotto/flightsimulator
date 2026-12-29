@@ -229,3 +229,23 @@ test('ATC · radioBannerStyle differentiates goaround, hold/traffic, and routine
   assert.deepEqual(hold, trf)
   assert.deepEqual(ok, atis)
 })
+
+test('ATC · nearestStation switches across Swiss airports in free flight and avionics off silences radio', () => {
+  const atc = new AtcController()
+  const gridWorld = {
+    runway: { code: 'LSZH', x: 0, z: 0 },
+    grid: {
+      pos: (lon, lat) => [(lon - 8.53) * 76000, 0, -(lat - 47.47) * 111150],
+    },
+  }
+  const nearBern = makeFlight({ pos: [(7.5 - 8.53) * 76000, 1200, -(46.91 - 47.47) * 111150] })
+  assert.equal(atc.nearestStation(gridWorld, nearBern).code, 'LSZB')
+
+  const noAvionics = makeFlight({
+    speed: 10,
+    throttle: 0.2,
+    systems: { master: true, avionics: false },
+  })
+  assert.equal(atc.update(noAvionics, { atc: true, weather: 0, wind: 0 }, world, 5), null)
+  assert.equal(atc.request(noAvionics, { atc: true, weather: 0, wind: 0 }, world, 5), null)
+})

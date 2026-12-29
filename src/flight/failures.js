@@ -100,7 +100,24 @@ export class FailureManager {
     } else if (id === 'electrical') {
       if (f.systems) f.systems.avionics = false
     } else if (id === 'engine') {
-      if (f.systems) {
+      if (f.systems?.cj4?.engines?.[0]) {
+        const e0 = f.systems.cj4.engines[0]
+        e0.state = 'off'
+        e0.fuel = false
+        e0.power = 0
+        e0.ff = 0
+        e0.generating = false
+        e0.n1 = 0
+        e0.n2 = 0
+        f.systems.cj4.sync(f.systems)
+      } else if (f.systems?.fleet?.engines?.[0]) {
+        const e0 = f.systems.fleet.engines[0]
+        e0.state = 'OFF'
+        e0.output = 0
+        e0.flow = 0
+        e0.shaft = 0
+        f.systems.fleet.syncState?.(f.systems)
+      } else if (f.systems) {
         f.systems.engine = 'off'
         f.systems.power = 0
         f.systems.spool = 0
@@ -122,8 +139,14 @@ export class FailureManager {
     if (!f) return
     if (id === 'pitot') f.pitotFrozen = null
     if (id === 'gear') f.gearJammed = false
-    if (id === 'hydraulic') f.flapsJammed = false
+    if (id === 'hydraulic') {
+      f.flapsJammed = false
+      if (f.systems?.fleet && 'hyd' in f.systems.fleet && f.systems.master) {
+        f.systems.fleet.hyd = true
+      }
+    }
     if (id === 'electrical' && f.systems?.master) f.systems.avionics = true
+    if (id === 'engine' && f.systems?.cj4?.engines?.[0]) f.systems.cj4.engines[0].fuel = true
   }
 
   /**
@@ -161,12 +184,30 @@ export class FailureManager {
     if (f.shakeImpulse > 0) f.shakeImpulse = Math.max(0, f.shakeImpulse - dt * 1.4)
 
     if (this.active.has('engine') && f.systems) {
-      f.systems.engine = 'off'
-      f.systems.power = 0
-      f.systems.spool = Math.max(0, (f.systems.spool ?? 0) - dt * 0.6)
-      if (f.systems.fleet?.engines?.[0]) {
-        f.systems.fleet.engines[0].state = 'OFF'
-        f.systems.fleet.engines[0].output = 0
+      if (f.systems.cj4?.engines?.[0]) {
+        const e0 = f.systems.cj4.engines[0]
+        e0.state = 'off'
+        e0.fuel = false
+        e0.power = 0
+        e0.ff = 0
+        e0.generating = false
+        e0.n1 = Math.max(0, (e0.n1 ?? 0) - dt * 25)
+        e0.n2 = Math.max(0, (e0.n2 ?? 0) - dt * 20)
+        f.systems.cj4.sync(f.systems)
+      } else if (f.systems.fleet?.engines?.[0]) {
+        const e0 = f.systems.fleet.engines[0]
+        e0.state = 'OFF'
+        e0.output = 0
+        e0.flow = 0
+        e0.shaft = Math.max(0, (e0.shaft ?? 0) - dt / 6)
+        e0.n1 = Math.max(0, (e0.n1 ?? 0) - dt * 25)
+        f.systems.fleet.syncState?.(f.systems)
+        const e1 = f.systems.fleet.engines[1]
+        if (e1) f.systems.power = ((e0.output ?? 0) + (e1.output ?? 0)) * 0.5
+      } else {
+        f.systems.engine = 'off'
+        f.systems.power = 0
+        f.systems.spool = Math.max(0, (f.systems.spool ?? 0) - dt * 0.6)
       }
     }
     if (this.active.has('birdstrike') && f.systems) {
@@ -174,10 +215,18 @@ export class FailureManager {
     }
     if (this.active.has('hydraulic')) {
       if (f.systems) {
-        f.systems.roll *= 0.62
-        f.systems.pitch *= 0.65
+        f.systems.roll = Math.max(-0.62, Math.min(0.62, f.systems.roll ?? 0))
+        f.systems.pitch = Math.max(-0.65, Math.min(0.65, f.systems.pitch ?? 0))
+        if (f.systems.fleet && 'hyd' in f.systems.fleet) f.systems.fleet.hyd = false
       }
       f.flapsJammed = true
+    }
+    if (
+      this.active.has('pitot') &&
+      ((f.systems?.c172?.pitot && f.systems.master) ||
+        (f.systems?.fleet?.ice && f.systems.fleet.powered))
+    ) {
+      this.clear('pitot', f)
     }
     if (this.active.has('electrical') && f.systems) {
       f.systems.avionics = false

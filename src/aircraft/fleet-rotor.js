@@ -1,4 +1,5 @@
 import { clamp, damp } from '../engine/math.js'
+import { density } from '../flight/performance.js'
 import { FleetBus, ambient, dial, gauge, knots, toggle } from './fleet-common.js'
 
 // Horizontal momentum is persistent in world coordinates. A pedal turn changes
@@ -144,9 +145,16 @@ export class RotorSystem extends FleetBus {
       1.2,
       dt,
     )
+    const rho = density(f.pos[1])
+    const rhoScale = clamp(0.72 + 0.28 * (rho / density(1600)), 0.72, 1.06)
     const lift =
-      f.systems.power * loading * (1 + translift + cushion - 0.39 * this.vortex) * Math.cos(f.roll)
-    const force = (lift - 0.54) * 23 - 0.55 * (f.vs - windUp) + gust * 5
+      f.systems.power *
+      loading *
+      rhoScale *
+      (1 + translift + cushion - 0.39 * this.vortex) *
+      Math.cos(f.roll) *
+      Math.cos(f.pitch)
+    const force = Math.max(-9.81, (lift - 0.54) * 23) - 0.55 * (f.vs - windUp) + gust * 5
     f.load = f.onGround ? 1 : 1 + force / 9.81
     f.vs += force * dt
     f.gamma = Math.atan2(f.vs, f.speed)

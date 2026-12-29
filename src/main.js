@@ -92,7 +92,8 @@ const heightAt = (p) => world.elevation(p)?.h
 const instruments = new Instruments($('instruments')),
   sound = new EngineAudio()
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) sound.mute()
+  if (document.hidden) sound.suspend()
+  else if (settings.sound && app.state !== 'paused' && app.state !== 'ended') sound.resume()
 })
 const keys = new Map()
 const app = {
@@ -185,10 +186,25 @@ let frames = 0,
 function save() {
   saveSettings(settings)
 }
+let audioUnlockArmed = false
 function audio() {
   if (!settings.sound) return sound.mute()
   if (settings.sound)
-    sound.start().catch(() => {
+    sound.start().catch((err) => {
+      if (err?.name === 'NotAllowedError') {
+        if (!audioUnlockArmed) {
+          audioUnlockArmed = true
+          const unlock = () => {
+            audioUnlockArmed = false
+            window.removeEventListener('pointerdown', unlock, true)
+            window.removeEventListener('keydown', unlock, true)
+            if (settings.sound) sound.resume()
+          }
+          window.addEventListener('pointerdown', unlock, true)
+          window.addEventListener('keydown', unlock, true)
+        }
+        return
+      }
       settings.sound = false
       ui.refresh()
       notify('Audio ist nicht verfügbar.')
@@ -264,6 +280,7 @@ function begin() {
 }
 function pause() {
   release()
+  sound.suspend()
   app.state = 'paused'
   notify('')
 }
@@ -271,11 +288,12 @@ function resume() {
   release()
   app.state = 'flight'
   audio()
+  sound.resume()
 }
 function home() {
   ui.career.leave()
   ui.challenges.leave()
-  sound.mute()
+  sound.suspend()
   app.state = 'home'
   reset()
   notify('')
@@ -370,6 +388,7 @@ function toggleWalk(quick) {
     f.throttle = 0
     if (!s.parking) s.operate('parking', f)
     if (s.engine !== 'off') s.operate('engine', f)
+    if (s.fleet?.apu) s.fleet.apu = false
     if (s.fuel) s.operate('fuel', f)
     if (s.master) s.operate('master', f)
   }
@@ -727,6 +746,7 @@ function pollGamepad() {
     sensitivity: settings.gamepadSensitivity,
     invertPitch: settings.invertPitch,
     invertYaw: settings.invertYaw,
+    invertThrottle: settings.invertThrottle,
   })
   if (!gp) {
     lastPad.gear = lastPad.flaps = lastPad.camera = lastPad.pause = false

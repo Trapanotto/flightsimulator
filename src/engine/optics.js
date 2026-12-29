@@ -97,7 +97,6 @@ void main(){
     float breeze=smoothstep(.0,14.,max(0.,stress));
     float pixel=2.*z*lens.y/viewport.y;
     float footprint=pixel*inversesqrt(max(.008,-rd.y));
-    if(frontMotion.w>0.)footprint=pixel/max(.008,-rd.y);
     float crest=0.;
     vec3 n=lakeNormal(world.xz,footprint,breeze,waterRain,crest);
     // At glancing angles a backwards-facing wave reflects another wave.

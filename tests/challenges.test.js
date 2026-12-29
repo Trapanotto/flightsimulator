@@ -96,7 +96,11 @@ test('ChallengeSession · bullseye pass, miss penalty, guidance, and finish meda
   assert.equal(session.result.passed, 2)
   assert.equal(session.result.missed, 1)
   assert.equal(session.result.netTime, 20) // 16 raw - 1 bonus + 5 penalty
-  assert.equal(session.result.medal, 'gold')
+  assert.equal(session.result.medal, 'silver')
+  assert.equal(medalFor(course, 10, 1, 3), 'silver')
+  assert.equal(medalFor(course, 10, 3, 7), 'silver')
+  assert.equal(medalFor(course, 10, 4, 7), 'finished')
+  assert.equal(medalFor(course, 10, 7, 7), 'finished')
 })
 
 test('ChallengeRecords · persists best times and keeps highest medal', () => {

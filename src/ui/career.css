@@ -372,15 +372,18 @@ body:has(#approach-aid:not([hidden])) #toast {
   max-width: 55%;
 }
 @media (max-width: 960px) {
-  #career {
+  #career,
+  #challenges {
     padding: 0 12px;
   }
-  #career span {
+  #career span,
+  #challenges span {
     display: none;
   }
 }
 @media (max-width: 760px) {
-  #career {
+  #career,
+  #challenges {
     justify-content: center;
     padding: 0;
     height: 36px;
@@ -425,7 +428,8 @@ body:has(#approach-aid:not([hidden])) #toast {
   }
 }
 @media (max-width: 495px) {
-  #career {
+  #career,
+  #challenges {
     width: clamp(30px, 9vw, 36px);
     height: clamp(30px, 9vw, 36px);
   }

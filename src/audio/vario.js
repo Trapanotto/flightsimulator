@@ -41,11 +41,8 @@ export function varioAudioParams(varioMs, active = true) {
  */
 export class GliderVarioAudio {
   constructor() {
-    /** @type {{ osc: OscillatorNode, filter: BiquadFilterNode, gain: GainNode } | null} */
+    /** @type {{ osc: OscillatorNode, filter: BiquadFilterNode, pulse: GainNode, gain: GainNode, lfo: OscillatorNode | null, lfoDepth: GainNode | null, dc: ConstantSourceNode | null } | null} */
     this.voice = null
-    this.phase = 0
-    /** @type {number | null} */
-    this.lastTime = null
   }
   ensure(ctx, out) {
     if (this.voice) return this.voice
@@ -55,29 +52,66 @@ export class GliderVarioAudio {
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
     filter.frequency.value = 2200
+    const pulse = ctx.createGain()
+    pulse.gain.value = 0
     const gain = ctx.createGain()
     gain.gain.value = 0
-    osc.connect(filter).connect(gain).connect(out)
+    /** @type {OscillatorNode | null} */
+    let lfo = null
+    /** @type {GainNode | null} */
+    let lfoDepth = null
+    /** @type {ConstantSourceNode | null} */
+    let dc = null
+    if (typeof ctx.createConstantSource === 'function') {
+      const oscLfo = ctx.createOscillator()
+      oscLfo.type = 'square'
+      oscLfo.frequency.value = 2
+      const depth = ctx.createGain()
+      depth.gain.value = 0
+      const bias = ctx.createConstantSource()
+      bias.offset.value = 1
+      oscLfo.connect(depth).connect(pulse.gain)
+      bias.connect(pulse.gain)
+      oscLfo.start()
+      bias.start()
+      lfo = oscLfo
+      lfoDepth = depth
+      dc = bias
+    } else {
+      pulse.gain.value = 1
+    }
+    osc.connect(filter).connect(pulse).connect(gain).connect(out)
     osc.start()
-    this.voice = { osc, filter, gain }
+    this.voice = { osc, filter, pulse, gain, lfo, lfoDepth, dc }
     return this.voice
   }
   mute(ctx) {
     if (this.voice && ctx) {
       this.voice.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.025)
     }
-    this.lastTime = null
+  }
+  stop() {
+    const v = this.voice
+    if (!v) return
+    this.voice = null
+    for (const node of [v.osc, v.lfo, v.dc]) {
+      try {
+        node?.stop()
+      } catch {}
+    }
+    for (const node of [v.osc, v.filter, v.pulse, v.gain, v.lfo, v.lfoDepth, v.dc]) {
+      try {
+        node?.disconnect()
+      } catch {}
+    }
   }
   update(ctx, out, f, active, level, now) {
+    if (f?.spec?.id !== 'sail') {
+      this.stop()
+      return
+    }
     const enabled = Boolean(
-      ctx &&
-      out &&
-      active &&
-      f?.spec?.id === 'sail' &&
-      !f.onGround &&
-      !f.crashed &&
-      f.systems?.screens !== false &&
-      level > 0.01,
+      ctx && out && active && !f.onGround && !f.crashed && f.systems?.screens !== false && level > 0.01,
     )
     const g = f?.systems?.fleet
     const varioMs = g ? (g.net ? g.netto : g.compensate ? g.total : g.raw) : (f?.vs ?? 0)
@@ -86,15 +120,20 @@ export class GliderVarioAudio {
       if (this.voice && ctx) {
         this.voice.gain.gain.setTargetAtTime(0, now, 0.025)
       }
-      this.lastTime = now
       return
     }
     const voice = this.ensure(ctx, out)
-    const dt = clamp(now - (this.lastTime ?? now), 0, 0.25)
-    this.lastTime = now
-    this.phase = p.rateHz > 0 ? (this.phase + dt * p.rateHz) % 1 : 0
     voice.osc.frequency.setTargetAtTime(p.freqHz, now, 0.02)
-    const targetGain = p.mode === 'lift' ? (this.phase < p.duty ? p.gain * level : 0) : p.gain * level
-    voice.gain.gain.setTargetAtTime(targetGain, now, 0.014)
+    voice.gain.gain.setTargetAtTime(p.gain * level, now, 0.02)
+    if (voice.lfo && voice.lfoDepth && voice.dc) {
+      if (p.mode === 'lift' && p.rateHz > 0) {
+        voice.lfo.frequency.setTargetAtTime(p.rateHz, now, 0.03)
+        voice.lfoDepth.gain.setTargetAtTime(0.5, now, 0.015)
+        voice.dc.offset.setTargetAtTime(0.5, now, 0.015)
+      } else {
+        voice.lfoDepth.gain.setTargetAtTime(0, now, 0.015)
+        voice.dc.offset.setTargetAtTime(1, now, 0.015)
+      }
+    }
   }
 }

@@ -3,6 +3,7 @@ import { apronStart, localPosition } from './apron.js'
 import { terminals, terminalSolids } from './airport-terminal.js'
 import { fleet } from '../flight/data.js'
 import { gearLayout } from '../aircraft/undercarriage.js'
+import { monuments } from './living-motion.js'
 import { close, collectTriangles, solidBox, sweep } from './solid.js'
 
 function part(name, x, y, z, w, h, d) {
@@ -132,13 +133,43 @@ export function aircraftParts(a, gear = true) {
   return pieces
 }
 
+export function monumentSolids(out, world, pos, range) {
+  const grid = world?.grid
+  if (!grid?.pos) return
+  for (const [kind, lon, lat, yaw, fixedH] of monuments) {
+    if (kind === 'jet') continue
+    const base = grid.pos(lon, lat, 0)
+    if (Math.hypot(pos[0] - base[0], pos[2] - base[2]) > range + 120) continue
+    const h = fixedH ?? world.visibleSurface?.([base[0], 0, base[2]])?.h
+    if (h == null || Math.abs(pos[1] - h) > range + 150) continue
+    const axes = basis(yaw || 0)
+    const box = (name, c, w, bh, d) =>
+      solidBox(out, name, add([base[0], h, base[2]], orient(axes, c)), axes, w, bh, d)
+    if (kind === 'tower') {
+      box('Säntisturm Basis', [0, 8.5, 0], 51, 17, 31)
+      box('Säntisturm Schaft', [0, 33, 0], 16, 46, 16)
+      box('Säntisturm Antenne', [0, 92, 0], 7, 74, 7)
+    } else if (kind === 'sphinx') {
+      box('Sphinx Basis', [0, 6.8, 0], 19, 16.4, 13)
+      box('Sphinx Kuppel', [2.2, 14, 0], 13.4, 12, 11.1)
+    } else if (kind === 'palace') {
+      box('Bundeshaus', [0, 13, 0], 110, 26, 42)
+      box('Bundeshaus Kuppel', [0, 38, 0], 24, 34, 24)
+    } else if (kind === 'bridgeTower') {
+      box('Wasserturm', [0, 17, 0], 13, 34, 13)
+    } else if (kind === 'chapel') {
+      box('Kapellbrücke', [0, 4, 0], 170, 8, 5)
+    }
+  }
+}
+
 const pedestrian = [part('Rundgang', 0, 0, 0, 0.5, 1.58, 0.5)]
 const upright = basis(0)
 export function airfieldSolids(out, world, lights, pos, range) {
   const s = world.runway,
-    p = lights.plan,
-    e = lights.equipment
-  if (!p || lights.strip !== s || !e) return
+    p = lights?.plan,
+    e = lights?.equipment
+  if (typeof s?.relative !== 'function' || !lights) return
   const { along, side } = s.relative(pos[0], pos[2])
   const near = (a, b, r = 0) => Math.abs(along - a) < range + r && Math.abs(side - b) < range + r
   function put(a, b, yaw, fn) {
@@ -148,15 +179,6 @@ export function airfieldSolids(out, world, lights, pos, range) {
     const axes = basis(s.heading + yaw)
     fn((name, c, w, h, d) => solidBox(out, name, add([x, q.h, z], orient(axes, c)), axes, w, h, d))
   }
-  for (const item of p.signs)
-    if (near(item.a, item.b, 2))
-      put(item.a, item.b, 0, (box) => box('Rollwegschild ' + item.label, [0, 0.6, 0], 3.3, 1.1, 0.2))
-  for (const m of p.windsocks)
-    if (near(m.a, m.b, 1))
-      put(m.a, m.b, 0, (box) => {
-        box('Windsackmast', [0, 3.86, 0], 0.17, 7.72, 0.17)
-        box('Windsacksockel', [0, 0.17, 0], 1.12, 0.34, 1.12)
-      })
   const traffic = lights.fieldTraffic
   const active = traffic?.enabled && traffic.strip === s
   if (active) {
@@ -171,10 +193,20 @@ export function airfieldSolids(out, world, lights, pos, range) {
           )
       })
     }
-    const tug = traffic.departure.tug
-    if (near(tug.a, tug.b, 2))
+    const tug = traffic.departure?.tug
+    if (tug && near(tug.a, tug.b, 2))
       put(tug.a, tug.b, tug.yaw, (box) => box('Schlepper', [0, 0.8, 0], 1.86, 1.6, 3.2))
   }
+  if (!p || lights.strip !== s || !e) return
+  for (const item of p.signs)
+    if (near(item.a, item.b, 2))
+      put(item.a, item.b, 0, (box) => box('Rollwegschild ' + item.label, [0, 0.6, 0], 3.3, 1.1, 0.2))
+  for (const m of p.windsocks)
+    if (near(m.a, m.b, 1))
+      put(m.a, m.b, 0, (box) => {
+        box('Windsackmast', [0, 3.86, 0], 0.17, 7.72, 0.17)
+        box('Windsacksockel', [0, 0.17, 0], 1.12, 0.34, 1.12)
+      })
   if (!near(p.dock + 2 * p.spacing, -p.width - p.depth * 0.55, 180)) return
   for (const item of p.masts)
     if (near(item.a, item.b, 1))
@@ -251,6 +283,7 @@ export class ObstacleScene {
         collectTriangles(out, t.collider, pos, r, t.name ?? 'Gebäude')
       }
     airfieldSolids(out, world, lights, pos, r)
+    monumentSolids(out, world, pos, r)
   }
   walking(start, end) {
     return !sweep(this.faces, start, upright, sub(end, start), pedestrian)

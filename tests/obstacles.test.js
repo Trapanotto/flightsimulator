@@ -156,3 +156,36 @@ for (const code of ['LSZH', 'LSZS'])
       }
     },
   )
+
+test('Monument-Collider (Säntisturm) und Nicht-Apron-Transit-Verkehr werden erkannt', () => {
+  const towerLon = 9.3431
+  const towerLat = 47.2494
+  const grid = localGrid(towerLon, towerLat)
+  const world = {
+    grid,
+    runway: runway(grid, 'LSGG'),
+    visibleSurface: () => ({ h: 2500, z: 14 }),
+    elevation: () => ({ h: 2500 }),
+  }
+  const p = grid.pos(towerLon, towerLat, 0)
+  const scene = new ObstacleScene()
+  scene.prepare(world, { tiles: new Map() }, { plan: null }, [p[0], 2540, p[2]], fleet[0])
+  assert.ok(scene.faces.some((t) => t.name === 'Säntisturm Schaft'))
+
+  const rwy = world.runway
+  const [tx, tz] = localPosition(rwy, 0, 0)
+  const aiScene = new ObstacleScene()
+  const traffic = {
+    enabled: true,
+    strip: rwy,
+    flights: [{ visible: true, a: 0, b: 0, agl: 0, yaw: 0, gear: 1, spec: fleet[0] }],
+  }
+  aiScene.prepare(
+    world,
+    { tiles: new Map() },
+    { plan: null, strip: rwy, fieldTraffic: traffic },
+    [tx, 2502, tz],
+    fleet[0],
+  )
+  assert.ok(aiScene.faces.some((t) => t.name === fleet[0].reg))
+})

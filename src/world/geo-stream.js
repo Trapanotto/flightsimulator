@@ -35,12 +35,18 @@ export class GeoStream {
     this.failures = {}
     this.totals = { terrain: 0, images: 0, city: 0, maps: 0 }
     this.bytes = this.hits = this.saved = this.errorCount = this.requests = this.joined = 0
-    this.blocked = false
+    this.blockedUntil = 0
     this.delayUntil = 0
     this.backoff = 4000
     this.last = this.clock()
     this.tokens = 12
     this.latency = 0
+  }
+  get blocked() {
+    return this.clock() < this.blockedUntil
+  }
+  resetBlocked() {
+    this.blockedUntil = 0
   }
   get paced() {
     return this.mode === 'eco' || this.latency > 820
@@ -172,7 +178,7 @@ export class GeoStream {
     if (job.reading) {
       let hit
       try {
-        hit = await this.disk.read(job.url)
+        hit = await this.disk.read(job.url, { allowStale: true })
       } catch {
         this.diskErrors++
       }
@@ -186,8 +192,18 @@ export class GeoStream {
         for (const u of job.users) u.finish(hit.data)
         return
       }
+      if (hit?.data) job.stale = hit.data
     }
-    if (this.blocked || this.cooldown) return this.cancel(job, Error('Anfragen pausiert'))
+    if (this.blocked || this.cooldown) {
+      if (job.stale) {
+        this.diskHits++
+        this.diskSaved += job.stale.size
+        this.drop(job)
+        for (const u of job.users) u.finish(job.stale)
+        return
+      }
+      return this.cancel(job, Error('Anfragen pausiert'))
+    }
     this.queues[job.rank].push(job)
     this.pump()
   }
@@ -226,7 +242,7 @@ export class GeoStream {
         priority: priorityOrder[Math.max(1, job.rank)],
       })
       if (res.status === 403 || res.status === 429) {
-        if (res.status === 403) this.blocked = true
+        if (res.status === 403) this.blockedUntil = this.clock() + 180000
         else if (!this.cooldown) {
           this.backoff = Math.min(this.backoff * 2, 120000)
           const h = res.headers.get('Retry-After')
@@ -261,6 +277,12 @@ export class GeoStream {
       for (const u of job.users) u.finish(data)
     } catch (err) {
       if (!job.ctrl.signal.aborted) {
+        if (job.stale) {
+          this.diskHits++
+          this.diskSaved += job.stale.size
+          for (const u of job.users) u.finish(job.stale)
+          return
+        }
         this.errorCount++
         const key = family(job.url) + ' ' + (err.message?.match(/HTTP (\d+)/)?.[1] ?? err.name)
         this.failures[key] = (this.failures[key] ?? 0) + 1

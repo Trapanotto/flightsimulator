@@ -343,15 +343,17 @@ export function careerControls(app, panel, { open, close, home, resume, restart,
     const active = app.state === 'flight' && !app.walk
     if (
       active &&
-      !app.circuit &&
-      !app.plan &&
       r?.finished &&
-      !r.displayed &&
+      !r.recordedBest &&
       f.spec.id !== 'heli' &&
       (app.start === 2 || r.trace.length > 5)
     ) {
-      record()
-      return
+      r.recordedBest = true
+      if (!app.circuit && !app.plan) {
+        record()
+        return
+      }
+      r.personal = records.record(r)
     }
     if (
       !active ||

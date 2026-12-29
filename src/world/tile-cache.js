@@ -85,14 +85,19 @@ export class TileCache {
         return null
       })
   }
-  async read(url) {
+  async read(url, { allowStale = false } = {}) {
     const db = await this.ready
     if (!db || this.unavailable) return
     const tx = db.transaction(['entries', 'tiles'])
     const row = await result(tx.objectStore('entries').get(url))
-    if (!row || row.expires <= Date.now()) return
+    if (!row) return
+    const expired = row.expires <= Date.now()
+    if (expired && !allowStale) return
     const data = await result(tx.objectStore('tiles').get(url))
-    if (data?.size === row.size && row.expires > Date.now()) return { data, expires: row.expires }
+    if (data?.size === row.size) {
+      if (!expired) return { data, expires: row.expires }
+      if (allowStale) return { data, expires: row.expires, stale: true }
+    }
   }
   async write(url, data, expires) {
     if (

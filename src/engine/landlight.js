@@ -145,7 +145,11 @@ export class SunMaps {
       gl.activeTexture(gl.TEXTURE0 + map.unit)
       gl.bindTexture(gl.TEXTURE_2D, map.tex)
       const resize = map.size !== size
-      const forced = resize || map.grid !== world.grid || map.hour !== settings.hour
+      const hourDelta =
+        map.hour == null
+          ? Infinity
+          : Math.min(Math.abs(map.hour - settings.hour), 24 - Math.abs(map.hour - settings.hour))
+      const forced = resize || map.grid !== world.grid || hourDelta > 0.08
       const interval = i === 0 ? 110 : i === 1 ? (buildings?.transitioning ? 82 : 253) : 652
       const stale =
         forced ||

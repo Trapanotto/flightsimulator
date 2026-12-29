@@ -96,4 +96,20 @@ test('pilotInput · supports custom keybinds, gamepad blending, and 4-arg compat
   assert.equal(blended.pitch, 0.5)
   assert.equal(blended.yaw, 0.2)
   assert.ok(blended.power > 0.5)
+
+  // Analog trigger LT (buttons[6]) steers rudder left without applying full brake.
+  const triggerPad = {
+    index: 0,
+    id: 'Xbox Mock',
+    connected: true,
+    mapping: 'standard',
+    axes: [0, 0],
+    buttons: Array.from({ length: 10 }, (_, i) => ({
+      pressed: false,
+      value: i === 6 ? 1 : 0,
+    })),
+  }
+  const trig = readGamepadInput([triggerPad], { deadzone: 0.08, sensitivity: 1 })
+  assert.ok(trig.yaw < -0.9)
+  assert.equal(trig.brake, 0)
 })

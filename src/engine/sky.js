@@ -503,14 +503,24 @@ export class Atmosphere {
       dimensions: [strip.length, strip.width],
       apronID: strip.apronID,
     }
+    const hour = settings.hour ?? 12
+    const dHour =
+      this.revHour == null
+        ? Infinity
+        : Math.min(Math.abs(hour - this.revHour), 24 - Math.abs(hour - this.revHour))
+    if (dHour > 0.08) {
+      this.revHour = hour
+      this.revHourEpoch = (this.revHourEpoch ?? 0) + 1
+    }
+    const blending = Boolean(settings.live?.blending)
     const revision = [
       settings.weather,
       settings.weather === 6 ? settings.frontOffset : 0,
       settings.weather === 6 ? settings.frontEpoch : 0,
-      settings.hour,
-      settings.wind,
-      settings.live?.time,
-      ...uniforms.cloudLayer,
+      this.revHourEpoch,
+      blending ? 'blend' : settings.wind,
+      blending ? 'blend' : settings.live?.time,
+      ...(blending ? ['blend'] : uniforms.cloudLayer),
       world.grid.lon,
       world.grid.lat,
     ].join('/')

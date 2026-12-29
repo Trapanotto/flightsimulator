@@ -209,8 +209,9 @@ export class AircraftSystems {
     else this.stepEngine(dt, f)
     if (this.c172) input = this.c172.pilot.step(dt, f, input, settings)
     if (this.cj4) input = this.cj4.pilot.step(dt, f, input, settings)
-    this.roll = damp(this.roll, input.roll, 14, dt)
-    this.pitch = damp(this.pitch, input.pitch, 13, dt)
+    const hyd = Boolean(f.failures?.active?.has('hydraulic'))
+    this.roll = damp(this.roll, input.roll * (hyd ? 0.62 : 1), 14, dt)
+    this.pitch = damp(this.pitch, input.pitch * (hyd ? 0.65 : 1), 13, dt)
     this.yaw = damp(this.yaw, input.yaw, 12, dt)
     this.flapPosition += clamp(f.flaps - this.flapPosition, -dt * 1.35, dt * 1.35)
     if (!f.onGround) this.wentFlying = true

@@ -494,6 +494,7 @@ export function interfaceUI(app) {
             app.practice = false
             app.apron = false
             app.liveWeather.enable()
+            app.liveWeather.applyObservation(item, app.place.lon, app.place.lat)
             app.reset()
             close()
             refresh()
@@ -542,6 +543,15 @@ export function interfaceUI(app) {
         }
       }
       const actions = el('div', 'live-actions', panel)
+      if (!live && app.liveWeather.failed) {
+        action(actions, 'Erneut versuchen', () => {
+          const [lon, lat] = app.world?.grid
+            ? app.world.grid.geo(app.flight.pos)
+            : [app.place.lon, app.place.lat]
+          app.liveWeather.refresh(lon, lat)
+          refresh()
+        })
+      }
       if (live) {
         action(actions, 'Jetzt aktualisieren', () => {
           const [lon, lat] = app.world?.grid
@@ -608,7 +618,13 @@ export function interfaceUI(app) {
   }
   $('help').onclick = $('flightHelp').onclick = quickHelp
   function inputSettings() {
-    open('Eingabe & Joystick', '', settings)
+    let activeCleanup = null
+    const cleanupAnd = (fn) => () => {
+      activeCleanup?.()
+      fn()
+    }
+    open('Eingabe & Joystick', '', cleanupAnd(settings))
+    panel.addEventListener('close', () => activeCleanup?.(), { once: true })
     const pad = detectGamepad(navigator.getGamepads?.())
     el(
       'p',
@@ -644,7 +660,6 @@ export function interfaceUI(app) {
       'Auf eine Taste klicken und dann die gewünschte neue Taste drücken (Esc bricht ab).',
     )
     const list = el('div', 'stack', panel)
-    let activeCleanup = null
     for (const [key, label] of KEYBIND_LABELS) {
       const row = el('div', 'row', list)
       const text = el('span', '', row)
@@ -1087,6 +1102,11 @@ export function interfaceUI(app) {
     }
     const stack = el('div', 'stack', panel)
     action(stack, app.start === 2 ? 'Anflug wiederholen' : 'Erneut fliegen', restart, true)
+    if (app.challengeCourse)
+      action(stack, 'Alle Parcours', () => {
+        home()
+        challenges.board(app.challengeCourse)
+      })
     if (app.assignment) action(stack, 'Zur Karriere', career.backToBoard)
     action(stack, 'Zur Flugauswahl', home)
     refresh()

@@ -122,7 +122,7 @@ void main(){
   float z=texelFetch(halfMap,at,0).r;
   vec2 sum=vec2(0.);
   float total=.0001;
-  for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
     ivec2 p=clamp(at+ivec2(x,y),ivec2(0),last);
     float w=max(0.,1.-abs(texelFetch(halfMap,p,0).r-z)/(z*.03+.004));
     sum+=w*texelFetch(source,p,0).rg;
@@ -160,7 +160,7 @@ void main(){frag=motionAt(.5+.5*uv);}`
 // into the velocity buffer with their previous position.
 export const moverVertex = `
 layout(location=0) in vec3 point;
-uniform mat3 view,lastView,pose,lastPose;
+uniform mat3 view,clipView,lastView,pose,lastPose;
 uniform vec3 place,lastPlace;
 uniform vec2 lens,lastLens;
 out vec4 now,before;
@@ -168,10 +168,10 @@ void main(){
   vec3 p=pose*point+place,q=lastPose*point+lastPlace;
   p.y-=dot(p.xz,p.xz)/12742000.;
   q.y-=dot(q.xz,q.xz)/12742000.;
-  vec3 v=view*p,w=lastView*q;
+  vec3 v=view*p,c=clipView*p,w=lastView*q;
   now=vec4(v.xy/lens,v.z,v.z);
   before=vec4(w.xy/lastLens,w.z,w.z);
-  gl_Position=vec4(v.xy/lens,(99001.*v.z-198000.)/98999.,v.z);
+  gl_Position=vec4(c.xy/lens,(99001.*c.z-198000.)/98999.,c.z);
 }`
 export const moverFragment = `
 uniform highp sampler2D nearMap;

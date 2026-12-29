@@ -7,6 +7,14 @@ import { buildEngineLoop, loopFamilyFor } from './engine-loops.js'
 import { GliderVarioAudio } from './vario.js'
 import processorURL from './acoustics.js?url'
 
+export function cancelSpeech() {
+  try {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+  } catch {
+    // Ignore restricted/headless SpeechSynthesis implementations.
+  }
+}
+
 export class EngineAudio {
   constructor() {
     this.callouts = new CalloutTracker()
@@ -93,11 +101,23 @@ export class EngineAudio {
     this.processor = unit
   }
   mute() {
+    cancelSpeech()
     if (!this.ctx) return
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
     if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
     if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
     this.vario.mute(this.ctx)
+  }
+  suspend() {
+    this.mute()
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {})
+    }
+  }
+  resume() {
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+      this.ctx.resume().catch(() => {})
+    }
   }
   ensureLoop(family) {
     const ctx = this.ctx
@@ -288,7 +308,14 @@ export class EngineAudio {
   }
   radio(msg, s) {
     if (!this.ctx || !this.out || !msg || !s?.sound || s.atc === false) return
-    playRadioTransmission(this.ctx, this.out, msg, clamp(s.callouts ?? 0.8))
+    playRadioTransmission(
+      this.ctx,
+      this.out,
+      msg,
+      clamp(s.callouts ?? 0.8),
+      clamp(s.volume ?? 1),
+      this.samples,
+    )
   }
   chime(kind) {
     if (!this.ctx || !this.fx) return
@@ -356,7 +383,7 @@ export class EngineAudio {
               ? 0.62 + power * 0.85
               : 0.58 + power * 0.92
       loop.src.playbackRate.setTargetAtTime(
-        clamp(pitchBase * Math.max(0.4, spool || 1), 0.35, 2.2),
+        clamp(pitchBase * Math.max(0.35, family === 'air' ? 1 : spool), 0.35, 2.2),
         t,
         0.08,
       )
@@ -391,7 +418,7 @@ export class EngineAudio {
       const event = this.callouts.update(f, f.time)
       if (event) {
         f.callout = { text: event.text, priority: event.priority, until: f.time + 2.1 }
-        playCallout(this.ctx, this.out, event, calloutLevel)
+        playCallout(this.ctx, this.out, event, calloutLevel, volume)
       }
     } else if (!playing) {
       this.callouts.reset()
@@ -415,8 +442,6 @@ export class EngineAudio {
       if (f.systems.engine === 'starting' && prev.engine !== 'starting')
         this.burst(423, 653, 1.83, 0.57, -0.13)
       if (prev.engine === 'starting' && f.systems.running) this.burst(86, 210, 1.59, 1.26)
-      if (prev.stall !== f.stall && f.stall && inside && f.systems.master)
-        this.burst(908, 895, 0.63, 0.068, 0, 0, true)
     }
     this.last = {
       ...next,

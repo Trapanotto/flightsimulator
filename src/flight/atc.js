@@ -169,26 +169,23 @@ export class AtcController {
    * @returns {{ code: string, distance: number }}
    */
   nearestStation(world, f) {
-    if (world?.runway?.code && world.runway.code in ATC_STATIONS) {
-      const rx = (f?.pos?.[0] ?? 0) - (world.runway.x ?? 0)
-      const rz = (f?.pos?.[2] ?? 0) - (world.runway.z ?? 0)
-      return { code: world.runway.code, distance: Math.hypot(rx, rz) }
-    }
-    const grid = world?.grid
     const pos = f?.pos ?? [0, 0, 0]
     let bestCode = 'LSZH'
     let bestDist = Infinity
-    for (const [code, info] of Object.entries(airports)) {
-      const lon = info[2]
-      const lat = info[3]
-      let dist = 120000
-      if (grid?.pos) {
-        const p = grid.pos(lon, lat, 0)
-        dist = Math.hypot(pos[0] - p[0], pos[2] - p[2])
-      }
-      if (dist < bestDist) {
-        bestDist = dist
-        bestCode = code
+    if (world?.runway?.code && world.runway.code in ATC_STATIONS) {
+      bestCode = world.runway.code
+      bestDist = Math.hypot(pos[0] - (world.runway.x ?? 0), pos[2] - (world.runway.z ?? 0))
+    }
+    const grid = world?.grid
+    if (grid?.pos) {
+      for (const [code, info] of Object.entries(airports)) {
+        if (!(code in ATC_STATIONS)) continue
+        const p = grid.pos(info[2], info[3], 0)
+        const dist = Math.hypot(pos[0] - p[0], pos[2] - p[2])
+        if (dist < bestDist - 1) {
+          bestDist = dist
+          bestCode = code
+        }
       }
     }
     return { code: bestCode, distance: bestDist }
@@ -229,7 +226,7 @@ export class AtcController {
   update(f, settings = {}, world = null, now = f?.time ?? 0, trafficContext = null) {
     if (this.active && now >= this.active.until) this.active = null
     if (!f || f.crashed || settings.atc === false) return null
-    if (f.systems && f.systems.master === false) return null
+    if (f.systems && (f.systems.master === false || f.systems.avionics === false)) return null
 
     const { code, distance } = this.nearestStation(world, f)
     const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH
@@ -393,6 +390,7 @@ export class AtcController {
    */
   request(f, settings = {}, world = null, now = f?.time ?? 0, trafficContext = null) {
     if (!f || settings.atc === false) return null
+    if (f.systems && (f.systems.master === false || f.systems.avionics === false)) return null
     const { code } = this.nearestStation(world, f)
     const atis = buildAtis(code, settings)
     const st = ATC_STATIONS[code] ?? ATC_STATIONS.LSZH

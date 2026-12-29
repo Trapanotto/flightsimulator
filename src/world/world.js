@@ -62,19 +62,39 @@ export class World {
     // Decode mesh and shoreline together, outside the render loop. The network
     // still has one shared quota, independent of the number of CPU workers.
     const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
-    this.workers = Array.from({ length: count }, () => {
+    const createWorkerSlot = () => {
       const worker = new Worker(new URL('./decode.worker.js', import.meta.url), { type: 'module' })
-      const slot = { worker, load: 0 }
+      /** @type {{ worker: Worker, load: number, jobs: Set<number> }} */
+      const slot = { worker, load: 0, jobs: new Set() }
       worker.onmessage = ({ data: { id, t, error } }) => {
         const d = this.pending.get(id)
         if (!d) return
         this.pending.delete(id)
-        slot.load--
+        slot.jobs.delete(id)
+        slot.load = Math.max(0, slot.load - 1)
         if (error) d.reject(Error(error))
         else d.resolve(t)
       }
+      worker.onerror = (e) => {
+        e.preventDefault()
+        for (const id of slot.jobs) {
+          const d = this.pending.get(id)
+          if (d) {
+            this.pending.delete(id)
+            d.reject(Error(e.message || 'Terrain-Worker abgestürzt'))
+          }
+        }
+        slot.jobs.clear()
+        slot.load = 0
+        try {
+          slot.worker.terminate()
+        } catch {}
+        const idx = this.workers.indexOf(slot)
+        if (idx >= 0) this.workers[idx] = createWorkerSlot()
+      }
       return slot
-    })
+    }
+    this.workers = Array.from({ length: count }, createWorkerSlot)
   }
   reset(grid) {
     this.surroundingsReady = false
@@ -112,6 +132,7 @@ export class World {
       const id = ++this.id
       const slot = this.workers.reduce((a, b) => (a.load <= b.load ? a : b))
       slot.load++
+      slot.jobs.add(id)
       this.pending.set(id, { resolve, reject })
       slot.worker.postMessage({ id, buffer, w: t.w, h: t.h, x: t.x, y: t.y, z: t.z }, [buffer])
     })
