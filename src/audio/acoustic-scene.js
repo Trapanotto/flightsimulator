@@ -141,6 +141,17 @@ export function acousticScene(f, s, view, person, cam, runway, brake = 0, previo
       }
     }
   }
+  const twinEngines = sys.fleet?.engines
+  const livePower =
+    twinEngines?.length >= 2
+      ? clamp(
+          sys.fleet.reverse
+            ? Math.max(((twinEngines[0].output ?? 0) + (twinEngines[1].output ?? 0)) * 0.5, 0.72)
+            : ((twinEngines[0].output ?? 0) + (twinEngines[1].output ?? 0)) * 0.5,
+        )
+      : id === 'heli' && sys.fleet
+        ? clamp(sys.fleet.torque ?? sys.power ?? 0)
+        : clamp(sys.power ?? f.throttle ?? 0)
   const state = {
     id,
     inside,
@@ -162,13 +173,21 @@ export function acousticScene(f, s, view, person, cam, runway, brake = 0, previo
     apron: floor.stand,
     wind: clamp(Math.abs(s.wind) / 25),
     rain,
-    power: clamp(f.throttle),
+    power: livePower,
     spool: f.wreck ? 0 : sys.spool,
-    shaft: f.wreck ? 0 : (sys.tbm?.rpm ?? sys.c172?.rpm ?? 0) / 60,
+    shaft: f.wreck ? 0 : (sys.tbm?.rpm ?? sys.c172?.rpm ?? sys.fleet?.rpm ?? 0) / 60,
     rough: clamp(
-      Math.abs(f.load - 1) * 0.213 + rain * 0.31 + (f.stall ? 0.68 : 0) + Math.abs(s.wind) * 0.009,
+      Math.abs(f.load - 1) * 0.213 +
+        rain * 0.31 +
+        (f.stall ? 0.68 : 0) +
+        Math.abs(s.wind) * 0.009 +
+        (id === 'heli' ? (sys.fleet?.vortex ?? 0) * 0.85 : 0),
     ),
-    whistle: id === 'sail' ? clamp(air) : clamp(f.gearPos * air * 0.48),
+    whistle:
+      id === 'sail'
+        ? clamp(air) + (sys.fleet?.extension ?? 0) * clamp(air) * 0.45
+        : clamp(f.gearPos * air * 0.48) +
+          (id === 'liner' ? (sys.fleet?.deployment ?? 0) * clamp(air) * 0.4 : 0),
     motor: s.motor,
     environment: s.environment,
     gearPump: gear ? (f.gear ? 1 : -1) : 0,
@@ -195,6 +214,24 @@ export function acousticScene(f, s, view, person, cam, runway, brake = 0, previo
       flameL: Math.min(1, left.ff / 440) * alive,
       flameR: Math.min(1, right.ff / 440) * alive,
       stereo: clamp(width * (inside ? 3.1 : 1.65), -0.93, 0.93),
+    })
+  } else if (id === 'liner' && twinEngines?.length >= 2) {
+    const [left, right] = twinEngines
+    const alive = f.wreck ? 0 : 1
+    const rev = Boolean(sys.fleet.reverse)
+    const thrustOf = (e) => (rev && e.state === 'RUN' ? 0.78 : (e.output ?? 0))
+    const a = source([-5.6, -1.2, -1.4]),
+      b = source([5.6, -1.2, -1.4])
+    const width = (b.pan - a.pan) * 0.5
+    Object.assign(state, {
+      jetSources: true,
+      fanL: (left.n1 ?? 0) * 0.01 * alive,
+      fanR: (right.n1 ?? 0) * 0.01 * alive,
+      coreL: (left.shaft ?? 0) * alive,
+      coreR: (right.shaft ?? 0) * alive,
+      flameL: clamp(thrustOf(left)) * alive,
+      flameR: clamp(thrustOf(right)) * alive,
+      stereo: clamp(width * (inside ? 2.6 : 1.5), -0.93, 0.93),
     })
   }
   const next = {

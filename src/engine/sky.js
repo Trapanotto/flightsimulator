@@ -525,12 +525,12 @@ export class Atmosphere {
       world.grid.lat,
     ].join('/')
     gl.clear(gl.DEPTH_BUFFER_BIT)
+    this.cloudShadow.update(uniforms, settings.quality, revision)
     const scale =
       [0.48, 0.675, 0.88][settings.quality] *
       this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
-    this.cloudShadow.update(uniforms, settings.quality, revision)
     this.layers.render(uniforms, w, h, revision)
     this.cloudBudget.end()
     if (settings.quality) this.surfaces()

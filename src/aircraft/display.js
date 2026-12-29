@@ -225,14 +225,22 @@ function substrate(c, sys) {
   ])
     g.addColorStop(n, col)
   rect(0, 0, panelWidth, panelHeight, 0, g)
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 128
+  const tc = tile.getContext('2d')
   let seed = 53
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) | 0
     return (seed >>> 0) / 4294967296
   }
-  for (let i = 0; i < 68000; i++) {
-    c.fillStyle = i % 2 ? '#ffffff0b' : '#00000013'
-    c.fillRect(random() * panelWidth, random() * panelHeight, 1.3, 0.9)
+  for (let i = 0; i < 650; i++) {
+    tc.fillStyle = i % 2 ? '#ffffff0b' : '#00000013'
+    tc.fillRect(random() * 128, random() * 128, 1.3, 0.9)
+  }
+  const pat = c.createPattern(tile, 'repeat')
+  if (pat) {
+    c.fillStyle = pat
+    c.fillRect(0, 0, panelWidth, panelHeight)
   }
   tbmPlate(c, tools(c))
   rect(18, 368, 1404, 141, 13, '#14181d', '#4c5257')

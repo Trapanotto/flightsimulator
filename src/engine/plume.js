@@ -150,6 +150,8 @@ export class Plume {
     this.shader = program(gl, vertex, fragment)
     this.vao = gl.createVertexArray()
     this.buffer = gl.createBuffer()
+    this.scratch = new Float32Array(256 * 9)
+    this.capacity = 0
     gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
     for (let i = 0; i < 3; i++) {
@@ -171,15 +173,31 @@ export class Plume {
         kind: 4,
       })
     if (!particles.length) return
-    const gl = this.gl,
-      data = []
+    const gl = this.gl
+    const needed = particles.length * 9
+    if (needed > this.scratch.length) this.scratch = new Float32Array(needed * 2)
+    const data = this.scratch
+    let k = 0
     // Smoke in front of the fire can obscure it. Sparks behind the blast
     // disappear in the dense interior instead of shining through everything.
-    for (const p of particles.sort((a, b) => dot(cam.f, b.pos) - dot(cam.f, a.pos)))
-      data.push(...sub(p.pos, cam.pos), ...p.v, p.age / p.life, p.scale, p.kind ?? +p.spark)
+    for (const p of particles.sort((a, b) => dot(cam.f, b.pos) - dot(cam.f, a.pos))) {
+      data[k++] = p.pos[0] - cam.pos[0]
+      data[k++] = p.pos[1] - cam.pos[1]
+      data[k++] = p.pos[2] - cam.pos[2]
+      data[k++] = p.v[0]
+      data[k++] = p.v[1]
+      data[k++] = p.v[2]
+      data[k++] = p.age / p.life
+      data[k++] = p.scale
+      data[k++] = p.kind ?? +p.spark
+    }
     gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
+    if (this.capacity < this.scratch.length) {
+      this.capacity = this.scratch.length
+      gl.bufferData(gl.ARRAY_BUFFER, this.scratch.byteLength, gl.DYNAMIC_DRAW)
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, k)
     gl.enable(gl.BLEND)
     gl.enable(gl.DEPTH_TEST)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)

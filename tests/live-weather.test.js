@@ -9,7 +9,8 @@ import {
   weatherURL,
   windAtAltitude,
 } from '../src/world/live-weather.js'
-import { lighting, weatherAt } from '../src/engine/weather.js'
+import { lighting, valleyWeather, weatherAt } from '../src/engine/weather.js'
+import { density } from '../src/flight/performance.js'
 import { seaLevelPressure } from '../src/flight/pressure.js'
 import { buildAtis } from '../src/flight/atc.js'
 import { localGrid } from '../src/engine/math.js'
@@ -223,4 +224,44 @@ test('Livewetter 2.0 · weiches Überblenden, Batch-URL, 9-Platz-Cache und Uhrze
   assert.equal(second.length, 2)
   assert.equal(calls, beforeCalls)
   assert.match(first[0].metar, /^LSZH /)
+})
+
+test('Livewetter 2.0 · Dichtehöhe (Hot & High), Taupunkt-Talnebel und 3-Schicht-Wolkenhöhe', () => {
+  const isa = density(1707)
+  const hotAndHigh = density(1707, { temperature: 28, elevation: 1707, qnh: 995 })
+  const coldHighQnh = density(1707, { temperature: -12, elevation: 1707, qnh: 1030 })
+  assert.ok(hotAndHigh < isa * 0.92, `expected thinner air: ${hotAndHigh} vs ${isa}`)
+  assert.ok(coldHighQnh > isa * 1.05, `expected denser air: ${coldHighQnh} vs ${isa}`)
+
+  const humid = valleyWeather(1, 6.6, 500, 1200, 1, {
+    temperature: 8,
+    dewPoint: 7.8,
+    rain: 0,
+    cover: 0.2,
+    layers: { low: 0.65, mid: 0.1, high: 0 },
+  })
+  const dry = valleyWeather(1, 6.6, 500, 1200, 1, {
+    temperature: 18,
+    dewPoint: 2,
+    rain: 0,
+    cover: 0.1,
+    layers: { low: 0.05, mid: 0, high: 0 },
+  })
+  assert.ok(humid.inversion[1] > dry.inversion[1] * 2)
+
+  const shallow = lighting({
+    ...manual,
+    live: {
+      ...observation(report),
+      layers: { low: 0.8, mid: 0.1, high: 0 },
+    },
+  })
+  const deep = lighting({
+    ...manual,
+    live: {
+      ...observation(report),
+      layers: { low: 0.8, mid: 0.9, high: 0.95 },
+    },
+  })
+  assert.ok(deep.cloudLayer[1] > shallow.cloudLayer[1])
 })

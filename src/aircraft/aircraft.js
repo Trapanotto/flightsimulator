@@ -1403,7 +1403,7 @@ export class Aircraft {
       }
       this.wet.set('gearScale', 1)
       this.wet.set('gearPart', 0)
-      this.model.body.draw()
+      ;(this.model.far ?? this.model.body).draw()
       if (flight.gearPos > 0.04) {
         this.wet.set('gearScale', flight.gearPos)
         this.wet.set('gearPart', 1)

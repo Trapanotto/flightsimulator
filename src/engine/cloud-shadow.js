@@ -52,7 +52,7 @@ export class CloudShadow {
     const anchor = (v) => Math.round(v / grid) * grid
     const advance = u.frontMotion[3] > 0 ? u.frontMotion[2] : u.windSpeed * u.time
     const [x, , z] = u.eye
-    if (!this.size || (use && size !== this.size)) {
+    if (!this.size || (use && size !== this.size) || (!use && this.size > 1)) {
       const n = use ? size : 1
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)

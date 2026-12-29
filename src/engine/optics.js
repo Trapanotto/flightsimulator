@@ -231,12 +231,38 @@ export class Optics {
     this.enabled = near && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
     gl.activeTexture(gl.TEXTURE0)
   }
+  release() {
+    if (!this.w && !this.h) return
+    const gl = this.gl
+    const { hdr } = this.response
+    const shrink = (tex, depth) => {
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        depth ? gl.DEPTH_COMPONENT24 : hdr ? gl.RGBA16F : gl.RGBA8,
+        1,
+        1,
+        0,
+        depth ? gl.DEPTH_COMPONENT : gl.RGBA,
+        depth ? gl.UNSIGNED_INT : hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+        null,
+      )
+    }
+    shrink(this.color, false)
+    shrink(this.lit, false)
+    shrink(this.depth, true)
+    shrink(this.nearDepth, true)
+    gl.bindTexture(gl.TEXTURE_2D, null)
+    this.w = this.h = 0
+  }
   begin(width, height, quality, u, revision) {
     const gl = this.gl
     this.enabled = quality > 0
     this.resolved = false
     if (!this.enabled) {
       this.response.release()
+      this.release()
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       return
     }

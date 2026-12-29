@@ -72,10 +72,14 @@ if (!gl) {
   )
   throw Error('WebGL2')
 }
-canvas.addEventListener('webglcontextlost', () => {
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
   const message = 'Grafikverbindung verloren. Lade die Seite neu.'
   if (!$('hangar').hidden) startupError(message)
   else fault(message)
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  location.reload()
 })
 
 const pacer = new Pacer()
@@ -1177,8 +1181,13 @@ function render(ts) {
       cam.pos = [cam.pos[0], surface.h + 0.14, cam.pos[2]]
     }
   }
-  const strike = storm.step(now, settings, cam, 1940 + settings.baseShift, heightAt, (d, pan) =>
-    sound.thunder(d, pan),
+  const strike = storm.step(
+    now,
+    settings,
+    cam,
+    settings.live?.base ?? 1940 + settings.baseShift,
+    heightAt,
+    (d, pan) => sound.thunder(d, pan),
   )
   buildings.prepare(world, cam, settings, app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt, [
     dir.f[0],

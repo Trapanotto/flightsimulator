@@ -516,13 +516,15 @@ export class FlightMixer {
         (target[key] - s[key]) *
         (key === 'power' ? slow : key === 'inside' ? 1 - Math.exp(-dt / 0.198) : fast)
     const profile = profiles[s.id] ?? profiles.sail
-    const jet = s.id === 'jet' && target.jetSources
+    const jet = (s.id === 'jet' || s.id === 'liner') && target.jetSources
     const spread = jet ? s.stereo : profile[5]
     if (jet) {
       this.engine[0].tuneCitation(s.fanL, s.coreL, s.flameL, s.axis, 0)
       this.engine[1].tuneCitation(s.fanR, s.coreR, s.flameR, s.axis, 0.0032)
     } else {
-      this.engine[0].tune(profile, s.power, s.spool, 0, s.id === 'falcon' ? s.shaft : 0, s, dt)
+      const drivenShaft =
+        s.id === 'falcon' || s.id === 'sport' || s.id === 'extra' || s.id === 'bi' ? s.shaft : 0
+      this.engine[0].tune(profile, s.power, s.spool, 0, drivenShaft, s, dt)
       if (spread) this.engine[1].tune(profile, s.power, s.spool, 0.0041)
     }
     const pair = !!profile[5]

@@ -15,8 +15,14 @@ export const skies = [
 ]
 // The local airfield provides a fixed basin elevation. Changing altitude or
 // swapping terrain LOD must never make the inversion follow the aircraft.
-export function valleyWeather(weather, hour, floor, bottom, wind) {
-  const wet = [0, 0.3, 0.75, 0.96, 0.41, 0.87, 0.83][weather] ?? 0.3
+export function valleyWeather(weather, hour, floor, bottom, wind, live = null) {
+  let wet = [0, 0.3, 0.75, 0.96, 0.41, 0.87, 0.83][weather] ?? 0.3
+  if (live) {
+    const spread = Math.max(0, (live.temperature ?? 15) - (live.dewPoint ?? live.temperature ?? 10))
+    const moist = clamp(1 - spread / 12)
+    const lowLayer = live.layers?.low ?? live.cover ?? 0
+    wet = clamp(Math.max(live.rain ?? 0, moist * 0.75, lowLayer * 0.8))
+  }
   const sunrise = Math.exp(-(((hour - 6.65) / 2.42) ** 2))
   const calm = 1 / (1 + 0.0045 * wind * wind)
   const fog = calm * (wet * (0.4 * wet + sunrise * 2.65))
@@ -55,8 +61,11 @@ export function lighting(
   const elevation = Math.sin(phase) * 0.95
   const twilight = Math.exp(-((elevation / 0.237) ** 2)) * (1 - 0.77 * rain)
   const solar = norm([Math.cos(phase), elevation, 0.38])
+  const layerScale = live?.layers
+    ? 0.75 + 0.35 * (live.layers.high ?? 0.3) + 0.25 * (live.layers.mid ?? 0.5)
+    : 1
   return {
-    ...valleyWeather(weather, hour, floor, bottom, wind),
+    ...valleyWeather(weather, hour, floor, bottom, wind, live),
     sun,
     sunset: [...solar, twilight],
     rain,
@@ -77,7 +86,7 @@ export function lighting(
         (1 - 0.14 * rain) *
         (weather === 5 ? 0.795 : 1),
     visibility: live?.visibility ?? range * [0.8, 1, 1.14][quality],
-    cloudLayer: [bottom, bottom + (summit - base) * cloudDepth],
+    cloudLayer: [bottom, bottom + (summit - base) * cloudDepth * layerScale],
     steps: [36, 72, 94][quality],
   }
 }

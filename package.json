@@ -10,6 +10,8 @@
     "test": "node --test tests/*.test.js",
     "smoke": "node tests/smoke.js",
     "ui-test": "node tests/interface.js",
+    "touch-test": "node tests/touch-controls.js",
+    "career-test": "node tests/career-browser.js",
     "cache-test": "node tests/tile-restart.js --profile",
     "detail-test": "node tests/mountain-render.js --profile && node tests/camera-render.js --profile && node tests/camera-render.js --profile --ldr && node tests/fms-profile.js --profile && node tests/living-profile.js --profile",
     "startup-test": "node tests/startup.js --profile",

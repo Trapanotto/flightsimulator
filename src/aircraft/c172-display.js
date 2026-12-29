@@ -96,15 +96,23 @@ function plate(c, s) {
   box(0, 259, width, height - 259, 0, grad(259, 420, '#393b3f', '#222328'))
   for (const x of [0, 760])
     box(x + 4, 4, x ? 332 : 558, 251, 8, grad(0, 270, '#494c4c', '#656868'), '#17191b')
-  // Seeded stipple for the powder coat, with slightly rubbed edges.
+  // Seeded stipple for the powder coat, tiled from a 128x128 pattern.
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 128
+  const tc = tile.getContext('2d')
   let seed = 3412
   function rand() {
     seed = (Math.imul(1664525, seed) + 1013904223) | 0
     return (seed >>> 0) / 4294967296
   }
-  for (let i = 0; i < 78000; i++) {
-    c.fillStyle = i % 2 ? '#faf2d810' : '#02040921'
-    c.fillRect(rand() * width, rand() * height, 0.62, 0.5)
+  for (let i = 0; i < 1800; i++) {
+    tc.fillStyle = i % 2 ? '#faf2d810' : '#02040921'
+    tc.fillRect(rand() * 128, rand() * 128, 0.8, 0.7)
+  }
+  const pat = c.createPattern(tile, 'repeat')
+  if (pat) {
+    c.fillStyle = pat
+    c.fillRect(0, 0, width, height)
   }
   for (const [x, y, r] of dials) {
     shadow(c, x + 1, y + 3, r + 4)

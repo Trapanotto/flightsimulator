@@ -78,12 +78,14 @@ export class CloudBudget {
     }
     // Poll one outstanding asynchronous result every eight frames. Never
     // wait for the GPU, and drop disjoint samples or stale quality levels.
+    let gotSample = false
     if (this.query && (this.frame++ & 7) === 0) {
       const target = this.timer.TIME_ELAPSED_EXT
       if (this.pending && gl.getQueryParameter(this.query, gl.QUERY_RESULT_AVAILABLE)) {
         const valid = this.started >= this.window && !gl.getParameter(this.timer.GPU_DISJOINT_EXT)
         this.gpu = valid ? gl.getQueryParameter(this.query, gl.QUERY_RESULT) * 1e-6 : null
         this.pending = false
+        gotSample = valid && this.gpu != null
       }
       if (!this.pending && !gl.getQuery(target, gl.CURRENT_QUERY)) {
         this.started = now
@@ -91,7 +93,7 @@ export class CloudBudget {
         gl.beginQuery(target, this.query)
       }
     }
-    this.sample(now, quality, this.gpu)
+    if (!this.query || gotSample) this.sample(now, quality, this.gpu)
     return scales[this.level]
   }
   end() {

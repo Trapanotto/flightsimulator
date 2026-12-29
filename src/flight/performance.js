@@ -16,7 +16,19 @@ export const engines = {
 }
 // Approach speed over the clean stall. Without flaps it needs more margin.
 export const approach = (spec) => spec.stall * (['sail', 'bi', 'extra'].includes(spec.id) ? 1.36 : 1.22)
-export const density = (altitude) => Math.exp(-Math.max(0, altitude) / 9200)
+/**
+ * @param {number} altitude
+ * @param {any} [live]
+ */
+export const density = (altitude, live = null) => {
+  const isa = Math.exp(-Math.max(0, altitude) / 9200)
+  if (!live || !Number.isFinite(live.temperature)) return isa
+  const isaT = 15 - (Math.max(0, altitude) / 1000) * 6.5
+  const oat = live.temperature - (altitude - (live.elevation ?? 0)) * 0.0065
+  const pRatio = (live.qnh ?? 1013.25) / 1013.25
+  const tRatio = (isaT + 273.15) / clamp(oat + 273.15, 200, 340)
+  return clamp(isa * pRatio * tRatio, 0.05, 1.25)
+}
 
 // A propeller turns shaft power into thrust, so thrust falls with airspeed.
 // Turboprops are flat-rated up to a critical density. Piston engines lose

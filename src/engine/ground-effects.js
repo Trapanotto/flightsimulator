@@ -188,24 +188,18 @@ export class GroundEffects {
       const distance = Math.hypot(cam.pos[0] - a.x, cam.pos[1] - a.y, cam.pos[2] - a.z)
       if (distance > 218) continue
       const fade = (1 - ((f.time - b.time) / t.life) ** 2) * Math.min(1, (218 - distance) / 72)
-      data.set(
-        [
-          a.x,
-          a.y + 0.011,
-          a.z,
-          t.alpha0 * fade,
-          b.x,
-          b.y + 0.011,
-          b.z,
-          t.alpha1 * fade,
-          -t.dz,
-          t.dx,
-          t.width * 0.5,
-          +t.wet,
-        ],
-        end,
-      )
-      end += 12
+      data[end++] = a.x
+      data[end++] = a.y + 0.011
+      data[end++] = a.z
+      data[end++] = t.alpha0 * fade
+      data[end++] = b.x
+      data[end++] = b.y + 0.011
+      data[end++] = b.z
+      data[end++] = t.alpha1 * fade
+      data[end++] = -t.dz
+      data[end++] = t.dx
+      data[end++] = t.width * 0.5
+      data[end++] = +t.wet
     }
     this.marks.draw(end, uniforms)
   }
@@ -220,24 +214,18 @@ export class GroundEffects {
     let end = 0
     for (const p of samples) {
       if (p.depth < Math.max(0.105, p.r * 0.85) || p.depth > 265) continue
-      data.set(
-        [
-          p.x,
-          p.y,
-          p.z,
-          p.r,
-          p.wake?.[0] ?? p.vx,
-          p.wake?.[1] ?? p.vy,
-          p.wake?.[2] ?? p.vz,
-          p.floor,
-          p.wake ? -1 : p.kind,
-          p.t,
-          p.opacity * Math.min(1, Math.max(0, p.depth - 0.85 * p.r) / (0.7 * p.r + 0.1)),
-          p.seed,
-        ],
-        end,
-      )
-      end += 12
+      data[end++] = p.x
+      data[end++] = p.y
+      data[end++] = p.z
+      data[end++] = p.r
+      data[end++] = p.wake?.[0] ?? p.vx
+      data[end++] = p.wake?.[1] ?? p.vy
+      data[end++] = p.wake?.[2] ?? p.vz
+      data[end++] = p.floor
+      data[end++] = p.wake ? -1 : p.kind
+      data[end++] = p.t
+      data[end++] = p.opacity * Math.min(1, Math.max(0, p.depth - 0.85 * p.r) / (0.7 * p.r + 0.1))
+      data[end++] = p.seed
     }
     this.plumes.draw(end, { ...uniforms, terrainDepth: 7, hasDepth: +depth })
   }

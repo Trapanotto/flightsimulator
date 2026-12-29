@@ -73,3 +73,14 @@ test('Schwache Grafik wird am Namen erkannt', () => {
   ])
     assert.equal(weakGraphics(name), false, name)
 })
+
+test('VSync-Plateau bei 33.3 ms testet einen tieferen Schritt statt sofort aufzugeben', () => {
+  const p = new Pacer()
+  // First 45 frames at 33.3 ms trigger a trial to 0.85.
+  for (let i = 0; i < 45; i++) p.frame(33.3)
+  assert.ok(Math.abs(p.scale - 0.85) < 1e-6)
+  // Still VSync-quantized at 33.3 ms -> deeper probe (0.72) before giving up.
+  for (let i = 0; i < 45; i++) p.frame(33.3)
+  assert.ok(p.scale < 0.75, `expected deeper probe, got ${p.scale}`)
+  assert.equal(p.exhausted, false)
+})

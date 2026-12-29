@@ -284,6 +284,13 @@ export class Windshield {
     const wet = this.water
     if (!wet.count && !u.rain) {
       if (wet.wiper.present) wet.wiper.step(dt, 0, !!f.systems.master)
+      if (!inside && (this.width ?? 0) > 1) {
+        const gl = this.gl
+        gl.bindTexture(gl.TEXTURE_2D, this.behind)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, null)
+        gl.bindTexture(gl.TEXTURE_2D, null)
+        this.width = this.height = 0
+      }
       return
     }
     const flow = glassFlow(dir, f.speed, u.windSpeed - 3, u.windAxis)

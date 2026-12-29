@@ -79,7 +79,10 @@ export function touchMenu(app) {
     ['Flughelfer', app.settings.assist, 'KeyL'],
     ['Parkbremse', s.parking, '#parking'],
     ['Landelicht', s.landing, '#landing'],
+    ['Funk / ATIS', false, 'F6'],
+    ['Bordnavigation', !!app.navVisible, 'Digit0'],
   ]
+  if (['liner', 'twin', 'heli'].includes(f.spec.id)) list.push(['Scheibenwischer', false, 'F9'])
   if (c) list.push(['Streckenhinweise', c.visible, 'KeyJ'])
   if (c?.taxi) list.push(['Rollhilfe', !!c.taxi.assist, 'KeyZ'])
   if (app.plan) list.push(['Streckenkarte', false, 'KeyY'])

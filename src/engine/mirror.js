@@ -78,12 +78,35 @@ export class LakeMirror {
     }`,
     )
   }
+  release() {
+    if (!this.w && !this.h) return
+    const gl = this.gl
+    gl.bindTexture(gl.TEXTURE_2D, this.color)
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      this.hdr ? gl.RGBA16F : gl.RGBA8,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      this.hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+      null,
+    )
+    gl.bindTexture(gl.TEXTURE_2D, null)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+    this.w = this.h = 0
+    this.previous = null
+  }
   render(world, cam, u, quality, buildings, revision, hdr = false) {
     const gl = this.gl
     const level = quality ? dominantLake(world.drawList, cam, this.previous?.level) : null
     u.mirrorLevel = -12000
     u.mirrorMap = 5
     if (level === null) {
+      this.release()
       this.previous = null
       this.clouds.history.previous = null
       return

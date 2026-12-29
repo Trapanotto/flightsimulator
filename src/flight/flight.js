@@ -58,6 +58,7 @@ export class Flight {
     this.gearJammed = false
     this.flapsJammed = false
     this.shakeImpulse = 0
+    this.iceAccretion = 0
     this.failures = new FailureManager()
     this.wheelRadius = gearLayout(spec).r
     if (spec.id === 'heli') {
@@ -102,6 +103,21 @@ export class Flight {
     const sys = this.systems
     if (sys) {
       sys.step(dt, this, input, settings)
+      if (!this.onGround) {
+        const risk = settings.live?.icingRisk
+        const rate = risk === 'moderate' ? 0.014 : risk === 'light' ? 0.006 : 0
+        const protectedIce = Boolean(
+          (sys.c172?.pitot && sys.master) || (sys.fleet?.ice && sys.fleet.powered),
+        )
+        this.iceAccretion = clamp(
+          (this.iceAccretion ?? 0) + dt * (protectedIce ? -0.05 : rate > 0 ? rate : -0.02),
+        )
+        if (!protectedIce && this.iceAccretion > 0.55 && !this.failures.active.has('pitot')) {
+          this.failures.trigger('pitot', this, this.time)
+        }
+      } else {
+        this.iceAccretion = Math.max(0, (this.iceAccretion ?? 0) - dt * 0.08)
+      }
       this.failures.step(dt, this, settings, this.time)
       input = {
         ...input,
@@ -170,7 +186,7 @@ export class Flight {
     } else {
       // Point mass equations in wind axes. Lift follows angle of attack, drag
       // includes the induced component. Control authority falls at low airspeed.
-      const rho = density(p[1])
+      const rho = density(p[1], settings?.live)
       const q = forceScale * rho * (s / a.stall) ** 2
       const flap = (sys?.flapPosition ?? this.flaps) * 0.165
       const equilibrium = (1 / Math.max(0.3, q) - 0.24 - flap) / 4.25
@@ -194,7 +210,8 @@ export class Flight {
         !this.onGround && this.vs < 0 && this.gear ? groundFactor(agl - 0.2 * a.clearance, a.span) : 0
       const lift = clamp(q * cl * (1 + 0.055 * cushion), -3.6, 5.3)
       this.load = lift
-      const drive = forceScale * thrust(a, sys?.power ?? this.throttle, s, rho)
+      const icePenalty = 1 - 0.12 * (this.iceAccretion ?? 0)
+      const drive = forceScale * icePenalty * thrust(a, sys?.power ?? this.throttle, s, rho)
       const { cd0, induced } = engines[a.id]
       const hasAirbrake = a.id === 'sail' || a.id === 'liner' || a.id === 'jet' || a.id === 'twin'
       const brakeDrag = !this.onGround && hasAirbrake ? input.brake * 0.048 : 0

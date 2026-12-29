@@ -15,6 +15,7 @@ export class Pacer {
     this.sum = 0
     this.count = 0
     this.calm = 0
+    this.vsyncProbed = false
   }
   reset() {
     this.scale = 1
@@ -22,6 +23,7 @@ export class Pacer {
     this.trial = null
     this.hopeless = 0
     this.ceiling = 1
+    this.vsyncProbed = false
     this.restart()
   }
   restart() {
@@ -45,13 +47,24 @@ export class Pacer {
     this.sum = this.count = 0
     if (this.trial) {
       // The processor was the limit, not the pixels: take the sharp picture.
+      // At a 60 Hz VSync plateau (~33.3 ms), probe one deeper step before giving up.
       const { from, before } = this.trial
       this.trial = null
       if (mean > before * 0.95) {
+        if (Math.abs(before - 33.33) < 2.2 && from > 0.75 && !this.vsyncProbed) {
+          this.vsyncProbed = true
+          const deeper = Math.max(smallest, from * 0.72)
+          if (deeper < this.scale) {
+            this.trial = { from, before }
+            this.scale = deeper
+            return this.scale
+          }
+        }
         this.scale = this.floor = from
         this.hopeless++
         return this.scale
       }
+      this.vsyncProbed = false
     }
     if (mean > slow) {
       this.calm = 0

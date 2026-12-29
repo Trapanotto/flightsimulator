@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CalloutTracker, CALLOUT_ALTITUDES } from '../src/audio/callouts.js'
 import { buildEngineLoop, loopFamilyFor } from '../src/audio/engine-loops.js'
-import { valleyAcoustics } from '../src/audio/acoustic-scene.js'
+import { acousticScene, valleyAcoustics } from '../src/audio/acoustic-scene.js'
 import { varioAudioParams } from '../src/audio/vario.js'
 import { fleet } from '../src/flight/data.js'
 
@@ -172,4 +172,66 @@ test('GliderVario · deadband, monotonic lift pulse/pitch, sink tone, and inacti
   assert.equal(sink.duty, 1)
   assert.ok(sink.freqHz < weakLift.freqHz)
   assert.ok(sink.gain > 0)
+})
+
+test('AcousticScene · couples C172 rpm, H125 vortex, birdstrike power, and A320 twin L/R/reverse', () => {
+  const baseSys = {
+    master: true,
+    spool: 1,
+    power: 0.3,
+    flapPosition: 0,
+    parking: false,
+    hatch: false,
+    stair: 0,
+  }
+  const cam = { pos: [0, 500, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] }
+  const settings = { wind: 0, weather: 0, motor: 1, environment: 0.86 }
+
+  // C172 uses real rpm -> shaft and birdstrike-reduced sys.power.
+  const c172 = {
+    ...flightState('sport', { pos: [0, 500, 0], speed: 45, throttle: 1, load: 1, wheelSpeed: 0 }),
+    heading: 0,
+    pitch: 0,
+    systems: { ...baseSys, power: 0.32, c172: { rpm: 1800 } },
+  }
+  const c172State = acousticScene(c172, settings, 1, null, cam, null, 0, null).state
+  assert.ok(Math.abs(c172State.power - 0.32) < 1e-6)
+  assert.ok(Math.abs(c172State.shaft - 30) < 1e-6)
+
+  // H125 vortex increases roughness.
+  const heliCalm = {
+    ...flightState('heli', { pos: [0, 500, 0], speed: 5, throttle: 0.5, load: 1, wheelSpeed: 0 }),
+    heading: 0,
+    pitch: 0,
+    systems: { ...baseSys, fleet: { torque: 0.6, vortex: 0, rpm: 390 } },
+  }
+  const heliVrs = {
+    ...heliCalm,
+    systems: { ...baseSys, fleet: { torque: 0.6, vortex: 0.8, rpm: 390 } },
+  }
+  const rCalm = acousticScene(heliCalm, settings, 1, null, cam, null, 0, null).state.rough
+  const rVrs = acousticScene(heliVrs, settings, 1, null, cam, null, 0, null).state.rough
+  assert.ok(rVrs > rCalm + 0.5)
+
+  // A320 OEI + reverse drive stereo L/R jetSources.
+  const a320 = {
+    ...flightState('liner', { pos: [0, 500, 0], speed: 60, throttle: 0.1, load: 1, wheelSpeed: 0 }),
+    heading: 0,
+    pitch: 0,
+    systems: {
+      ...baseSys,
+      fleet: {
+        reverse: true,
+        deployment: 0.5,
+        engines: [
+          { state: 'OFF', output: 0, n1: 0, shaft: 0 },
+          { state: 'RUN', output: 0.4, n1: 72, shaft: 1 },
+        ],
+      },
+    },
+  }
+  const aState = acousticScene(a320, settings, 1, null, cam, null, 0, null).state
+  assert.equal(aState.jetSources, true)
+  assert.ok(aState.fanR > 0.7 && aState.fanL === 0)
+  assert.ok(aState.power >= 0.72)
 })
