@@ -70,3 +70,26 @@ test('UploadBudget cancels stale keyed jobs and replaces duplicates', () => {
   assert.deepEqual(events, ['cancel-old', 'cancel-other', 'run-new'])
   assert.equal(budget.cancelled, 2)
 })
+
+test('UploadBudget enforces maxCost cap even when CPU time is under budget', () => {
+  const budget = new UploadBudget()
+  const ran = []
+  for (let i = 1; i <= 5; i++) budget.push(i, () => ran.push(i), undefined, null, 1.5)
+  assert.equal(budget.drain(100, false, 3), 2)
+  assert.deepEqual(ran, [1, 2])
+  assert.equal(budget.size, 3)
+  assert.equal(budget.deferred, 3)
+  assert.equal(budget.drain(100, true, 3), 3)
+  assert.deepEqual(ran, [1, 2, 3, 4, 5])
+})
+
+test('UploadBudget runs at least one heavy weighted item per drain', () => {
+  const budget = new UploadBudget()
+  const ran = []
+  budget.push(1, () => ran.push('heavy'), undefined, null, 4)
+  budget.push(2, () => ran.push('light'), undefined, null, 1)
+  assert.equal(budget.drain(100, false, 2), 1)
+  assert.deepEqual(ran, ['heavy'])
+  assert.equal(budget.size, 1)
+  assert.equal(budget.deferred, 1)
+})

@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.26** (Dezember 2026) bestätigt den mobilen Startpfad über **`startup-test`**, misst die **reale Apple-M4-Streaming-Leistung (`streaming-bench`)** und erweitert **`tsconfig.strict.json` auf 32 strikte Module** (`gl.js`, `photo-atlas.js`, `minimap.js`, `load-progress.js` inkl. `response.body`-Null-Guard in `lakes.js`).
+Trapanotto Flight Simulator **0.27** (Dezember 2026) führt ein **GPU-kostenbasiertes `UploadBudget` (`push(..., cost)` + `drain(..., maxCost)`)** ein und steigert die reale **Apple-M4-Streaming-Leistung (`105 m/s`, *Wolkentürme*) um +14 % FPS auf *Hoch* (`36 → 41`) und +32 % FPS auf *Ultra* (`25 → 33`)**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.26 (Dezember 2026)
+## Stand der Version 0.27 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| GPU-kostenbasiertes `UploadBudget` | `src/engine/upload-budget.js`: gewichtetes Budget (`maxCost`) bremst asynchrone Metal/ANGLE-Texturen+Mipmaps pro Frame, selbst wenn die CPU-Enqueue-Zeit `< 2,2 ms` bleibt. Gewichte in `world.js` (`1,0` Mesh / `1,5` Wasser & Foto), `fine-photos.js` (`2` / `4`), `city.js` (`2` / `3`), `districts.js` (`2`) und `main.js` (`2` / `3` / `4`). 2 neue Unit-Tests in `tests/upload-budget.test.js`. Service Worker auf `trapanotto-v0.27.0`. |
+| Apple-M4-Messung (`streaming-bench`, `105 m/s`, `Wolkentürme`) | *Hoch*: **`36 → 41 FPS` (+14 %)**, Median **`25,2 → 18,7 ms` (−26 %)**, P95 **`66,8 → 53,5 ms` (−20 %)**, `worldDeferred: 0 → 22`. *Ultra*: **`25 → 33 FPS` (+32 %)**, Median **`26,0 → 19,8 ms` (−24 %)**, P95 **`93,9 → 72,4 ms` (−23 %)**, P99 **`248,6 → 194,1 ms` (−22 %)**, Max **`327,5 → 262,8 ms` (−20 %)**, `worldDeferred: 0 → 2’406`. |
+| Pass-Breakdown *Hoch* (M4) | CPU-Spitze eindeutig in **`sky.render` (`3,77 ms` avg, `67,1 ms` max)**; alle anderen Passes `< 0,4 ms` avg (`world.draw 0,37`, `hud.draw 0,36`, `sunMaps 0,17`, `optics.finish 0,13`). → Fokus für **v0.28.0**. |
+
+## Rückblick auf Version 0.26 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.26** (Dezember 2026) bestätigt den mobilen Startpfad über **`startup-test`**, misst die **reale Apple-M4-Streaming-Leistung (`streaming-bench`)** und erweitert **`tsconfig.strict.json` auf 32 strikte Module** (`gl.js`, `photo-atlas.js`, `minimap.js`, `load-progress.js` inkl. `response.body`-Null-Guard in `lakes.js`).
+
+### Übersicht Version 0.26
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

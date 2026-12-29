@@ -262,7 +262,11 @@ export class Buildings {
     // A GPU stall or a background tab must not skip the entire fade.
     this.clock += Math.min(instant - this.prev, 70)
     this.prev = instant
-    this.uploads.drain(settings.quality === 0 ? 1.0 : 1.8, !settings.buildings || agl > 3100)
+    this.uploads.drain(
+      settings.quality === 0 ? 1.0 : 1.8,
+      !settings.buildings || agl > 3100,
+      settings.quality === 0 ? 2 : 3,
+    )
     const now = this.clock
     if (agl > 3100) {
       this.queue.length = 0

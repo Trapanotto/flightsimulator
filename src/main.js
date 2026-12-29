@@ -1303,7 +1303,11 @@ function render(ts) {
   const jumped = !replay && app.walk?.kind === 'jump'
   const ground = jumped ? app.walk.ground : f.ground
   const inMenu = app.state === 'home' || app.state === 'loading'
-  world.flush(inMenu || !world.ready, settings.quality === 0 ? 1.2 : 2.2)
+  world.flush(
+    inMenu || !world.ready,
+    settings.quality === 0 ? 1.2 : 2.2,
+    settings.quality === 0 ? 2 : settings.quality === 1 ? 3 : 4,
+  )
   world.select(
     cam,
     settings.quality,

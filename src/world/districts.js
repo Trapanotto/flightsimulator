@@ -147,7 +147,7 @@ export class Districts {
   prepare(world, cam, q, agl, motion, clock, detail) {
     this.clock = clock
     this.rendered = 0
-    this.uploads.drain(2.0)
+    this.uploads.drain(2.0, false, 2)
     this.loadingNear = detail.size < 55
     this.active = false
     if (this.disabled || !world.ready || agl > 5920) {

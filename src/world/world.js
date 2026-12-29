@@ -193,6 +193,7 @@ export class World {
           if (waterData?._pixels) delete waterData._pixels
         },
         'mesh:' + t.key,
+        waterData?._pixels ? 1.5 : 1,
       )
     } catch (error) {
       if (!signal.aborted) {
@@ -240,6 +241,7 @@ export class World {
         },
         () => bitmap.close(),
         'photo:' + t.key,
+        1.5,
       )
     } catch {
       if (!signal.aborted) {
@@ -254,8 +256,8 @@ export class World {
       this.pump()
     }
   }
-  flush(unlimited = false, budgetMs = 2.2) {
-    this.uploads.drain(budgetMs, unlimited)
+  flush(unlimited = false, budgetMs = 2.2, maxCost = Infinity) {
+    this.uploads.drain(budgetMs, unlimited, maxCost)
   }
   pump() {
     if ((stream.blocked || stream.cooldown) && (!stream.disk || stream.disk.unavailable)) return

@@ -86,6 +86,7 @@ export class FinePhotos {
           for (const image of list) image.close()
         },
         'fine:' + t.key,
+        level === 2 ? 4 : 2,
       )
     } finally {
       for (const image of images) image.close()
