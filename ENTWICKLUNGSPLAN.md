@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.28** (Dezember 2026) beseitigt die **`100,6 ms`-Sync-Stalls in `Environment.receive()` (`gl.getBufferSubData`)**, steigert *Hoch* auf der echten **Apple M4 GPU auf `50 FPS` (+39 % seit v0.26)** und senkt die **`> 33,4 ms`-Stotterer um −87 % (`67 → 9` Frames)**.
+Trapanotto Flight Simulator **0.29** (Dezember 2026) optimiert die **volumetrischen Wolken-Shader für alle Qualitätsstufen** (`lod > 0,22`-Oktavenguard, weicherer `sun`-LOD, früherer `cloud.a > 0,985`-Abbruch, abgestimmte Ray-Steps/Skalen) und beschleunigt **Ultra auf der Apple M4 GPU auf `43 FPS` (+72 % seit v0.26; P99 `−71 %`)** sowie **Hoch-Median auf `17,6 ms` (P99 `−56 %`)**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.28 (Dezember 2026)
+## Stand der Version 0.29 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Wolken-Shader & `lowDeck` | `src/engine/weather.js`: 3. `128³`-Oktave (`detail`) erst ab `lod > 0,22`, `sun`-Selbstverschattung mit `lod * 0,48`, Cirrus-4.-Oktave auf *Leistung* eingespart, früherer Abbruch bei `cloud.a > 0,985`, `steps: [20, 46, 68]`. `src/engine/sky-core.js`: Wolken-Skala `[0,36, 0,50, 0,64]`. `src/engine/cloud-history.js`: `lowDeck`-Schwellen auf `steps > 40` angepasst (`16` / `11` / `5` Basis-Steps). Service Worker auf `trapanotto-v0.29.0`. |
+| Apple-M4-Verlauf (`streaming-bench`, `105 m/s`, `Wolkentürme`) | *Hoch*: **`36 → 41 → 50 → 49 FPS` (+36 %)** · Median **`25,2 → 18,7 → 18,4 → 17,6 ms` (−30 %)** · P99 **`110,6 → 112,6 → 57,5 → 48,5 ms` (−56 %)** · Max **`115,8 ms`**. *Ultra*: **`25 → 33 → 29 → 43 FPS` (+72 %)** · Median **`26,0 → 19,8 → 28,1 → 17,7 ms` (−32 %)** · P95 **`93,9 → 72,4 → 72,8 → 50,4 ms` (−46 %)** · P99 **`248,6 → 194,1 → 138,9 → 71,6 ms` (−71 %)**, `glError: 0`. |
+
+## Rückblick auf Version 0.28 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.28** (Dezember 2026) beseitigt die **`100,6 ms`-Sync-Stalls in `Environment.receive()` (`gl.getBufferSubData`)**, steigert *Hoch* auf der echten **Apple M4 GPU auf `50 FPS` (+39 % seit v0.26)** und senkt die **`> 33,4 ms`-Stotterer um −87 % (`67 → 9` Frames)**.
+
+### Übersicht Version 0.28
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

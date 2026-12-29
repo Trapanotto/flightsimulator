@@ -87,7 +87,7 @@ export function lighting(
         (weather === 5 ? 0.795 : 1),
     visibility: live?.visibility ?? range * [0.8, 1, 1.14][quality],
     cloudLayer: [bottom, bottom + (summit - base) * cloudDepth * layerScale],
-    steps: [22, 56, 72][quality],
+    steps: [20, 46, 68][quality],
   }
 }
 export const airGLSL = `
@@ -331,8 +331,12 @@ float densityAt(vec3 p, float lod, out float margin){
   vec3 r=turn*q*4.06+vec3(.036,.051,.04)*(lobes.gbr-.5)-vec3(.0,time*.00049,.0);
   vec3 curl=textureLod(cloudTex,r,0.).rgb;
   float erosion=(.15*lobes.g+.18*lobes.b+.34*curl.r+.21*curl.g+.12*curl.b-.502)*1.67;
-  vec3 detail=textureLod(cloudTex,turn*r*4.17+.046*(curl.brg-.5),0.).rgb;
-  float fine=dot(detail-.5,vec3(.235,.142,.079));
+  float fine=0.;
+  vec3 detail=vec3(.5);
+  if(lod>.22){
+   detail=textureLod(cloudTex,turn*r*4.17+.046*(curl.brg-.5),0.).rgb;
+   fine=dot(detail-.5,vec3(.235,.142,.079));
+  }
   scud=lod*(.2*(curl.r-.5)+.16*(detail.r-.5));
   shape+=lod*smoothstep(-.165,-.082,shape)*(erosion+fine*lod);
   // Evaporation frays the rim into wisps while the core stays dense.
@@ -353,7 +357,7 @@ uniform float steps,frame;
 ${cloudDensity}
 vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   // Integrate extinction towards the sun in increasingly broad steps.
-  float a=densityAt(p+sun*79.,lod*.91);
+  float a=densityAt(p+sun*79.,lod*.48);
   float b=densityAt(p+sun*321.,.0);
   float c=a+b>1.35?1.:densityAt(p+sun*1090.,.0);
   float tau=.54*den+1.73*a+2.74*b+3.11*c;
@@ -423,7 +427,7 @@ vec3 cirrus(vec3 rd, vec3 sky){
  vec2 jetStream=mat2(.89,.454,-.454,.89)*p.xz;
  vec3 q=vec3(jetStream*vec2(.000128,.000415)+vec2(.0,time*.0023),44.);
  q.y+=4.92*noise3(q*vec3(.44,.19,.28))+1.55*noise3(q*.771);
- float jet=noise3(q*.44)*.48+noise3(q*1.8)*.28+noise3(q*4.31)*.16+noise3(q*10.13)*.08;
+ float jet=noise3(q*.44)*.48+noise3(q*1.8)*.28+noise3(q*4.31)*.16+(steps>30.?noise3(q*10.13)*.08:.04);
  return mix(sky,mix(vec3(.962,.977,1.),vec3(1.,.73,.51),warmth)*light,
    smoothstep(.542,.767,jet)*.238*smoothstep(.012,.173,rd.y)*(1.-rain));
 }
@@ -462,7 +466,7 @@ void main(){
    float probe=0.;
    float margin;
    for(int i=0;i<124;i++){
-     if(float(i)>=steps+10.||cloud.a>.996||cursor>=finish)break;
+     if(float(i)>=steps+10.||cloud.a>.985||cursor>=finish)break;
      float small=clamp(26.+cursor*.0047,27.,178.)*growth;
      float large=min(894.,98.+cursor*.033)*growth*spacing;
      float stride=min(finish-cursor,probe>0.?small:large);
