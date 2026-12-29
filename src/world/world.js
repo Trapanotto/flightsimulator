@@ -408,8 +408,9 @@ export class World {
       if (t.last < frame - 1) prune.push(t)
     }
     prune.sort((a, b) => a.last - b.last)
-    const maxNodes = quality === 0 ? 220 : 370
-    for (const t of prune) if (this.nodes.size > maxNodes || t.last < frame - 180) this.remove(t)
+    const maxNodes = quality === 0 ? (this.lowPower ? 160 : 220) : 370
+    const idleFrames = this.lowPower && quality === 0 ? 120 : 180
+    for (const t of prune) if (this.nodes.size > maxNodes || t.last < frame - idleFrames) this.remove(t)
     this.drawList = []
     this.casters = []
     const collect = (t) => {

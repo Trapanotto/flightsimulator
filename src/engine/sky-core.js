@@ -715,7 +715,7 @@ export class AtmosphereCore {
       uniforms.windSpeed = local.wind + 3
     }
     world.draw(this.ground, { ...uniforms, noiseTex: 6 })
-    this.groundCover?.draw(world, uniforms, settings.quality)
+    this.groundCover?.draw(world, uniforms, settings.quality, cam.pos[1] - flight.ground)
     if (local) uniforms.rain = local.rain
     // The terrain already composes the sky and water masks. Draw later
     // objects through the same extinction field as the ground behind them.

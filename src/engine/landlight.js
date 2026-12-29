@@ -111,7 +111,8 @@ export class SunMaps {
     const right = norm(cross([0, 1, 0], sun)),
       up = cross(sun, right)
     const sunBasis = [right[0], up[0], sun[0], right[1], up[1], sun[1], right[2], up[2], sun[2]]
-    const areas = [65, quality === 2 ? 940 : 810, 13200]
+    const useMicro = quality > 0 && cam.pos[1] - ground < 180
+    const areas = [useMicro ? 65 : 0.001, quality === 2 ? 940 : 810, 13200]
     const now = performance.now()
     const result = {
       microSun: 29,
@@ -125,6 +126,10 @@ export class SunMaps {
     for (let i = 0; i < 3; i++) {
       const map = this.maps[i],
         radius = areas[i]
+      if (i === 0 && !useMicro && map.size > 0) {
+        result.focusM = map.center
+        continue
+      }
       const size = !quality ? 1 : i === 0 ? (quality === 2 ? 1536 : 1024) : quality === 2 ? 2048 : 1280
       const gap = (2 * radius) / size
       const axis = cam.f

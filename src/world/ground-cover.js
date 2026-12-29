@@ -241,17 +241,18 @@ export class GroundCover {
     this.program = program(gl, view + vertex, view + landscapeGLSL + fragment)
     this.batches = new Map()
   }
-  draw(world, u, quality) {
+  draw(world, u, quality, agl = 0) {
     const gl = this.gl
     const [x, y, z] = u.eye
     const reach = quality === 2 ? 112 : 60
-    const cx = Math.round(x / 16) * 16,
-      cz = Math.round(z / 16) * 16
-    const radius = reach + 12
+    const cx = Math.round(x / 24) * 24,
+      cz = Math.round(z / 24) * 24
+    const radius = reach + 20
     const now = performance.now()
     let started = false
+    let built = false
     for (const b of this.batches.values()) b.active = false
-    if (quality && u.night < 0.99 && world.drawList)
+    if (quality && u.night < 0.99 && agl <= reach + 40 && world.drawList)
       for (const t of world.drawList) {
         if (
           t.z < 15 ||
@@ -267,7 +268,7 @@ export class GroundCover {
           continue
         let batch = this.batches.get(t)
         if (!batch) {
-          batch = { vao: gl.createVertexArray(), buf: gl.createBuffer() }
+          batch = { vao: gl.createVertexArray(), buf: gl.createBuffer(), count: 0 }
           this.batches.set(t, batch)
           gl.bindVertexArray(batch.vao)
           gl.bindBuffer(gl.ARRAY_BUFFER, batch.buf)
@@ -279,11 +280,10 @@ export class GroundCover {
         }
         batch.active = true
         if (
-          batch.x !== cx ||
-          batch.z !== cz ||
-          batch.radius !== radius ||
-          batch.runway !== world.runway
+          !built &&
+          (batch.x !== cx || batch.z !== cz || batch.radius !== radius || batch.runway !== world.runway)
         ) {
+          built = true
           const seeds = groundSeeds(t, [...u.strip, ...u.dimensions, u.apronID], cx, cz, radius)
           Object.assign(batch, { x: cx, z: cz, radius, runway: world.runway, count: seeds.length / 6 })
           gl.bindBuffer(gl.ARRAY_BUFFER, batch.buf)

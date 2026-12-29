@@ -1,10 +1,21 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.30** (Dezember 2026) unterschreitet auf Smartphones erstmals die **1-MB-Marke (`982 KB`, −55,7 % vs. v0.19, −92,2 % seit v0.17)** durch **lazy `career-ui.js` (inkl. `career.css`), `challenge-ui.js` (inkl. `challenges.js`) und `showcase.js`** sowie `lowPower`-Guards in `groundFrag`.
+Trapanotto Flight Simulator **0.31** (Dezember 2026) eliminiert **Cascade-0-Shadow-Rebuilds über `180 m AGL`**, **`GroundCover`-8,6-ms-Spikes** und senkt den mobilen Tile-Cache auf **`160` Kacheln** — auf der Apple M4 GPU sinkt **Hoch-P99 auf `29,1 ms` (−74 % seit v0.26)**, **Max auf `63,6 ms` (−56 %)** und **`> 33,4 ms`-Stotterer auf nur `3 / 414` (`0,7 %`, −96 %!)**; **Ultra-P99 sinkt auf `63,3 ms` (−75 %)**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.30 (Dezember 2026)
+## Stand der Version 0.31 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Cascade-0, `GroundCover` & VRAM | `src/engine/landlight.js`: `useMicro = quality > 0 && cam.pos[1] - ground < 180` (vermeidet `1024²`/`1536²`-Cascade-0-Rebuilds im Reiseflug; Erst-Allokation bleibt komplett für `TEXTURE29`). `src/world/ground-cover.js`: Early-Out ab `agl > reach + 40`, `24 m`-Raster und max. `1` `groundSeeds()`-Build pro Frame. `src/world/world.js`: `maxNodes = 160` und `idleFrames = 120` auf `lowPower`/*Leistung* (**~90 MB weniger RAM/VRAM**). Service Worker auf `trapanotto-v0.31.0`. |
+| Apple-M4-Verlauf (`streaming-bench`, `105 m/s`, `Wolkentürme`) | *Hoch*: **`36 → 41 → 50 → 49 → 52 FPS` (+44 %)** · P95 **`66,8 → 53,5 → 29,9 → 38,2 → 24,0 ms` (−64 %)** · P99 **`110,6 → 112,6 → 57,5 → 48,5 → 29,1 ms` (−74 %)** · Max **`144,0 → 63,6 ms` (−56 %)** · `> 33,4 ms`: **`67 (23 %) → 3 / 414 (0,7 %)` (−96 %)**. *Ultra*: P99 **`248,6 → 63,3 ms` (−75 %)**, `glError: 0`. |
+
+## Rückblick auf Version 0.30 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.30** (Dezember 2026) unterschreitet auf Smartphones erstmals die **1-MB-Marke (`982 KB`, −55,7 % vs. v0.19, −92,2 % seit v0.17)** durch **lazy `career-ui.js` (inkl. `career.css`), `challenge-ui.js` (inkl. `challenges.js`) und `showcase.js`** sowie `lowPower`-Guards in `groundFrag`.
+
+### Übersicht Version 0.30
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
