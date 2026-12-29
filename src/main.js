@@ -2,7 +2,7 @@ import { fmsHints } from './flight/fms.js'
 import { instruments as fleetInstruments } from './aircraft/fleet-systems.js'
 import { LandingRecorder } from './flight/career.js'
 import { LiveWeather } from './world/live-weather.js'
-import { startPrograms, finishPrograms } from './engine/gl.js'
+import { startPrograms, finishPrograms, setAnisotropyCap } from './engine/gl.js'
 import { TouchControls } from './ui/touch.js'
 import {
   Pacer,
@@ -93,9 +93,9 @@ canvas.addEventListener('webglcontextrestored', () => {
 })
 
 const pacer = new Pacer()
-const settings = /** @type {any} */ (
-  createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)) || lowMemoryDevice())
-)
+const weakDevice = mobile || weakGraphics(graphicsName(gl)) || lowMemoryDevice()
+setAnisotropyCap(gl, weakDevice ? 4 : 16)
+const settings = /** @type {any} */ (createSettings(() => app.spec.id, weakDevice))
 const world = new World(gl, settings.quality === 0 || mobile)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
 let aircraft,
@@ -1209,7 +1209,7 @@ function render(ts) {
     // Keep the flight's tile tree and GPU resources for the first visible frame.
     if (!startAreaReady) startAreaReady = menuProgress(world, app.lod, ts)
     if (graphicsReady && startAreaReady && settings.buildings) {
-      buildings ??= new Buildings(gl)
+      buildings ??= new Buildings(gl, weakDevice)
       buildings.prepare(world, cam, settings, cam.pos[1] - ground, [dir.f[0], dir.f[2], f.speed])
     }
     if (app.state === 'loading' && graphicsReady && ts - launchTime > 14000) {
@@ -1239,7 +1239,7 @@ function render(ts) {
     (d, pan) => sound.thunder(d, pan),
   )
   if (settings.buildings || buildings) {
-    buildings ??= new Buildings(gl)
+    buildings ??= new Buildings(gl, weakDevice)
     buildings.prepare(world, cam, settings, app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt, [
       dir.f[0],
       dir.f[2],
@@ -1417,7 +1417,7 @@ startPrograms(gl)
 const sky = new Atmosphere(gl, lowStartup)
 if (!lowStartup) {
   await prepare(0.08)
-  buildings = new Buildings(gl)
+  buildings = new Buildings(gl, weakDevice)
   await prepare(0.12)
 }
 aircraft = new Aircraft(gl, lowStartup)

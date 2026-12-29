@@ -59,8 +59,9 @@ const vert = viewGLSL + buildingVertex
 const frag = viewGLSL + landscapeGLSL + materialsGLSL + photoGLSL + buildingFragment
 
 export class Buildings {
-  constructor(gl) {
+  constructor(gl, lowPower = false) {
     this.gl = gl
+    this.lowPower = lowPower
     this.dials = texture(gl, numerals())
     this.photos = new PhotoAtlas(gl)
     this.distant = new Districts(gl)
@@ -352,7 +353,7 @@ export class Buildings {
       }
     }
     this.distant.prepare(world, cam, q, agl, motion, now, this.tiles)
-    this.photos.prepare(world, cam, q)
+    this.photos.prepare(world, cam, q, this.lowPower)
     // Timber chalets are typical of the Bernese Oberland and the Valais.
     // Houses in the Engadin have thick, pale rendered walls.
     const [lon] = world.grid.geo(cam.pos)
@@ -439,7 +440,7 @@ export class Buildings {
       this.forest.use(uniforms)
       this.forest.set('urbanRange', range * 0.69)
       // Ripples hide single boughs: the reflection only needs closed crowns.
-      const detailRange = mirror ? 1 : q === 2 ? 710 : 365
+      const detailRange = mirror ? 1 : q === 2 ? 710 : this.lowPower ? 240 : 365
       this.forest.set('detailRange', detailRange)
       for (const tile of trees) {
         const far = mirror || Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > detailRange

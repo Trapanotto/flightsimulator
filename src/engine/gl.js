@@ -162,11 +162,17 @@ export function mesh(gl, vertices, indices, layout) {
   }
 }
 const anisotropyCache = new WeakMap()
-function maxAnisotropy(gl) {
+const anisotropyCaps = new WeakMap()
+export function setAnisotropyCap(gl, cap) {
+  anisotropyCaps.set(gl, Math.max(1, cap))
+  anisotropyCache.delete(gl)
+}
+export function anisotropyInfo(gl) {
   if (anisotropyCache.has(gl)) return anisotropyCache.get(gl)
   const ext = gl.getExtension('EXT_texture_filter_anisotropic')
+  const cap = anisotropyCaps.get(gl) ?? 16
   const info = ext
-    ? { ext, level: Math.min(16, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4) }
+    ? { ext, level: Math.min(cap, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4) }
     : null
   anisotropyCache.set(gl, info)
   return info
@@ -180,7 +186,7 @@ export function texture(gl, img) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
-  const aniso = maxAnisotropy(gl)
+  const aniso = anisotropyInfo(gl)
   if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.ext.TEXTURE_MAX_ANISOTROPY_EXT, aniso.level)
   return tex
 }

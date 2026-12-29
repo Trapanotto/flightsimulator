@@ -1,4 +1,5 @@
 import { photoURL } from './photo-url.js'
+import { anisotropyInfo } from '../engine/gl.js'
 
 // The finest terrain tile carries roughly 0.6 m per pixel. Close to the
 // ground, assemble the next one or two photo levels (down to 0.15 m) into
@@ -114,8 +115,9 @@ export class FinePhotos {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
       gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
-    const aniso = gl.getExtension('EXT_texture_filter_anisotropic')
-    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 16)
+    const aniso = anisotropyInfo(gl)
+    if (aniso)
+      gl.texParameterf(gl.TEXTURE_2D, aniso.ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, aniso.level))
     if (t.fine?.under) gl.deleteTexture(t.fine.under)
     t.fine = { tex, level, time: performance.now(), under: t.fine?.tex ?? null }
     this.tiles.add(t)

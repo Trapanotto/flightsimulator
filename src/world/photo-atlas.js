@@ -63,13 +63,30 @@ export class PhotoAtlas {
     this.area = [0, 0, 0, 1]
     this.key = null
   }
-  prepare(world, cam, quality) {
-    if (!quality || !world.drawList?.length) return
+  release() {
+    if (!this.size) return
+    const gl = this.gl
+    gl.activeTexture(gl.TEXTURE0 + photoUnit)
+    gl.bindTexture(gl.TEXTURE_2D, this.tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.activeTexture(gl.TEXTURE0)
+    this.size = 0
+    this.key = null
+    this.area = [0, 0, 0, 1]
+    this.time = -Infinity
+  }
+  prepare(world, cam, quality, lowPower = false) {
+    if (!quality) {
+      this.release()
+      return
+    }
+    if (!world.drawList?.length) return
     const now = performance.now()
-    const cooldown = cam.pos[1] > 1100 ? 750 : 420
+    const cooldown =
+      quality === 1 && lowPower ? (cam.pos[1] > 1100 ? 1250 : 900) : cam.pos[1] > 1100 ? 750 : 420
     if (now - this.time < cooldown) return
-    const size = quality === 2 ? 2048 : 1536,
-      radius = quality === 2 ? 5000 : 3400
+    const size = quality === 2 ? 2048 : lowPower ? 1024 : 1536,
+      radius = quality === 2 ? 5000 : lowPower ? 2800 : 3400
     const unit = 128
     const x = Math.round(cam.pos[0] / unit) * unit,
       z = Math.round(cam.pos[2] / unit) * unit

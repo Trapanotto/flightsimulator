@@ -1,4 +1,4 @@
-import { program } from './gl.js'
+import { anisotropyInfo, program } from './gl.js'
 import { probeLevels, surfaceUnit } from './environment.js'
 
 // Tileable surface maps, rendered once on the GPU at start-up. Red and
@@ -120,8 +120,13 @@ export function surfaceMaps(gl, full) {
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex)
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) + 1, gl.RGBA8, size, size, layers)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-  const aniso = gl.getExtension('EXT_texture_filter_anisotropic')
-  if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8)
+  const aniso = anisotropyInfo(gl)
+  if (aniso)
+    gl.texParameterf(
+      gl.TEXTURE_2D_ARRAY,
+      aniso.ext.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.min(8, aniso.level),
+    )
   let done = false
   return () => {
     if (done) return

@@ -504,7 +504,7 @@ export class CameraResponse {
       })
       this.bind(26, picture.tex)
     }
-    this.finish(u, picture, prev, i, j)
+    this.finish(u, picture, prev, i, j, q)
     this.previous = {
       view: u.view,
       eye: u.eye.slice(),
@@ -518,7 +518,7 @@ export class CameraResponse {
     this.index = j
   }
   // Scattering in the lens, exposure and film response.
-  finish(u, picture, prev, i, j) {
+  finish(u, picture, prev, i, j, q = 1) {
     const gl = this.gl
     const [w, h] = u.viewport
     const bw = Math.max(64, Math.ceil(w / 4)),
@@ -535,7 +535,8 @@ export class CameraResponse {
     this.bind(27, pyramid.tex)
     gl.generateMipmap(gl.TEXTURE_2D)
     let wider = null
-    for (let level = bloomLevels.length - 1; level >= 0; level--) {
+    const maxLevel = q === 2 ? bloomLevels.length - 1 : Math.min(3, bloomLevels.length - 1)
+    for (let level = maxLevel; level >= 0; level--) {
       const next = this.target('halo' + level, Math.max(1, bw >> level), Math.max(1, bh >> level))
       if (wider) this.bind(28, wider.tex)
       this.draw(next, this.spread, {

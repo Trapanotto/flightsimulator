@@ -23,6 +23,9 @@
 }
 
 /* Paint the menu directly from the document, even on a cold GPU. */
+.backdrop-wrap {
+  display: contents;
+}
 .backdrop,
 #hangar::before {
   position: absolute;

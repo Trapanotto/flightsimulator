@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.20** (Dezember 2026) optimiert die **Produktions-Ladezeit und Wiederbesuche auf Smartphones** durch einen versionierten Static-Asset-Service-Worker (`public/sw.js`, nur HTTPS), `powerPreference: 'low-power'` auf Mobilgeräten, Lazy-Loading für versteckte Szenen- und untere Flotten-Bilder, eine `4×` schnellere `128×128`-`fractureTexture`, optimierte `rasterLakes()`-Schleifen und verzögertes `layer.json`.
+Trapanotto Flight Simulator **0.21** (Dezember 2026) senkt den **mobilen Produktions-Transfer auf 1’599 KB (−24 % vs. v0.20, −87 % seit v0.17)** durch **WebP-Hero-Bilder** mit `.jpg`-Fallback, **lazy `seen.bin`** im Terrain-Worker, einen konfigurierbaren **Anisotropie-Deckel (`4×` auf schwachen GPUs/Mobilgeräten)**, VRAM-Freigabe & Skalierung im `PhotoAtlas` sowie `Hoch`-Optimierungen bei Wald-Detailreichweite und Bloom-Stufen.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.20 (Dezember 2026)
+## Stand der Version 0.21 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| WebP-Hero & Lazy `seen.bin` | `public/alpine-valley.webp` (`262 → 95 KB, −64 %`) und `public/alpine-dawn.webp` (`186 → 57 KB, −69 %`) per `<picture>`-Element mit `.jpg`-Fallback (`index.html`, `src/ui/startup.css`). `decode.worker.js` lädt `seen.bin` (`339 KB`) erst bei der ersten Geländekachel statt beim Worker-Start. Service Worker auf `trapanotto-v0.21.0`. |
+| Textur-Bandbreite (`anisotropyInfo`) | `setAnisotropyCap(gl, weakDevice ? 4 : 16)` in `src/engine/gl.js` (auch von `fine-photos.js` und `materials.js` genutzt) reduziert Anisotropie auf Mobilgeräten/schwachen GPUs von `16×`/`8×` auf `4×` (getestet in `tests/gl-perf.test.js`). |
+| Schwache Laptops auf *Hoch* | `PhotoAtlas` (`src/world/photo-atlas.js`): `1024×1024` und längeres Cooldown (`900/1250 ms`) bei `lowPower` auf *Hoch* sowie `release()` beim Wechsel auf *Leistung*. `Buildings` (`src/world/city.js`): `detailRange = 240` (statt `365`) bei `lowPower` auf *Hoch*. `CameraResponse` (`src/engine/camera-response.js`): 4 statt 5 Bloom-Stufen auf *Hoch*. |
+| Messwerte (`DIST_MOBILE_V21`, `390×844` DPR `3`, `dist/`) | **`totalKB`: 1’599 KB** (vorher `2’104 KB`, **−505 KB / −24 %**; vor v0.18 `~12,6 MB`, **−87 %**) · **`32` Requests** · `hasWebp: true`, `hasJpg: false`, `hasSeen: false`, `hasTour: false`. |
+
+## Rückblick auf Version 0.20 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.20** (Dezember 2026) optimiert die **Produktions-Ladezeit und Wiederbesuche auf Smartphones** durch einen versionierten Static-Asset-Service-Worker (`public/sw.js`, nur HTTPS), `powerPreference: 'low-power'` auf Mobilgeräten, Lazy-Loading für versteckte Szenen- und untere Flotten-Bilder, eine `4×` schnellere `128×128`-`fractureTexture`, optimierte `rasterLakes()`-Schleifen und verzögertes `layer.json`.
+
+### Übersicht Version 0.20
 
 | Bereich | Umgesetzte Optimierungen |
 | --- | --- |

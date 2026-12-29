@@ -3,12 +3,15 @@ import { cliffMesh } from './cliff-mesh.js'
 import { readLakes, rasterLakes } from './lakes.js'
 import { limmatChannel } from './limmat.js'
 // Reflection coverage is wider than the network available to lake ferries.
-const lakes = readLakes()
-  .then((seen) => seen.concat(limmatChannel()))
-  .catch((e) => {
-    console.warn('Seen', e)
-    return []
-  })
+// Load seen.bin lazily on the first terrain tile decode instead of at worker boot.
+let lakes = null
+const getLakes = () =>
+  (lakes ??= readLakes()
+    .then((seen) => seen.concat(limmatChannel()))
+    .catch((e) => {
+      console.warn('Seen', e)
+      return []
+    }))
 self.onmessage = async ({ data: { id, buffer, w, h, x, y, z, lowPower } }) => {
   try {
     const header = new Uint8Array(buffer, 0, 2)
@@ -20,7 +23,7 @@ self.onmessage = async ({ data: { id, buffer, w, h, x, y, z, lowPower } }) => {
     const t = decodeTerrain(buffer, w, h)
     const transfers = [t.v.buffer, t.indices.buffer]
     try {
-      t.water = rasterLakes(await lakes, t, x, y, z, w, h, !!lowPower)
+      t.water = rasterLakes(await getLakes(), t, x, y, z, w, h, !!lowPower)
       if (t.water) transfers.push(t.water.pixels.buffer)
     } catch (e) {
       console.warn('Ufermaske', e)
