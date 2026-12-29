@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.18** (Dezember 2026) halbiert bzw. drittelt den Startaufwand auf Mobilgeräten und *Leistung*-Systemen drastisch durch **Lazy Shader-/Asset-Ladung** (ohne 6-MB-`cumulus.bin`, `settlements.bin` oder 30+ nicht benötigte Shader beim Start), ergänzt ein physikalisches **Föhn-/Leewellen-Mikrowetter** in den Alpen und rendert den gesamten Strassen- und Schiffsverkehr über **GPU-Instancing** in maximal 3 Draw-Calls.
+Trapanotto Flight Simulator **0.19** (Dezember 2026) senkt den Startaufwand auf Mobilgeräten und schwachen Laptops auf **7 statt 69 eager Shader-Programme (−90 %)**, verschiebt `Cockpit`, `Airspace`, `FieldLights` und `Aircraft.wet` in Lazy-Initialisierung, verkleinert Seemasken und Lackierungen im *Leistung*-Modus drastisch und komprimiert die Hero-Startbilder um **−44 %**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.18 (Dezember 2026)
+## Stand der Version 0.19 (Dezember 2026)
+
+| Bereich | Umgesetzte Optimierungen |
+| --- | --- |
+| 7-Shader-Mobilstart | `Aircraft` (`src/aircraft/aircraft.js`): `wet`-Shader lazy erst im Regen auf der Piste, Schatten-FBO `512×512` (statt `1024×1024`), Lackierung `1024×1024` (statt `2048×2048`). `FieldLights` (`src/world/airfield.js`): lazy bis `strip.length + 7100 m`, `FieldDetail` > 160 m über Piste übersprungen. `Cockpit` und `Airspace` (`src/main.js`): lazy erst bei Cockpit-Ansicht bzw. aktivem Verkehr/Kondensstreifen. |
+| Schneller Terrain-Worker & Preview | `rasterLakes()` (`src/world/lakes.js`) mit `256 px` statt `512 px` auf `lowPower` (**4× schneller & 4× weniger VRAM**). `decode.worker.js` überspringt `cliffMesh` bei `z < 14`. `World` (`src/world/world.js`): 1 Worker statt bis zu 3, reduzierte Concurrency (`4`/`3`), Preview `maxZ = 11` (statt `13`), Horizont `34 km`, kein `FinePhotos` auf *Leistung*, keine 360°-\`surroundings\`-Downloads im Menü. |
+| Schneller Start-Gate & Hero-Bilder | Kürzere Wartezeiten im Mobil-/*Leistung*-Start (`1,2 s` Area / `2,2 s` LOD / `minLod = 11` bzw. `9` in `src/main.js`). `public/alpine-valley.jpg` + `public/alpine-dawn.jpg` auf `1280 px` q72 komprimiert (**806 KB → 448 KB, −44 %**). |
+| Messwerte (Mobil-Bench `390×844` DPR `3`, SwiftShader, Dev-Fixture) | **`programsMenu`: 7** (statt 69, **−90 %**) · **`programsFlight`: 20** (**−71 %**) · **`tInteractive → tGraphics`: +15 ms** (`18’071 → 18’086 ms`, `quality: 0`). Hinweis: die `~18 s` im ungebündelten Dev-Server stammen aus 202 unminifizierten ESM-Modulen (`~12 MB`), nicht aus Shadern. |
+
+## Rückblick auf Version 0.18 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.18** (Dezember 2026) halbiert bzw. drittelt den Startaufwand auf Mobilgeräten und *Leistung*-Systemen drastisch durch **Lazy Shader-/Asset-Ladung** (ohne 6-MB-`cumulus.bin`, `settlements.bin` oder 30+ nicht benötigte Shader beim Start), ergänzt ein physikalisches **Föhn-/Leewellen-Mikrowetter** in den Alpen und rendert den gesamten Strassen- und Schiffsverkehr über **GPU-Instancing** in maximal 3 Draw-Calls.
+
+### Übersicht Version 0.18
 
 | Bereich | Umgesetzte Neuerungen |
 | --- | --- |

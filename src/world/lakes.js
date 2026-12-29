@@ -72,11 +72,11 @@ export function lakeCandidates(lakes, { west, east, south, north }) {
 // Rasterize in the terrain worker, always from the original rings. Shorelines
 // therefore stay anchored when a parent switches to its detailed children.
 const scratch = new Map()
-export function rasterLakes(lakes, t, x, y, z, w, h) {
+export function rasterLakes(lakes, t, x, y, z, w, h, lowPower = false) {
   const bounds = tileBounds(z, x, y)
   const candidates = lakeCandidates(lakes, bounds)
   if (!candidates.length) return null
-  const size = z >= 16 ? 256 : 512
+  const size = lowPower || z >= 16 ? 256 : 512
   // Include the neighbouring shoreline when it lies just outside this
   // tile. The crop below keeps texture dimensions and UVs unchanged.
   const pad = shoreMargin(size, w, h)

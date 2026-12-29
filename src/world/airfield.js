@@ -126,8 +126,24 @@ function paintedStands(gl) {
   return texture(gl, c)
 }
 export class FieldLights {
-  constructor(gl) {
+  constructor(gl, lowPower = false) {
     this.gl = gl
+    this.lowPower = lowPower
+    this.ready = false
+    this.equipment = null
+    this.pavement = null
+    this.shader = null
+    this.detail = null
+    this.vao = null
+    this.buffer = null
+    this.board = null
+    this.traffic = null
+    if (!lowPower) this.init()
+  }
+  init() {
+    if (this.ready) return
+    this.ready = true
+    const gl = this.gl
     this.equipment = new ApronEquipment(gl)
     this.pavement = program(
       gl,
@@ -153,8 +169,6 @@ export class FieldLights {
     }`,
     )
     this.shader = program(gl, vertex, fragment)
-    this.board = null
-    this.traffic = null
     this.vao = gl.createVertexArray()
     this.buffer = gl.createBuffer()
     this.detail = new FieldDetail(gl, this.buffer)
@@ -168,6 +182,7 @@ export class FieldLights {
     const strip = world.runway,
       gl = this.gl
     if (Math.hypot(cam.pos[0] - strip.x, cam.pos[2] - strip.z) > strip.length + 7100) return
+    if (!this.ready) this.init()
     if (strip !== this.strip) {
       this.strip = strip
       this.list = lightsFor(strip)
@@ -235,7 +250,9 @@ export class FieldLights {
       this.traffic ??= new FieldTrafficDraw(gl)
       this.traffic.draw(world, uniforms, fieldTraffic)
     }
-    this.detail.draw(world, cam, uniforms, this.count)
+    const stripH = world.elevation([strip.x, 0, strip.z])?.h ?? 0
+    if (!(uniforms.lowPower > 0.5 && cam.pos[1] - stripH > 160))
+      this.detail.draw(world, cam, uniforms, this.count)
     this.shader.use(uniforms)
     this.shader.set('runwayBusy', this.runwayBusy)
     gl.bindVertexArray(this.vao)

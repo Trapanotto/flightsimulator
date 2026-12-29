@@ -253,7 +253,7 @@ export class Shape {
     return mesh(gl, new Float32Array(this.v), new Uint32Array(this.i), [3, 3, 4, 2])
   }
 }
-export function createPlane(gl, a, distant = false, variant = 0) {
+export function createPlane(gl, a, distant = false, variant = 0, liverySize = 2048) {
   const body = new Shape(),
     gear = new Shape(),
     rotor = new Shape(),
@@ -756,7 +756,7 @@ export function createPlane(gl, a, distant = false, variant = 0) {
     prop: rotor.build(gl),
     disc: pivots.length ? disc.build(gl) : null,
     pivots,
-    tex: livery(gl, a, 2048, variant),
+    tex: livery(gl, a, liverySize, variant),
   }
 }
 // The wing atlas stores span and chord. Use these coordinates for hinges
@@ -1277,23 +1277,27 @@ void main(){
 const ripples = [-3, -2, -1, 0, 1, 2, 3].map((i) => [0.035 * (((i * 3 + 14) % 7) - 3), 0.09 * i])
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 export class Aircraft {
-  constructor(gl) {
+  constructor(gl, lowPower = false) {
     this.gl = gl
+    this.lowPower = lowPower
+    this.shadowSize = lowPower ? 512 : 1024
+    this.liverySize = lowPower ? 1024 : 2048
     this.shader = program(gl, planeVert, planeFrag)
-    this.wet = program(gl, wetVert, wetFrag)
+    this.wet = lowPower ? null : program(gl, wetVert, wetFrag)
     this.shadow = program(gl, shadowVert, 'out vec4 frag; void main(){frag=vec4(1.);}')
     this.target = gl.createFramebuffer()
     this.mask = gl.createTexture()
+    const mips = Math.round(Math.log2(this.shadowSize)) + 1
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, this.mask)
-    gl.texStorage2D(gl.TEXTURE_2D, 11, gl.R8, 1024, 1024)
+    gl.texStorage2D(gl.TEXTURE_2D, mips, gl.R8, this.shadowSize, this.shadowSize)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.mask, 0)
     this.depth = gl.createTexture()
     gl.activeTexture(gl.TEXTURE8)
     gl.bindTexture(gl.TEXTURE_2D, this.depth)
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1024, 1024)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.shadowSize, this.shadowSize)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -1309,12 +1313,12 @@ export class Aircraft {
         for (const part of ['body', 'gear', 'prop', 'disc']) this.model[part]?.dispose()
         gl.deleteTexture(this.model.tex)
       }
-      this.model = createPlane(gl, a, false, variant)
+      this.model = createPlane(gl, a, false, variant, this.liverySize)
       this.id = a.id
       this.liveryVariant = variant
     } else if (this.liveryVariant !== variant) {
       gl.deleteTexture(this.model.tex)
-      this.model.tex = livery(gl, a, 2048, variant)
+      this.model.tex = livery(gl, a, this.liverySize, variant)
       this.liveryVariant = variant
     }
   }
@@ -1337,7 +1341,7 @@ export class Aircraft {
     if (uniforms.shadowAmount <= 0.001) return uniforms
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target)
-    gl.viewport(0, 0, 1024, 1024)
+    gl.viewport(0, 0, this.shadowSize, this.shadowSize)
     gl.enable(gl.DEPTH_TEST)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -1384,6 +1388,7 @@ export class Aircraft {
     if (!(uniforms.rain > 0.05) || !uniforms.strip || flight.wreck) return
     if (surface > -0.3 || flight.pos[1] - flight.ground > 25) return
     const gl = this.gl
+    this.wet ??= program(gl, wetVert, wetFrag)
     this.wet.use({
       ...uniforms,
       ...rigState(flight),

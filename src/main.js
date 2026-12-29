@@ -95,10 +95,11 @@ const pacer = new Pacer()
 const settings = /** @type {any} */ (
   createSettings(() => app.spec.id, mobile || weakGraphics(graphicsName(gl)) || lowMemoryDevice())
 )
-const world = new World(gl)
+const world = new World(gl, settings.quality === 0 || mobile)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
 let aircraft,
-  cockpit,
+  cockpit = null,
+  airspace = null,
   buildings = null,
   interior = null,
   taxiGuide = null,
@@ -106,6 +107,7 @@ let aircraft,
   plume = null,
   groundEffects = null,
   gates = null
+const ensureCockpit = () => (cockpit ??= new Cockpit(gl))
 const storm = new Storm()
 const traffic = new Traffic()
 let graphicsReady = false
@@ -396,7 +398,7 @@ function moveTo(person, title) {
   app.follow = null
   app.hud = true
   app.showMap = false
-  cockpit.reset()
+  cockpit?.reset()
   yaw = person?.startYaw || 0
   tilt = person?.startTilt ?? (person?.kind === 'cabin' ? -0.078 : 0)
   zoom = 1
@@ -413,7 +415,7 @@ function hasBoarding(f) {
 function transfer(to) {
   if (app.walk?.transfer) return
   const f = app.flight
-  const frame = app.view === 1 ? cockpit.seatedFrame(f) : null
+  const frame = app.view === 1 ? ensureCockpit().seatedFrame(f) : null
   const route = new Boarding(f, app.walk, to, yaw, tilt, zoom, frame)
   const walker = app.walk || (to === 'walk' ? new Walk(f.spec) : new Cabin(f))
   walker.transfer = route
@@ -456,7 +458,7 @@ function operate(id) {
   const f = app.flight
   if (settings.sound) sound.click(id)
   const message = f.systems.operate(id, f)
-  cockpit.next = 0
+  if (cockpit) cockpit.next = 0
   if (id === 'parking' && !f.systems.parking && f.systems.running && app.circuit?.taxi)
     return notify('Parkbremse aus   ·   M  Rollkarte   ·   Z  Rollhilfe', 5200)
   notify(message, 1450)
@@ -488,7 +490,7 @@ function setHover(id, x, y) {
 }
 function pick(e) {
   return app.state === 'flight' && app.view === 1 && app.flight.systems && !e.shiftKey
-    ? cockpit.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+    ? cockpit?.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
     : null
 }
 function keyDown(e) {
@@ -596,18 +598,19 @@ function keyDown(e) {
     if (code === 'KeyV') {
       const entering = app.view !== 1
       app.view = 1
+      const c = ensureCockpit()
       const pedestal = e.shiftKey && !!(app.flight.systems.tbm || app.flight.systems.cj4)
-      cockpit.zoomView = pedestal || cockpit.pedestal || entering || !cockpit.zoomView
-      cockpit.pedestal = pedestal
+      c.zoomView = pedestal || c.pedestal || entering || !c.zoomView
+      c.pedestal = pedestal
       zoom = pedestal ? 1.15 : 1
       tilt = yaw = 0
-      cockpit.head = [0, 0, 0]
+      c.head = [0, 0, 0]
       notify('')
       setHover(null)
       return
     }
     if (code === 'KeyR') {
-      cockpit.reset()
+      cockpit?.reset()
       setHover(null)
       tilt = yaw = 0
       zoom = 1
@@ -709,7 +712,7 @@ canvas.addEventListener('pointerdown', (e) => {
   setHover(null)
   canvas.setPointerCapture(e.pointerId)
   app.drag = {
-    seat: seat ? cockpit.head : null,
+    seat: seat ? ensureCockpit().head : null,
     x: e.clientX,
     y: e.clientY,
     dx: 0,
@@ -742,7 +745,7 @@ canvas.addEventListener('pointermove', (e) => {
     return
   }
   if (d.seat) {
-    cockpit.head = [
+    ensureCockpit().head = [
       clamp(d.seat[0] + (e.clientX - d.x) * 0.0007, -0.22, 0.22),
       clamp(d.seat[1] - (e.clientY - d.y) * 0.00055, -0.115, 0.14),
       d.seat[2],
@@ -765,7 +768,7 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     if (e.shiftKey && app.view === 1 && app.flight.systems) {
-      cockpit.head[2] = clamp(cockpit.head[2] + e.deltaY * 0.00032, -0.17, 0.18)
+      ensureCockpit().head[2] = clamp(cockpit.head[2] + e.deltaY * 0.00032, -0.17, 0.18)
       return
     }
     if (app.state === 'flight' && !app.drag && !e.ctrlKey && !e.metaKey) {
@@ -859,14 +862,18 @@ function simulate(dt, ts) {
       if (f.onGround) f.pos[1] = surface.h + f.spec.clearance - (f.systems?.compression ?? 0)
       if (app.place.custom && !app.start) f.pos[1] = Math.max(2100, ground.h + 1420)
     }
+    const fastLaunch = settings.quality === 0 || mobile
+    const areaWait = fastLaunch ? 1200 : 4000
+    const lodWait = fastLaunch ? 2200 : 5500
+    const minLod = app.start ? (fastLaunch ? 11 : 13) : fastLaunch ? 9 : 10
     if (
       app.state === 'loading' &&
       graphicsReady &&
       world.ready &&
       ground &&
-      (startAreaReady || ts - launchTime > 4000) &&
-      ((f.onGround ? (world.visibleSurface(f.pos)?.z ?? 0) : ground.z) >= (app.start ? 13 : 10) ||
-        ts - launchTime > 5500)
+      (startAreaReady || ts - launchTime > areaWait) &&
+      ((f.onGround ? (world.visibleSurface(f.pos)?.z ?? 0) : ground.z) >= minLod ||
+        ts - launchTime > lodWait)
     ) {
       app.state = 'flight'
       ui.refresh()
@@ -1029,7 +1036,7 @@ function cameras(aspect, dt) {
               : 'Zurück im Cockpit',
         )
         if (!transit.target)
-          return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
+          return { cam: ensureCockpit().camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
       }
       return { cam, dir }
     }
@@ -1064,7 +1071,8 @@ function cameras(aspect, dt) {
   // Keep the same chase frame through the first steep turn, touchdown and
   // other views. Mouse look is relative to that frame and never feeds back.
   app.follow = follow(app.follow, dir, dt)
-  if (app.view === 1) return { cam: cockpit.camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
+  if (app.view === 1)
+    return { cam: ensureCockpit().camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
   if (app.view === 6) {
     // The film camera follows the aircraft's real pose.
     const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
@@ -1147,7 +1155,7 @@ function render(ts) {
       settings.hour = (settings.hour + (dt * 20) / 3600) % 24
     }
   }
-  if (menu && (ts < nextMenuUpdate || (app.view === 1 && !cockpit))) {
+  if (menu && (ts < nextMenuUpdate || (!graphicsReady && app.view === 1 && !cockpit))) {
     requestAnimationFrame(render)
     return
   }
@@ -1193,7 +1201,7 @@ function render(ts) {
     ground,
     app.plan ? app.circuit.path.dest : null,
     inMenu && !startAreaReady,
-    inMenu && startAreaReady,
+    inMenu && startAreaReady && !lowStartup,
   )
   if (inMenu) {
     // No scene draw, scripted aircraft motion or engine sound behind the static menu.
@@ -1249,8 +1257,9 @@ function render(ts) {
     },
     app.circuit?.fieldTraffic,
   )
-  if (!replay) {
+  if (!replay && (settings.traffic || settings.trails)) {
     traffic.update(f, dir, now, settings, heightAt)
+    airspace ??= new Airspace(gl)
     airspace.draw(traffic, cam, uniforms)
   }
   if (settings.roadTraffic || settings.ships) {
@@ -1301,9 +1310,9 @@ function render(ts) {
   sky.overlay(uniforms, inside, f.speed, cockpit)
   if (app.walk && !replay) {
     interior ??= new Interior(gl)
-    interior.draw(app, cam, uniforms, dir, cockpit, ts)
+    interior.draw(app, cam, uniforms, dir, ensureCockpit(), ts)
   }
-  if (inside) cockpit.draw(app, uniforms, dir, ts)
+  if (inside) ensureCockpit().draw(app, uniforms, dir, ts)
   sky.optics.finish(uniforms, settings.quality)
   if (replay) {
     requestAnimationFrame(render)
@@ -1410,14 +1419,16 @@ if (!lowStartup) {
   buildings = new Buildings(gl)
   await prepare(0.12)
 }
-aircraft = new Aircraft(gl)
-if (!lowStartup) await prepare(0.18)
-cockpit = new Cockpit(gl)
-const lights = new FieldLights(gl)
+aircraft = new Aircraft(gl, lowStartup)
+if (!lowStartup) {
+  await prepare(0.18)
+  cockpit = new Cockpit(gl)
+}
+const lights = new FieldLights(gl, lowStartup)
 const flightObstacles = new ObstacleScene(),
   footObstacles = new ObstacleScene()
-const airspace = new Airspace(gl)
 if (!lowStartup) {
+  airspace = new Airspace(gl)
   interior = new Interior(gl)
   await prepare(0.22)
   taxiGuide = new TaxiGuide(gl)

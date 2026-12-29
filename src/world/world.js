@@ -42,8 +42,9 @@ function shoreTexture(gl, { size, pixels }) {
   return tex
 }
 export class World {
-  constructor(gl) {
+  constructor(gl, lowPower = false) {
     this.gl = gl
+    this.lowPower = lowPower
     this.stream = stream
     /** @type {any} */
     this.runway = null
@@ -63,7 +64,7 @@ export class World {
     this._tileVec = new Float32Array(4)
     // Decode mesh and shoreline together, outside the render loop. The network
     // still has one shared quota, independent of the number of CPU workers.
-    const count = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
+    const count = lowPower ? 1 : clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
     const createWorkerSlot = () => {
       const worker = new Worker(new URL('./decode.worker.js', import.meta.url), { type: 'module' })
       /** @type {{ worker: Worker, load: number, jobs: Set<number> }} */
@@ -136,7 +137,10 @@ export class World {
       slot.load++
       slot.jobs.add(id)
       this.pending.set(id, { resolve, reject })
-      slot.worker.postMessage({ id, buffer, w: t.w, h: t.h, x: t.x, y: t.y, z: t.z }, [buffer])
+      slot.worker.postMessage(
+        { id, buffer, w: t.w, h: t.h, x: t.x, y: t.y, z: t.z, lowPower: this.lowPower },
+        [buffer],
+      )
     })
   }
   async load(t) {
@@ -250,11 +254,13 @@ export class World {
   pump() {
     if ((stream.blocked || stream.cooldown) && (!stream.disk || stream.disk.unavailable)) return
     const warming = this.preview && !stream.paced
-    while (this.active < (warming ? 10 : 5) && this.queue.length) {
+    const maxMesh = warming ? (this.lowPower ? 6 : 10) : this.lowPower ? 4 : 5
+    const maxPhoto = stream.paced ? 2 : warming ? (this.lowPower ? 5 : 8) : this.lowPower ? 3 : 5
+    while (this.active < maxMesh && this.queue.length) {
       const t = this.queue.shift()
       if (!t.gpu && !t.loading && t.last === this.frame) this.load(t)
     }
-    while (this.activePhotos < (stream.paced ? 2 : warming ? 8 : 5) && this.photos.length) {
+    while (this.activePhotos < maxPhoto && this.photos.length) {
       const t = this.photos.shift()
       if (!t.tex && !t.picture && t.last === this.frame) this.loadPhoto(t)
     }
@@ -271,13 +277,14 @@ export class World {
     const [lng, lat] = grid.geo(cam.pos)
     const approach = destination && Math.hypot(destination.x - px, destination.z - pz) < 8000
     this.arrival = approach ? destination : null
-    const horizon = [42000, 59000, 77000][quality] * (stream.mode === 'eco' ? 0.76 : 1)
+    const horizon =
+      [this.lowPower ? 34000 : 42000, 59000, 77000][quality] * (stream.mode === 'eco' ? 0.76 : 1)
     const threshold = Math.max(
       preview ? 0.59 : 0,
       [1.02, 0.59, 0.434][quality] * clamp(cam.tan / 0.415, 0.58, 1.5),
     )
     const minZ = 9,
-      maxZ = preview ? 13 : [14, 16, 17][quality]
+      maxZ = preview ? (quality === 0 ? 11 : 13) : [14, 16, 17][quality]
     const half = Math.atan(cam.tan * Math.max(1, cam.aspect)) + 0.12
     const back = Math.cos(half)
     const list = [],
@@ -413,7 +420,7 @@ export class World {
     }
     this.roots.forEach(collect)
     this.drawList.sort((a, b) => a.priority - b.priority)
-    if (!preview && !surroundings) this.fine.update(this, cam, quality, now)
+    if (!preview && !surroundings && quality > 0) this.fine.update(this, cam, quality, now)
     this.missingImages = this.drawList.reduce((n, t) => n + Number(!t.tex), 0)
   }
   coverage(strip) {
