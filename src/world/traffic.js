@@ -12,7 +12,7 @@ const spacing = period * 0.5
 const density = [0.76, 0.88, 1, 1, 0.94, 1, 0.97]
 
 export function condensation(f, weather) {
-  if (f.crashed || f.onGround || !f.spec.thrust || !f.systems.running || f.speed < 48) return 0
+  if (f.crashed || f.onGround || !f.spec.thrust || !f.systems?.running || f.speed < 48) return 0
   const altitude = f.pos[1]
   const jet = f.spec.id === 'liner' || f.spec.id === 'jet'
   const floor = [8030, 7730, 7420, 7160, 7560, 7000, 7280][weather] + (jet ? 0 : 415)

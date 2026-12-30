@@ -1,4 +1,3 @@
-import { instruments } from '../aircraft/fleet-systems.js'
 import { fleetMenu, skyMenu, conditions, hours, navigateChoices } from './flight-menu.js'
 import {
   DEFAULT_KEYBINDS,
@@ -9,11 +8,10 @@ import {
 import { touchText } from './touch-text.js'
 import { icon } from './icons.js'
 import { port, standAt, apronAircraft } from '../flight/airport-spots.js'
-import { switches } from '../aircraft/systems.js'
+import { switches } from '../aircraft/switch-defs.js'
 import { places, airports, weatherNames, clock } from '../flight/data.js'
 import { departurePicker } from './departure-picker.js'
 import { startModes as starts } from '../flight/departures.js'
-import { FAILURE_DEFS } from '../flight/failures.js'
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 /** @type {HTMLDialogElement} */
@@ -54,6 +52,10 @@ export function interfaceUI(app) {
   const deps = { open, close, home, resume, restart, refresh }
   let realCareer = null
   let careerLoading = null
+  let failureDefs = null
+  let failuresLoading = null
+  const loadFailureDefs = () =>
+    (failuresLoading ??= import('../flight/failures.js').then((m) => (failureDefs = m.FAILURE_DEFS)))
   const loadCareer = () =>
     (careerLoading ??= import('./career-ui.js').then(
       (m) => (realCareer = m.careerControls(app, panel, deps)),
@@ -279,7 +281,7 @@ export function interfaceUI(app) {
     if (app.state !== 'flight') $('toast').classList.remove('below-nav')
     $('flightbar').hidden = app.state !== 'flight' || !app.hud
     $('instruments').hidden =
-      menu || app.state === 'impact' || (app.state === 'ended' && !!app.flight.wreck)
+      menu || app.state === 'impact' || (app.state === 'ended' && !!app.flight?.wreck)
   }
   const choose = (place, start = 0, practice = false, apron = false) => {
     close()
@@ -978,15 +980,22 @@ export function interfaceUI(app) {
       })
     }
     el('p', 'log-sub', panel, 'Gezielt für das Notfalltraining im aktuellen Flug auslösen:')
-    for (const def of Object.values(FAILURE_DEFS)) {
-      const canUse = Boolean(fm?.applicable(def.id, f) && !fm.active.has(def.id))
-      const btn = action(stack, `${def.severity === 'warning' ? '⚠ ' : '• '}${def.title}`, () => {
-        const ev = fm?.trigger(def.id, f, f.time)
-        if (ev) notify(`${ev.title} · ${ev.advice}`, 5500)
-        emergencies(back)
+    if (!failureDefs) {
+      el('p', 'note', panel, 'Störungen werden geladen …')
+      void loadFailureDefs().then(() => {
+        if (panel.open) emergencies(back)
       })
-      btn.title = def.advice
-      btn.disabled = !canUse
+    } else {
+      for (const def of Object.values(failureDefs)) {
+        const canUse = Boolean(fm?.applicable(def.id, f) && !fm.active.has(def.id))
+        const btn = action(stack, `${def.severity === 'warning' ? '⚠ ' : '• '}${def.title}`, () => {
+          const ev = fm?.trigger(def.id, f, f.time)
+          if (ev) notify(`${ev.title} · ${ev.advice}`, 5500)
+          emergencies(back)
+        })
+        btn.title = def.advice
+        btn.disabled = !canUse
+      }
     }
     action(panel, 'Zurück', back, true)
   }
@@ -1434,7 +1443,7 @@ export function interfaceUI(app) {
       app.checklist = false
     }
     const next = items.findIndex((row) => !row[2])
-    const panelControls = instruments(f).controls
+    const panelControls = f.systems.panelControls(f)
     for (const [i, [text, id, done]] of items.entries()) {
       const row = el('div', done ? 'checked' : i === next ? 'current' : '', box)
       el('span', '', row, text)

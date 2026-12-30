@@ -1,5 +1,3 @@
-import { fmsHints } from './flight/fms.js'
-import { instruments as fleetInstruments } from './aircraft/fleet-systems.js'
 import { startPrograms, finishPrograms, setAnisotropyCap } from './engine/gl.js'
 import {
   Pacer,
@@ -10,17 +8,24 @@ import {
   weakGraphics,
 } from './engine/pacing.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
-import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } from './engine/math.js'
-import { cj4Hints } from './aircraft/cj4-systems.js'
-import { tbmHints } from './aircraft/tbm.js'
-import { c172Hints } from './aircraft/c172-systems.js'
+import {
+  clamp,
+  sub,
+  add,
+  mul,
+  basis,
+  modelMatrix,
+  orient,
+  localGrid,
+  damp,
+  RAD,
+} from './engine/math.js'
 import { apronStart, localPosition } from './world/apron-layout.js'
 import { World } from './world/world.js'
 import { detailViews, inspectCamera } from './flight/inspection.js'
 import { places, fleet, launch } from './flight/data.js'
 import { Traffic } from './world/traffic.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
-import { Flight } from './flight/flight.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
@@ -28,8 +33,8 @@ import { interfaceUI, notify } from './ui/ui.js'
 import { runway, landingReport } from './world/runway.js'
 import { apronAircraft } from './flight/airport-spots.js'
 import { incompleteApproach } from './flight/approach.js'
-import { follow } from './flight/aerobatics.js'
-import { keyCommands, switches } from './aircraft/systems.js'
+import { follow } from './flight/follow-camera.js'
+import { keyCommands } from './aircraft/switch-defs.js'
 
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
@@ -157,12 +162,80 @@ const loadObstacles = () =>
   }))
 let storm = null,
   stormLoading = null,
+  FlightClass = null,
+  flightLoading = null,
   LandingRecorderClass = null,
   careerLoading = null,
   voyageMod = null,
   voyageLoading = null,
   CircuitClass = null,
   circuitLoading = null
+const loadFlight = () =>
+  (flightLoading ??= import('./flight/flight.js').then((m) => (FlightClass = m.Flight)))
+function menuFlightStub(spec, spot, start = 0) {
+  const onGround = start === 1 || start === 3
+  return /** @type {any} */ ({
+    spec,
+    onGround,
+    speed: 0,
+    airspeed: 0,
+    indicated: 0,
+    gamma: start === 2 ? -0.058 : 0,
+    throttle: 0,
+    pos: [0, spot.alt + (onGround ? spec.clearance : 0), 0],
+    heading: spot.heading * RAD,
+    pitch: 0,
+    roll: 0,
+    pitchRate: 0,
+    rollRate: 0,
+    trim: 0,
+    time: 0,
+    distance: 0,
+    touchdown: null,
+    stall: false,
+    crashed: false,
+    wreck: null,
+    gear: !!start || !spec.retract,
+    gearPos: +(!!start || !spec.retract),
+    flaps: 0,
+    vs: 0,
+    alpha: 0,
+    beta: 0,
+    yawRate: 0,
+    dynamics: null,
+    ground: spot.alt - (onGround ? 0 : start === 2 ? 225 : 1200),
+    landed: false,
+    load: 1,
+    spin: 0,
+    systems: null,
+    failures: null,
+    _stub: true,
+  })
+}
+function applyApronStand(f) {
+  if (app.start) f.heading = world.runway.heading
+  const stand = app.apron && app.start === 3 && apronAircraft(app.spec) && apronStart(world.runway.code)
+  if (stand) {
+    const [x, z] = localPosition(world.runway, stand.along, stand.side)
+    f.pos[0] = x
+    f.pos[2] = z
+    f.heading += stand.turn
+  }
+}
+function hydrateFlight() {
+  if (!FlightClass || !app.flight?._stub) return
+  const prevGround = app.flight.ground
+  const prevY = app.flight.pos[1]
+  const f = new FlightClass(app.spec, app.spot, app.start)
+  f.ground = prevGround
+  if (f.onGround) f.pos[1] = prevGround + f.spec.clearance - (f.systems?.compression ?? 0)
+  else if (app.place.custom && !app.start) f.pos[1] = prevY
+  applyApronStand(f)
+  app.flight = f
+  traffic.reset(f, now)
+  if (ShowcaseClass) app.showcase = new ShowcaseClass(f, app.start)
+  ensureFlightModes()
+}
 const loadStorm = () =>
   (stormLoading ??= import('./engine/storm.js').then((m) => (storm ??= new m.Storm())))
 const loadCareerMod = () =>
@@ -176,18 +249,21 @@ const loadCircuitMod = () =>
 function ensureFlightModes() {
   if (!storm) void loadStorm()
   if (!LandingRecorderClass) void loadCareerMod()
+  if (app.plan && !app.circuit && !voyageMod) void loadVoyageMod()
+  if (!app.plan && app.practice && !app.circuit && !CircuitClass) void loadCircuitMod()
+  if (!app.flight || app.flight._stub) return
   if (app.plan && !app.circuit) {
     if (voyageMod) {
       app.circuit = new voyageMod.Voyage(app.plan, app.flight, world.grid)
       world.runway = app.circuit.strip
-      app.flight.systems.mapZoom = 10
+      if (app.flight.systems) app.flight.systems.mapZoom = 10
       app.landing = LandingRecorderClass ? new LandingRecorderClass(app.circuit.path.dest) : null
-    } else void loadVoyageMod()
+    }
   } else if (!app.plan && app.practice && !app.circuit) {
     if (CircuitClass) {
       app.circuit = new CircuitClass(world.runway, app.apron)
-      app.flight.systems.mapZoom = 10
-    } else void loadCircuitMod()
+      if (app.flight.systems) app.flight.systems.mapZoom = 10
+    }
   }
   if (!app.landing && LandingRecorderClass) {
     app.landing = new LandingRecorderClass(
@@ -197,6 +273,7 @@ function ensureFlightModes() {
 }
 function loadFlightScene() {
   return (flightSceneLoading ??= Promise.all([
+    loadFlight(),
     loadSky(),
     loadWeather(),
     loadAircraft(),
@@ -209,6 +286,7 @@ function loadFlightScene() {
     app.plan ? loadVoyageMod() : null,
     !app.plan && app.practice ? loadCircuitMod() : null,
   ]).then(async () => {
+    hydrateFlight()
     const lateBatch = graphicsReady
     if (lateBatch) startPrograms(gl)
     if (!sky && SkyClass) sky = new SkyClass(gl, lowStartup)
@@ -559,10 +637,12 @@ function reset() {
   if (app.atc) app.atc.reset()
   else if (AtcClass) app.atc = new AtcClass()
   aircraft?.resetDamage()
-  app.flight = new Flight(app.spec, spot, app.start)
+  app.flight = FlightClass
+    ? new FlightClass(app.spec, spot, app.start)
+    : menuFlightStub(app.spec, spot, app.start)
   world.runway = runway(world.grid, app.place.airport)
   app.circuit = app.plan
-    ? voyageMod
+    ? voyageMod && !app.flight._stub
       ? new voyageMod.Voyage(app.plan, app.flight, world.grid)
       : (void loadVoyageMod(), null)
     : app.practice
@@ -582,15 +662,8 @@ function reset() {
           ui.challenges.splitsFor(app.challengeCourse.id, app.spec.id),
         )
       : null
-  if (app.circuit) app.flight.systems.mapZoom = 10
-  if (app.start) app.flight.heading = world.runway.heading
-  const stand = app.apron && app.start === 3 && apronAircraft(app.spec) && apronStart(world.runway.code)
-  if (stand) {
-    const [x, z] = localPosition(world.runway, stand.along, stand.side)
-    app.flight.pos[0] = x
-    app.flight.pos[2] = z
-    app.flight.heading += stand.turn
-  }
+  if (app.circuit && app.flight.systems) app.flight.systems.mapZoom = 10
+  applyApronStand(app.flight)
   traffic.reset(app.flight, now)
   app.showcase = ShowcaseClass ? new ShowcaseClass(app.flight, app.start) : null
   startAreaReady = false
@@ -782,6 +855,7 @@ function jump() {
 }
 function operate(id) {
   const f = app.flight
+  if (!f?.systems) return
   if (settings.sound) sound.click(id)
   const message = f.systems.operate(id, f)
   if (cockpit) cockpit.next = 0
@@ -797,18 +871,7 @@ function setHover(id, x, y) {
   canvas.style.cursor = id ? 'pointer' : ''
   hint.hidden = !id
   if (id) {
-    const entry = switches.find((s) => s[0] === id)
-    const fleetHint = id.startsWith('fleet-')
-      ? fleetInstruments(app.flight).controls.find((b) => b.id === id)?.hint
-      : null
-    hint.textContent = entry
-      ? entry[2] + '   ·   ' + entry[3]
-      : (fleetHint ??
-        fmsHints[id] ??
-        tbmHints[id] ??
-        c172Hints[id] ??
-        cj4Hints[id] ??
-        'Kartenmassstab ändern')
+    hint.textContent = app.flight?.systems?.controlHint(id, app.flight) ?? 'Kartenmassstab ändern'
     const half = Math.min(206, innerWidth / 2 - 8)
     hint.style.left = clamp(x, half, innerWidth - half) + 'px'
     hint.style.top = (y < 92 ? y + 18 : y - 65) + 'px'
@@ -1213,6 +1276,8 @@ function simulate(dt, ts) {
       app.state === 'loading' &&
       graphicsReady &&
       flightSceneReady &&
+      app.flight &&
+      !app.flight._stub &&
       world.ready &&
       ground &&
       sky &&
@@ -1600,7 +1665,7 @@ function render(ts) {
     cam,
     settings.quality,
     ground,
-    app.plan ? app.circuit.path.dest : null,
+    app.plan && app.circuit ? app.circuit.path.dest : null,
     inMenu && !startAreaReady,
     inMenu && startAreaReady && !lowStartup,
   )

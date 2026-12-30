@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.46** (Dezember 2026) stellt **`GroundCover`** auf echtes **2-Pass-State-Batching** um (alle Kontaktschatten in einem `BLEND`-Pass, danach alle opaken Halme/Farne/Steine in einem Pass) und beseitigt per-Frame-Allokationen in **`Quays`**, **`SurfaceTraffic`**, **`forestShader`** und **`FieldTrafficDraw`**; **`tsconfig.strict.json`** wächst auf **56 strikte Module**.
+Trapanotto Flight Simulator **0.47** (Dezember 2026) verschiebt **`Flight`**, **`AircraftSystems`** (`systems.js` + alle 9 Flugzeug-Avionikmodule), **`aerobatics.js`/`rigid-flight.js`** und **`failures.js`** aus dem mobilen Initial-Startpfad: **erstmals unter 500 KB raw und unter 70 KB JS gzip** (**`491 KB raw / 365 KB gz`**, **`js: 69 KB gz`**, `41` Requests).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.46 (Dezember 2026)
+## Stand der Version 0.47 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobiler Initial-Transfer (`390×844` Produktion) | **`491 KB raw / 365 KB gz`** (`41` Requests; `html: 2 KB gz`, `css: 10 KB gz`, `woff2: 70 KB`, **`js: 69 KB gz`** statt `100 KB gz` → **−31 % JS gzip** in einem Sprint, `webp: 212 KB`). Statischer `main-*.js`-Graph: **`232.80 → 150.09 KB raw`** / **`95.34 → 64.31 KB gz`** (**−32.5 %**). |
+| Lazy `Flight` & `AircraftSystems` (`src/main.js`, `src/aircraft/systems.js`, `src/aircraft/switch-defs.js`) | `switches`/`keyCommands` in `switch-defs.js` (striktes TS, re-exportiert aus `systems.js`). `panelControls(f)` und `controlHint(id, f)` auf `AircraftSystems`. `menuFlightStub()` + `hydrateFlight()` verschieben `flight.js` (`17.99 KB / 7.92 KB gz`) und `systems.js` (`63.72 KB / 23.65 KB gz`) in `loadFlightScene()`. Null-Guard `f.systems?.running` in `traffic.js`. |
+| `follow-camera.js` & Lazy `FAILURE_DEFS` (`src/flight/follow-camera.js`, `src/ui/ui.js`) | `follow()` aus `aerobatics.js` extrahiert (re-exportiert; striktes TS → **`58` strikte Module**), kappt die Kante zu `rigid-flight.js`/`performance.js`. `ui.js` lädt `FAILURE_DEFS` erst beim Öffnen des Notfall-Dialogs und nutzt `f.systems.panelControls(f)`. Service Worker auf `trapanotto-v0.47.0`. |
+| Verifikation | `format`/`lint`/`typecheck` (`58` strikte Module), `npm test`, `MOBILE_DIST_V47`, `touch-test` PASS, `startup-test` PASS (`1088–2169 ms`, inkl. Linkskurve & Rückkehr). |
+
+## Rückblick auf Version 0.46 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.46** (Dezember 2026) stellt **`GroundCover`** auf echtes **2-Pass-State-Batching** um (alle Kontaktschatten in einem `BLEND`-Pass, danach alle opaken Halme/Farne/Steine in einem Pass) und beseitigt per-Frame-Allokationen in **`Quays`**, **`SurfaceTraffic`**, **`forestShader`** und **`FieldTrafficDraw`**; **`tsconfig.strict.json`** wächst auf **56 strikte Module**.
+
+### Übersicht Version 0.46
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

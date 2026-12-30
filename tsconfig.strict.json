@@ -5,6 +5,7 @@
   },
   "include": [
     "src/types.d.ts",
+    "src/aircraft/switch-defs.js",
     "src/audio/atc-radio.js",
     "src/audio/callouts.js",
     "src/audio/engine-loops.js",
@@ -30,6 +31,7 @@
     "src/flight/failures.js",
     "src/flight/flight-controls.js",
     "src/flight/fms.js",
+    "src/flight/follow-camera.js",
     "src/flight/gamepad.js",
     "src/flight/head-physics.js",
     "src/flight/inspection.js",

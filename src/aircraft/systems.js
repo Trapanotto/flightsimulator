@@ -1,29 +1,16 @@
 import { seaLevelPressure } from '../flight/pressure.js'
-import { Turboprop, tbmAction } from './tbm.js'
-import { SkyhawkSystems } from './c172-systems.js'
-import { CitationSystems } from './cj4-systems.js'
-import { createSystems } from './fleet-systems.js'
+import { Turboprop, tbmAction, tbmHints } from './tbm.js'
+import { SkyhawkSystems, c172Hints } from './c172-systems.js'
+import { CitationSystems, cj4Hints } from './cj4-systems.js'
+import { createSystems, instruments as fleetInstruments } from './fleet-systems.js'
 import { fleetChecklist } from './fleet-checklist.js'
-import { Navigator } from '../flight/fms.js'
+import { Navigator, fmsHints } from '../flight/fms.js'
 import { clamp, damp } from '../engine/math.js'
+import { switches, keyCommands } from './switch-defs.js'
+export { switches, keyCommands }
 
 // Shared game systems with per-aircraft equipment and engine profiles. Switches and keyboard actions pass
 // through the same interlocks. Flight state is independent of the active view.
-export const switches = [
-  ['master', 'BATT', 'Batterie', '1'],
-  ['fuel', 'FUEL', 'Kraftstoffventil', '2'],
-  ['engine', 'ENG', 'Triebwerk', '3'],
-  ['avionics', 'AVIO', 'Avionik', '4'],
-  ['nav', 'NAV', 'Positionslichter', '5'],
-  ['landing', 'LDG', 'Landescheinwerfer', '6'],
-  ['panel', 'INST', 'Instrumentenlicht', '7'],
-  ['parking', 'PARK', 'Parkbremse', '8'],
-  ['gear', 'GEAR', 'Fahrwerk', 'G'],
-  ['flaps', 'FLAP', 'Klappenstufe', 'F'],
-]
-export const keyCommands = Object.fromEntries(
-  switches.map(([id, , , key]) => [(isNaN(+key) ? 'Key' : 'Digit') + key, id]),
-)
 // Simulated capacity, maximum hourly consumption, start time and speed indication.
 export const profiles = {
   falcon: [1106, 264, 3.2, 360, 'PROP'],
@@ -73,6 +60,23 @@ export class AircraftSystems {
     }
     if (!this.has('flaps')) this.flapPosition = 0
     this.fleet = createSystems(this, start, lever)
+  }
+  panelControls(f) {
+    return fleetInstruments(f).controls
+  }
+  controlHint(id, f) {
+    const entry = switches.find((s) => s[0] === id)
+    const fleetHint = id.startsWith('fleet-')
+      ? fleetInstruments(f).controls.find((b) => b.id === id)?.hint
+      : null
+    return entry
+      ? entry[2] + '   ·   ' + entry[3]
+      : (fleetHint ??
+          fmsHints[id] ??
+          tbmHints[id] ??
+          c172Hints[id] ??
+          cj4Hints[id] ??
+          'Kartenmassstab ändern')
   }
   has(id) {
     if (id === 'gear') return this.spec.retract
