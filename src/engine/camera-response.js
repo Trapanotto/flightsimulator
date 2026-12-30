@@ -150,10 +150,17 @@ void main(){
 // Walk back up the pyramid. Each level adds its own, narrower halo.
 const spread = `
 uniform highp sampler2D pyramid,wider;
-uniform float level,share,first;
+uniform float level,share,first,fast;
 in vec2 uv;out vec4 frag;
 vec3 tent(highp sampler2D map,vec2 tc,float lod){
  vec2 o=1./vec2(textureSize(map,int(lod)));
+ if(fast>.5){
+   vec2 h=o*.5;
+   return .25*(textureLod(map,tc+vec2(-h.x,-h.y),lod).rgb+
+     textureLod(map,tc+vec2(h.x,-h.y),lod).rgb+
+     textureLod(map,tc+vec2(-h.x,h.y),lod).rgb+
+     textureLod(map,tc+vec2(h.x,h.y),lod).rgb);
+ }
  vec3 c=textureLod(map,tc,lod).rgb*4.;
  for(int i=0;i<4;i++){
    vec2 k=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.);
@@ -305,6 +312,43 @@ export class CameraResponse {
     this._halfExtent = [0, 0]
     this._pixel = [0, 0]
     this._pace = [0, 0]
+    this._halfU = { depthMap: 7, nearMap: 11 }
+    this._occU = {
+      halfMap: 25,
+      lens: null,
+      extent: this._halfExtent,
+      lamp: null,
+      slices: 2,
+      marches: 5,
+      phase: 0,
+      day: 0,
+    }
+    this._smoothU = { halfMap: 25, source: 26 }
+    this._now = { view: null, eye: null, pose: null, pos: null }
+    this._motionU = {
+      lens: null,
+      lastLens: null,
+      depthMap: 7,
+      nearMap: 11,
+      worldTurn: null,
+      worldShift: null,
+      nearTurn: null,
+      nearShift: null,
+    }
+    this._blockU = { motionMap: 28, pace: this._pace, spreadBlocks: 0 }
+    this._blurU = {
+      source: 26,
+      motionMap: 28,
+      blockMap: 27,
+      pace: this._pace,
+      extent: this._extent,
+      taps: 8,
+      phase: 0,
+    }
+    this._extractU = { source: 26, landscape: 6, night: 0, pixel: this._pixel }
+    this._spreadU = { pyramid: 27, wider: 28, level: 0, share: 0, first: 0, fast: 0 }
+    this._meterU = { pyramid: 27, priorMeter: 28, night: 0, resetMeter: 0, adapt: 0 }
+    this._devU = { source: 26, halo: 27, meterMap: 28, night: 0 }
   }
   bind(unit, texture) {
     const gl = this.gl
@@ -459,19 +503,20 @@ export class CameraResponse {
     const prev = this.previous
     const history = this.target('scene' + j, w, h)
     const result = this.target('scene' + i, w, h)
-    const lens = { lens: u.lens, lastLens: prev?.lens ?? u.lens }
-    const now = { view: u.view, eye: u.eye, ...own }
+    const now = this._now
+    now.view = u.view
+    now.eye = u.eye
+    now.pose = own?.pose
+    now.pos = own?.pos
     const ground = prev ? worldMotion(now, prev) : still
     const near = prev?.pose && own?.pose ? rigidMotion(now, prev) : still
-    const motion = {
-      ...lens,
-      depthMap: 7,
-      nearMap: 11,
-      worldTurn: ground.turn,
-      worldShift: ground.shift,
-      nearTurn: near.turn,
-      nearShift: near.shift,
-    }
+    const motion = this._motionU
+    motion.lens = u.lens
+    motion.lastLens = prev?.lens ?? u.lens
+    motion.worldTurn = ground.turn
+    motion.worldShift = ground.shift
+    motion.nearTurn = near.turn
+    motion.nearShift = near.shift
     const day = clamp(u.light * (1 - u.night) * (1 - 0.75 * u.rain) * (1 - 0.55 * u.cover))
     const dt = prev ? u.time - prev.time : 0
     let velocity
@@ -481,20 +526,20 @@ export class CameraResponse {
       const half = this.target('half', hw, hh, true, false, 'depth')
       const raw = this.target('shade0', hw, hh, false),
         shade = this.target('shade1', hw, hh, false)
-      this.draw(half, this.half, { depthMap: 7, nearMap: 11 })
+      this.draw(half, this.half, this._halfU)
       this.bind(25, half.tex)
-      this.draw(raw, this.occlusion, {
-        halfMap: 25,
-        lens: u.lens,
-        extent: ((this._halfExtent[0] = hw), (this._halfExtent[1] = hh), this._halfExtent),
-        lamp: turn(u.view, u.sun),
-        slices: q === 2 ? 3 : 2,
-        marches: q === 2 ? 10 : 5,
-        phase: u.frame % 8,
-        day,
-      })
+      const occU = this._occU
+      this._halfExtent[0] = hw
+      this._halfExtent[1] = hh
+      occU.lens = u.lens
+      occU.lamp = turn(u.view, u.sun)
+      occU.slices = q === 2 ? 3 : 2
+      occU.marches = q === 2 ? 10 : 5
+      occU.phase = u.frame % 8
+      occU.day = day
+      this.draw(raw, this.occlusion, occU)
       this.bind(26, raw.tex)
-      this.draw(shade, this.smooth, { halfMap: 25, source: 26 })
+      this.draw(shade, this.smooth, this._smoothU)
       this.bind(27, shade.tex)
       velocity = this.target('velocity', w, h)
       this.draw(velocity, this.velocity, motion)
@@ -528,20 +573,18 @@ export class CameraResponse {
         bh = Math.ceil(h / 20)
       const a = this.target('block0', bw, bh),
         b = this.target('block1', bw, bh)
-      this.draw(a, this.block, { motionMap: 28, pace, spreadBlocks: 0 })
+      const blockU = this._blockU
+      blockU.spreadBlocks = 0
+      this.draw(a, this.block, blockU)
       this.bind(27, a.tex)
-      this.draw(b, this.block, { motionMap: 27, pace, spreadBlocks: 1 })
+      blockU.spreadBlocks = 1
+      this.draw(b, this.block, blockU)
       this.bind(27, b.tex)
       picture = this.target('exposed', w, h)
-      this.draw(picture, this.blur, {
-        source: 26,
-        motionMap: 28,
-        blockMap: 27,
-        pace,
-        extent: this._extent,
-        taps: q === 2 ? 12 : 8,
-        phase: u.frame % 8,
-      })
+      const blurU = this._blurU
+      blurU.taps = q === 2 ? 12 : 8
+      blurU.phase = u.frame % 8
+      this.draw(picture, this.blur, blurU)
       this.bind(26, picture.tex)
     }
     this.finish(u, picture, prev, i, j, q)
@@ -571,42 +614,38 @@ export class CameraResponse {
     const exposure = this.target('ev' + i, 1, 1)
     this._pixel[0] = 1 / w
     this._pixel[1] = 1 / h
-    this.draw(pyramid, this.extract, {
-      source: 26,
-      landscape: 6,
-      night: u.night,
-      pixel: this._pixel,
-    })
+    const extractU = this._extractU
+    extractU.night = u.night
+    this.draw(pyramid, this.extract, extractU)
     this.bind(27, pyramid.tex)
     gl.generateMipmap(gl.TEXTURE_2D)
     let wider = null
     const maxLevel = q === 2 ? bloomLevels.length - 1 : Math.min(3, bloomLevels.length - 1)
+    const spreadU = this._spreadU
+    spreadU.fast = +(q < 2)
     for (let level = maxLevel; level >= 0; level--) {
       const next = this.target('halo' + level, Math.max(1, bw >> level), Math.max(1, bh >> level))
       if (wider) this.bind(28, wider.tex)
-      this.draw(next, this.spread, {
-        pyramid: 27,
-        wider: 28,
-        level,
-        share: bloomLevels[level],
-        first: +!wider,
-      })
+      spreadU.level = level
+      spreadU.share = bloomLevels[level]
+      spreadU.first = +!wider
+      this.draw(next, this.spread, spreadU)
       wider = next
     }
     this.bind(28, old.tex)
-    this.draw(exposure, this.meter, {
-      pyramid: 27,
-      priorMeter: 28,
-      night: u.night,
-      resetMeter: prev && prev.key === this.key ? 0 : 1,
-      adapt: prev ? clamp(u.time - prev.time, 0, 0.1) : 0,
-    })
+    const meterU = this._meterU
+    meterU.night = u.night
+    meterU.resetMeter = prev && prev.key === this.key ? 0 : 1
+    meterU.adapt = prev ? clamp(u.time - prev.time, 0, 0.1) : 0
+    this.draw(exposure, this.meter, meterU)
     this.bind(28, exposure.tex)
     this.bind(27, wider.tex)
     this.bind(26, picture.tex)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, w, h)
-    this.develop.use({ source: 26, halo: 27, meterMap: 28, night: u.night })
+    const devU = this._devU
+    devU.night = u.night
+    this.develop.use(devU)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.activeTexture(gl.TEXTURE0)
   }

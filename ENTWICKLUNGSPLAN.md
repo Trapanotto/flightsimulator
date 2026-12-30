@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.49** (Dezember 2026) senkt den mobilen Initial-Transfer auf **`425 KB raw / 319 KB gz`** (**`js: 56 KB gz`**, **`css: 9 KB gz`**, `35` Requests — **−44 % JS gzip seit v0.39** und **−96.6 % seit vor v0.18!**): **`flight-dialogs.js`** (`13.34 KB / 6.02 KB gz`) aus `ui.js` extrahiert, **`touch.css`** aus dem render-blockierenden `index.html` entfernt und `loading="lazy"` auf mobilen Flottenkarten vor `img.src` gesetzt.
+Trapanotto Flight Simulator **0.50** (Dezember 2026) macht die Post-Processing-Pipeline (**`CameraResponse`**) weitgehend **Zero-GC**, senkt die Bloom-Upsample-Bandbreite auf **Hoch** um **−55.6 %** (`4`-Tap- statt `9`-Tap-Kernel), reduziert die Wasser-Spiegelungs-Fetches auf **Hoch** (`5`-Tap statt `7`-Tap) samt Tag/Nacht-Glitter-Guard in **`Optics`** und halbiert/reduziert den **`EngineAudio`**-Noise-Buffer um **−60 % RAM** (`2 s` statt `5 s`, skalares `flyby()`).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.49 (Dezember 2026)
+## Stand der Version 0.50 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC & 4-Tap-Bloom (`src/engine/camera-response.js`) | Wiederverwendete Uniform-/State-Objekte (`_halfU`, `_occU`, `_smoothU`, `_now`, `_motionU`, `_blockU`, `_blurU`, `_extractU`, `_spreadU`, `_meterU`, `_devU`). `spread`-Shader nutzt auf *Hoch* (`fast > .5`) einen bilinearen `4`-Tap-Kernel statt `9`-Tap (**−55.6 %** Bloom-Texturzugriffe); *Ultra* unverändert. |
+| Wasser & Glitter (`src/engine/optics.js`) | `resolve`-Shader nutzt auf *Hoch* `5` Spiegelungs-Taps (`-2..2`) statt `7` (`-3..3`, **−29 %** `mirrorMap`-Fetches); `sunPath`/`moonPath`-GGX-Glitter nur noch bei Tag (`night < .99`) bzw. Nacht (`night > .01`). |
+| Audio RAM & GC (`src/audio/audio.js`) | Looping-Noise-Buffer `2 s` statt `5 s` (**−60 % AudioBuffer-RAM**, Start-Offset `Math.random() * 1.5`), skalare Distanz-/Pan-Rechnung in `flyby()` ohne `sub()`/`dot()`-Allokationen. Service Worker auf `trapanotto-v0.50.0`. |
+| Verifikation & Benchmarks (Apple M4, externe Host-Last `60–127`) | `format`/`lint`/`typecheck` (`59` strikte Module), `npm test`, `camera-render.js` **HDR & LDR** (je 10/10 `err: 0`), `build` (`785 ms`), `ci-smoke --profile` (`bytes: 90513, glError: 0`). `menu-performance --profile`: *Leistung* **60 FPS** (`0` Ruckler, P99 `20.3 ms`), *Jungfrau clear Ultra* **60 FPS** (P95 `19.6 ms`), *Jungfrau clouds Hoch* `48 FPS` (`hudResizes: 0`, `error: 0`). `streaming-bench`: *Hoch* `44 FPS`, P95 `32.3 ms`, P99 `35.8 ms`, `glError: 0`. |
+
+## Rückblick auf Version 0.49 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.49** (Dezember 2026) senkt den mobilen Initial-Transfer auf **`425 KB raw / 319 KB gz`** (**`js: 56 KB gz`**, **`css: 9 KB gz`**, `35` Requests — **−44 % JS gzip seit v0.39** und **−96.6 % seit vor v0.18!**): **`flight-dialogs.js`** (`13.34 KB / 6.02 KB gz`) aus `ui.js` extrahiert, **`touch.css`** aus dem render-blockierenden `index.html` entfernt und `loading="lazy"` auf mobilen Flottenkarten vor `img.src` gesetzt.
+
+### Übersicht Version 0.49
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

@@ -125,7 +125,8 @@ void main(){
       float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588*mod(frame,8.),vec2(.06711056,.00583715))))-.5;
       vec4 surface=vec4(0.);
       float total=0.;
-      for(int i=-3;i<=3;i++){
+      int span=traceSteps>30.?3:2;
+      for(int i=-span;i<=span;i++){
         float s=(float(i)+jitter)*.5;
         vec2 across=vec2(-ahead.y,ahead.x)*(fract(float(i)*.618+jitter+.5)-.5)*.5;
         vec2 bend=(ahead*s+across)*slope*.3;
@@ -156,7 +157,8 @@ void main(){
     // Fresnel of water (n = 1.33), averaged over the wave slopes that are
     // smaller than a pixel (after Bruneton et al.).
     float fresnel=.02+.98*pow(1.-cosine,5.*exp(-2.69*slope))/(1.+22.7*pow(slope,1.5));
-    float sunPath=glitter(n,rd,sun,slope),moonPath=glitter(n,rd,moon,slope+.02);
+    float sunPath=night<.99?glitter(n,rd,sun,slope):0.;
+    float moonPath=night>.01?glitter(n,rd,moon,slope+.02):0.;
     float visible=(1.-smoothstep(.16,.91,blocked))*(1.-waterRain)*exp(-.00023*z*inversion.y);
     vec3 tint=sunTint()*light;
     vec3 lightPath=visible*mix(1.32*tint*tint*sunPath,vec3(.004,.008,.018)*moonPath,night);

@@ -1,4 +1,4 @@
-import { clamp, sub, dot } from '../engine/math.js'
+import { clamp } from '../engine/math.js'
 import { acousticScene, valleyAcoustics } from './acoustic-scene.js'
 import { FlightMixer } from './acoustics.js'
 import { CalloutTracker, playCallout } from './callouts.js'
@@ -63,7 +63,7 @@ export class EngineAudio {
     const left = mkTap(-0.65, 0.14)
     const right = mkTap(0.65, 0.167)
     this.valleyBus = { send, left, right }
-    this.samples = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate)
+    this.samples = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const data = this.samples.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
     this.traffic = this.passing()
@@ -182,14 +182,23 @@ export class EngineAudio {
       now = this.ctx.currentTime
     let near = 4600,
       target = null,
-      delta
+      bestDx = 0,
+      bestDy = 0,
+      bestDz = 0
+    const cx = cam.pos[0],
+      cy = cam.pos[1],
+      cz = cam.pos[2]
     for (const a of targets) {
-      const rel = sub(a.pos, cam.pos)
-      const dist = Math.hypot(...rel)
+      const dx = a.pos[0] - cx,
+        dy = a.pos[1] - cy,
+        dz = a.pos[2] - cz
+      const dist = Math.hypot(dx, dy, dz)
       if (dist < near) {
         near = dist
         target = a
-        delta = rel
+        bestDx = dx
+        bestDy = dy
+        bestDz = dz
       }
     }
     const set = (p, v) => p.setTargetAtTime(v, now, 0.099)
@@ -200,7 +209,8 @@ export class EngineAudio {
     }
     const closing = target.id === voice.id ? (voice.last - near) / Math.max(0.04, now - voice.time) : 0
     const shift = 343 / (343 - clamp(closing, -220, 161))
-    set(voice.pan.pan, clamp(dot(cam.r, delta) / Math.max(1, near), -1, 1))
+    const panDot = cam.r[0] * bestDx + cam.r[1] * bestDy + cam.r[2] * bestDz
+    set(voice.pan.pan, clamp(panDot / Math.max(1, near), -1, 1))
     set(
       voice.level.gain,
       (((1 - 0.71 * enclosure) * 1.78) / (1 + (near / 275) ** 1.27)) * (1 - near / 4600),
@@ -238,7 +248,7 @@ export class EngineAudio {
     stereo.pan.value = pan
     shape.connect(env).connect(stereo).connect(this.fx)
     if (tone) src.start(t)
-    else src.start(t, Math.random() * 3)
+    else src.start(t, Math.random() * 1.5)
     src.stop(t + span + 0.01)
   }
   click(id) {
