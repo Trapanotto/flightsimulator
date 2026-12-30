@@ -445,6 +445,7 @@ export class CockpitDisplay {
     c.drawImage(this.plate, 0, 0)
     if (s.panel) rect(0, 0, panelWidth, panelHeight, 0, '#ed852521')
     tbmDisplay(c, app, hover, tools(c), flightDisplay, engine, () => this.map(c, app))
+    const glow = !!app.settings?.quality && !app.settings?.touch
     for (let i = 0; i < 10; i++) {
       const [id] = switches[i]
       if (!s.has(id)) continue
@@ -453,10 +454,12 @@ export class CockpitDisplay {
       const color = id === 'parking' ? '#ffaa3f' : id === 'engine' && !s.running ? '#ffa232' : mint
       if (hover === id) rect(x - 51, 380, 102, 116, 5, '#74ceff27', sky)
       const led = on && s.master
-      c.shadowBlur = led ? 7 : 0
-      c.shadowColor = color
+      if (led && glow) {
+        c.shadowBlur = 7
+        c.shadowColor = color
+      }
       disk(x + 34, 435, 5.5, led ? color : '#0a1114')
-      c.shadowBlur = 0
+      if (led && glow) c.shadowBlur = 0
       const value =
         id === 'flaps'
           ? String(f.flaps)

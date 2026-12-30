@@ -641,6 +641,7 @@ export class SkyhawkDisplay {
         a.pitot,
         a.quantity(s) < (a.feed ? 8.5 : 17),
       ]
+      const glow = !!app.settings?.quality && !app.settings?.touch
       for (const [i, str] of [
         'LOW VOLTS',
         'OIL PRESS',
@@ -652,17 +653,22 @@ export class SkyhawkDisplay {
         if (alarm[i] || a.lampTest) {
           const x = 228 + i * 59,
             color = i === 4 ? '#6adc96' : i === 1 || i === 3 ? '#fc623b' : yellow
-          c.shadowColor = color
-          c.shadowBlur = 6
+          if (glow) {
+            c.shadowColor = color
+            c.shadowBlur = 6
+          }
           box(x - 27, 8, 54, 12, 1, color)
-          c.shadowBlur = 0
+          if (glow) c.shadowBlur = 0
           text(str, x, 14.5, 6.7, ink)
         }
     }
     if (s.screens) {
       pilotDisplay(c, f, p)
-      c.shadowColor = '#ef620f83'
-      c.shadowBlur = 6
+      const glow = !!app.settings?.quality && !app.settings?.touch
+      if (glow) {
+        c.shadowColor = '#ef620f83'
+        c.shadowBlur = 6
+      }
       for (const [y, id] of radios) {
         for (const i of [0, 1])
           text(
@@ -685,7 +691,7 @@ export class SkyhawkDisplay {
         a.entry ? white : yellow,
         'monospace',
       )
-      c.shadowBlur = 0
+      if (glow) c.shadowBlur = 0
     }
     line(457, 314 - f.trim * 174, 466, 314 - f.trim * 174, yellow, 3)
     if (hover)

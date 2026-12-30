@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.55** (Dezember 2026) drückt den mobilen Initial-Transfer erstmals **unter 200 KB gzip** (**`319.0 → 195.1 KB gz`**, **`302.3 KB raw`**, **`34 → 28` Requests**, **−38.8 %** in einem Schritt und **−98.5 %** gegenüber vor v0.18!) durch ein responsives **`alpine-valley-mobile.webp`** (`21.4 KB` statt `63.1 KB`) und echtes **`IntersectionObserver`**-Lazy-Loading für Flottenkarten unterhalb des mobilen Viewports.
+Trapanotto Flight Simulator **0.56** (Dezember 2026) deaktiviert teures CPU-Canvas-2D-`shadowBlur` auf *Leistung*/Touch in den Cockpit-Displays (**`display.js`**, **`c172-display.js`**), macht **`city.worker.js`** (Zero-GC Geodätik in `trees()`, gehoistete Draco-WASM-Calls & entrollte Matrix-Multiplikation) und **`solid.js`** (skalare Bounding-Boxes ohne `[0,1,2].map()`) schneller und erweitert **`tsconfig.strict.json`** von **61 auf 68 strikte Module**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.55 (Dezember 2026)
+## Stand der Version 0.56 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Cockpit-`shadowBlur`-Gate (`src/aircraft/display.js`, `c172-display.js`) | LED-, Warnlampen- und Radio-Glow (`shadowBlur`) werden bei *Leistung* oder Touch (`!app.settings?.quality \|\| app.settings?.touch`) übersprungen — spart CPU-Gauss-Filter bei jedem Panel-Redraw auf Smartphones und schwachen Laptops. |
+| Worker- & Kollisions-Performance (`src/world/city.worker.js`, `solid.js`) | `city.worker.js`: `geodeticInto()` mit wiederverwendetem `Float64Array(3)` spart `2 × N_trees` Array-Allokationen pro Vegetation-3D-Kachel; `model.num_points()`/`num_faces()` und `xf`-Achsen vor der Schleife gehoistet, dot-Produkt entrollt. `solid.js`: skalare `b0..b5`/`g0..g5` statt innerer `for (k)`-Loops, direkte `lo`/`hi`-Literale statt `[0,1,2].map()`. |
+| **68 strikte TS-Module** (`tsconfig.strict.json`) | +7 Module (`dial-drive.js`, `markings.js`, `undercarriage.js`, `glass-water.js`, `temporal.js`, `quay-motion.js`, `solid.js` → **`61 → 68` Module**). Service Worker auf `trapanotto-v0.56.0`. |
+
+## Rückblick auf Version 0.55 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.55** (Dezember 2026) drückt den mobilen Initial-Transfer erstmals **unter 200 KB gzip** (**`319.0 → 195.1 KB gz`**, **`302.3 KB raw`**, **`34 → 28` Requests**, **−38.8 %** in einem Schritt und **−98.5 %** gegenüber vor v0.18!) durch ein responsives **`alpine-valley-mobile.webp`** (`21.4 KB` statt `63.1 KB`) und echtes **`IntersectionObserver`**-Lazy-Loading für Flottenkarten unterhalb des mobilen Viewports.
+
+### Übersicht Version 0.55
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

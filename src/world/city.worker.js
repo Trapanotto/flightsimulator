@@ -14,16 +14,24 @@ const json = (buf, offset, size) =>
   JSON.parse(reader.decode(new Uint8Array(buf, offset, size)).replace(/\0+$/, ''))
 const origin = 'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json'
 const forests = 'https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json'
-function geodetic([x, y, z]) {
+const _geo = new Float64Array(3)
+function geodeticInto(x, y, z, out) {
   const e = 0.00669437999014,
     p = Math.hypot(x, y)
   let a = Math.atan2(z, p * (1 - e)),
-    n
+    n = 6378137
   for (let k = 0; k < 4; k++) {
-    n = 6378137 / Math.sqrt(1 - e * Math.sin(a) ** 2)
-    a = Math.atan2(z + e * n * Math.sin(a), p)
+    const s = Math.sin(a)
+    n = 6378137 / Math.sqrt(1 - e * s * s)
+    a = Math.atan2(z + e * n * s, p)
   }
-  return [Math.atan2(y, x), a, p / Math.cos(a) - n]
+  out[0] = Math.atan2(y, x)
+  out[1] = a
+  out[2] = p / Math.cos(a) - n
+}
+function geodetic([x, y, z]) {
+  geodeticInto(x, y, z, _geo)
+  return [_geo[0], _geo[1], _geo[2]]
 }
 function trees(buffer, grid, start = 0, result = []) {
   const header = new DataView(buffer, start)
@@ -44,7 +52,11 @@ function trees(buffer, grid, start = 0, result = []) {
   const pos = new Float32Array(buffer, start + 32 + size + POSITION.byteOffset, count * 3)
   const scale = new Float32Array(buffer, start + 32 + size + SCALE.byteOffset, count)
   for (let i = 0; i < count; i++) {
-    const [lon, lat, h] = geodetic([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]])
+    const i3 = i * 3
+    geodeticInto(pos[i3], pos[i3 + 1], pos[i3 + 2], _geo)
+    const lon = _geo[0],
+      lat = _geo[1],
+      h = _geo[2]
     if (scale[i] < 1.4 || scale[i] > 57 || h < 100 || h > 2700) continue
     result.push(
       (lon * DEG - grid.lon) * grid.east,
@@ -122,15 +134,33 @@ async function decode(buffer, grid, url) {
               ids,
             )
           const base = vertices.length / 4
-          for (let i = 0; i < model.num_points(); i++) {
-            const x = pos.GetValue(i * 3),
-              y = pos.GetValue(i * 3 + 1),
-              z = pos.GetValue(i * 3 + 2)
-            for (let k = 0; k < 3; k++)
-              vertices.push(xf.offset[k] + x * xf.x[k] + y * xf.y[k] + z * xf.z[k])
-            vertices.push(hasIds ? ids.GetValue(i) : node.mesh)
+          const numPoints = model.num_points()
+          const numFaces = model.num_faces()
+          const ox = xf.offset[0],
+            oy = xf.offset[1],
+            oz = xf.offset[2]
+          const xx = xf.x[0],
+            xy = xf.x[1],
+            xz = xf.x[2]
+          const yx = xf.y[0],
+            yy = xf.y[1],
+            yz = xf.y[2]
+          const zx = xf.z[0],
+            zy = xf.z[1],
+            zz = xf.z[2]
+          for (let i = 0; i < numPoints; i++) {
+            const i3 = i * 3
+            const x = pos.GetValue(i3),
+              y = pos.GetValue(i3 + 1),
+              z = pos.GetValue(i3 + 2)
+            vertices.push(
+              ox + x * xx + y * yx + z * zx,
+              oy + x * xy + y * yy + z * zy,
+              oz + x * xz + y * yz + z * zz,
+              hasIds ? ids.GetValue(i) : node.mesh,
+            )
           }
-          for (let i = 0; i < model.num_faces(); i++) {
+          for (let i = 0; i < numFaces; i++) {
             decoder.GetFaceFromMesh(model, i, face)
             indices.push(base + face.GetValue(0), base + face.GetValue(1), base + face.GetValue(2))
           }

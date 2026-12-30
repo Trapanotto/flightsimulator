@@ -11,24 +11,51 @@ export function solid(vertices, indices, stride = 10) {
     xyz[j++] = vertices[i + 2]
   }
   const bounds = new Float32Array((1 + Math.ceil(indices.length / block)) * 6)
-  for (let b = 0; b < bounds.length; b += 6) {
-    bounds[b] = bounds[b + 1] = bounds[b + 2] = Infinity
-    bounds[b + 3] = bounds[b + 4] = bounds[b + 5] = -Infinity
-  }
+  let g0 = Infinity,
+    g1 = Infinity,
+    g2 = Infinity,
+    g3 = -Infinity,
+    g4 = -Infinity,
+    g5 = -Infinity
   for (let start = 0, b = 6; start < indices.length; start += block, b += 6) {
     const last = Math.min(indices.length, start + block)
+    let b0 = Infinity,
+      b1 = Infinity,
+      b2 = Infinity,
+      b3 = -Infinity,
+      b4 = -Infinity,
+      b5 = -Infinity
     for (let i = start; i < last; i++) {
       const j = 3 * indices[i]
-      for (let k = 0; k < 3; k++) {
-        bounds[b + k] = Math.min(bounds[b + k], xyz[j + k])
-        bounds[b + 3 + k] = Math.max(bounds[b + 3 + k], xyz[j + k])
-      }
+      const x = xyz[j],
+        y = xyz[j + 1],
+        z = xyz[j + 2]
+      if (x < b0) b0 = x
+      if (x > b3) b3 = x
+      if (y < b1) b1 = y
+      if (y > b4) b4 = y
+      if (z < b2) b2 = z
+      if (z > b5) b5 = z
     }
-    for (let k = 0; k < 3; k++) {
-      bounds[k] = Math.min(bounds[k], bounds[b + k])
-      bounds[k + 3] = Math.max(bounds[k + 3], bounds[b + k + 3])
-    }
+    bounds[b] = b0
+    bounds[b + 1] = b1
+    bounds[b + 2] = b2
+    bounds[b + 3] = b3
+    bounds[b + 4] = b4
+    bounds[b + 5] = b5
+    if (b0 < g0) g0 = b0
+    if (b1 < g1) g1 = b1
+    if (b2 < g2) g2 = b2
+    if (b3 > g3) g3 = b3
+    if (b4 > g4) g4 = b4
+    if (b5 > g5) g5 = b5
   }
+  bounds[0] = g0
+  bounds[1] = g1
+  bounds[2] = g2
+  bounds[3] = g3
+  bounds[4] = g4
+  bounds[5] = g5
   return { xyz, indices, bounds }
 }
 
@@ -74,8 +101,8 @@ export function collectTriangles(out, mesh, origin, r, name) {
 }
 
 function triangle(out, a, b, c, name) {
-  const lo = [0, 1, 2].map((k) => Math.min(a[k], b[k], c[k]))
-  const hi = [0, 1, 2].map((k) => Math.max(a[k], b[k], c[k]))
+  const lo = [Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.min(a[2], b[2], c[2])]
+  const hi = [Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), Math.max(a[2], b[2], c[2])]
   out.push({ a, b, c, lo, hi, name })
 }
 
