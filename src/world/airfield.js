@@ -139,6 +139,9 @@ export class FieldLights {
     this.board = null
     this.traffic = null
     this._pavementU = {}
+    this._offset2 = new Float32Array(2)
+    this._stripPos = [0, 0, 0]
+    this._pavementTiles = []
     if (!lowPower) this.init()
   }
   init() {
@@ -217,30 +220,41 @@ export class FieldLights {
       !!(fieldTraffic.reserved || fieldTraffic.crossing || fieldTraffic.departure?.runway)
     )
     if (this.plan) {
-      this.board ??= paintedStands(gl)
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, this.board)
-      const pu = Object.assign(this._pavementU, uniforms)
-      pu.standBoards = 0
-      pu.runwayBusy = this.runwayBusy
-      pu.jetParked = +!fieldTraffic?.enabled
-      this.pavement.use(pu)
-      gl.enable(gl.BLEND)
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-      gl.depthMask(false)
-      gl.depthFunc(gl.LEQUAL)
+      const tiles = this._pavementTiles
+      tiles.length = 0
       for (const t of world.drawList) {
         if (
-          Math.hypot(t.x0 + t.w * 0.5 - strip.x, t.z0 + t.h * 0.5 - strip.z) >
+          Math.hypot(t.x0 + t.w * 0.5 - strip.x, t.z0 + t.h * 0.5 - strip.z) <=
           2140 + 0.5 * Math.hypot(t.w, t.h)
         )
-          continue
-        this.pavement.set('offset', [t.x0, t.z0])
-        t.gpu.draw(0, t.terrain.count)
+          tiles.push(t)
       }
-      gl.depthFunc(gl.LESS)
-      gl.depthMask(true)
-      gl.disable(gl.BLEND)
+      if (tiles.length) {
+        this.board ??= paintedStands(gl)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, this.board)
+        const pu = Object.assign(this._pavementU, uniforms)
+        pu.standBoards = 0
+        pu.runwayBusy = this.runwayBusy
+        pu.jetParked = +!fieldTraffic?.enabled
+        this.pavement.use(pu)
+        gl.enable(gl.BLEND)
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+        gl.depthMask(false)
+        gl.depthFunc(gl.LEQUAL)
+        const off = this._offset2
+        for (let i = 0; i < tiles.length; i++) {
+          const t = tiles[i]
+          off[0] = t.x0
+          off[1] = t.z0
+          this.pavement.set('offset', off)
+          t.gpu.draw(0, t.terrain.count)
+        }
+        tiles.length = 0
+        gl.depthFunc(gl.LESS)
+        gl.depthMask(true)
+        gl.disable(gl.BLEND)
+      }
       this.equipment.draw(world, this.plan, uniforms, fieldTraffic)
     } else {
       this.equipment.drawWindsocks(world, runwayWindsocks(strip), uniforms)
@@ -250,7 +264,11 @@ export class FieldLights {
       this.traffic ??= new FieldTrafficDraw(gl)
       this.traffic.draw(world, uniforms, fieldTraffic)
     }
-    const stripH = world.elevation([strip.x, 0, strip.z])?.h ?? 0
+    const sp = this._stripPos
+    sp[0] = strip.x
+    sp[1] = 0
+    sp[2] = strip.z
+    const stripH = world.elevation(sp)?.h ?? 0
     if (!(uniforms.lowPower > 0.5 && cam.pos[1] - stripH > 160))
       this.detail.draw(world, cam, uniforms, this.count)
     this.shader.use(uniforms)

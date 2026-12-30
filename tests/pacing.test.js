@@ -65,6 +65,9 @@ test('Schwache Grafik wird am Namen erkannt', () => {
     'Samsung Xclipse 920',
     'Immortalis-G715',
     'Google SwiftShader',
+    'Mesa VirGL',
+    'VMware SVGA 3D',
+    'NVIDIA Tegra X1',
   ])
     assert.equal(weakGraphics(name), true, name)
   for (const name of [

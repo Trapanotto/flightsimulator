@@ -1,4 +1,4 @@
-const CACHE = 'trapanotto-v0.51.0'
+const CACHE = 'trapanotto-v0.52.0'
 const STATIC_EXT = /\.(?:js|css|wasm|woff2?|jpg|webp|svg|bin)$/
 
 self.addEventListener('install', () => {
@@ -22,8 +22,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
 
-  // Immutable Vite hashed bundles: strict cache-first.
-  if (url.pathname.includes('/assets/') && STATIC_EXT.test(url.pathname)) {
+  // Release-versioned static bundles, images, fonts, and binaries: strict cache-first.
+  // CACHE is bumped on every release and activate deletes older trapanotto-* caches.
+  if (STATIC_EXT.test(url.pathname)) {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const hit = await cache.match(req)
@@ -36,8 +37,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Static images, binaries, and HTML shell: stale-while-revalidate.
-  if (url.pathname.endsWith('/') || url.pathname.endsWith('.html') || STATIC_EXT.test(url.pathname)) {
+  // HTML shell: stale-while-revalidate so repeat visits paint instantly and stay fresh.
+  if (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const hit = await cache.match(req)

@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.51** (Dezember 2026) kappt den mobilen RAM-Kachel-Cache um **−69 %** (`GeoStream.setMemoryLimit(20 MB, 800)` auf `lowPower`), beschleunigt `World.elevation()` durch **`maxLoadedZ`**, stellt das **`City`**-Frustum-Culling auf skalare Mathematik um und macht **`Cockpit.draw()`** inkl. TBM-Schaltern/Yoke **Zero-GC** (ohne Canvas-2D-`shadowBlur` auf *Leistung*/Touch).
+Trapanotto Flight Simulator **0.52** (Dezember 2026) stellt den Service Worker für **alle** release-versionierten statischen Dateien (`*.bin`, `*.webp`, `*.woff2`, `*.js`, `*.css`) auf **striktes Cache-First** um (spart bis zu **10.7 MB** Hintergrund-Redownloads bei jedem mobilen Wiederbesuch!), halbiert/kappt den mobilen **`Districts`**-Atlas auf `768×768` (**−64 % VRAM & Fill-Rate**) und macht **`Districts`** & **`FieldLights`** **Zero-GC** (inkl. Skip leerer Apron-Pavement-Passes).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.51 (Dezember 2026)
+## Stand der Version 0.52 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Service Worker Cache-First (`public/sw.js`, `tests/sw.test.js`) | `CACHE = 'trapanotto-v0.52.0'`. Alle `STATIC_EXT`-Assets (`cumulus.bin`, `settlements.bin`, `routes.bin`, `seen.bin`, `*.webp`, `*.woff2`, Bundles) werden strikt cache-first ausgeliefert; HTML-Shell bleibt stale-while-revalidate. Abgesichert durch neue Unit-Tests in `tests/sw.test.js`. |
+| Mobiler `Districts`-Atlas & Zero-GC (`src/world/districts.js`, `city.js`) | `Districts` bekommt `lowPower` von `Buildings`: auf Smartphones/Leistung **`768×768`** statt `1280×1280` (**−64 % VRAM & FBO-Pixel**). Wiederverwendete Typ-Arrays (`_clear4`, `_off2`, `_obs4`, `_rev2`, `_rng2`), Uniform-Objekte (`_terrainU`, `_roofsU`, `_shellU`, `_treeU`) und `_copses`. |
+| Zero-GC `FieldLights` & `weakGraphics` (`src/world/airfield.js`, `src/engine/pacing.js`) | `FieldLights.draw()` sammelt sichtbare Apron-Kacheln zuerst in `_pavementTiles` und überspringt Shader-/Blend-/Texture-Pass komplett, wenn der Flugplatz ausserhalb liegt; wiederverwendete `_offset2`/`_stripPos`. `weakGraphics()` erkennt zusätzlich `virgl`, `svga`, `tegra`, `vivante` (Unit-Tests in `tests/pacing.test.js`). |
+
+## Rückblick auf Version 0.51 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.51** (Dezember 2026) kappt den mobilen RAM-Kachel-Cache um **−69 %** (`GeoStream.setMemoryLimit(20 MB, 800)` auf `lowPower`), beschleunigt `World.elevation()` durch **`maxLoadedZ`**, stellt das **`City`**-Frustum-Culling auf skalare Mathematik um und macht **`Cockpit.draw()`** inkl. TBM-Schaltern/Yoke **Zero-GC** (ohne Canvas-2D-`shadowBlur` auf *Leistung*/Touch).
+
+### Übersicht Version 0.51
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

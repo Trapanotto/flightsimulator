@@ -39,8 +39,9 @@ function treesGPU(gl, trees) {
   }
 }
 export class Districts {
-  constructor(gl) {
+  constructor(gl, lowPower = false) {
     this.gl = gl
+    this.lowPower = lowPower
     this.terrain = program(gl, terrainPlan, terrainHeights)
     this.roofs = program(gl, roofPlan, roofMask)
     this.trees = program(gl, viewGLSL + speciesGLSL + copseVertex, viewGLSL + copseFragment)
@@ -58,6 +59,16 @@ export class Districts {
     this.rendered = 0
     this.received = 0
     this._targets = new Set()
+    this._clear4 = new Float32Array(4)
+    this._off2 = new Float32Array(2)
+    this._obs4 = new Float32Array(4)
+    this._rev2 = new Float32Array(2)
+    this._rng2 = new Float32Array(2)
+    this._terrainU = { atlas: null }
+    this._roofsU = { atlas: null, observer: this._obs4 }
+    this._shellU = {}
+    this._treeU = {}
+    this._copses = []
   }
   clear() {
     this.active = false
@@ -194,7 +205,7 @@ export class Districts {
   }
   plan(world, cam, q, detail) {
     const gl = this.gl
-    const size = [1280, 2048, 3072][q],
+    const size = q === 0 && this.lowPower ? 768 : [1280, 2048, 3072][q],
       radius = cityHorizon[q] + 600
     const unit = (2 * radius) / size
     const snap = (x) => Math.round(x / unit) * unit
@@ -231,22 +242,40 @@ export class Districts {
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.DITHER)
     gl.disable(gl.BLEND)
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0])
-    this.terrain.use({ atlas })
+    gl.clearBufferfv(gl.COLOR, 0, this._clear4)
+    const terrainU = this._terrainU
+    terrainU.atlas = atlas
+    this.terrain.use(terrainU)
+    const off2 = this._off2
     for (const t of world.casters) {
       if (t.x0 > x + radius || t.x0 + t.w < x - radius || t.z0 > z + radius || t.z0 + t.h < z - radius)
         continue
-      this.terrain.set('offset', [t.x0, t.z0])
+      off2[0] = t.x0
+      off2[1] = t.z0
+      this.terrain.set('offset', off2)
       t.gpu.draw(0, t.terrain.count)
     }
     gl.enable(gl.BLEND)
     gl.blendEquation(gl.MAX)
     gl.colorMask(false, false, true, true)
-    this.roofs.use({ atlas, observer: [x, z, ...previous] })
+    const obs = this._obs4
+    obs[0] = x
+    obs[1] = z
+    obs[2] = previous[0]
+    obs[3] = previous[1]
+    const roofsU = this._roofsU
+    roofsU.atlas = atlas
+    this.roofs.use(roofsU)
+    const rev2 = this._rev2
+    const rng2 = this._rng2
     for (const t of detail.values()) {
       if (t.trees || !t.range || (t.reveal <= 0.002 && !t.oldReveal)) continue
-      this.roofs.set('reveal', [t.reveal, reuse ? (t.oldReveal ?? 0) : t.reveal])
-      this.roofs.set('urbanRange', [t.range, t.oldRange ?? t.range])
+      rev2[0] = t.reveal
+      rev2[1] = reuse ? (t.oldReveal ?? 0) : t.reveal
+      rng2[0] = t.range
+      rng2[1] = t.oldRange ?? t.range
+      this.roofs.set('reveal', rev2)
+      this.roofs.set('urbanRange', rng2)
       t.oldReveal = t.reveal
       t.oldRange = t.range
       t.draw()
@@ -276,14 +305,14 @@ export class Districts {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.enable(gl.POLYGON_OFFSET_FILL)
     gl.polygonOffset(0.75, 9)
-    shader.use({
-      ...u,
-      atlas: this.atlas,
-      atlasTex: 17,
-      horizon,
-      atlasMix: Math.min(1, (this.clock - this.lastPlan) / 90),
-    })
-    const copses = []
+    const shellU = Object.assign(this._shellU, u)
+    shellU.atlas = this.atlas
+    shellU.atlasTex = 17
+    shellU.horizon = horizon
+    shellU.atlasMix = Math.min(1, (this.clock - this.lastPlan) / 90)
+    shader.use(shellU)
+    const copses = this._copses
+    copses.length = 0
     const cone = Math.cos(Math.atan(Math.hypot(cam.tan * cam.aspect, cam.tan)))
     for (const t of this.tiles.values()) {
       if (t.fade < 0.002) continue
@@ -309,12 +338,17 @@ export class Districts {
     }
     gl.disable(gl.POLYGON_OFFSET_FILL)
     if (copses.length) {
-      this.trees.use({ ...u, atlas: this.atlas, atlasTex: 17, horizon })
+      const treeU = Object.assign(this._treeU, u)
+      treeU.atlas = this.atlas
+      treeU.atlasTex = 17
+      treeU.horizon = horizon
+      this.trees.use(treeU)
       for (const t of copses) {
         this.trees.set('district', t.rect)
         this.trees.set('fade', t.fade)
         t.plants.draw()
       }
+      copses.length = 0
     }
     gl.disable(gl.BLEND)
   }

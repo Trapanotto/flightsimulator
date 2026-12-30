@@ -87,7 +87,7 @@ export class Pacer {
 // Browsers may hide the name, then the pacer has to find out.
 export function weakGraphics(name) {
   return (
-    /swiftshader|llvmpipe|softpipe|basic render|mali|adreno|powervr|videocore|xclipse|immortalis|geforce mx|gt \d{3}m|radeon\s+vega/i.test(
+    /swiftshader|llvmpipe|softpipe|basic render|mali|adreno|powervr|videocore|xclipse|immortalis|geforce mx|gt \d{3}m|radeon\s+vega|virgl|svga|tegra|vivante/i.test(
       name,
     ) ||
     (/intel/i.test(name) && !/\barc\b/i.test(name)) ||

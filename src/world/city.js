@@ -72,7 +72,7 @@ export class Buildings {
     this.lowPower = lowPower
     this.dials = texture(gl, numerals())
     this.photos = new PhotoAtlas(gl)
-    this.distant = new Districts(gl)
+    this.distant = new Districts(gl, lowPower)
     this.roofDepth = new RoofDepth(gl)
     this.shader = program(gl, vert, frag)
     this.depth = program(gl, vert, viewGLSL + buildingDepth)
