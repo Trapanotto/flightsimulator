@@ -1,4 +1,4 @@
-import { clamp, norm } from './math.js'
+import { clamp } from './math.js'
 import { frontGLSL, curtainGLSL } from './weather-front.js'
 export { weatherAt } from './weather-front.js'
 
@@ -15,7 +15,7 @@ export const skies = [
 ]
 // The local airfield provides a fixed basin elevation. Changing altitude or
 // swapping terrain LOD must never make the inversion follow the aircraft.
-export function valleyWeather(weather, hour, floor, bottom, wind, live = null) {
+export function valleyWeather(weather, hour, floor, bottom, wind, live = null, out = null) {
   let wet = [0, 0.3, 0.75, 0.96, 0.41, 0.87, 0.83][weather] ?? 0.3
   if (live) {
     const spread = Math.max(0, (live.temperature ?? 15) - (live.dewPoint ?? live.temperature ?? 10))
@@ -29,49 +29,109 @@ export function valleyWeather(weather, hour, floor, bottom, wind, live = null) {
   const height = floor + 112 + wet * 265 + 118 * sunrise
   const low = Math.max(240, Math.min(bottom - 1150, floor + 560 + 445 * (1 - wet)))
   const high = Math.min(bottom - 75, low + 487 + wet * 425)
+  const highVal = Math.max(low + 1, high)
   const broken = wet * clamp((high - low - 170) / 245)
-  return { inversion: [height, fog], fractus: [low, Math.max(low + 1, high), broken] }
+  if (out) {
+    out.inversion[0] = height
+    out.inversion[1] = fog
+    out.fractus[0] = low
+    out.fractus[1] = highVal
+    out.fractus[2] = broken
+    return out
+  }
+  return { inversion: [height, fog], fractus: [low, highVal, broken] }
 }
 export function lighting(
   { hour, weather, wind, quality, live, baseShift = 0, cloudDepth = 1 },
   floor = 480,
+  out = null,
 ) {
   const phase = ((hour - 6) / 14) * Math.PI
   const t = clamp(Math.max(6 - hour, hour - 20) / 1.51)
   const night = t * t * (3 - 2 * t)
   const angle = 1.131 + ((hour + 4) % 24) * 0.193
-  const moon = norm([
-    Math.sin(angle),
-    0.18 + 0.293 * Math.sin(((hour + 4) % 24) * 0.304),
-    -Math.cos(angle),
-  ])
-  const sun = norm(
-    [Math.cos(phase), Math.max(0.035, Math.sin(phase) * 0.95), 0.38].map(
-      (v, i) => v * (1 - night) + moon[i] * night,
-    ),
-  )
+  const m0 = Math.sin(angle)
+  const m1 = 0.18 + 0.293 * Math.sin(((hour + 4) % 24) * 0.304)
+  const m2 = -Math.cos(angle)
+  const mInv = 1 / (Math.hypot(m0, m1, m2) || 1)
+  const moonX = m0 * mInv,
+    moonY = m1 * mInv,
+    moonZ = m2 * mInv
+  const cosPhase = Math.cos(phase)
+  const elevation = Math.sin(phase) * 0.95
+  const dayY = Math.max(0.035, elevation)
+  const s0 = cosPhase * (1 - night) + moonX * night
+  const s1 = dayY * (1 - night) + moonY * night
+  const s2 = 0.38 * (1 - night) + moonZ * night
+  const sInv = 1 / (Math.hypot(s0, s1, s2) || 1)
+  const sunX = s0 * sInv,
+    sunY = s1 * sInv,
+    sunZ = s2 * sInv
   const [base, summit, presetCover, convection, range, presetRain] = skies[weather] ?? skies[1]
   const cover = live?.cover ?? presetCover,
     rain = live?.rain ?? presetRain
-  const dusk = Math.max(night, 1 - clamp((sun[1] - 0.04) / 0.31))
-  const warmth = (1 - clamp((sun[1] - 0.09) / 0.59)) * (1 - 0.68 * rain)
+  const dusk = Math.max(night, 1 - clamp((sunY - 0.04) / 0.31))
+  const warmth = (1 - clamp((sunY - 0.09) / 0.59)) * (1 - 0.68 * rain)
   const bottom = live && cover > 0.02 ? live.base : Math.max(500, base + baseShift)
   // Keep the solar azimuth independent of the moon during the handover
   // from daylight to night. The last direct light leaves the cloud tops last.
-  const elevation = Math.sin(phase) * 0.95
   const twilight = Math.exp(-((elevation / 0.237) ** 2)) * (1 - 0.77 * rain)
-  const solar = norm([Math.cos(phase), elevation, 0.38])
+  const solInv = 1 / (Math.hypot(cosPhase, elevation, 0.38) || 1)
+  const solX = cosPhase * solInv,
+    solY = elevation * solInv,
+    solZ = 0.38 * solInv
   const layerScale = live?.layers
     ? 0.75 + 0.35 * (live.layers.high ?? 0.3) + 0.25 * (live.layers.mid ?? 0.5)
     : 1
+  const lightVal =
+    0.144 * night +
+    (1 - night) * (1 - 0.44 * dusk - 0.055 * warmth) * (1 - 0.14 * rain) * (weather === 5 ? 0.795 : 1)
+  const visibility = live?.visibility ?? range * [0.8, 1, 1.14][quality]
+  const cloudTop = bottom + (summit - base) * cloudDepth * layerScale
+  const steps = [20, 46, 58][quality]
+  if (out) {
+    valleyWeather(weather, hour, floor, bottom, wind, live, out)
+    out.sun[0] = sunX
+    out.sun[1] = sunY
+    out.sun[2] = sunZ
+    out.moon[0] = moonX
+    out.moon[1] = moonY
+    out.moon[2] = moonZ
+    out.sunset[0] = solX
+    out.sunset[1] = solY
+    out.sunset[2] = solZ
+    out.sunset[3] = twilight
+    out.rain = rain
+    out.dusk = dusk
+    out.night = night
+    out.warmth = warmth * (1 - night)
+    out.cover = cover
+    out.convection = convection
+    out.storm = +(weather === 5)
+    out.windSpeed = wind + 3
+    if (live?.axis) {
+      out.windAxis[0] = live.axis[0]
+      out.windAxis[1] = live.axis[1]
+    } else {
+      out.windAxis[0] = 1
+      out.windAxis[1] = 0.17
+    }
+    out.snow = +!!live?.snow
+    out.light = lightVal
+    out.visibility = visibility
+    out.cloudLayer[0] = bottom
+    out.cloudLayer[1] = cloudTop
+    out.steps = steps
+    return out
+  }
   return {
     ...valleyWeather(weather, hour, floor, bottom, wind, live),
-    sun,
-    sunset: [...solar, twilight],
+    sun: [sunX, sunY, sunZ],
+    sunset: [solX, solY, solZ, twilight],
     rain,
     dusk,
     night,
-    moon,
+    moon: [moonX, moonY, moonZ],
     warmth: warmth * (1 - night),
     cover,
     convection,
@@ -79,15 +139,10 @@ export function lighting(
     windSpeed: wind + 3,
     windAxis: live?.axis ?? [1, 0.17],
     snow: +!!live?.snow,
-    light:
-      0.144 * night +
-      (1 - night) *
-        (1 - 0.44 * dusk - 0.055 * warmth) *
-        (1 - 0.14 * rain) *
-        (weather === 5 ? 0.795 : 1),
-    visibility: live?.visibility ?? range * [0.8, 1, 1.14][quality],
-    cloudLayer: [bottom, bottom + (summit - base) * cloudDepth * layerScale],
-    steps: [20, 46, 58][quality],
+    light: lightVal,
+    visibility,
+    cloudLayer: [bottom, cloudTop],
+    steps,
   }
 }
 export const airGLSL = `

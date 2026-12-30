@@ -8,17 +8,7 @@ import {
   weakGraphics,
 } from './engine/pacing.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
-import {
-  clamp,
-  sub,
-  add,
-  mul,
-  basis,
-  orient,
-  localGrid,
-  damp,
-  RAD,
-} from './engine/math.js'
+import { clamp, sub, add, mul, basis, orient, localGrid, damp, RAD } from './engine/math.js'
 import { apronStart, localPosition } from './world/apron-layout.js'
 import { World } from './world/world.js'
 import { places, fleet, launch } from './flight/data.js'

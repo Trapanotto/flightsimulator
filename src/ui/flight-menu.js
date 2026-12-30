@@ -90,7 +90,7 @@ export function fleetMenu(root, select) {
     const img = card.querySelector('img')
     img.decoding = 'async'
     img.fetchPriority = idx < 2 ? 'high' : 'low'
-    const src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
+    const src = import.meta.env.BASE_URL + 'fleet/' + a.id + (isMobile ? '-m.webp' : '.webp')
     if (idx >= 3 && fleetIO) {
       img.dataset.src = src
       fleetIO.observe(card)

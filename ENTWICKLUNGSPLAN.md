@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.62** (Dezember 2026) macht **`Aircraft`** (`projectShadow()`, `mirrorOnRunway()`, `draw()` inkl. Propeller-/Rotorblatt-Matrizen), **`contactLight()`**, **`renderScale()`** und den **`main.js`-`render()`-Loop** **Zero-GC** (inkl. `_prevPose`/`_prevPos`-Kopie in `CameraResponse` gegen TAA/Motion-Aliasing) und erweitert **`tsconfig.strict.json`** von **74 auf 85 strikte Module** (+11).
+Trapanotto Flight Simulator **0.63** (Dezember 2026) liefert responsive mobile Fleet-Thumbnails (**`240×114` `-m.webp`**, mobiler Initial-Transfer **`274.3 KB raw / 174.6 KB gz`**, **−17.3 KB gz** gegenüber v0.62), macht die gesamte Pro-Frame-Atmosphäre/Wetter-Pipeline (**`weather.js`**, **`valley-floor.js`**, **`snow-cover.js`**, **`weather-front.js`**, **`sky-core.js`**) **Zero-GC** und eliminiert per-Tick-Allokationen in **`World.select()`** & **`World.elevation()`**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.62 (Dezember 2026)
+## Stand der Version 0.63 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobile Fleet-Thumbnails (`public/fleet/*-m.webp`, `src/ui/flight-menu.js`) | 9 responsive `240×114`-WebP-Thumbnails (`5.8–8.1 KB` statt `11–19 KB`, ~−50–58 %) exklusiv für `max-width: 760px` (Desktop bleibt auf `480×227`). **`MOBILE_DIST_V63`**: **`28` initiale Menü-Requests, `274.3 KB raw / 174.6 KB gz`** (−17.3 KB gz vs v0.62; `/seen.bin` `338.8 KB` wird erst verzögert im Terrain-Worker geladen; alle 9 Karten laden beim Scrollen mit `240 px`). |
+| Zero-GC Atmosphere/Weather (`weather.js`, `valley-floor.js`, `snow-cover.js`, `weather-front.js`, `sky-core.js`) | Optionale `out`-Ziele in `valleyWeather()`, `lighting()`, `valleyGradient()`, `snowClimate()`, `frontMotion()`; vorallozierte `Float32Array`s (`_lightOut`, `_basin`, `_viewMat`, `_zeroFront`, `_motion`, `_sunP`) und skalare Normalisierungen/Koordinaten ohne Array-Spreads. `SnowCover` nutzt wiederverwendbare 4-Element-Arrays (kompatibel mit Float64-Tests). |
+| Zero-Alloc `World.select()` & `elevation()` (`src/world/world.js`) | Schweizer Bounds-Prüfung vor `nodes.get()`/`grid.tile()`, direkte `lon/lat`-Rechnung ohne `grid.geo()`, wiederverwendetes `_rect` & `t.children` (`length = 0`), indizierte `for`-Schleifen statt `.some`/`.every`/`.forEach`. Service Worker auf `trapanotto-v0.63.0`. |
+
+## Rückblick auf Version 0.62 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.62** (Dezember 2026) macht **`Aircraft`** (`projectShadow()`, `mirrorOnRunway()`, `draw()` inkl. Propeller-/Rotorblatt-Matrizen), **`contactLight()`**, **`renderScale()`** und den **`main.js`-`render()`-Loop** **Zero-GC** (inkl. `_prevPose`/`_prevPos`-Kopie in `CameraResponse` gegen TAA/Motion-Aliasing) und erweitert **`tsconfig.strict.json`** von **74 auf 85 strikte Module** (+11).
+
+### Übersicht Version 0.62
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

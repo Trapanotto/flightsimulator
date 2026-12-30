@@ -14,7 +14,6 @@ import { runwayShader, numberTexture } from '../world/runway.js'
 import { airGLSL, cloudShader, lighting, weatherAt } from './weather.js'
 import { WeatherMap, frontSun } from './weather-front.js'
 import { valleyFloor, valleyGradient } from './valley-floor.js'
-import { cameraMatrix } from './math.js'
 
 export const viewGLSL = `
 uniform vec3 eye;
@@ -423,6 +422,18 @@ export class AtmosphereCore {
     this._streamOrigin = new Float32Array(3)
     this._burnOrigin = new Float32Array(4)
     this._lamp = new Float32Array(3)
+    this._lightOut = {
+      sun: new Float32Array(3),
+      moon: new Float32Array(3),
+      sunset: new Float32Array(4),
+      inversion: new Float32Array(2),
+      fractus: new Float32Array(3),
+      cloudLayer: new Float32Array(2),
+      windAxis: new Float32Array(2),
+    }
+    this._basin = new Float32Array(3)
+    this._viewMat = new Float32Array(9)
+    this._defaultStrike = { pulse: 0, bolt: [0, 0, 0] }
     this._defaultSunUniforms = {
       microSun: 29,
       nearSun: 14,
@@ -558,17 +569,8 @@ export class AtmosphereCore {
     this.loadCumulus()
     this.loadTowns?.()
   }
-  render(
-    cam,
-    world,
-    settings,
-    flight,
-    direction,
-    aircraft,
-    time,
-    strike = { pulse: 0, bolt: [0, 0, 0] },
-    buildings,
-  ) {
+  render(cam, world, settings, flight, direction, aircraft, time, strike = null, buildings) {
+    const s = strike ?? this._defaultStrike
     const gl = this.gl
     const strip = world.runway
     if (this.number !== strip.number) {
@@ -580,7 +582,7 @@ export class AtmosphereCore {
     gl.bindTexture(gl.TEXTURE_2D, this.digits)
     gl.activeTexture(gl.TEXTURE0)
     const floor = valleyFloor(world.grid, cam.pos)
-    const lightState = lighting(settings, floor)
+    const lightState = lighting(settings, floor, this._lightOut)
     if (settings.quality > 0) this.ensureHighQuality()
     if (lightState.dusk > 0.05 || lightState.night > 0.05) this.loadTowns?.()
     const { sun } = lightState
@@ -656,16 +658,18 @@ export class AtmosphereCore {
     dims[0] = strip.length
     dims[1] = strip.width
     const uniforms = this._uniforms
-    Object.assign(uniforms, lightState, sunUniforms, strike, shade, contactLight(flight, direction))
+    Object.assign(uniforms, lightState, sunUniforms, s, shade, contactLight(flight, direction))
     uniforms.hdrSky = this.optics.response.hdr && settings.quality > 0
     uniforms.streamOrigin = streamOrigin
     uniforms.surfaceWind = settings.live?.axis ?? this._defaultWind
     uniforms.lowPower = +(settings.quality === 0)
     uniforms.snow = +liveSnow
     uniforms.snowState = (this.snowCover ??= new SnowCover()).step(world.grid, settings, time)
-    uniforms.basin = valleyGradient(world.grid, cam.pos, floor)
+    uniforms.basin = valleyGradient(world.grid, cam.pos, floor, this._basin)
     uniforms.frontMotion = frontMotion
-    uniforms.frontSun = frontSun(cam.pos, frontMotion, lightState, (p) => world.visibleSurface(p))
+    uniforms.frontSun = frontMotion[3]
+      ? frontSun(cam.pos, frontMotion, lightState, (p) => world.visibleSurface(p))
+      : 0
     uniforms.frontMap = 21
     uniforms.frontOrigin = this.weatherMap?.origin ?? this._defaultZero2
     uniforms.towns = 16
@@ -682,7 +686,17 @@ export class AtmosphereCore {
     uniforms.fractures = 23
     uniforms.parentMap = 4
     uniforms.viewport = viewport
-    uniforms.view = cameraMatrix(cam)
+    const vm = this._viewMat
+    vm[0] = cam.r[0]
+    vm[1] = cam.u[0]
+    vm[2] = cam.f[0]
+    vm[3] = cam.r[1]
+    vm[4] = cam.u[1]
+    vm[5] = cam.f[1]
+    vm[6] = cam.r[2]
+    vm[7] = cam.u[2]
+    vm[8] = cam.f[2]
+    uniforms.view = vm
     uniforms.lens = lens
     uniforms.eye = cam.pos
     uniforms.incident = +!!flight.wreck

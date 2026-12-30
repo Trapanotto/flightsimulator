@@ -70,6 +70,7 @@ export class World {
     this.fine = new FinePhotos(gl, request)
     this._parentUV = new Float32Array([0, 0, 1])
     this._tileVec = new Float32Array(4)
+    this._rect = { x0: 0, z0: 0, w: 0, h: 0 }
     this.roots = []
     this.drawList = []
     this.casters = []
@@ -291,7 +292,14 @@ export class World {
       frame = ++this.frame
     const [px, py, pz] = cam.pos,
       f = cam.f
-    const [lng, lat] = grid.geo(cam.pos)
+    const hasGridScale = Boolean(grid.east && grid.north)
+    let lng, lat
+    if (hasGridScale) {
+      lng = grid.lon + px / grid.east
+      lat = grid.lat - pz / grid.north
+    } else {
+      ;[lng, lat] = grid.geo(cam.pos)
+    }
     const approach = destination && Math.hypot(destination.x - px, destination.z - pz) < 8000
     this.arrival = approach ? destination : null
     const horizon =
@@ -306,24 +314,10 @@ export class World {
     const back = Math.cos(half)
     const list = this.queue
     const photos = this.photos
+    const rectTmp = this._rect
     list.length = 0
     photos.length = 0
     const visit = (z, x, y, parent) => {
-      const key = z + '/' + x + '/' + y
-      let t = this.nodes.get(key)
-      const rect = t || grid.tile(z, x, y)
-      const { x0, z0, w, h } = rect
-      const dx = x0 + w * 0.5 - px,
-        dz = z0 + h * 0.5 - pz,
-        radius = h * 0.61
-      const dist = Math.hypot(dx, dz)
-      const along = dx * f[0] + dz * f[2]
-      if (dist - radius > horizon) return null
-      const arrival = approach && z <= approachLOD && priorityTile(destination, rect)
-      const shadowOnly =
-        dist > radius + 680 && along + radius * 1.08 < dist * (back + Math.min(f[1], 0) * 0.29)
-      if (!arrival && shadowOnly && (preview || (!quality && !surroundings) || dist - radius > 14200))
-        return null
       const tileStep = step(z)
       if (
         x * tileStep - 180 > 11.35 ||
@@ -332,8 +326,47 @@ export class World {
         90 - (y + 1) * tileStep > 48.1
       )
         return null
+      const key = z + '/' + x + '/' + y
+      let t = this.nodes.get(key)
+      let x0, z0, w, h
+      if (t) {
+        x0 = t.x0
+        z0 = t.z0
+        w = t.w
+        h = t.h
+      } else if (hasGridScale) {
+        x0 = (x * tileStep - 180 - grid.lon) * grid.east
+        z0 = (grid.lat - 90 + y * tileStep) * grid.north
+        w = tileStep * grid.east
+        h = tileStep * grid.north
+      } else {
+        const rect = grid.tile(z, x, y)
+        x0 = rect.x0
+        z0 = rect.z0
+        w = rect.w
+        h = rect.h
+      }
+      const dx = x0 + w * 0.5 - px,
+        dz = z0 + h * 0.5 - pz,
+        radius = h * 0.61
+      const dist = Math.hypot(dx, dz)
+      const along = dx * f[0] + dz * f[2]
+      if (dist - radius > horizon) return null
+      let rectForPriority = t
+      if (!rectForPriority && approach && z <= approachLOD) {
+        rectTmp.x0 = x0
+        rectTmp.z0 = z0
+        rectTmp.w = w
+        rectTmp.h = h
+        rectForPriority = rectTmp
+      }
+      const arrival = approach && z <= approachLOD && priorityTile(destination, rectForPriority)
+      const shadowOnly =
+        dist > radius + 680 && along + radius * 1.08 < dist * (back + Math.min(f[1], 0) * 0.29)
+      if (!arrival && shadowOnly && (preview || (!quality && !surroundings) || dist - radius > 14200))
+        return null
       if (!t) {
-        t = { ...rect, z, x, y, key, parent }
+        t = { x0, z0, w, h, z, x, y, key, parent, children: [] }
         this.nodes.set(key, t)
       }
       // A cached child can outlive its old parent when the camera pans.
@@ -356,8 +389,9 @@ export class World {
         (!preview || !shadowOnly || (parent && !parent.shadowOnly))
       )
         list.push(t)
-      const divided = !!t.children?.length
-      t.children = null
+      const children = t.children ?? (t.children = [])
+      const divided = children.length > 0
+      children.length = 0
       const behind = along < 0 && dist > radius
       if (
         (t.gpu || (preview && !shadowOnly && (z <= 11 || (z <= 13 && parent?.gpu)))) &&
@@ -373,28 +407,38 @@ export class World {
             }))) &&
         near < horizon * 0.87
       ) {
-        t.children = []
         for (let i = 0; i < 4; i++) {
           const child = visit(z + 1, x * 2 + (i & 1), y * 2 + (i >> 1), t)
-          if (child) t.children.push(child)
+          if (child) children.push(child)
         }
         // A parent stays on screen until every selected child is ready.
         // Never defer a shadow sibling that would block a visible runway.
-        if (t.children.length && !shadowOnly) {
+        if (children.length && !shadowOnly) {
           let priority = Infinity
-          for (let i = 0; i < t.children.length; i++) {
-            if (t.children[i].priority < priority) priority = t.children[i].priority
+          for (let i = 0; i < children.length; i++) {
+            if (children[i].priority < priority) priority = children[i].priority
           }
-          for (const c of t.children) c.priority = Math.min(c.priority, priority + 0.31)
+          for (let i = 0; i < children.length; i++) {
+            const c = children[i]
+            if (priority + 0.31 < c.priority) c.priority = priority + 0.31
+          }
         }
       }
       // The menu hides the LOD handover. Keep a coarse fallback and
       // request the final photographs, not every temporary intermediate.
-      const needsImage =
-        z === minZ ||
-        (!t.children?.length
-          ? !preview || t.gpu || z <= 11
-          : !preview && t.children.some((child) => !child.gpu))
+      let needsImage = false
+      if (z === minZ) {
+        needsImage = true
+      } else if (!children.length) {
+        needsImage = !preview || t.gpu || z <= 11
+      } else if (!preview) {
+        for (let i = 0; i < children.length; i++) {
+          if (!children[i].gpu) {
+            needsImage = true
+            break
+          }
+        }
+      }
       if (needsImage && (!shadowOnly || surroundings) && !t.tex && !t.picture && !(t.nextPhoto > now))
         photos.push(t)
       return t
@@ -410,8 +454,25 @@ export class World {
       }
     // Once the departure view is ready, warm nearby sectors. Slow down
     // menu polling only once all selected leaves have terrain and imagery.
-    const ready = (t) => t.gpu && (t.children?.length ? t.children.every(ready) : t.tex)
-    this.surroundingsReady = surroundings && this.roots.length > 0 && this.roots.every(ready)
+    const ready = (t) => {
+      if (!t.gpu) return false
+      const ch = t.children
+      if (ch && ch.length) {
+        for (let i = 0; i < ch.length; i++) if (!ready(ch[i])) return false
+        return true
+      }
+      return Boolean(t.tex)
+    }
+    let allReady = surroundings && this.roots.length > 0
+    if (allReady) {
+      for (let i = 0; i < this.roots.length; i++) {
+        if (!ready(this.roots[i])) {
+          allReady = false
+          break
+        }
+      }
+    }
+    this.surroundingsReady = allReady
     list.sort((a, b) => a.priority - b.priority)
     photos.sort((a, b) => a.priority - b.priority)
     this.pump()
@@ -437,19 +498,34 @@ export class World {
     this.casters.length = 0
     const collect = (t) => {
       if (!t.gpu) return
-      if (
-        t.children?.length &&
-        t.children.every((c) => c.gpu) &&
-        (!surroundings || !t.tex || t.children.every(ready))
-      )
-        t.children.forEach(collect)
-      else {
+      const ch = t.children
+      let descend = false
+      if (ch && ch.length) {
+        descend = true
+        for (let i = 0; i < ch.length; i++) {
+          if (!ch[i].gpu) {
+            descend = false
+            break
+          }
+        }
+        if (descend && surroundings && t.tex) {
+          for (let i = 0; i < ch.length; i++) {
+            if (!ready(ch[i])) {
+              descend = false
+              break
+            }
+          }
+        }
+      }
+      if (descend) {
+        for (let i = 0; i < ch.length; i++) collect(ch[i])
+      } else {
         if (!t.drawn) t.drawn = now
         this.casters.push(t)
         if (!t.shadowOnly) this.drawList.push(t)
       }
     }
-    this.roots.forEach(collect)
+    for (let i = 0; i < this.roots.length; i++) collect(this.roots[i])
     this.drawList.sort((a, b) => a.priority - b.priority)
     if (!preview && !surroundings && quality > 0) this.fine.update(this, cam, quality, now)
     let missing = 0
@@ -483,7 +559,13 @@ export class World {
     return null
   }
   elevation(pos) {
-    const [lon, lat] = this.grid.geo(pos)
+    let lon, lat
+    if (this.grid.east && this.grid.north) {
+      lon = this.grid.lon + pos[0] / this.grid.east
+      lat = this.grid.lat - pos[2] / this.grid.north
+    } else {
+      ;[lon, lat] = this.grid.geo(pos)
+    }
     for (let z = this.maxLoadedZ ?? 17; z >= 9; z--) {
       const d = step(z),
         x = Math.floor((lon + 180) / d),

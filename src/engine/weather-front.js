@@ -13,10 +13,24 @@ const smooth = (a, b, x) => {
   const t = clamp((x - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
-export function frontMotion(settings, time) {
+/**
+ * @param {any} settings
+ * @param {number} time
+ * @param {number[] | Float32Array | null} [out]
+ */
+export function frontMotion(settings, time, out = null) {
   const speed = 7.6 + 0.73 * (settings.wind ?? 0)
   const drift = (time - (settings.frontEpoch ?? 0)) * speed
-  return [(settings.frontOffset ?? 3) * 1000 + drift, drift * 0.17, drift, speed]
+  const mx = (settings.frontOffset ?? 3) * 1000 + drift
+  const mz = drift * 0.17
+  if (out) {
+    out[0] = mx
+    out[1] = mz
+    out[2] = drift
+    out[3] = speed
+    return out
+  }
+  return [mx, mz, drift, speed]
 }
 
 export function frontField(x, z) {
@@ -246,14 +260,19 @@ export function bakeFront(size = fieldSize) {
   return pixels
 }
 export class WeatherMap extends FrontAtlas {
+  /** @type {Float32Array | null} */
+  _zeroFront = null
+  /** @type {Float32Array | null} */
+  _motion = null
   state(settings, time, eye) {
-    if (settings.weather !== 6) return [0, 0, 0, 0]
-    const motion = frontMotion(settings, time)
+    if (settings.weather !== 6) return (this._zeroFront ??= new Float32Array(4))
+    const motion = frontMotion(settings, time, (this._motion ??= new Float32Array(4)))
     this.update(eye, motion)
     return motion
   }
 }
 
+const _sunP = new Float32Array(3)
 // Approximate unobstructed incident sunlight on the viewer's side of the
 // curtain. This uses the same terrain already selected for the flight.
 export function frontSun(pos, motion, light, surfaceAt) {
@@ -264,10 +283,12 @@ export function frontSun(pos, motion, light, surfaceAt) {
   let exposure = 1 - smooth(0.015, 0.72, source.rain)
   for (let i = 0; i < 10 && exposure > 0.001; i++) {
     const d = reach * (i + 1) * 0.1
-    const p = [pos[0] + sun[0] * d, pos[1] + sun[1] * d, pos[2] + sun[2] * d]
-    const local = frontField(p[0] - motion[0], p[2] - motion[1])
-    const height = surfaceAt?.(p)?.h
-    if (Number.isFinite(height)) exposure *= smooth(-46, 54, p[1] - height)
+    _sunP[0] = pos[0] + sun[0] * d
+    _sunP[1] = pos[1] + sun[1] * d
+    _sunP[2] = pos[2] + sun[2] * d
+    const local = frontField(_sunP[0] - motion[0], _sunP[2] - motion[1])
+    const height = surfaceAt?.(_sunP)?.h
+    if (Number.isFinite(height)) exposure *= smooth(-46, 54, _sunP[1] - height)
     exposure *= 1 - local.cloud * (i < 8 ? 0.072 : 0.59)
   }
   return exposure * smooth(0.046, 0.19, sun[1])
