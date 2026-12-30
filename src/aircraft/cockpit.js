@@ -54,7 +54,7 @@ function checklistGuide(canvas, app, head) {
     ctx.translate(x, y)
     ctx.strokeStyle = '#6ff4ff'
     ctx.shadowColor = '#1cb8f6'
-    ctx.shadowBlur = 6
+    ctx.shadowBlur = app.settings?.quality && !app.settings?.touch ? 6 : 0
     ctx.lineWidth = s.c172 || s.cj4 ? 2.3 : 4
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
@@ -497,6 +497,15 @@ export class Cockpit {
     this.navigator = null
     this.headPhysics = new HeadPhysics()
     this._cockpitU = {}
+    this._shaftA = new Float32Array(4)
+    this._shaftB = new Float32Array(4)
+    this._shaftC = new Float32Array(4)
+    this._zero3 = new Float32Array(3)
+    this._lens2 = new Float32Array(2)
+    this._sunlight = new Float32Array(3)
+    this._rotMat = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
+    this._yokeOff = new Float32Array(3)
+    this._switchOff = new Float32Array(3)
     const pane = new Shape()
     pane.surface(
       22,
@@ -724,21 +733,34 @@ export class Cockpit {
       gl.activeTexture(gl.TEXTURE0)
     }
     const drives = (s.c172 ? this.display.skyhawk : this.display.fleet)?.drives ?? []
-    const shaft = (i) => [drives[i] ?? 0, drives[i + 1] ?? 0, drives[i + 2] ?? 0, drives[i + 3] ?? 0]
+    const fillShaft = (out, i) => {
+      out[0] = drives[i] ?? 0
+      out[1] = drives[i + 1] ?? 0
+      out[2] = drives[i + 2] ?? 0
+      out[3] = drives[i + 3] ?? 0
+      return out
+    }
+    const lens2 = this._lens2
+    lens2[0] = cam.tan * cam.aspect
+    lens2[1] = cam.tan
+    const sunlight = this._sunlight
+    sunlight[0] = dot(dir.r, uniforms.sun)
+    sunlight[1] = dot(dir.u, uniforms.sun)
+    sunlight[2] = -dot(dir.f, uniforms.sun)
     const cu = Object.assign(this._cockpitU, uniforms)
-    cu.shaftA = shaft(0)
-    cu.shaftB = shaft(4)
-    cu.shaftC = shaft(8)
+    cu.shaftA = fillShaft(this._shaftA, 0)
+    cu.shaftB = fillShaft(this._shaftB, 4)
+    cu.shaftC = fillShaft(this._shaftC, 8)
     cu.pedestal = model.labels ? 19 : 0
     cu.display = 0
-    cu.offset = [0, 0, 0]
+    cu.offset = this._zero3
     cu.rotation = identity
     cu.head = head
     cu.visiting = +!!(visitor || s.c172)
     cu.airframe = modelMatrix(dir)
-    cu.view = steadyView(cameraMatrix(cam), [cam.tan * cam.aspect, cam.tan], uniforms)
-    cu.lens = [cam.tan * cam.aspect, cam.tan]
-    cu.sunlight = [dot(dir.r, uniforms.sun), dot(dir.u, uniforms.sun), -dot(dir.f, uniforms.sun)]
+    cu.view = steadyView(cameraMatrix(cam), lens2, uniforms)
+    cu.lens = lens2
+    cu.sunlight = sunlight
     cu.brightness = uniforms.light
     cu.lamps = +s.panel
     cu.tbm = +!!s.tbm
@@ -759,32 +781,68 @@ export class Cockpit {
       this.navigator.draw(app, shader, cam, head, this.hover, ts)
       gl.bindTexture(gl.TEXTURE_2D, this.tex)
       shader.set('rotation', identity)
-      shader.set('offset', [0, 0, 0])
+      shader.set('offset', this._zero3)
     }
     model.shell.draw()
     if (model.drawFleet) return model.drawFleet(shader, f, this.display.fleet.buttons)
     if (model.draw172) return model.draw172(shader, f)
     if (model.drawCitation) return model.drawCitation(shader, f)
+    const rot = this._rotMat
+    const swOff = this._switchOff
     switches.forEach(([id], i) => {
       if (!s.has(id)) return
       const a = (s.active(id, f) ? -1 : 1) * 0.51
       const cos = Math.cos(a),
         sin = Math.sin(a)
-      shader.set('rotation', [1, 0, 0, 0, cos, sin, 0, -sin, cos])
-      shader.set('offset', panelPoint(switchX(i), buttonY, 0.008))
+      rot[0] = 1
+      rot[1] = 0
+      rot[2] = 0
+      rot[3] = 0
+      rot[4] = cos
+      rot[5] = sin
+      rot[6] = 0
+      rot[7] = -sin
+      rot[8] = cos
+      shader.set('rotation', rot)
+      swOff[0] = (switchX(i) - panelWidth / 2) * scale
+      swOff[1] = top - buttonY * scale
+      swOff[2] = zFace + 0.008
+      shader.set('offset', swOff)
       model.switchesGL[i === 2 || i === 7 ? 1 : i >= 8 ? 2 : 0].draw()
     })
     if (s.tbm) {
       const b = basis(0, 0, s.roll * 1.32)
-      shader.set('rotation', [...b.r, ...b.u, ...mul(b.f, -1)])
+      rot[0] = b.r[0]
+      rot[1] = b.r[1]
+      rot[2] = b.r[2]
+      rot[3] = b.u[0]
+      rot[4] = b.u[1]
+      rot[5] = b.u[2]
+      rot[6] = -b.f[0]
+      rot[7] = -b.f[1]
+      rot[8] = -b.f[2]
+      shader.set('rotation', rot)
+      const yokeOff = this._yokeOff
+      yokeOff[1] = -0.678
+      yokeOff[2] = -0.54 + 0.055 * s.pitch
       for (const x of [-0.402, 0.402]) {
-        shader.set('offset', [x, -0.678, -0.54 + 0.055 * s.pitch])
+        yokeOff[0] = x
+        shader.set('offset', yokeOff)
         model.yoke.draw()
       }
       const a = -leverAngle(f.throttle)
       const cs = Math.cos(a),
         sn = Math.sin(a)
-      shader.set('rotation', [1, 0, 0, 0, cs, sn, 0, -sn, cs])
+      rot[0] = 1
+      rot[1] = 0
+      rot[2] = 0
+      rot[3] = 0
+      rot[4] = cs
+      rot[5] = sn
+      rot[6] = 0
+      rot[7] = -sn
+      rot[8] = cs
+      shader.set('rotation', rot)
       shader.set('offset', leverPivot)
       model.lever.draw()
       return

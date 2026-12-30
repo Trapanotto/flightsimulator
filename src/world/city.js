@@ -31,15 +31,23 @@ function bound(tile, points, stride) {
   return tile
 }
 function visible(tile, camera) {
-  if (!tile.radius) return false
-  const rel = sub(tile.mid, camera.pos),
-    z = dot(camera.f, rel)
+  const r = tile.radius
+  if (!r) return false
+  const m = tile.mid,
+    p = camera.pos,
+    f = camera.f,
+    right = camera.r,
+    u = camera.u
+  const rx = m[0] - p[0],
+    ry = m[1] - p[1],
+    rz = m[2] - p[2]
+  const z = f[0] * rx + f[1] * ry + f[2] * rz
+  if (z + r <= 0) return false
   const x = camera.tan * camera.aspect,
     y = camera.tan
   return (
-    z + tile.radius > 0 &&
-    Math.abs(dot(rel, camera.r)) < z * x + tile.radius * Math.hypot(1, x) &&
-    Math.abs(dot(rel, camera.u)) < z * y + tile.radius * Math.hypot(1, y)
+    Math.abs(rx * right[0] + ry * right[1] + rz * right[2]) < z * x + r * Math.hypot(1, x) &&
+    Math.abs(rx * u[0] + ry * u[1] + rz * u[2]) < z * y + r * Math.hypot(1, y)
   )
 }
 import { buildingVertex, buildingDepth, buildingFragment } from './facades.js'

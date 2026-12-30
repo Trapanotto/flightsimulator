@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.50** (Dezember 2026) macht die Post-Processing-Pipeline (**`CameraResponse`**) weitgehend **Zero-GC**, senkt die Bloom-Upsample-Bandbreite auf **Hoch** um **−55.6 %** (`4`-Tap- statt `9`-Tap-Kernel), reduziert die Wasser-Spiegelungs-Fetches auf **Hoch** (`5`-Tap statt `7`-Tap) samt Tag/Nacht-Glitter-Guard in **`Optics`** und halbiert/reduziert den **`EngineAudio`**-Noise-Buffer um **−60 % RAM** (`2 s` statt `5 s`, skalares `flyby()`).
+Trapanotto Flight Simulator **0.51** (Dezember 2026) kappt den mobilen RAM-Kachel-Cache um **−69 %** (`GeoStream.setMemoryLimit(20 MB, 800)` auf `lowPower`), beschleunigt `World.elevation()` durch **`maxLoadedZ`**, stellt das **`City`**-Frustum-Culling auf skalare Mathematik um und macht **`Cockpit.draw()`** inkl. TBM-Schaltern/Yoke **Zero-GC** (ohne Canvas-2D-`shadowBlur` auf *Leistung*/Touch).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.50 (Dezember 2026)
+## Stand der Version 0.51 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobiler RAM-Cap (`src/world/geo-stream.js`, `src/world/world.js`) | `GeoStream.setMemoryLimit(limit, maxEntries)` setzt Byte- und Eintragsgrenzen mit sofortiger LRU-Verdrängung (Unit-Test in `tests/geo-stream.test.js`). Auf `lowPower` reduziert `World` den JS-Heap-Cache von `64 MB / 2400` auf **`20 MB / 800`** (**−69 %**). |
+| Schnelleres `World.elevation()` & `City`-Culling | `World.maxLoadedZ` startet den Höhen-Lookup direkt bei der höchsten geladenen Zoomstufe (spart ungenutzte `z15..17`-Key-Allokationen auf Mobilgeräten/Leistung). `World.select()` nutzt Schleife statt `Math.min(...map())`. `city.js`: skalares `visible()` ohne `sub()`/`dot()`-Allokationen. |
+| Zero-GC `Cockpit` (`src/aircraft/cockpit.js`) | Wiederverwendete `Float32Array`-Felder (`_shaftA..C`, `_zero3`, `_lens2`, `_sunlight`, `_rotMat`, `_yokeOff`, `_switchOff`) statt `26+` Array-Allokationen pro Frame. `checklistGuide()` verzichtet auf `shadowBlur` bei *Leistung* und Touch. Service Worker auf `trapanotto-v0.51.0`. |
+
+## Rückblick auf Version 0.50 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.50** (Dezember 2026) macht die Post-Processing-Pipeline (**`CameraResponse`**) weitgehend **Zero-GC**, senkt die Bloom-Upsample-Bandbreite auf **Hoch** um **−55.6 %** (`4`-Tap- statt `9`-Tap-Kernel), reduziert die Wasser-Spiegelungs-Fetches auf **Hoch** (`5`-Tap statt `7`-Tap) samt Tag/Nacht-Glitter-Guard in **`Optics`** und halbiert/reduziert den **`EngineAudio`**-Noise-Buffer um **−60 % RAM** (`2 s` statt `5 s`, skalares `flyby()`).
+
+### Übersicht Version 0.50
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

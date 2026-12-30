@@ -51,6 +51,8 @@ export class World {
     this.gl = gl
     this.lowPower = lowPower
     this.stream = stream
+    if (lowPower) stream.setMemoryLimit(20 * 1024 * 1024, 800)
+    this.maxLoadedZ = 9
     loadTerrainMeta()
     /** @type {any} */
     this.runway = null
@@ -127,6 +129,7 @@ export class World {
     this.loaded = 0
     this.failed = 0
     this.time = 0
+    this.maxLoadedZ = 9
   }
   remove(t) {
     t.abort?.abort()
@@ -180,6 +183,7 @@ export class World {
         delete waterData.pixels
       }
       t.terrain = terrain
+      if (t.z > this.maxLoadedZ) this.maxLoadedZ = t.z
       this.loaded++
       const priority = t.priority ?? 10
       this.uploads.push(
@@ -377,7 +381,10 @@ export class World {
         // A parent stays on screen until every selected child is ready.
         // Never defer a shadow sibling that would block a visible runway.
         if (t.children.length && !shadowOnly) {
-          const priority = Math.min(...t.children.map((c) => c.priority))
+          let priority = Infinity
+          for (let i = 0; i < t.children.length; i++) {
+            if (t.children[i].priority < priority) priority = t.children[i].priority
+          }
           for (const c of t.children) c.priority = Math.min(c.priority, priority + 0.31)
         }
       }
@@ -477,7 +484,7 @@ export class World {
   }
   elevation(pos) {
     const [lon, lat] = this.grid.geo(pos)
-    for (let z = 17; z >= 9; z--) {
+    for (let z = this.maxLoadedZ ?? 17; z >= 9; z--) {
       const d = step(z),
         x = Math.floor((lon + 180) / d),
         y = Math.floor((90 - lat) / d)

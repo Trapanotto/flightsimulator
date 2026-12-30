@@ -24,6 +24,7 @@ export class GeoStream {
     this.disk = disk
     this.diskHits = this.diskSaved = this.diskErrors = 0
     this.limit = limit
+    this.maxEntries = 2400
     this.rate = rate
     this.clock = clock
     this.mode = 'auto'
@@ -98,6 +99,15 @@ export class GeoStream {
     this.saved += item.data.size
     return item.data
   }
+  setMemoryLimit(limit, maxEntries = 2400) {
+    this.limit = limit
+    this.maxEntries = maxEntries
+    while (this.size > this.limit || this.cache.size > this.maxEntries) {
+      const key = this.cache.keys().next().value
+      this.size -= this.cache.get(key).data.size
+      this.cache.delete(key)
+    }
+  }
   keep(url, data, ttl) {
     if (
       !data.size ||
@@ -108,7 +118,7 @@ export class GeoStream {
     )
       return
     const remaining = Math.min(600000, ttl)
-    while (this.size + data.size > this.limit || this.cache.size >= 2400) {
+    while (this.size + data.size > this.limit || this.cache.size >= this.maxEntries) {
       const key = this.cache.keys().next().value
       this.size -= this.cache.get(key).data.size
       this.cache.delete(key)
