@@ -581,8 +581,8 @@ let touchInstance = null
 let touchLoading = null
 const touch = {
   load() {
-    return (touchLoading ??= import('./ui/touch.js').then(
-      ({ TouchControls }) =>
+    return (touchLoading ??= Promise.all([import('./ui/touch.js'), import('./ui/touch.css')]).then(
+      ([{ TouchControls }]) =>
         (touchInstance = new TouchControls(app, {
           keys,
           bindings: () => settings.keybinds,

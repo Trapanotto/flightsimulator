@@ -68,10 +68,10 @@ export function fleetMenu(root, select) {
       icon('check') +
       '</i>'
     const img = card.querySelector('img')
-    img.src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
     img.decoding = 'async'
-    if (idx >= 4) img.loading = 'lazy'
+    if (idx >= 4 && matchMedia('(max-width: 760px)').matches) img.loading = 'lazy'
     img.fetchPriority = idx < 2 ? 'high' : 'low'
+    img.src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
     const short = shortNames[a.id] || a.name
     card.querySelector('strong').textContent = short
     card.querySelector('small').textContent = a.id === 'twin' ? 'Turboprop' : String(a.type)

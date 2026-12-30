@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.48** (Dezember 2026) drückt den mobilen Initial-Transfer auf **`442 KB raw / 324 KB gzip`** (**`33` Requests**, **`js: 60 KB gz`** — **−40 % JS gzip seit v0.39** und **−96.5 % seit vor v0.18!**): `runway-data.js` extrahiert, `inspection.js`/`undercarriage.js` & `traffic.js` lazy-loaded, `keyMap` nach `controls-help.js` verlegt und Off-Screen-Wetter-WebPs per `IntersectionObserver` verzögert.
+Trapanotto Flight Simulator **0.49** (Dezember 2026) senkt den mobilen Initial-Transfer auf **`425 KB raw / 319 KB gz`** (**`js: 56 KB gz`**, **`css: 9 KB gz`**, `35` Requests — **−44 % JS gzip seit v0.39** und **−96.6 % seit vor v0.18!**): **`flight-dialogs.js`** (`13.34 KB / 6.02 KB gz`) aus `ui.js` extrahiert, **`touch.css`** aus dem render-blockierenden `index.html` entfernt und `loading="lazy"` auf mobilen Flottenkarten vor `img.src` gesetzt.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.48 (Dezember 2026)
+## Stand der Version 0.49 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobiler Initial-Transfer (`390×844` Produktion) | **`425 KB raw / 319 KB gz`** (`35` Requests; `html: 2 KB gz`, **`css: 9 KB gz`** statt `10 KB gz`, `woff2: 70 KB`, **`js: 56 KB gz`** statt `60 KB gz`, `webp: 181 KB / 10 reqs`). Statischer `main-*.js`-Graph: **`132.37 → 120.61 KB raw`** / **`55.33 → 51.13 KB gz`** (**`main-*.js` allein: `28.26 KB gz`**, **−46.4 % seit v0.46**). |
+| Lazy `flight-dialogs.js` (`src/ui/flight-dialogs.js`, `src/ui/ui.js`) | `inputSettings`, `mixer`, `radioMenu`, `settings`, `emergencies`, `pilot`, `logbook`, `pause` und `end` (`−533` Zeilen aus `ui.js`) werden erst bei Bedarf nachgeladen; synchrone Pause-/Status-Übergänge bleiben erhalten. |
+| Lazy `touch.css` & Flottenkarten (`index.html`, `src/main.js`, `src/ui/flight-menu.js`) | `touch.css` wird erst parallel zu `touch.js` in `touch.load()` geladen (nicht mehr render-blockierend). Auf Mobilgeräten (`max-width: 760px`) wird `img.loading = 'lazy'` für Flottenkarten `4..8` vor `img.src` gesetzt; Desktop lädt weiterhin alle 9 Thumbnails direkt. Service Worker auf `trapanotto-v0.49.0`. |
+
+## Rückblick auf Version 0.48 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.48** (Dezember 2026) drückt den mobilen Initial-Transfer auf **`442 KB raw / 324 KB gzip`** (**`33` Requests**, **`js: 60 KB gz`** — **−40 % JS gzip seit v0.39** und **−96.5 % seit vor v0.18!**): `runway-data.js` extrahiert, `inspection.js`/`undercarriage.js` & `traffic.js` lazy-loaded, `keyMap` nach `controls-help.js` verlegt und Off-Screen-Wetter-WebPs per `IntersectionObserver` verzögert.
+
+### Übersicht Version 0.48
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
