@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.39** (Dezember 2026) unterschreitet die **400-KB-Marke gzipped** (**`396 KB` gzipped / `573 KB` roh, JS genau `100 KB` gzip / `242 KB` roh, `41` Requests — `31,8×` kleiner als ungebündeltes Dev / ~0,31 s auf 4G!**) durch Extraktion von `apron-layout.js`, Lazy-Loading von `livery.js` und **`groundFrag`-Shader-Optimierungen** (`cloudShade`-Deduplizierung sowie mobile Schnee-/Ufer-Fast-Paths).
+Trapanotto Flight Simulator **0.40** (Dezember 2026) **verdoppelt die Apple-M4-Frame-Rate auf *Ultra* seit v0.26 (`25 → 52 FPS`, +108 %!)**: durch präzise abgestimmtes **`Ultra`/`Hoch`-Wolken-Raymarching** (`steps: 58`, `cloudScale: 0.56`, `lowDeck: 12+9` / `9+7`) sinkt ***Ultra*-P99 auf `42,4 ms` (−82,9 % vs. v0.26)**, ***Ultra*-Stotterer um −82 % (`45 → 8`)** und **`CJ4 Jungfrau clouds Ultra` steigt von `40 → 50 FPS` bei +38 % mehr Pixeln** (`1049×590 → 1234×694`).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.39 (Dezember 2026)
+## Stand der Version 0.40 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Wolken-Raymarching (`weather.js`, `cloud-history.js`, `sky-core.js`) | `weather.js`: `steps: [20, 46, 58]` (vorher `68` auf *Ultra*, `growth` skaliert Schrittweite automatisch bis `52 km`). `cloud-history.js`: `lowDeck`-Stufen auf `12+9` (*Ultra*, Schwelle `steps > 52.`), `9+7` (*Hoch*) und `5+4` (*Leistung*). `sky-core.js`: `cloudScale: [0.36, 0.50, 0.56]` (−23,5 % *Ultra*-Wolkenpixel). Service Worker auf `trapanotto-v0.40.0`. |
+| Apple-M4-`streaming-bench` (`105 m/s`, `Wolkentürme`) | *Ultra*: **`52 FPS` (+24 % vs. v0.39, +108 % vs. v0.26!)**, Median **`17,3 ms`**, P95 **`29,4 ms` (−37 %)**, P99 **`42,4 ms` (−29 % / −82,9 % vs. v0.26!)**, **`>33,4 ms`: `8` (vorher `45`, −82 %!)**. *Hoch*: **`52 FPS`**, Median **`18,7 ms`**, **P95 `23,2 ms` (Rekord)**, P99 **`32,1 ms`**, `>33,4 ms`: `4/417 (1,0 %)`, `glError: 0`. |
+| Apple-M4-`menu-performance` & `cloud-render.js` | `Menu ms`: **`728 ms`**. `CJ4 Jungfrau clouds Ultra`: **`40 → 50 FPS`**, P95 **`59,8 → 31,6 ms`**, P99 **`80,3 → 48,1 ms`**, `over33`: **`63 → 19` (−70 %)** bei **`1234×694`** (+38 % Pixel). `CJ4 Jungfrau clouds Hoch`: **`53 FPS`**, P99 **`26,1 ms`**, `over33`: **`1`**. `CJ4 exterior Leistung` & `CJ4 Jungfrau clear Ultra`: **locked `60 FPS` (`0` Stotterer)**. Alle 11 `cloud-render.js`-Szenen `err: 0`. |
+
+## Rückblick auf Version 0.39 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.39** (Dezember 2026) unterschreitet die **400-KB-Marke gzipped** (**`396 KB` gzipped / `573 KB` roh, JS genau `100 KB` gzip / `242 KB` roh, `41` Requests — `31,8×` kleiner als ungebündeltes Dev / ~0,31 s auf 4G!**) durch Extraktion von `apron-layout.js`, Lazy-Loading von `livery.js` und **`groundFrag`-Shader-Optimierungen** (`cloudShade`-Deduplizierung sowie mobile Schnee-/Ufer-Fast-Paths).
+
+### Übersicht Version 0.39
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
