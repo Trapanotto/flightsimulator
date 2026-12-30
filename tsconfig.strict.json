@@ -37,6 +37,7 @@
     "src/ui/minimap.js",
     "src/ui/settings-store.js",
     "src/ui/touch-text.js",
+    "src/world/apron-layout.js",
     "src/world/lakes.js",
     "src/world/live-weather.js",
     "src/world/photo-atlas.js"

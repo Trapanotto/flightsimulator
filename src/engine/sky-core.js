@@ -177,7 +177,8 @@ void main(){
   float water=shore.r-bank;
   if(bank>.001)color=mix(color,vec3(.469,.453,.403)*(.96+stone),bank);
   float mountain=landShadow(p+vec3(0.,water*3.2,0.),surfaceNormal);
-  float shadow=1.-(1.-cloudShade(p))*(1.-mountain);
+  float cShade=cloudShade(p);
+  float shadow=1.-(1.-cShade)*(1.-mountain);
   vec2 precip=frontMotion.w>0.?weatherCell(p.xz,0.).ga:vec2(rain);
   vec3 indirect=mix(vec3(.595,.67,.765),vec3(.545,.61,.735),warmth)*skyRatio(n);
   vec3 diffuse=indirect*(.79+.21*n.y)+vec3(.67,.568,.415)*sunTint()*max(0.,exposure+.08)*(1.-.7*precip.x)*(1.-shadow*.83);
@@ -185,7 +186,7 @@ void main(){
   if(frontMotion.w>0.)diffuse*=1.-.29*precip.x-.094*precip.y;
   color*=diffuse*light*(1.+stone)*(.926+.083*smoothstep(-.09,.05,exposure))*(1.-shadow*.114);
   // Trees and houses also hide part of the sky from the ground they shade.
-  color*=1.-.3*mountain*(1.-.6*cloudShade(p))*(1.-smoothstep(900.,3200.,dist))*(1.-.8*water);
+  color*=1.-.3*mountain*(1.-.6*cShade)*(1.-smoothstep(900.,3200.,dist))*(1.-.8*water);
   color+=vec3(.019,.025,.031)*(1.-grey)*light;
   if(water<.94&&pixelScale<4.&&(shore.g>.005||p.y>1090.)){
     float metres=21.*(1.-shore.g);
@@ -207,7 +208,7 @@ void main(){
   float alpenglow=warmth*(1.-rain)*smoothstep(.025,.18,sun.y);
   if(water<.05 && (p.y>1920.||(snowState.y>.01&&p.y>snowState.x-400.))){
     vec3 q=materialPos*vec3(.0042,.0027,.0042);
-    float ridge=noise3(q)+.48*noise3(q*2.36)+.18*noise3(q*6.91)-.83;
+    float ridge=noise3(q)+.48*noise3(q*2.36)+(lowPower<.5?.18*noise3(q*6.91):.09)-.83;
     float rock=noise3(q*vec3(8.,2.,8.))-.5;
     float pack=smoothstep(2220.,3250.,p.y+ridge*470.+(n.z-.15)*190.);
     float slope=smoothstep(.18,.64,surfaceNormal.y+ridge*.39+rock*.28);
@@ -273,7 +274,7 @@ void main(){
       float shallow=1.-smoothstep(.26,19.7,edge);
       vec3 shoal=mix(vec3(.112,.4,.385),vec3(.33,.45,.365),exp(-edge*.437));
       basin=mix(basin,shoal*light*(1.-.33*shadow),.58*shallow);
-      if(pixelScale<.72){
+      if(lowPower<.5&&pixelScale<.72){
         vec2 bottom=p.xz+.24*vec2(runup,wash);
         vec4 ripple=reliefTap(p*4.69+vec3(.0,.32*time,.0),pixelScale*5.1);
         vec4 sand=facet(bottom*6.82+ripple.xy*.5,pixelScale*7.);

@@ -1,34 +1,6 @@
-// Local game layouts in metres, traced against the sim's Swissimage backdrop.
-// The lane bends and service bays are hand designed, not survey coordinates.
-const layouts = {
-  LSZH: {
-    id: 1,
-    lane: -204,
-    half: 13,
-    exits: [24, 701, 1390, 1760],
-    dock: 1758,
-    width: 264,
-    spacing: 40,
-    depth: 82,
-    tag: 'E',
-    radius: 33,
-  },
-  LSZS: {
-    id: 2,
-    lane: 94,
-    half: 7,
-    exits: [48, 342, 941, 1748],
-    dock: 342,
-    width: 63,
-    spacing: 33,
-    depth: 54,
-    tag: 'S',
-    radius: 18,
-  },
-}
-export function apronFor(code) {
-  return layouts[code] ?? null
-}
+import { layouts, apronFor, apronStart, localPosition, crossings } from './apron-layout.js'
+export { apronFor, apronStart, localPosition, crossings }
+
 export function runwayWindsocks(s) {
   const len = s.length ?? 1200
   const width = s.width ?? 30
@@ -37,22 +9,6 @@ export function runwayWindsocks(s) {
     { a: offset, b: width * 0.5 + 26 },
     { a: len - offset, b: width * 0.5 + 26 },
   ]
-}
-export function apronStart(code) {
-  const v = apronFor(code)
-  return v
-    ? { along: v.dock + 0.72 * v.spacing, side: -v.width - v.depth * 0.53, turn: Math.PI * 0.5 }
-    : null
-}
-export function localPosition(s, a, b) {
-  return [s.x + s.dx * a - s.dz * b, s.z + s.dz * a + s.dx * b]
-}
-export function crossings(s, a, side) {
-  const v = apronFor(s.code)
-  if (!v) return false
-  if (Math.sign(side) === Math.sign(v.lane))
-    return v.exits.some((e) => Math.abs(e - a) < v.half + v.radius)
-  return Math.abs(v.dock - a) < v.half + v.radius
 }
 export function apronPlan(s) {
   const layout = apronFor(s.code)

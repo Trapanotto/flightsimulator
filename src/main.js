@@ -14,7 +14,7 @@ import { clamp, sub, add, mul, basis, modelMatrix, orient, localGrid, damp } fro
 import { cj4Hints } from './aircraft/cj4-systems.js'
 import { tbmHints } from './aircraft/tbm.js'
 import { c172Hints } from './aircraft/c172-systems.js'
-import { apronStart, localPosition } from './world/apron.js'
+import { apronStart, localPosition } from './world/apron-layout.js'
 import { World } from './world/world.js'
 import { detailViews, inspectCamera } from './flight/inspection.js'
 import { places, fleet, launch } from './flight/data.js'

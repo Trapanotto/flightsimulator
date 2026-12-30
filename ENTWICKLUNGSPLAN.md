@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.38** (Dezember 2026) unterschreitet **`600 KB` roh** bei der mobilen Erstladung (**`402 KB` gzipped / `589 KB` roh, JS nur noch `106 KB` gzip / `257 KB` roh — −55,8 % JS in drei Sprints, `21,4×` kleiner roh als ungebündeltes Dev / ~0,32 s auf 4G!**) durch Extraktion von `airport-spots.js` sowie Lazy-Loading von **`voyage.js`**, **`circuit.js`**, **`career.js`**, **`storm.js`+`weather-front.js`** und **`touch.js`** (erst ab `loading`/`flight`), plus Zero-Spread in den restlichen Draw-Pässen.
+Trapanotto Flight Simulator **0.39** (Dezember 2026) unterschreitet die **400-KB-Marke gzipped** (**`396 KB` gzipped / `573 KB` roh, JS genau `100 KB` gzip / `242 KB` roh, `41` Requests — `31,8×` kleiner als ungebündeltes Dev / ~0,31 s auf 4G!**) durch Extraktion von `apron-layout.js`, Lazy-Loading von `livery.js` und **`groundFrag`-Shader-Optimierungen** (`cloudShade`-Deduplizierung sowie mobile Schnee-/Ufer-Fast-Paths).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.38 (Dezember 2026)
+## Stand der Version 0.39 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| `< 400 KB` gzip (`apron-layout.js`, `livery.js`) | `layouts`, `apronFor`, `apronStart`, `localPosition` und `crossings` nach `src/world/apron-layout.js` (strikte TS-Liste auf **`37` Module** erweitert) extrahiert — `apron.js` (`9,86 KB`) verlässt die Erstladung. `livery.js` (`6,40 KB`) wird im Einstellungsdialog erst bei Bedarf nachgeladen. Service Worker auf `trapanotto-v0.39.0`. |
+| `groundFrag`-GPU-Optimierungen (`src/engine/sky-core.js`) | `cloudShade(p)` in `groundFrag` dedupliziert (1 `cloudShadow`-Tap weniger pro Terrain-Pixel auf allen Geräten, optisch identisch). Auf `lowPower` entfällt die 3. 3D-Noise-Oktave im Schnee-`ridge` sowie das `reliefTap`/`facet`/`caustic`-Flachwasserdetail (Desktop bit-identisch). |
+| Mobile E2E-Messung (`390×844` DPR `3`, `dist/`) | **`rawKB`: `573 KB`** (vorher `589 KB`, **−16 KB**) · **`gzKB`: `396 KB`** (vorher `402 KB`, **−6 KB**; `41` Requests; `html: 2`, `css: 10`, `woff2: 70`, **`js: 100` (−6 KB!)**, `webp: 212`). `437/437` Tests, `startup-test` PASS (`856–2443 ms`), `livery-test` PASS, `touch-test` PASS, `ci-smoke` OK (`glError: 0`). |
+
+## Rückblick auf Version 0.38 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.38** (Dezember 2026) unterschreitet **`600 KB` roh** bei der mobilen Erstladung (**`402 KB` gzipped / `589 KB` roh, JS nur noch `106 KB` gzip / `257 KB` roh — −55,8 % JS in drei Sprints, `21,4×` kleiner roh als ungebündeltes Dev / ~0,32 s auf 4G!**) durch Extraktion von `airport-spots.js` sowie Lazy-Loading von **`voyage.js`**, **`circuit.js`**, **`career.js`**, **`storm.js`+`weather-front.js`** und **`touch.js`** (erst ab `loading`/`flight`), plus Zero-Spread in den restlichen Draw-Pässen.
+
+### Übersicht Version 0.38
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
