@@ -86,6 +86,11 @@ export class Buildings {
     this.workerFailures = 0
     this._houses = []
     this._trees = []
+    this._fading = []
+    this._solid = []
+    this._solidWhole = []
+    this._solidDetail = []
+    this._single = [null]
     this._configured = new Set()
     this._drawUniforms = {}
   }
@@ -428,19 +433,32 @@ export class Buildings {
       draw(this.shader, tiles)
       gl.depthFunc(gl.LESS)
     }
-    const fading = houses.filter((t) => t.reveal < 0.995)
-    const solid = fading.length ? houses.filter((t) => t.reveal >= 0.995) : houses
+    const fading = this._fading
+    const solid = this._solid
+    fading.length = 0
+    solid.length = 0
+    for (let i = 0; i < houses.length; i++) {
+      const t = houses[i]
+      if (t.reveal < 0.995) fading.push(t)
+      else solid.push(t)
+    }
     if (q) resolve(solid)
     else {
       // Light setting: complete tiles go front to back without a depth pass,
       // which would draw each of their triangles twice.
       const away = (t) => Math.hypot(t.mid[0] - cam.pos[0], t.mid[2] - cam.pos[2])
-      const whole = (t) => away(t) + t.radius < t.range * 0.65
-      resolve(
-        solid.filter(whole).sort((a, b) => away(a) - away(b)),
-        true,
-      )
-      resolve(solid.filter((t) => !whole(t)))
+      const whole = this._solidWhole
+      const detail = this._solidDetail
+      whole.length = 0
+      detail.length = 0
+      for (let i = 0; i < solid.length; i++) {
+        const t = solid[i]
+        if (away(t) + t.radius < t.range * 0.65) whole.push(t)
+        else detail.push(t)
+      }
+      whole.sort((a, b) => away(a) - away(b))
+      resolve(whole, true)
+      resolve(detail)
     }
     if (this.bridges.length && houses.some((t) => this.bridges.includes(t)))
       this.quays.render(this.shore, cam, uniforms, this.options, this.bridges[0].reveal, mirror)
@@ -451,7 +469,11 @@ export class Buildings {
       const detailRange = mirror ? 1 : q === 2 ? 710 : this.lowPower ? 240 : 365
       this.forest.set('detailRange', detailRange)
       for (const tile of trees) {
-        const far = mirror || Math.hypot(...sub(tile.mid, cam.pos)) - tile.radius > detailRange
+        const far =
+          mirror ||
+          Math.hypot(tile.mid[0] - cam.pos[0], tile.mid[1] - cam.pos[1], tile.mid[2] - cam.pos[2]) -
+            tile.radius >
+            detailRange
         this.forest.set('reveal', tile.reveal)
         tile.draw(far, cam, range * (mirror ? 0.42 : 0.69), detailRange)
       }
@@ -462,7 +484,12 @@ export class Buildings {
     // pass within a tile still rejects all but its foremost wall per pixel.
     if (fading.length) {
       fading.sort((a, b) => dot(b.mid, cam.f) - dot(a.mid, cam.f))
-      for (const tile of fading) resolve([tile])
+      const single = this._single
+      for (const tile of fading) {
+        single[0] = tile
+        resolve(single)
+      }
+      single[0] = null
     }
     if (separate) this.roofDepth.merge()
     gl.disable(gl.BLEND)

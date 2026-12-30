@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.41** (Dezember 2026) halbiert die **2D-HUD-Neuzeichnungsrate auf *Hoch*/*Ultra* (`30 Hz` statt `60 Hz`)**, ersetzt **Skalen-Trigonometrie & `toLocaleString`** durch vorberechnete Arrays bzw. einen gecachten `Intl.NumberFormat('de-CH')`, überspringt **teures Canvas-2D-`shadowBlur`** auf Mobilgeräten/*Leistung* und **pausiert Cockpit-`texSubImage2D`/`generateMipmap`-Uploads** im Pause-Dialog.
+Trapanotto Flight Simulator **0.42** (Dezember 2026) beseitigt **Garbage-Collection-Allokationen pro Frame** in `World.select()`, `Buildings.draw()` und `FinePhotos.update()`, überspringt unnötige **`prune.sort()`-Durchläufe** unterhalb von `maxNodes` und begrenzt **`FinePhotos` auf schwachen Geräten (`lowPower`) auf max. `1` parallelen Abruf und `1024²` (−75 % VRAM pro Detailkachel)**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.41 (Dezember 2026)
+## Stand der Version 0.42 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC `World.select()` (`src/world/world.js`) | Wiederverwendete Arrays (`roots`, `drawList`, `casters`, `queue`, `photos`, `_prune`) ohne per-Frame-Allokation; `prune.sort()` läuft nur noch bei `nodes.size > maxNodes` (abgelaufene Kacheln `< cutoff` werden direkt entfernt); `.reduce()`-Closure durch einfache Zählschleife ersetzt. |
+| Zero-GC `Buildings.draw()` (`src/world/city.js`) | Vier per-Frame-`.filter()`-Aufrufe durch Einmal-Schleifen in wiederverwendete Arrays (`_fading`, `_solid`, `_solidWhole`, `_solidDetail`) ersetzt; `_single` statt `[tile]` pro Fading-Kachel; direkte `Math.hypot()`-Distanz statt `sub()`-Spread pro Baumkachel. |
+| `FinePhotos` VRAM & GC (`src/world/fine-photos.js`) | `this.last` in-place aktualisiert, `_wanted` wiederverwendet und nur bei `canFetch` befüllt/sortiert; auf `world.lowPower` max. `1` paralleler Abruf (statt `3`) und `level <= 1` (`1024²` statt `2048²`, **−75 % VRAM/Kachel**). Service Worker auf `trapanotto-v0.42.0`. |
+
+## Rückblick auf Version 0.41 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.41** (Dezember 2026) halbiert die **2D-HUD-Neuzeichnungsrate auf *Hoch*/*Ultra* (`30 Hz` statt `60 Hz`)**, ersetzt **Skalen-Trigonometrie & `toLocaleString`** durch vorberechnete Arrays bzw. einen gecachten `Intl.NumberFormat('de-CH')`, überspringt **teures Canvas-2D-`shadowBlur`** auf Mobilgeräten/*Leistung* und **pausiert Cockpit-`texSubImage2D`/`generateMipmap`-Uploads** im Pause-Dialog.
+
+### Übersicht Version 0.41
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

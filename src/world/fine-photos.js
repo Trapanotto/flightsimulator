@@ -18,6 +18,8 @@ export class FinePhotos {
     this.active = 0
     this.tiles = new Set()
     this.speed = 0
+    this.last = null
+    this._wanted = []
   }
   update(world, cam, quality, now) {
     const [x, y, z] = cam.pos
@@ -26,30 +28,37 @@ export class FinePhotos {
       if (dt > 0.05) {
         const v = Math.hypot(x - this.last.x, z - this.last.z) / dt
         this.speed = v > 600 ? 0 : this.speed * 0.6 + v * 0.4
-        this.last = { x, z, now }
+        this.last.x = x
+        this.last.z = z
+        this.last.now = now
       }
     } else this.last = { x, z, now }
-    const wanted = []
+    const wanted = this._wanted
+    wanted.length = 0
     const finest = [14, 16, 17][quality]
     const calm = !world.stream.paced && !world.stream.blocked && !world.stream.cooldown
+    const maxActive = world.lowPower ? 1 : 3
+    const canFetch = calm && world.active === 0 && this.active < maxActive
+    const levelCap = world.lowPower ? 1 : 2
     for (const t of world.drawList) {
       if (t.z !== finest || !t.terrain) continue
+      t.fineSeen = now
+      if (!canFetch || t.refining || t.fineRetry > now) continue
       const dx = Math.max(t.x0 - x, 0, x - t.x0 - t.w),
         dz = Math.max(t.z0 - z, 0, z - t.z0 - t.h),
         dy = Math.max(0, y - t.terrain.high)
       const distance = Math.hypot(dx, dz, dy)
-      const level = fineLevel(t, distance, this.speed, quality)
-      t.fineSeen = now
-      if (level > (t.fine?.level ?? 0) && !t.refining && !(t.fineRetry > now))
-        wanted.push([distance, t, level])
+      const level = Math.min(levelCap, fineLevel(t, distance, this.speed, quality))
+      if (level > (t.fine?.level ?? 0)) wanted.push([distance, t, level])
     }
-    wanted.sort((a, b) => a[0] - b[0])
-    // Elevation and base imagery always go first.
-    if (calm && world.active === 0)
+    if (canFetch && wanted.length) {
+      wanted.sort((a, b) => a[0] - b[0])
+      // Elevation and base imagery always go first.
       for (const [, t, level] of wanted) {
-        if (this.active >= 3) break
+        if (this.active >= maxActive) break
         this.load(world, t, level)
       }
+    }
     for (const t of this.tiles) if (now - (t.fineSeen ?? 0) > 9000) this.release(t)
   }
   async load(world, t, level) {

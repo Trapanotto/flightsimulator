@@ -68,6 +68,10 @@ export class World {
     this.fine = new FinePhotos(gl, request)
     this._parentUV = new Float32Array([0, 0, 1])
     this._tileVec = new Float32Array(4)
+    this.roots = []
+    this.drawList = []
+    this.casters = []
+    this._prune = []
     // Decode mesh and shoreline together, outside the render loop. The network
     // still has one shared quota, independent of the number of CPU workers.
     const count = lowPower ? 1 : clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
@@ -111,14 +115,15 @@ export class World {
     this.grid = grid
     for (const t of this.nodes.values()) this.remove(t)
     this.nodes.clear()
-    this.queue = []
-    this.photos = []
+    this.queue.length = 0
+    this.photos.length = 0
     this.uploads.clear()
     this.missingImages = 0
     this.photoErrors = 0
-    this.roots = []
-    this.drawList = []
-    this.casters = []
+    this.roots.length = 0
+    this.drawList.length = 0
+    this.casters.length = 0
+    this._prune.length = 0
     this.loaded = 0
     this.failed = 0
     this.time = 0
@@ -295,8 +300,10 @@ export class World {
       maxZ = preview ? (quality === 0 ? 11 : 13) : [14, 16, 17][quality]
     const half = Math.atan(cam.tan * Math.max(1, cam.aspect)) + 0.12
     const back = Math.cos(half)
-    const list = [],
-      photos = []
+    const list = this.queue
+    const photos = this.photos
+    list.length = 0
+    photos.length = 0
     const visit = (z, x, y, parent) => {
       const key = z + '/' + x + '/' + y
       let t = this.nodes.get(key)
@@ -388,7 +395,7 @@ export class World {
     const d = step(minZ),
       cx = Math.floor((lng + 180) / d),
       cy = Math.floor((90 - lat) / d)
-    this.roots = []
+    this.roots.length = 0
     for (let i = cx - 4; i <= cx + 4; i++)
       for (let j = cy - 3; j <= cy + 3; j++) {
         const root = visit(minZ, i, j)
@@ -400,19 +407,27 @@ export class World {
     this.surroundingsReady = surroundings && this.roots.length > 0 && this.roots.every(ready)
     list.sort((a, b) => a.priority - b.priority)
     photos.sort((a, b) => a.priority - b.priority)
-    this.photos = photos
-    this.queue = list
     this.pump()
-    const prune = []
-    for (const t of this.nodes.values()) {
-      if (t.last < frame - 1) prune.push(t)
-    }
-    prune.sort((a, b) => a.last - b.last)
     const maxNodes = quality === 0 ? (this.lowPower ? 160 : 220) : 370
     const idleFrames = this.lowPower && quality === 0 ? 120 : 180
-    for (const t of prune) if (this.nodes.size > maxNodes || t.last < frame - idleFrames) this.remove(t)
-    this.drawList = []
-    this.casters = []
+    const cutoff = frame - idleFrames
+    if (this.nodes.size > maxNodes) {
+      const prune = this._prune
+      prune.length = 0
+      for (const t of this.nodes.values()) {
+        if (t.last < frame - 1) prune.push(t)
+      }
+      prune.sort((a, b) => a.last - b.last)
+      for (const t of prune) {
+        if (this.nodes.size > maxNodes || t.last < cutoff) this.remove(t)
+      }
+    } else {
+      for (const t of this.nodes.values()) {
+        if (t.last < cutoff) this.remove(t)
+      }
+    }
+    this.drawList.length = 0
+    this.casters.length = 0
     const collect = (t) => {
       if (!t.gpu) return
       if (
@@ -430,7 +445,9 @@ export class World {
     this.roots.forEach(collect)
     this.drawList.sort((a, b) => a.priority - b.priority)
     if (!preview && !surroundings && quality > 0) this.fine.update(this, cam, quality, now)
-    this.missingImages = this.drawList.reduce((n, t) => n + Number(!t.tex), 0)
+    let missing = 0
+    for (let i = 0; i < this.drawList.length; i++) if (!this.drawList[i].tex) missing++
+    this.missingImages = missing
   }
   coverage(strip) {
     if (this.terminal !== strip) {
