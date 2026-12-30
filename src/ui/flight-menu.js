@@ -60,6 +60,26 @@ export function fleetMenu(root, select) {
   empty.textContent = 'Kein passendes Flugzeug gefunden.'
   root.append(empty)
   grid.onkeydown = navigateChoices
+  const isMobile = matchMedia('(max-width: 760px)').matches
+  const hydrateImg = (img) => {
+    if (img?.dataset.src) {
+      img.src = img.dataset.src
+      delete img.dataset.src
+    }
+  }
+  const fleetIO =
+    isMobile && typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue
+              hydrateImg(entry.target.querySelector('img'))
+              fleetIO.unobserve(entry.target)
+            }
+          },
+          { rootMargin: '80px' },
+        )
+      : null
   const items = fleet.map((a, idx) => {
     const card = document.createElement('button')
     card.className = 'option aircraft-option'
@@ -69,9 +89,14 @@ export function fleetMenu(root, select) {
       '</i>'
     const img = card.querySelector('img')
     img.decoding = 'async'
-    if (idx >= 4 && matchMedia('(max-width: 760px)').matches) img.loading = 'lazy'
     img.fetchPriority = idx < 2 ? 'high' : 'low'
-    img.src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
+    const src = import.meta.env.BASE_URL + 'fleet/' + a.id + '.webp'
+    if (idx >= 3 && fleetIO) {
+      img.dataset.src = src
+      fleetIO.observe(card)
+    } else {
+      img.src = src
+    }
     const short = shortNames[a.id] || a.name
     card.querySelector('strong').textContent = short
     card.querySelector('small').textContent = a.id === 'twin' ? 'Turboprop' : String(a.type)
@@ -96,7 +121,11 @@ export function fleetMenu(root, select) {
   })
   function filter() {
     const words = normal(query.value).replaceAll('-', '').split(/\s+/)
-    for (const { card, text } of items) card.hidden = !words.every((word) => text.includes(word))
+    for (const { card, text } of items) {
+      const hidden = !words.every((word) => text.includes(word))
+      card.hidden = hidden
+      if (!hidden && query.value) hydrateImg(card.querySelector('img'))
+    }
     const n = items.filter(({ card }) => !card.hidden).length
     count.textContent = n ? n + (n === 1 ? ' Modell' : ' Modelle') : 'Keine Treffer'
     empty.hidden = !!n

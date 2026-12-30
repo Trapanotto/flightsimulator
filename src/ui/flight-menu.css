@@ -130,7 +130,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 1fr;
   gap: 0.5em;
-  padding: clamp(8px, 0.74vw, 18px);
+  padding: clamp(6px, min(0.74vw, 1.2vh), 18px) clamp(8px, 0.74vw, 18px);
   background-position: center;
   background-size: cover;
   background-color: #214461;

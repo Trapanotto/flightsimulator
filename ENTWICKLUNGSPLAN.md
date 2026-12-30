@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.54** (Dezember 2026) behebt das `priorLens`-Aliasing in **`CloudHistory.accumulate()`** (samt vollständigem Zero-GC-Umbau), eliminiert **`3 × N_tris`** Hauptthread- und Worker-Allokationen in **`src/world/quantized.js`** (`decodeTerrain()` & `directory()`, neu in **`tsconfig.strict.json`** → **61 strikte Module**) und entfernt sämtliche verbliebenen **`{ ...u }`**-Uniform-Spreads in der gesamten Engine (`weather-rain`, `environment`, `windshield`, `apron-equipment`, `crew`, `lounge`, `tbm-cabin`).
+Trapanotto Flight Simulator **0.55** (Dezember 2026) drückt den mobilen Initial-Transfer erstmals **unter 200 KB gzip** (**`319.0 → 195.1 KB gz`**, **`302.3 KB raw`**, **`34 → 28` Requests**, **−38.8 %** in einem Schritt und **−98.5 %** gegenüber vor v0.18!) durch ein responsives **`alpine-valley-mobile.webp`** (`21.4 KB` statt `63.1 KB`) und echtes **`IntersectionObserver`**-Lazy-Loading für Flottenkarten unterhalb des mobilen Viewports.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.54 (Dezember 2026)
+## Stand der Version 0.55 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobiles Hintergrundbild (`public/alpine-valley-mobile.webp`, `index.html`) | `560×315` WebP (`q=0.65`, **`21.4 KB`** statt `63.1 KB` Desktop, **−41.7 KB / −66 %**), über `<source media="(max-width: 760px)">` im `<picture>` ausgeliefert. Desktop & `<img src="/alpine-valley.jpg">` unverändert. |
+| Flottenkarten Lazy-Loading (`src/ui/flight-menu.js`) | Echtes `IntersectionObserver` (`rootMargin: '80px'`) statt nativem `loading="lazy"` für Karten `3..8` auf Smartphones (`max-width: 760px`), da Chromium sonst alle 6 Offscreen-Karten sofort vorlädt. Suchtreffer hydratisieren sofort (`hydrateImg`). Desktop bleibt eager. |
+| Messwert `MOBILE_DIST_V55` (`390×844`, `dpr: 2`) | **`28` Reqs, `302.3 KB raw`, `195.1 KB gz`** (v0.54: `34` Reqs, `425.9 KB raw`, `319.0 KB gz`), `Fleet loaded after scroll: 9 / 9`, `errs: []`. Service Worker auf `trapanotto-v0.55.0`. |
+
+## Rückblick auf Version 0.54 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.54** (Dezember 2026) behebt das `priorLens`-Aliasing in **`CloudHistory.accumulate()`** (samt vollständigem Zero-GC-Umbau), eliminiert **`3 × N_tris`** Hauptthread- und Worker-Allokationen in **`src/world/quantized.js`** (`decodeTerrain()` & `directory()`, neu in **`tsconfig.strict.json`** → **61 strikte Module**) und entfernt sämtliche verbliebenen **`{ ...u }`**-Uniform-Spreads in der gesamten Engine (`weather-rain`, `environment`, `windshield`, `apron-equipment`, `crew`, `lounge`, `tbm-cabin`).
+
+### Übersicht Version 0.54
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
