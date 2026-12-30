@@ -6,6 +6,7 @@ import { approach, density, engines, levelThrottle, thrust } from './performance
 import { AircraftSystems } from '../aircraft/systems.js'
 import { FailureManager } from './failures.js'
 const g = 9.81
+const weatherGust = [0, 0.014, 0.042, 0.107, 0.033, 0.124, 0.06]
 export class Flight {
   constructor(spec, spot, start = 0) {
     this.spec = spec
@@ -62,6 +63,8 @@ export class Flight {
     this.overloadTime = 0
     this.lastEnvelopeWarn = -Infinity
     this.failures = new FailureManager()
+    this._sysInput = /** @type {any} */ ({})
+    this._carry = [0, 0]
     this.wheelRadius = gearLayout(spec).r
     if (spec.id === 'heli') {
       this.flaps = 0
@@ -93,10 +96,8 @@ export class Flight {
       rolling && !heli ? windZ * Math.cos(this.heading) - windX * Math.sin(this.heading) : 0
     if (terrain !== null) this.ground = terrain
     const gust =
-      settings.airMass?.gust != null
-        ? settings.airMass.gust * 0.124
-        : [0, 0.014, 0.042, 0.107, 0.033, 0.124, 0.06][settings.weather]
-    const wet = settings.airMass?.wet ?? +[3, 5].includes(settings.weather)
+      settings.airMass?.gust != null ? settings.airMass.gust * 0.124 : weatherGust[settings.weather]
+    const wet = settings.airMass?.wet ?? +(settings.weather === 3 || settings.weather === 5)
     const verticalWind = this.onGround
       ? 0
       : (settings.airMass?.updraft ?? 0) * clamp((p[1] - this.ground - a.clearance) / 20)
@@ -121,17 +122,17 @@ export class Flight {
         this.iceAccretion = Math.max(0, (this.iceAccretion ?? 0) - dt * 0.08)
       }
       this.failures.step(dt, this, settings, this.time)
-      input = {
-        ...input,
-        roll: sys.roll,
-        pitch: sys.pitch,
-        yaw: sys.yaw + (sys.cj4?.yaw ?? sys.fleet?.yaw ?? 0),
-        brake: sys.parking
-          ? 1
-          : sail && !this.onGround
-            ? sys.fleet.brake
-            : Math.max(input.brake, sys.fleet?.brake ?? 0),
-      }
+      const si = this._sysInput
+      Object.assign(si, input)
+      si.roll = sys.roll
+      si.pitch = sys.pitch
+      si.yaw = sys.yaw + (sys.cj4?.yaw ?? sys.fleet?.yaw ?? 0)
+      si.brake = sys.parking
+        ? 1
+        : sail && !this.onGround
+          ? sys.fleet.brake
+          : Math.max(input.brake, sys.fleet?.brake ?? 0)
+      input = si
     }
     this.trim = clamp(this.trim + input.trim * dt * 0.06, -0.15, 0.15)
     this.gearPos = damp(this.gearPos, +this.gear, 2.2, dt)
@@ -293,16 +294,16 @@ export class Flight {
         const wheels = this.speed - this.headwind,
           sin = Math.sin(this.heading),
           cos = Math.cos(this.heading)
-        this.carry = [
-          wheels * sin + this.wheelSlip * cos - vx,
-          -wheels * cos + this.wheelSlip * sin - vz,
-        ]
+        this._carry[0] = wheels * sin + this.wheelSlip * cos - vx
+        this._carry[1] = -wheels * cos + this.wheelSlip * sin - vz
+        this.carry = this._carry
       }
       if (this.carry) {
         vx += this.carry[0]
         vz += this.carry[1]
         const fade = Math.exp(-dt / 1.5)
-        this.carry = this.carry.map((v) => v * fade)
+        this.carry[0] *= fade
+        this.carry[1] *= fade
       }
     }
     this.distance += dt * airspeed
@@ -338,7 +339,9 @@ export class Flight {
     }
     if (heli && this.onGround && this.vs > 0 && sys.power > 0.57 && !sys.parking) {
       this.onGround = false
-      this.carry = [-windX, -windZ]
+      this._carry[0] = -windX
+      this._carry[1] = -windZ
+      this.carry = this._carry
     }
     // During rotation a small runway rise can still load the tyres. Keep
     // climbing across that contact without logging a second touchdown.

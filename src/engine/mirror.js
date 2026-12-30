@@ -1,7 +1,6 @@
 import { townsGLSL } from '../world/towns.js'
 import { program } from './gl.js'
 import { CloudPass } from './cloud-history.js'
-import { dot, sub } from './math.js'
 
 // Select the main lake by approximate solid angle, not tile count. Smaller
 // lakes at other elevations retain the screen-space path.
@@ -36,7 +35,26 @@ export function dominantLake(tiles, cam, previous = null) {
   }
   return best > 0.008 ? level : null
 }
-export function mirrorView(u, level) {
+export function mirrorView(u, level, out = null) {
+  if (out) {
+    const v = out.view
+    const src = u.view
+    v[0] = src[0]
+    v[1] = src[1]
+    v[2] = src[2]
+    v[3] = -src[3]
+    v[4] = -src[4]
+    v[5] = -src[5]
+    v[6] = src[6]
+    v[7] = src[7]
+    v[8] = src[8]
+    out.lens[0] = u.lens[0] * 1.32
+    out.lens[1] = u.lens[1] * 1.32
+    out.eye[0] = u.eye[0]
+    out.eye[1] = 2 * level - u.eye[1]
+    out.eye[2] = u.eye[2]
+    return out
+  }
   return {
     view: u.view.map((v, i) => (i >= 3 && i <= 5 ? -v : v)),
     lens: u.lens.map((v) => v * 1.32),
@@ -55,6 +73,29 @@ export class LakeMirror {
     this.revision = 0
     this._reflectionU = {}
     this._viewport = [0, 0]
+    this._mirrorView = {
+      view: new Float32Array(9),
+      lens: new Float32Array(2),
+      eye: new Float32Array(3),
+    }
+    this._prev = {
+      view: new Float32Array(9),
+      lens: new Float32Array(2),
+      eye: new Float32Array(3),
+      r: new Float32Array(3),
+      f: new Float32Array(3),
+      level: 0,
+      weather: '',
+      pulse: 0,
+    }
+    this._mirrorCam = {
+      r: new Float32Array(3),
+      u: new Float32Array(3),
+      f: new Float32Array(3),
+      pos: this._mirrorView.eye,
+      tan: 0,
+      aspect: 1,
+    }
     this.terrain = program(
       gl,
       groundVert,
@@ -125,7 +166,7 @@ export class LakeMirror {
     const size = quality === 2 ? 0.48 : 0.33
     const w = Math.max(32, Math.round(u.viewport[0] * size)),
       h = Math.max(32, Math.round(u.viewport[1] * size))
-    const { view, lens, eye } = mirrorView(u, level)
+    const { view, lens, eye } = mirrorView(u, level, this._mirrorView)
     const changed = w !== this.w || h !== this.h
     const last = this.previous
     const now = performance.now()
@@ -139,9 +180,11 @@ export class LakeMirror {
         (buildings?.transitioning ? (quality === 2 ? 64 : 90) : quality === 2 ? 120 : 180) ||
       last.weather !== revision ||
       Math.abs(last.pulse - u.pulse) > 0.15 ||
-      Math.hypot(...sub(eye, last.eye)) > moveLimit ||
-      dot(last.f, cam.f) < (quality === 2 ? 0.9999 : 0.9997) ||
-      dot(last.r, cam.r) < (quality === 2 ? 0.9998 : 0.9995) ||
+      Math.hypot(eye[0] - last.eye[0], eye[1] - last.eye[1], eye[2] - last.eye[2]) > moveLimit ||
+      last.f[0] * cam.f[0] + last.f[1] * cam.f[1] + last.f[2] * cam.f[2] <
+        (quality === 2 ? 0.9999 : 0.9997) ||
+      last.r[0] * cam.r[0] + last.r[1] * cam.r[1] + last.r[2] * cam.r[2] <
+        (quality === 2 ? 0.9998 : 0.9995) ||
       Math.abs(last.lens[0] - lens[0]) > 0.01
     gl.activeTexture(gl.TEXTURE13)
     gl.bindTexture(gl.TEXTURE_2D, this.color)
@@ -198,29 +241,43 @@ export class LakeMirror {
       gl.enable(gl.DEPTH_TEST)
       world.draw(this.terrain, reflection)
       if (buildings && Math.abs(eye[1] - level) < 1350) {
-        const flip = (v) => [v[0], -v[1], v[2]]
-        buildings.draw(
-          { ...cam, r: flip(cam.r), u: flip(cam.u), f: flip(cam.f), pos: eye, tan: lens[1] },
-          reflection,
-          quality,
-          true,
-        )
+        const mc = this._mirrorCam
+        mc.r[0] = cam.r[0]
+        mc.r[1] = -cam.r[1]
+        mc.r[2] = cam.r[2]
+        mc.u[0] = cam.u[0]
+        mc.u[1] = -cam.u[1]
+        mc.u[2] = cam.u[2]
+        mc.f[0] = cam.f[0]
+        mc.f[1] = -cam.f[1]
+        mc.f[2] = cam.f[2]
+        mc.pos = eye
+        mc.tan = lens[1]
+        mc.aspect = cam.aspect
+        buildings.draw(mc, reflection, quality, true)
       }
       gl.bindVertexArray(null)
       gl.disable(gl.DEPTH_TEST)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       this.primary.history.bind()
       this.stamp = now
-      this.previous = {
-        view,
-        lens,
-        eye,
-        level,
-        weather: revision,
-        pulse: u.pulse,
-        r: cam.r.slice(),
-        f: cam.f.slice(),
-      }
+      const p = this._prev
+      p.view.set(view)
+      p.lens[0] = lens[0]
+      p.lens[1] = lens[1]
+      p.eye[0] = eye[0]
+      p.eye[1] = eye[1]
+      p.eye[2] = eye[2]
+      p.level = level
+      p.weather = revision
+      p.pulse = u.pulse
+      p.r[0] = cam.r[0]
+      p.r[1] = cam.r[1]
+      p.r[2] = cam.r[2]
+      p.f[0] = cam.f[0]
+      p.f[1] = cam.f[1]
+      p.f[2] = cam.f[2]
+      this.previous = p
     }
     gl.activeTexture(gl.TEXTURE0)
     u.mirrorLevel = level

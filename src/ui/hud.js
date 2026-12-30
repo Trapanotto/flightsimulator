@@ -58,6 +58,71 @@ export function radioBannerStyle(kind) {
   return { bg: '#081523e0', border: '#5ee1bb88', fg: teal }
 }
 
+const cardinals = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }
+const rainLegend = ['#1cb4e4', '#2fc68d', '#f4c42f', '#f44f25', '#bb194a']
+
+function drawTxt(
+  c,
+  str,
+  x,
+  y,
+  size = 14,
+  color = white,
+  align = 'center',
+  weight = 580,
+  face = 'Inter Variable',
+) {
+  c.font = weight + ' ' + size + 'px "' + face + '",Arial,sans-serif'
+  c.fillStyle = color
+  c.textAlign = align
+  c.textBaseline = 'middle'
+  c.fillText(str, x, y)
+}
+function drawValue(c, str, x, y, size = 31, color = white) {
+  drawTxt(c, str, x, y, size, color, 'center', 600, 'Barlow Condensed')
+}
+function drawLine(c, x, y, a, b, color = white, width = 1) {
+  c.beginPath()
+  c.moveTo(x, y)
+  c.lineTo(a, b)
+  c.strokeStyle = color
+  c.lineWidth = width
+  c.stroke()
+}
+function drawCircle(c, x, y, r, fill, stroke, width = 1) {
+  c.beginPath()
+  c.arc(x, y, r, 0, PI * 2)
+  if (fill) {
+    c.fillStyle = fill
+    c.fill()
+  }
+  if (stroke) {
+    c.lineWidth = width
+    c.strokeStyle = stroke
+    c.stroke()
+  }
+}
+function drawBox(c, x, y, w, h, r, fill, stroke) {
+  c.beginPath()
+  c.roundRect(x, y, w, h, r)
+  if (fill) {
+    c.fillStyle = fill
+    c.fill()
+  }
+  if (stroke) {
+    c.strokeStyle = stroke
+    c.lineWidth = 1
+    c.stroke()
+  }
+}
+function drawArc(c, x, y, r, a, b, stroke, width) {
+  c.beginPath()
+  c.arc(x, y, r, a, b)
+  c.lineWidth = width
+  c.strokeStyle = stroke
+  c.stroke()
+}
+
 export class Instruments {
   constructor(canvas) {
     this.canvas = canvas
@@ -82,6 +147,12 @@ export class Instruments {
     this._hudMode = ''
     this._compassGrad = null
     this._compassGradWidth = -1
+    this._minimapPrimitives = {
+      box: (...args) => drawBox(this.ctx, ...args),
+      line: (...args) => drawLine(this.ctx, ...args),
+      txt: (...args) => drawTxt(this.ctx, ...args),
+      circle: (...args) => drawCircle(this.ctx, ...args),
+    }
   }
   // Numbers and needles stay readable at half the picture rate. The canvas
   // covers the whole screen, so every repaint is expensive on a slow device.
@@ -147,65 +218,6 @@ export class Instruments {
       vs = f.vs * 196.85
     const hdg = f.heading * DEG,
       agl = (f.pos[1] - f.ground) * 3.28084
-    const txt = (
-      str,
-      x,
-      y,
-      size = 14,
-      color = white,
-      align = 'center',
-      weight = 580,
-      face = 'Inter Variable',
-    ) => {
-      c.font = weight + ' ' + size + 'px "' + face + '",Arial,sans-serif'
-      c.fillStyle = color
-      c.textAlign = align
-      c.textBaseline = 'middle'
-      c.fillText(str, x, y)
-    }
-    const value = (str, x, y, size = 31, color = white) =>
-      txt(str, x, y, size, color, 'center', 600, 'Barlow Condensed')
-    const line = (x, y, a, b, color = white, width = 1) => {
-      c.beginPath()
-      c.moveTo(x, y)
-      c.lineTo(a, b)
-      c.strokeStyle = color
-      c.lineWidth = width
-      c.stroke()
-    }
-    const circle = (x, y, r, fill, stroke, width = 1) => {
-      c.beginPath()
-      c.arc(x, y, r, 0, PI * 2)
-      if (fill) {
-        c.fillStyle = fill
-        c.fill()
-      }
-      if (stroke) {
-        c.lineWidth = width
-        c.strokeStyle = stroke
-        c.stroke()
-      }
-    }
-    const box = (x, y, w, h, r, fill, stroke) => {
-      c.beginPath()
-      c.roundRect(x, y, w, h, r)
-      if (fill) {
-        c.fillStyle = fill
-        c.fill()
-      }
-      if (stroke) {
-        c.strokeStyle = stroke
-        c.lineWidth = 1
-        c.stroke()
-      }
-    }
-    const arc = (x, y, r, a, b, stroke, width) => {
-      c.beginPath()
-      c.arc(x, y, r, a, b)
-      c.lineWidth = width
-      c.strokeStyle = stroke
-      c.stroke()
-    }
     const shadow = (t) => {
       if (!s.quality || s.touch) {
         c.shadowBlur = 0
@@ -228,19 +240,18 @@ export class Instruments {
         this._compassGrad = g
         this._compassGradWidth = width
       }
-      box(-width / 2, -16, width, 47, 0, this._compassGrad)
+      drawBox(c, -width / 2, -16, width, 47, 0, this._compassGrad)
       for (let i = Math.floor(hdg / 5) * 5 - 45; i <= hdg + 45; i += 5) {
         const left = ((i - hdg) * width) / 90
         if (Math.abs(left) > width * 0.48 || Math.abs(left) < 30) continue
         c.globalAlpha = clamp((0.53 - Math.abs(left) / width) * 6)
-        line(left, 29, left, i % 10 === 0 ? 18 : 23, white, 1.45)
-        if (i % 10 === 0)
-          txt({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[(i + 360) % 360] || pad(i), left, 4, 12)
+        drawLine(c, left, 29, left, i % 10 === 0 ? 18 : 23, white, 1.45)
+        if (i % 10 === 0) drawTxt(c, cardinals[(i + 360) % 360] || pad(i), left, 4, 12)
       }
       c.globalAlpha = 1
-      box(-31, -14, 62, 40, 6, '#0a1525ef', '#d1e8ffa8')
-      value(pad(hdg) + '°', 0, 5, 25)
-      line(0, 28, 0, 36, cyan, 3)
+      drawBox(c, -31, -14, 62, 40, 6, '#0a1525ef', '#d1e8ffa8')
+      drawValue(c, pad(hdg) + '°', 0, 5, 25)
+      drawLine(c, 0, 28, 0, 36, cyan, 3)
       // Magenta target bearing bug clamped to compass ribbon edges.
       let targetBrg =
         app.challenge && !app.challenge.finished
@@ -266,9 +277,9 @@ export class Instruments {
     const dial = (x, y, n, max, label, unit, sub, accent) => {
       c.save()
       c.translate(x, y)
-      circle(0, 0, 87, dark, '#ffffff61', 1.2)
-      arc(0, 0, 76, dialBase, dialBase + dialRange, '#ffffff38', 4)
-      arc(0, 0, 76, dialBase, dialBase + dialRange * clamp(n / max), accent, 4)
+      drawCircle(c, 0, 0, 87, dark, '#ffffff61', 1.2)
+      drawArc(c, 0, 0, 76, dialBase, dialBase + dialRange, '#ffffff38', 4)
+      drawArc(c, 0, 0, 76, dialBase, dialBase + dialRange * clamp(n / max), accent, 4)
       for (let long = 0; long < 2; long++) {
         const ticks = long ? dialLongTicks : dialShortTicks
         c.beginPath()
@@ -280,15 +291,15 @@ export class Instruments {
         c.lineWidth = long ? 1.9 : 1
         c.stroke()
       }
-      txt(label, 0, -33, 11, dim)
-      value(chNumber.format(Math.round(n)), 0, -3, 42)
-      txt(unit, 0, 24, 11, accent)
-      txt(sub, 0, 54, 12, white)
+      drawTxt(c, label, 0, -33, 11, dim)
+      drawValue(c, chNumber.format(Math.round(n)), 0, -3, 42)
+      drawTxt(c, unit, 0, 24, 11, accent)
+      drawTxt(c, sub, 0, 54, 12, white)
       c.restore()
     }
     const map = (x, y, width, height, z = 10) => {
       c.save()
-      box(x, y, width, height, 7, '#172941')
+      drawBox(c, x, y, width, height, 7, '#172941')
       c.clip()
       const [lon, lat] = world.grid.geo(f.pos),
         d = step(z)
@@ -351,18 +362,27 @@ export class Instruments {
               cy + ((lat - p.lat) / d) * sy,
             ]),
         )
-        for (let i = 1; i < points.length; i++) line(...points[i - 1], ...points[i], '#16254a', 2)
+        for (let i = 1; i < points.length; i++)
+          drawLine(c, ...points[i - 1], ...points[i], '#16254a', 2)
         c.setLineDash([])
-        line(cx, cy, points[trip.index + 1][0], points[trip.index + 1][1], '#ad036f', 3)
+        drawLine(c, cx, cy, points[trip.index + 1][0], points[trip.index + 1][1], '#ad036f', 3)
         for (let i = 1; i < points.length - 1; i++) {
-          circle(points[i][0], points[i][1], 9, i === trip.index + 1 ? '#ad036f' : '#101d34', white, 1)
-          txt(i, points[i][0], points[i][1], 10)
+          drawCircle(
+            c,
+            points[i][0],
+            points[i][1],
+            9,
+            i === trip.index + 1 ? '#ad036f' : '#101d34',
+            white,
+            1,
+          )
+          drawTxt(c, i, points[i][0], points[i][1], 10)
         }
-      } else line(cx, cy, tx, ty, '#9c136b', 2.2)
+      } else drawLine(c, cx, cy, tx, ty, '#9c136b', 2.2)
       c.setLineDash([])
-      circle(tx, ty, 7, '#941259', white, 2)
-      box(tx - 27, ty - 27, 54, 17, 3, '#50144d')
-      txt(code, tx, ty - 18, 11)
+      drawCircle(c, tx, ty, 7, '#941259', white, 2)
+      drawBox(c, tx - 27, ty - 27, 54, 17, 3, '#50144d')
+      drawTxt(c, code, tx, ty - 18, 11)
       c.save()
       for (const target of app.traffic.targets.concat(app.circuit?.fieldTraffic?.mapTargets ?? [])) {
         const [east, north] = world.grid.geo(target.pos)
@@ -392,8 +412,8 @@ export class Instruments {
         c.stroke()
         c.restore()
         if (mx + 61 < x + width && Math.hypot(mx - cx, my - cy) > 55) {
-          box(mx + 7, my - 8, 48, 16, 3, '#041827e8')
-          txt(target.id, mx + 31, my, 10, cyan)
+          drawBox(c, mx + 7, my - 8, 48, 16, 3, '#041827e8')
+          drawTxt(c, target.id, mx + 31, my, 10, cyan)
         }
       }
       c.translate(cx, cy)
@@ -411,8 +431,9 @@ export class Instruments {
       c.stroke()
       c.restore()
       const km = (Math.hypot(tx - cx, ty - cy) / sy) * d * 111.15
-      box(x, y + height - 27, width, 27, 0, '#081624ec')
-      txt(
+      drawBox(c, x, y + height - 27, width, 27, 0, '#081624ec')
+      drawTxt(
+        c,
         trip ? code + ' · Strecke  Y' : code + '  ·  RWY ' + rwy,
         x + 10,
         y + height - 13,
@@ -420,7 +441,8 @@ export class Instruments {
         white,
         'left',
       )
-      txt(
+      drawTxt(
+        c,
         (trip ? trip.guidance(f).remaining / 1000 : km).toFixed(1) + ' km',
         x + width - 10,
         y + height - 13,
@@ -428,15 +450,16 @@ export class Instruments {
         cyan,
         'right',
       )
-      box(x + 6, y + 6, 24, 24, 4, dark)
-      txt('N', x + 18, y + 18, 12)
+      drawBox(c, x + 6, y + 6, 24, 24, 4, dark)
+      drawTxt(c, 'N', x + 18, y + 18, 12)
       if (local) {
-        box(x + 35, y + 6, width - 41, 24, 5, '#061321ed')
-        txt('REGEN', x + 45, y + 18, 10, white, 'left')
-        for (const [i, col] of ['#1cb4e4', '#2fc68d', '#f4c42f', '#f44f25', '#bb194a'].entries())
-          box(x + 91 + i * 8, y + 14, 8, 8, 0, col)
-        txt('W ' + Math.round(local.wind * 1.94384) + ' kt', x + width - 106, y + 18, 11, cyan)
-        txt(
+        drawBox(c, x + 35, y + 6, width - 41, 24, 5, '#061321ed')
+        drawTxt(c, 'REGEN', x + 45, y + 18, 10, white, 'left')
+        for (let i = 0; i < rainLegend.length; i++)
+          drawBox(c, x + 91 + i * 8, y + 14, 8, 8, 0, rainLegend[i])
+        drawTxt(c, 'W ' + Math.round(local.wind * 1.94384) + ' kt', x + width - 106, y + 18, 11, cyan)
+        drawTxt(
+          c,
           (local.visibility / 1000).toFixed(1) + ' km Sicht',
           x + width - 15,
           y + 18,
@@ -467,8 +490,9 @@ export class Instruments {
             ? 'A / D  Lenken    ·    W / S  Fahrt    ·    C  Kamera'
             : 'Leertaste  Fallschirm öffnen    ·    A / D  Drehen'
         if (!a.landed) {
-          box(W / 2 - 153, 24, 306, 52, 14, dark, '#ffffff40')
-          txt(
+          drawBox(c, W / 2 - 153, 24, 306, 52, 14, dark, '#ffffff40')
+          drawTxt(
+            c,
             Math.round(a.agl) + ' m AGL     ·     ' + (-a.velocity[1]).toFixed(1) + ' m/s',
             W / 2,
             50,
@@ -478,11 +502,11 @@ export class Instruments {
         }
       }
       if (!s.touch) {
-        box(W / 2 - 234, H - 77, 468, 41, 12, dark, '#ffffff40')
-        txt(hint, W / 2, H - 56, 14, white)
+        drawBox(c, W / 2 - 234, H - 77, 468, 41, 12, dark, '#ffffff40')
+        drawTxt(c, hint, W / 2, H - 56, 14, white)
       }
       shadow(6)
-      txt(label, 34, 37, 17, white, 'left', 700)
+      drawTxt(c, label, 34, 37, 17, white, 'left', 700)
       shadow(0)
       return
     } else if (app.view !== 1 && !hudMinimal) {
@@ -522,26 +546,28 @@ export class Instruments {
         ]
         const dx = Math.min(99, (W - 448) / display.length)
         const size = dx * display.length
-        box((W - size) * 0.5, H - 95, size, 61, 13, dark, '#ffffff40')
+        drawBox(c, (W - size) * 0.5, H - 95, size, 61, 13, dark, '#ffffff40')
         display.forEach(([k, v], i) => {
           const x = (W - size) * 0.5 + (i + 0.5) * dx
-          if (i) line(x - dx / 2, H - 80, x - dx / 2, H - 47, '#ffffff36')
-          txt(k, x, H - 76, 10, dim)
-          txt(v, x, H - 55, 14, k === 'MODUS' ? cyan : white)
+          if (i) drawLine(c, x - dx / 2, H - 80, x - dx / 2, H - 47, '#ffffff36')
+          drawTxt(c, k, x, H - 76, 10, dim)
+          drawTxt(c, v, x, H - 55, 14, k === 'MODUS' ? cyan : white)
         })
       }
       if (app.view === 2) {
-        line(W / 2 - 23, H / 2, W / 2 - 6, H / 2)
-        line(W / 2 + 6, H / 2, W / 2 + 23, H / 2)
-        circle(W / 2, H / 2, 3, null, white)
+        drawLine(c, W / 2 - 23, H / 2, W / 2 - 6, H / 2)
+        drawLine(c, W / 2 + 6, H / 2, W / 2 + 23, H / 2)
+        drawCircle(c, W / 2, H / 2, 3, null, white)
       }
     }
     if (!hudMinimal) {
       shadow(6)
-      txt(a.name, 34, 36, 17, white, 'left', 700)
-      if (!hudCompact) txt(a.reg + '    /    ' + clock(s.hour) + ' LT', 34, 58, 11, white, 'left')
+      drawTxt(c, a.name, 34, 36, 17, white, 'left', 700)
+      if (!hudCompact)
+        drawTxt(c, a.reg + '    /    ' + clock(s.hour) + ' LT', 34, 58, 11, white, 'left')
       if (!hudCompact && app.liveWeather?.active)
-        txt(
+        drawTxt(
+          c,
           (app.liveWeather.failed ? '' : 'LIVE  ') + app.liveWeather.status,
           34,
           s.debug ? 103 : 81,
@@ -550,7 +576,8 @@ export class Instruments {
           'left',
         )
       if (s.debug)
-        txt(
+        drawTxt(
+          c,
           app.fps +
             ' FPS   ·   LOD ' +
             app.lod +
@@ -579,22 +606,22 @@ export class Instruments {
               ? gold
               : white
         const gy = hudCompact ? (s.debug ? 74 : 54) : s.debug ? 116 : app.liveWeather?.active ? 98 : 76
-        box(34, gy, 72, 22, 5, dark, '#ffffff38')
-        txt(gLoad.toFixed(1) + ' G', 70, gy + 11, 11, gColor, 'center', 700)
+        drawBox(c, 34, gy, 72, 22, 5, dark, '#ffffff38')
+        drawTxt(c, gLoad.toFixed(1) + ' G', 70, gy + 11, 11, gColor, 'center', 700)
       }
       if (!app.navVisible && app.showMap && app.circuit?.taxi && app.circuit.visible) {
         c.save()
         const factor = Math.min(1.14, (W * 0.38) / 410, (H * 0.39) / 242)
         c.translate(W - 410 * factor - 32, 92)
         c.scale(factor, factor)
-        box(-6, -6, 422, 254, 11, '#07121de3', '#ffffff48')
+        drawBox(c, -6, -6, 422, 254, 11, '#07121de3', '#ffffff48')
         taxiMap(c, f, app.circuit.taxi)
         c.restore()
       } else if (!app.navVisible && app.showMap && !app.walk)
         map(30, 104, Math.min(362, W * 0.45), Math.min(300, H * 0.38), 10)
       else if (!app.navVisible && s.minimap && !hudCompact) {
         this.minimap ??= new MiniMap()
-        this.minimap.draw(c, app, W, H, { box, line, txt, circle })
+        this.minimap.draw(c, app, W, H, this._minimapPrimitives)
       }
     }
     const danger = f.stall
@@ -640,8 +667,8 @@ export class Instruments {
           : ''
       const lineTxt = `TOR ${Math.min(g.index + 1, g.total)} / ${g.total}   ·   ${String(mm).padStart(2, '0')}:${ss}${deltaTxt}   ·   ${(g.distance / 1000).toFixed(2)} km   ·   ${altTxt}`
       const cw = Math.max(330, lineTxt.length * 6.9 + 34)
-      box(W / 2 - cw / 2, cy, cw, 30, 6, '#091826e8', '#ffc96eaa')
-      txt(lineTxt, W / 2, cy + 15, 11.5, gold, 'center', 700)
+      drawBox(c, W / 2 - cw / 2, cy, cw, 30, 6, '#091826e8', '#ffc96eaa')
+      drawTxt(c, lineTxt, W / 2, cy + 15, 11.5, gold, 'center', 700)
       cy += 38
       if (ch.banner && f.time < ch.banner.until) {
         const b = ch.banner
@@ -649,14 +676,14 @@ export class Instruments {
         const bCol = b.kind === 'bullseye' ? '#0f4a32eb' : b.kind === 'miss' ? '#7a1220eb' : '#0f3049eb'
         const bBorder =
           b.kind === 'bullseye' ? '#68efb0cc' : b.kind === 'miss' ? '#ff8a95cc' : '#69e5ffaa'
-        box(W / 2 - bw / 2, cy, bw, 28, 6, bCol, bBorder)
-        txt(b.text, W / 2, cy + 14, 12, white, 'center', 700)
+        drawBox(c, W / 2 - bw / 2, cy, bw, 28, 6, bCol, bBorder)
+        drawTxt(c, b.text, W / 2, cy + 14, 12, white, 'center', 700)
         cy += 36
       }
     }
     if (danger) {
-      box(W / 2 - 120, cy, 240, 34, 6, '#ae1528eb')
-      txt(danger, W / 2, cy + 17, 14)
+      drawBox(c, W / 2 - 120, cy, 240, 34, 6, '#ae1528eb')
+      drawTxt(c, danger, W / 2, cy + 17, 14)
       cy += 42
     }
     if (failures.length > 0) {
@@ -668,7 +695,8 @@ export class Instruments {
         top.title +
         (failures.length > 1 ? ' (+' + (failures.length - 1) + ')' : '')
       const fw = Math.min(W - 60, Math.max(320, top.advice.length * 6.4 + 40, label.length * 8.2 + 40))
-      box(
+      drawBox(
+        c,
         W / 2 - fw / 2,
         cy,
         fw,
@@ -677,8 +705,8 @@ export class Instruments {
         warn ? '#8e1120eb' : '#593608eb',
         warn ? '#ff8a95cc' : '#ffc96ecc',
       )
-      txt(label, W / 2, cy + 13, 12, warn ? '#ffe8ea' : '#ffe4aa', 'center', 700)
-      txt(top.advice, W / 2, cy + 30, 10.5, white, 'center', 500)
+      drawTxt(c, label, W / 2, cy + 13, 12, warn ? '#ffe8ea' : '#ffe4aa', 'center', 700)
+      drawTxt(c, top.advice, W / 2, cy + 30, 10.5, white, 'center', 500)
       cy += 48
     }
     if (callout) {
@@ -686,8 +714,8 @@ export class Instruments {
       const bg = p >= 3 ? '#ae1528eb' : p === 2 ? '#a8610eeb' : '#0a1525eb'
       const border = p >= 3 ? '#ff9fa7c0' : p === 2 ? '#ffd27dc0' : '#69e5ffaa'
       const bw = Math.max(132, f.callout.text.length * 13 + 38)
-      box(W / 2 - bw / 2, cy, bw, 32, 6, bg, border)
-      txt(f.callout.text, W / 2, cy + 16, 13, white, 'center', 700)
+      drawBox(c, W / 2 - bw / 2, cy, bw, 32, 6, bg, border)
+      drawTxt(c, f.callout.text, W / 2, cy + 16, 13, white, 'center', 700)
       cy += 40
     }
     if (radio) {
@@ -697,8 +725,8 @@ export class Instruments {
       const maxW = Math.min(W - 68, Math.max(300, lineText.length * 6.5 + 32))
       // In the cockpit the lower position would cover the instruments.
       const y = app.view === 1 ? cy : H - 142
-      box(W / 2 - maxW / 2, y, maxW, 28, 6, style.bg, style.border)
-      txt(lineText.slice(0, 110), W / 2, y + 14, 11, style.fg, 'center', 600)
+      drawBox(c, W / 2 - maxW / 2, y, maxW, 28, 6, style.bg, style.border)
+      drawTxt(c, lineText.slice(0, 110), W / 2, y + 14, 11, style.fg, 'center', 600)
     }
     const liveMsg =
       danger ||
@@ -713,9 +741,9 @@ export class Instruments {
     if (app.drag?.steer) {
       const { x, y, dx, dy } = app.drag
       c.setTransform(scale, 0, 0, scale, 0, 0)
-      circle(x, y, 69, '#00102029', '#fff8')
-      line(x, y, x + dx, y + dy, white, 1.6)
-      circle(x + dx, y + dy, 7, white, dark)
+      drawCircle(c, x, y, 69, '#00102029', '#fff8')
+      drawLine(c, x, y, x + dx, y + dy, white, 1.6)
+      drawCircle(c, x + dx, y + dy, 7, white, dark)
     }
   }
 }

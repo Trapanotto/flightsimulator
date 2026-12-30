@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.63** (Dezember 2026) liefert responsive mobile Fleet-Thumbnails (**`240×114` `-m.webp`**, mobiler Initial-Transfer **`274.3 KB raw / 174.6 KB gz`**, **−17.3 KB gz** gegenüber v0.62), macht die gesamte Pro-Frame-Atmosphäre/Wetter-Pipeline (**`weather.js`**, **`valley-floor.js`**, **`snow-cover.js`**, **`weather-front.js`**, **`sky-core.js`**) **Zero-GC** und eliminiert per-Tick-Allokationen in **`World.select()`** & **`World.elevation()`**.
+Trapanotto Flight Simulator **0.64** (Dezember 2026) macht **`LakeMirror`** (`mirrorView()`/`render()`), **`Flight.step()`** und die Canvas-2D-Primitive in **`Instruments.draw()`** (`hud.js`) **Zero-GC** und erweitert **`tsconfig.strict.json`** von **85 auf 89 strikte Module** (+4).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.63 (Dezember 2026)
+## Stand der Version 0.64 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC `LakeMirror` (`src/engine/mirror.js`) | Optionales `out`-Ziel in `mirrorView()` (Standalone-Aufrufer/Tests behalten Plain-Arrays); vorallozierte `_mirrorView`, `_prev` und `_mirrorCam` (`Float32Array`s), skalare Distanz-/Dot-Prüfungen statt `sub`/`dot`-Allokationen. |
+| Zero-GC `Flight.step()` (`src/flight/flight.js`) | Modulkonstante `weatherGust`, wiederverwendete `_sysInput` und `_carry` (In-Place-Dämpfung statt `.map()`), direkter Wetter-Check ohne `[3, 5].includes(...)`. |
+| Zero-Alloc HUD-Helfer (`src/ui/hud.js`) | Ausgelagerte Canvas-2D-Primitive (`drawTxt`, `drawValue`, `drawLine`, `drawCircle`, `drawBox`, `drawArc`), `cardinals`/`rainLegend`-Konstanten und einmalig gebundenes `_minimapPrimitives` (null pro-Frame-Closure-Allokationen). |
+| **89 strikte TS-Module** (`tsconfig.strict.json`) | +4 Module (`cloud-history`, `flight`, `rigid-flight`, `ground-cover` → **`85 → 89` Module**). Service Worker auf `trapanotto-v0.64.0`. |
+
+## Rückblick auf Version 0.63 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.63** (Dezember 2026) liefert responsive mobile Fleet-Thumbnails (**`240×114` `-m.webp`**, mobiler Initial-Transfer **`274.3 KB raw / 174.6 KB gz`**, **−17.3 KB gz** gegenüber v0.62), macht die gesamte Pro-Frame-Atmosphäre/Wetter-Pipeline (**`weather.js`**, **`valley-floor.js`**, **`snow-cover.js`**, **`weather-front.js`**, **`sky-core.js`**) **Zero-GC** und eliminiert per-Tick-Allokationen in **`World.select()`** & **`World.elevation()`**.
+
+### Übersicht Version 0.63
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
