@@ -40,6 +40,9 @@ export class CloudShadow {
     this.fbo = gl.createFramebuffer()
     this.map = gl.createTexture()
     this.size = 0
+    this._castU = {}
+    this._zeroPlane = [0, 0, 0, 0]
+    this._columnWind = [0, 0]
   }
   update(u, q, revision) {
     const gl = this.gl
@@ -80,13 +83,25 @@ export class CloudShadow {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.map, 0)
       gl.disable(gl.DEPTH_TEST)
       gl.viewport(0, 0, size, size)
-      this.cast.use({ ...u, shadowPlane: this.plane, shadowSteps: q === 2 ? 6 : 4 })
+      const cu = Object.assign(this._castU, u)
+      cu.shadowPlane = this.plane
+      cu.shadowSteps = q === 2 ? 6 : 4
+      this.cast.use(cu)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     }
     gl.activeTexture(gl.TEXTURE0)
     u.shadowColumns = 24
-    u.columnPlane = use ? this.plane : [0, 0, 0, 0]
-    u.columnWind = use ? u.windAxis.map((v) => v * (advance - this.advance)) : [0, 0]
+    u.columnPlane = use ? this.plane : this._zeroPlane
+    const cw = this._columnWind
+    if (use) {
+      const shift = advance - this.advance
+      cw[0] = u.windAxis[0] * shift
+      cw[1] = u.windAxis[1] * shift
+    } else {
+      cw[0] = 0
+      cw[1] = 0
+    }
+    u.columnWind = cw
   }
 }

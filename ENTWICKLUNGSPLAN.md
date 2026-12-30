@@ -1,10 +1,20 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.44** (Dezember 2026) beseitigt die letzten **GC-Allokationen in `SunMaps` (`landlight.js`), `Environment` (`environment.js`) und `LakeMirror` (`mirror.js`)** — inkl. In-Place-`skyCube` (`Float32Array(18)` ohne `.flat()`), direktem `world.draw(..., list)` statt `Object.create()` pro Cubemap-Face und skalarem `dominantLake()`.
+Trapanotto Flight Simulator **0.45** (Dezember 2026) eliminiert weitere **per-Frame-Allokationen** in **`CloudShadow`**, **`Airspace`** und **`Aircraft.rigState()`** (bisher `5` Arrays + `1` Objekt bis zu `3×`/Frame!) — damit ist die gesamte Render-Hauptschleife jetzt weitgehend **Zero-GC**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.44 (Dezember 2026)
+## Stand der Version 0.45 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC `CloudShadow`, `Airspace` & `rigState()` | `cloud-shadow.js`: `_castU`, `_zeroPlane`, `_columnWind` statt per-Frame-`map()`/Spread. `airspace.js`: `emptyTrail`, `_aircraftU`, `_used`-`Set`, einmaliges `modelMatrix(a.dir)` und direkte Schleife ohne `[...sim.targets.map(...)]`. `aircraft.js`: `rigState()` befüllt ein persistentes `_rig`-Objekt mit `Float32Array`-Feldern in-place. Service Worker auf `trapanotto-v0.45.0`. |
+
+## Rückblick auf Version 0.44 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.44** (Dezember 2026) beseitigt die letzten **GC-Allokationen in `SunMaps` (`landlight.js`), `Environment` (`environment.js`) und `LakeMirror` (`mirror.js`)** — inkl. In-Place-`skyCube` (`Float32Array(18)` ohne `.flat()`), direktem `world.draw(..., list)` statt `Object.create()` pro Cubemap-Face und skalarem `dominantLake()`.
+
+### Übersicht Version 0.44
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

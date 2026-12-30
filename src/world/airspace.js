@@ -139,9 +139,10 @@ void main(){
 // Two vertices per sample and engine. Older parts of the trail are smooth, so
 // every fourth sample is enough there. The choice follows the running number
 // of the sample and does not flicker while the list moves on.
+const emptyTrail = new Float32Array(0)
 export function wakeVertices(wake) {
   const list = wake.samples
-  if (list.length < 2 || !list.some((item) => item.strength > 0)) return new Float32Array(0)
+  if (list.length < 2 || !list.some((item) => item.strength > 0)) return emptyTrail
   const kept = []
   // Keep both ends of a gap, otherwise the ribbon would bridge it.
   const edge = (i) => list[i].strength > 0 !== (list[i + 1] ?? list[i]).strength > 0
@@ -175,6 +176,8 @@ export class Airspace {
     this.vapor = program(gl, vaporVertex, vaporFragment)
     this.models = new Map()
     this.trails = new Map()
+    this._aircraftU = {}
+    this._used = new Set()
   }
   // A wake gains one sample about five times a second. Its buffer is written
   // only then; ageing and drift happen in the vertex shader.
@@ -210,7 +213,9 @@ export class Airspace {
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.activeTexture(gl.TEXTURE0)
-    this.aircraft.use({ ...u, skin: 0 })
+    const au = Object.assign(this._aircraftU, u)
+    au.skin = 0
+    this.aircraft.use(au)
     this.visible = 0
     for (const a of sim.targets) {
       const delta = sub(a.pos, cam.pos)
@@ -223,13 +228,14 @@ export class Airspace {
       const body = d > 18 * a.spec.span ? model.far : model.body
       gl.bindTexture(gl.TEXTURE_2D, model.tex)
       for (const key in model.marks) this.aircraft.set(key, model.marks[key])
-      this.aircraft.set('rotation', modelMatrix(a.dir))
+      const pose = modelMatrix(a.dir)
+      this.aircraft.set('rotation', pose)
       this.aircraft.set('offset', delta)
       this.aircraft.set('phase', a.wake.seed * 0.211)
       body.draw()
       u.movers?.push({
         id: a,
-        pose: modelMatrix(a.dir),
+        pose,
         pos: a.pos.slice(),
         draw: () => body.draw(),
       })
@@ -238,10 +244,11 @@ export class Airspace {
     gl.depthMask(false)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
     this.strips = 0
-    const used = new Set()
-    for (const wake of [...sim.targets.map((a) => a.wake), sim.own]) {
+    const used = this._used
+    used.clear()
+    const drawWake = (wake) => {
       const trail = this.trail(wake)
-      if (!trail) continue
+      if (!trail) return
       used.add(wake)
       if (!this.strips) this.vapor.use(u)
       gl.bindVertexArray(trail.vao)
@@ -252,6 +259,8 @@ export class Airspace {
         this.strips++
       }
     }
+    for (const a of sim.targets) drawWake(a.wake)
+    drawWake(sim.own)
     for (const [wake, trail] of this.trails)
       if (!used.has(wake)) {
         gl.deleteBuffer(trail.buffer)

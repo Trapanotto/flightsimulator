@@ -855,25 +855,59 @@ const controlChords = {
   extra: [2.06, 1.09],
   heli: [0, 0],
 }
+const _rig = {
+  wingMotion: new Float32Array(4),
+  tailMotion: new Float32Array(2),
+  jetFans: new Float32Array(4),
+  controls: new Float32Array(4),
+  falcon: 0,
+  wheelAngle: 0,
+  gearPart: 0,
+  pilotDoor: 0,
+  compression: 0,
+}
 function rigState(flight) {
   const sys = flight.systems
   const id = flight.spec.id
   const fans = sys?.cj4?.engines ?? (id === 'liner' ? sys?.fleet?.engines : null)
-  return {
-    wingMotion: [
-      ...(controlChords[id] ?? controlChords.falcon),
-      sys?.fleet?.deployment ?? 0,
-      sys?.fleet?.extension ?? 0,
-    ],
-    tailMotion: id === 'heli' && !flight.wreck ? [flight.spin * 4.63, flight.spec.length / 10] : [0, 0],
-    jetFans: fans ? [fans[0].phase, fans[0].n1, fans[1].phase, fans[1].n1] : [0, 0, 0, 0],
-    controls: sys ? [sys.roll, sys.pitch, sys.yaw, sys.flapPosition] : [0, 0, 0, 0],
-    falcon: flight.spec.id === 'heli' ? 0 : flight.spec.length / 10,
-    wheelAngle: flight.wheelAngle ?? 0,
-    gearPart: 0,
-    pilotDoor: flight.hatch || 0,
-    compression: sys?.compression ?? 0,
+  const chord = controlChords[id] ?? controlChords.falcon
+  const wm = _rig.wingMotion
+  wm[0] = chord[0]
+  wm[1] = chord[1]
+  wm[2] = sys?.fleet?.deployment ?? 0
+  wm[3] = sys?.fleet?.extension ?? 0
+  const tm = _rig.tailMotion
+  if (id === 'heli' && !flight.wreck) {
+    tm[0] = flight.spin * 4.63
+    tm[1] = flight.spec.length / 10
+  } else {
+    tm[0] = 0
+    tm[1] = 0
   }
+  const jf = _rig.jetFans
+  if (fans) {
+    jf[0] = fans[0].phase
+    jf[1] = fans[0].n1
+    jf[2] = fans[1].phase
+    jf[3] = fans[1].n1
+  } else {
+    jf[0] = jf[1] = jf[2] = jf[3] = 0
+  }
+  const ct = _rig.controls
+  if (sys) {
+    ct[0] = sys.roll
+    ct[1] = sys.pitch
+    ct[2] = sys.yaw
+    ct[3] = sys.flapPosition
+  } else {
+    ct[0] = ct[1] = ct[2] = ct[3] = 0
+  }
+  _rig.falcon = id === 'heli' ? 0 : flight.spec.length / 10
+  _rig.wheelAngle = flight.wheelAngle ?? 0
+  _rig.gearPart = 0
+  _rig.pilotDoor = flight.hatch || 0
+  _rig.compression = sys?.compression ?? 0
+  return _rig
 }
 export function bladeCover(t, radius, blades) {
   const chord = 2 * (0.062 + 0.071 * Math.sin(PI * t) - t * 0.021) * Math.cos(0.88 - 0.63 * t)
