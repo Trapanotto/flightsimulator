@@ -8,7 +8,6 @@ import { LocalLife } from './living-motion.js'
 import { lifeModels } from './living-models.js'
 import { landmarkModels } from './living-landmarks.js'
 import { Quays } from './quays.js'
-import { dot, sub } from '../engine/math.js'
 
 const glass = [0.075, 0.119, 0.162, 1],
   paint = [1, 1, 1, 2],
@@ -360,6 +359,15 @@ export class SurfaceTraffic {
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
     gl.bindVertexArray(null)
     this.lightBuf = new Float32Array(256)
+    this._lights = []
+    this._waves = []
+    /** @type {number[][]} */
+    this._batches = [[], [], []]
+    this._groups = Object.create(null)
+    this._jetGroup = { jet: null }
+    this._shipColor = [0.064, 0.168, 0.248]
+    this._wakeOrigin = new Float32Array(3)
+    this._wakeForward = new Float32Array(2)
   }
   draw(world, cam, s, u) {
     const gl = this.gl
@@ -370,23 +378,33 @@ export class SurfaceTraffic {
     this.network.update(world, cam, s, u.time)
     const items = this.network.vehicles
     const actors = this.local.update(world, cam, s, u, this.network)
-    const lights = [],
-      waves = []
-    /** @type {number[][]} */
-    const batches = [[], [], []]
+    const lights = this._lights
+    const waves = this._waves
+    const batches = this._batches
+    lights.length = 0
+    waves.length = 0
+    batches[0].length = 0
+    batches[1].length = 0
+    batches[2].length = 0
+    const groups = this._groups
+    for (const k in groups) groups[k].length = 0
     this.cars = this.boats = 0
     for (const v of items) {
       const { x, y, z, dx, dz, ship, visibility, seed } = v
-      const pos = [x, y, z]
-      const delta = sub(pos, cam.pos),
-        distance = Math.hypot(...delta)
-      if (dot(delta, cam.f) < distance * 0.23 - 55 || distance > (ship ? shipMax : carMax)) continue
+      const rx = x - cam.pos[0],
+        ry = y - cam.pos[1],
+        rz = z - cam.pos[2]
+      const distance = Math.hypot(rx, ry, rz)
+      if (
+        rx * cam.f[0] + ry * cam.f[1] + rz * cam.f[2] < distance * 0.23 - 55 ||
+        distance > (ship ? shipMax : carMax)
+      )
+        continue
       const size = ship ? (seed < 0.61 ? 0.762 : 1.19) : 1
       const scale = size * Math.min(1, visibility * 3)
       if (scale < 0.012) continue
-      const place = { origin: pos, forward: [dx, dz], scale }
       if (ship) {
-        waves.push(place)
+        waves.push(x, y, z, dx, dz, scale)
         this.boats++
       } else this.cars++
       const large = !ship && v.kind > 0 && seed > 0.77 && !v.bridge
@@ -404,43 +422,31 @@ export class SurfaceTraffic {
         })
       } else if (ship || distance < detailMax) {
         const phase = u.time * 1.17 + seed * 22
-        if (ship) pos[1] += 0.097 * Math.sin(phase)
+        const py = ship ? y + 0.097 * Math.sin(phase) : y
         const attX = ship ? 0.009 * Math.cos(phase) : (v.tilt ?? 0)
         const attY = ship ? 0.016 * Math.sin(phase * 0.71) : 0
-        const col = ship ? [0.064, 0.168, 0.248] : colors[Math.floor(seed * colors.length)]
+        const col = ship ? this._shipColor : colors[Math.floor(seed * colors.length)]
         const bucket = ship ? 2 : seed < 0.186 ? 1 : 0
-        batches[bucket].push(
-          pos[0],
-          pos[1],
-          pos[2],
-          scale,
-          dx,
-          dz,
-          attX,
-          attY,
-          col[0],
-          col[1],
-          col[2],
-          +ship,
-        )
+        batches[bucket].push(x, py, z, scale, dx, dz, attX, attY, col[0], col[1], col[2], +ship)
       }
       if (Math.max(u.night, u.dusk) > 0.05) {
-        const front = dx * delta[0] + dz * delta[2] < 0
+        const front = dx * rx + dz * rz < 0
         const along = ship ? 0 : (front ? 1 : -1) * (large ? 4.68 : 2.42)
         if (!low && !ship && !large && distance < 430)
           actors.push({ model: 'lampBeam', x, y, z, cos: dx, sin: dz, tilt: v.tilt, alpha: visibility })
+        const sy = y + scale * (ship ? 6.477 : 0.779)
+        const kind = ship ? 2 : front ? 1 : -1
         for (const b of [-1, 1]) {
           const sx = ship ? 4.21 : 0.739
-          const loc = [
+          lights.push(
             x + scale * (dx * along - dz * sx * b),
-            y + scale * (ship ? 6.477 : 0.779),
+            sy,
             z + scale * (dz * along + dx * sx * b),
-          ]
-          lights.push(...loc, ship ? 2 : front ? 1 : -1)
+            kind,
+          )
         }
       }
     }
-    const groups = {}
     this.stats = {}
     for (const a of actors) {
       const { model, x, y, z, scale = 1, cos, sin, tilt = 0, phase = 0, seed = 0, alpha = 1 } = a
@@ -471,18 +477,35 @@ export class SurfaceTraffic {
       }
       gl.bindVertexArray(null)
     }
+    const mist = groups.jet
+    const hasMist = !!(mist && mist.length)
+    if (!actors.length && !hasMist && !waves.length && !lights.length) return
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    const mist = groups.jet
-    delete groups.jet
+    if (hasMist) groups.jet = []
     if (actors.length) this.batches.drawBatches(groups, u, false, this.catalog)
     gl.depthMask(false)
-    if (mist) this.batches.drawBatches({ jet: mist }, u, false, this.catalog)
+    if (hasMist) {
+      this._jetGroup.jet = mist
+      this.batches.drawBatches(this._jetGroup, u, false, this.catalog)
+      groups.jet = mist
+    }
     gl.bindVertexArray(null)
-    this.wake.use(u)
-    for (const place of waves) {
-      for (const k in place) this.wake.set(k, place[k])
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 34)
+    if (waves.length) {
+      this.wake.use(u)
+      const origin = this._wakeOrigin
+      const forward = this._wakeForward
+      for (let i = 0; i < waves.length; i += 6) {
+        origin[0] = waves[i]
+        origin[1] = waves[i + 1]
+        origin[2] = waves[i + 2]
+        forward[0] = waves[i + 3]
+        forward[1] = waves[i + 4]
+        this.wake.set('origin', origin)
+        this.wake.set('forward', forward)
+        this.wake.set('scale', waves[i + 5])
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 34)
+      }
     }
     if (lights.length) {
       if (lights.length > this.lightBuf.length) {

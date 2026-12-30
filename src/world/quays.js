@@ -221,11 +221,19 @@ function batch(gl, shape) {
   }
   gl.bindVertexArray(null)
   const count = shape.i.length
+  let dataBuf = new Float32Array(12 * 16)
   return {
     draw(data) {
+      if (!data.length) return
+      if (data.length > dataBuf.length) {
+        let cap = dataBuf.length
+        while (cap < data.length) cap *= 2
+        dataBuf = new Float32Array(cap)
+      }
+      dataBuf.set(data)
       gl.bindVertexArray(vao)
       gl.bindBuffer(gl.ARRAY_BUFFER, dynamic)
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW)
+      gl.bufferData(gl.ARRAY_BUFFER, dataBuf.subarray(0, data.length), gl.STREAM_DRAW)
       gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0, data.length / 12)
     },
   }
@@ -250,12 +258,14 @@ export class Quays {
     this.shader = program(gl, vs, fs, true)
     this.signs = texture(gl, destinations())
     this.batches = {}
+    this._grouped = Object.create(null)
   }
   render(frame, cam, u, s, opacity, mirror) {
     const dx = frame.x - cam.pos[0],
       dz = frame.z - cam.pos[2]
     if (Math.hypot(dx, dz, cam.pos[1] - 410) > 1900 || opacity < 0.01) return
-    const grouped = {}
+    const grouped = this._grouped
+    for (const k in grouped) grouped[k].length = 0
     const actors = [
       ...marina(u.time, s.ships),
       ...walkers(u.time, u.night),
@@ -292,7 +302,14 @@ export class Quays {
     this.drawBatches(grouped, u, mirror, quayModels)
   }
   drawBatches(grouped, u, mirror, models) {
-    if (!this.shader.ready()) return
+    let any = false
+    for (const id in grouped) {
+      if (grouped[id]?.length) {
+        any = true
+        break
+      }
+    }
+    if (!any || !this.shader.ready()) return
     const gl = this.gl
     gl.activeTexture(gl.TEXTURE0 + 22)
     gl.bindTexture(gl.TEXTURE_2D, this.signs)
@@ -300,7 +317,9 @@ export class Quays {
     this.shader.use(u)
     this.shader.set('signs', 22)
     this.shader.set('clipLevel', mirror ? u.level - 0.11 : -12000)
-    for (const [id, list] of Object.entries(grouped)) {
+    for (const id in grouped) {
+      const list = grouped[id]
+      if (!list?.length) continue
       this.batches[id] ??= batch(gl, models[id]())
       this.shader.set('stretch', +(id === 'jetty' || id === 'rails'))
       this.batches[id].draw(list)

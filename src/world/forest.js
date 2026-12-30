@@ -362,10 +362,13 @@ void main(){
 export function forestShader(gl) {
   const shader = program(gl, vert, frag)
   foliageAtlas(gl)
+  const uniforms = {}
   return {
     ...shader,
     use(values) {
-      shader.use({ ...values, foliageTex: foliageUnit })
+      Object.assign(uniforms, values)
+      uniforms.foliageTex = foliageUnit
+      shader.use(uniforms)
     },
   }
 }

@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.45** (Dezember 2026) eliminiert weitere **per-Frame-Allokationen** in **`CloudShadow`**, **`Airspace`** und **`Aircraft.rigState()`** (bisher `5` Arrays + `1` Objekt bis zu `3×`/Frame!) — damit ist die gesamte Render-Hauptschleife jetzt weitgehend **Zero-GC**.
+Trapanotto Flight Simulator **0.46** (Dezember 2026) stellt **`GroundCover`** auf echtes **2-Pass-State-Batching** um (alle Kontaktschatten in einem `BLEND`-Pass, danach alle opaken Halme/Farne/Steine in einem Pass) und beseitigt per-Frame-Allokationen in **`Quays`**, **`SurfaceTraffic`**, **`forestShader`** und **`FieldTrafficDraw`**; **`tsconfig.strict.json`** wächst auf **56 strikte Module**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.45 (Dezember 2026)
+## Stand der Version 0.46 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| `GroundCover` 2-Pass-Batching (`src/world/ground-cover.js`) | Wiederverwendete `_u`, `_tile`, `_strip`, `_visTiles`/`_visBatches`; `BLEND`/`depthMask` nur noch **1× pro Frame** statt `2×` pro Kachel; `TEXTURE11`/`TEXTURE0` nur bei Wechsel gebunden; Einzelkachel-Fast-Path ohne zweites Rebind. |
+| Zero-GC `Quays`, `SurfaceTraffic`, `Forest` & `FieldTrafficDraw` | `quays.js`: wachsender `dataBuf` (`Float32Array`), wiederverwendetes `_grouped` und Early-Return bei leeren Gruppen. `vehicles.js`: wiederverwendete `_lights`/`_waves`/`_batches`/`_groups`/`_jetGroup`/`_shipColor`/`_wakeOrigin`/`_wakeForward`, skalare Distanz-/Dot-Rechnung, kein `delete groups.jet`, `BLEND`-Guard bei leerem Frame. `forest.js`: wiederverwendetes `uniforms`-Objekt. `field-traffic-draw.js`: wiederverwendete `_panelU`/`_groundU`/`_bodyU` und Typed-Arrays. |
+| `tsconfig.strict.json` (`41 → 56` Module) | +15 strikt geprüfte Module (`front-atlas.js`, `weather-rain.js`, `aerobatics.js`, `inspection.js`, `showcase.js`, `skydiver-pose.js`, `icons.js`, `basin-levels.js`, `district-grid.js`, `forest-batches.js`, `forest-species.js`, `lake-waves.js`, `shore-field.js`, `stream-city.js`, `tile-cache.js`). Service Worker auf `trapanotto-v0.46.0`. |
+| WebGL2-Fix (`src/engine/camera-response.js`) | `CameraResponse.target()` gibt `TEXTURE0` nach dem Anlegen/Resizen einer Render-Target-Textur frei (`gl.bindTexture(gl.TEXTURE_2D, null)`) und verhindert damit einen `GL_INVALID_OPERATION`-Feedback-Loop (`air.tex`). |
+
+## Rückblick auf Version 0.45 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.45** (Dezember 2026) eliminiert weitere **per-Frame-Allokationen** in **`CloudShadow`**, **`Airspace`** und **`Aircraft.rigState()`** (bisher `5` Arrays + `1` Objekt bis zu `3×`/Frame!) — damit ist die gesamte Render-Hauptschleife jetzt weitgehend **Zero-GC**.
+
+### Übersicht Version 0.45
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

@@ -296,6 +296,24 @@ export class FieldTrafficDraw {
     gl.bindVertexArray(null)
     this.models = new Map()
     this.boards = new Map()
+    this._panelU = { panel: 0, right: null, backPanel: 0, occupied: 0, offset: null }
+    this._groundU = { offset: null, rotation: null, scale: null, height: 0, lampPower: 0, shift: null }
+    this._bodyU = {
+      skin: 0,
+      sunPaint: 0,
+      offset: null,
+      rotation: null,
+      gear: null,
+      noseZ: 0,
+      lengthScale: 0,
+      powered: 0,
+    }
+    this._right = new Float32Array(3)
+    this._offset = new Float32Array(3)
+    this._scale2 = new Float32Array(2)
+    this._shift = new Float32Array(2)
+    this._gearZero = new Float32Array(4)
+    this._gear = new Float32Array(4)
   }
   lamp(p, size, color) {
     this.data.set([...p, size, ...color], this.count++ * 7)
@@ -339,16 +357,23 @@ export class FieldTrafficDraw {
     if (!terrain) return
     if (!this.boards.has(strip.code)) this.boards.set(strip.code, signs(gl, strip.number))
     gl.bindTexture(gl.TEXTURE_2D, this.boards.get(strip.code))
-    const right = [strip.dx * sign, 0, strip.dz * sign]
+    const right = this._right
+    right[0] = strip.dx * sign
+    right[1] = 0
+    right[2] = strip.dz * sign
+    const offset = this._offset
+    offset[0] = x - u.eye[0]
+    offset[1] = terrain.h - u.eye[1]
+    offset[2] = z - u.eye[2]
     const backPanel = +(sign * strip.relative(u.eye[0], u.eye[2]).side < panelSide)
-    this.panel.use({
-      ...u,
-      panel: 0,
-      right,
-      backPanel,
-      occupied: +reserved,
-      offset: sub([x, terrain.h, z], u.eye),
-    })
+    const panelU = this._panelU
+    Object.assign(panelU, u)
+    panelU.panel = 0
+    panelU.right = right
+    panelU.backPanel = backPanel
+    panelU.occupied = +reserved
+    panelU.offset = offset
+    this.panel.use(panelU)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
     if (!reserved) return
     const hue = [1.68, 0.026, 0.009]
@@ -391,20 +416,27 @@ export class FieldTrafficDraw {
           ? 1
           : 0.43
     gl.bindVertexArray(null)
+    const offset = this._offset
     if (agl < 17 && d < 800) {
       const lift = (spec.clearance + agl) / Math.max(0.24, u.sun[1])
-      this.ground.use({
-        ...u,
-        offset: sub([x, h, z], u.eye),
-        rotation: modelMatrix(basis(azimuth, fore, bank)),
-        scale: [spec.span, spec.length],
-        height: agl,
-        lampPower,
-        shift: [
-          clamp((-dot(flat.r, u.sun) * lift) / spec.span, -0.25, 0.25),
-          clamp((dot(flat.f, u.sun) * lift) / spec.length, -0.44, 0.19),
-        ],
-      })
+      offset[0] = x - u.eye[0]
+      offset[1] = h - u.eye[1]
+      offset[2] = z - u.eye[2]
+      const scale2 = this._scale2
+      scale2[0] = spec.span
+      scale2[1] = spec.length
+      const shift = this._shift
+      shift[0] = clamp((-dot(flat.r, u.sun) * lift) / spec.span, -0.25, 0.25)
+      shift[1] = clamp((dot(flat.f, u.sun) * lift) / spec.length, -0.44, 0.19)
+      const groundU = this._groundU
+      Object.assign(groundU, u)
+      groundU.offset = offset
+      groundU.rotation = modelMatrix(basis(azimuth, fore, bank))
+      groundU.scale = scale2
+      groundU.height = agl
+      groundU.lampPower = lampPower
+      groundU.shift = shift
+      this.ground.use(groundU)
       gl.depthMask(false)
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
@@ -415,27 +447,29 @@ export class FieldTrafficDraw {
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, tex)
     const shader = this.body
-    shader.use({
-      ...u,
-      ...marks,
-      skin: 0,
-      sunPaint: +(spec.reg === 'HB-SUN'),
-      offset: sub(center, u.eye),
-      rotation: modelMatrix(dir),
-      gear: [0, 0, 0, 0],
-      noseZ: nose,
-      lengthScale: scale,
-      powered,
-    })
+    offset[0] = center[0] - u.eye[0]
+    offset[1] = center[1] - u.eye[1]
+    offset[2] = center[2] - u.eye[2]
+    const bodyU = this._bodyU
+    Object.assign(bodyU, u, marks)
+    bodyU.skin = 0
+    bodyU.sunPaint = +(spec.reg === 'HB-SUN')
+    bodyU.offset = offset
+    bodyU.rotation = modelMatrix(dir)
+    bodyU.gear = this._gearZero
+    bodyU.noseZ = nose
+    bodyU.lengthScale = scale
+    bodyU.powered = powered
+    shader.use(bodyU)
     body.draw()
     if (d < 950 && ai.gear !== 0) {
       shader.set('extension', ai.gear ?? 1)
-      shader.set('gear', [
-        1,
-        (ai.wheelTravel ?? ai.distance) / layout.r,
-        compression,
-        clamp((ai.steer ?? 0) * 1.86, -0.62, 0.62),
-      ])
+      const gearArr = this._gear
+      gearArr[0] = 1
+      gearArr[1] = (ai.wheelTravel ?? ai.distance) / layout.r
+      gearArr[2] = compression
+      gearArr[3] = clamp((ai.steer ?? 0) * 1.86, -0.62, 0.62)
+      shader.set('gear', gearArr)
       gear.draw()
     }
     if (!powered) return

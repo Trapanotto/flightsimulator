@@ -240,6 +240,11 @@ export class GroundCover {
     this.gl = gl
     this.program = program(gl, view + vertex, view + landscapeGLSL + fragment)
     this.batches = new Map()
+    this._u = {}
+    this._tile = new Float32Array(4)
+    this._strip = new Float32Array(7)
+    this._visTiles = []
+    this._visBatches = []
   }
   draw(world, u, quality, agl = 0) {
     const gl = this.gl
@@ -249,7 +254,10 @@ export class GroundCover {
       cz = Math.round(z / 24) * 24
     const radius = reach + 20
     const now = performance.now()
-    let started = false
+    const visTiles = this._visTiles
+    const visBatches = this._visBatches
+    visTiles.length = 0
+    visBatches.length = 0
     let built = false
     for (const b of this.batches.values()) b.active = false
     if (quality && u.night < 0.99 && agl <= reach + 40 && world.drawList)
@@ -284,32 +292,80 @@ export class GroundCover {
           (batch.x !== cx || batch.z !== cz || batch.radius !== radius || batch.runway !== world.runway)
         ) {
           built = true
-          const seeds = groundSeeds(t, [...u.strip, ...u.dimensions, u.apronID], cx, cz, radius)
-          Object.assign(batch, { x: cx, z: cz, radius, runway: world.runway, count: seeds.length / 6 })
+          const strip = this._strip
+          strip[0] = u.strip[0]
+          strip[1] = u.strip[1]
+          strip[2] = u.strip[2]
+          strip[3] = u.strip[3]
+          strip[4] = u.dimensions[0]
+          strip[5] = u.dimensions[1]
+          strip[6] = u.apronID
+          const seeds = groundSeeds(t, strip, cx, cz, radius)
+          batch.x = cx
+          batch.z = cz
+          batch.radius = radius
+          batch.runway = world.runway
+          batch.count = seeds.length / 6
           gl.bindBuffer(gl.ARRAY_BUFFER, batch.buf)
           gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.DYNAMIC_DRAW)
         }
         if (!batch.count) continue
-        if (!started) {
-          this.program.use({ ...u, reach })
-          started = true
-        }
-        this.program.set('tile', [t.x0, t.z0, 1 / t.w, 1 / t.h])
-        this.program.set('arrival', t.drawn ? (now - Math.max(t.drawn, t.photoTime ?? 0)) / 730 : 1)
-        gl.activeTexture(gl.TEXTURE11)
-        gl.bindTexture(gl.TEXTURE_2D, t.waterTex ?? world.dry)
-        gl.activeTexture(gl.TEXTURE0)
-        gl.bindTexture(gl.TEXTURE_2D, t.tex)
-        gl.bindVertexArray(batch.vao)
-        gl.enable(gl.BLEND)
-        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
-        gl.depthMask(false)
-        gl.drawArraysInstanced(gl.TRIANGLES, 36, 6, batch.count)
-        gl.depthMask(true)
-        gl.disable(gl.BLEND)
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, batch.count)
+        visTiles.push(t)
+        visBatches.push(batch)
       }
+    const n = visTiles.length
+    if (n) {
+      Object.assign(this._u, u)
+      this._u.reach = reach
+      this.program.use(this._u)
+      const tileVec = this._tile
+      let lastWater = null
+      let lastTex = null
+      const bindTile = (t, batch) => {
+        tileVec[0] = t.x0
+        tileVec[1] = t.z0
+        tileVec[2] = 1 / t.w
+        tileVec[3] = 1 / t.h
+        this.program.set('tile', tileVec)
+        this.program.set('arrival', t.drawn ? (now - Math.max(t.drawn, t.photoTime ?? 0)) / 730 : 1)
+        const water = t.waterTex ?? world.dry
+        if (water !== lastWater) {
+          lastWater = water
+          gl.activeTexture(gl.TEXTURE11)
+          gl.bindTexture(gl.TEXTURE_2D, water)
+        }
+        if (t.tex !== lastTex) {
+          lastTex = t.tex
+          gl.activeTexture(gl.TEXTURE0)
+          gl.bindTexture(gl.TEXTURE_2D, t.tex)
+        }
+        gl.bindVertexArray(batch.vao)
+      }
+      // Pass 1: blended contact shadows across all visible tiles.
+      gl.enable(gl.BLEND)
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+      gl.depthMask(false)
+      for (let i = 0; i < n; i++) {
+        const batch = visBatches[i]
+        bindTile(visTiles[i], batch)
+        gl.drawArraysInstanced(gl.TRIANGLES, 36, 6, batch.count)
+      }
+      // Pass 2: opaque blades, ferns, and stones across all visible tiles.
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      if (n === 1) {
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, visBatches[0].count)
+      } else {
+        for (let i = 0; i < n; i++) {
+          const batch = visBatches[i]
+          bindTile(visTiles[i], batch)
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, batch.count)
+        }
+      }
+      visTiles.length = 0
+      visBatches.length = 0
+    }
     for (const [t, b] of this.batches)
       if (!b.active) {
         gl.deleteBuffer(b.buf)

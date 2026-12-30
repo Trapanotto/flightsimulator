@@ -341,6 +341,7 @@ export class CameraResponse {
         )
       entry.w = w
       entry.h = h
+      gl.bindTexture(gl.TEXTURE_2D, null)
     }
     return entry
   }
