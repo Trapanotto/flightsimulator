@@ -20,6 +20,7 @@
     "src/engine/weather-front.js",
     "src/engine/wind-altitude.js",
     "src/flight/airport-spots.js",
+    "src/flight/approach.js",
     "src/flight/atc.js",
     "src/flight/challenges.js",
     "src/flight/data.js",
@@ -31,6 +32,7 @@
     "src/flight/performance.js",
     "src/flight/poh-calibration.js",
     "src/flight/pressure.js",
+    "src/flight/preview-coverage.js",
     "src/flight/walk.js",
     "src/flight/wheel-forces.js",
     "src/ui/load-progress.js",
@@ -38,8 +40,10 @@
     "src/ui/settings-store.js",
     "src/ui/touch-text.js",
     "src/world/apron-layout.js",
+    "src/world/fine-photos.js",
     "src/world/lakes.js",
     "src/world/live-weather.js",
-    "src/world/photo-atlas.js"
+    "src/world/photo-atlas.js",
+    "src/world/photo-url.js"
   ]
 }

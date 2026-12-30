@@ -55,9 +55,15 @@ export class PhotoAtlas {
     this.size = 0
     this.area = [0, 0, 0, 1]
     this.time = -Infinity
+    this._uniforms = { photoTex: photoUnit, photoArea: this.area }
+    this._clear = new Float32Array(4)
+    this._area3 = new Float32Array(3)
+    this._rect = new Float32Array(4)
+    this._crop = new Float32Array(3)
   }
   get uniforms() {
-    return { photoTex: photoUnit, photoArea: this.area }
+    this._uniforms.photoArea = this.area
+    return this._uniforms
   }
   clear() {
     this.area = [0, 0, 0, 1]
@@ -114,10 +120,16 @@ export class PhotoAtlas {
     gl.viewport(0, 0, size, size)
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.BLEND)
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0])
+    gl.clearBufferfv(gl.COLOR, 0, this._clear)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindVertexArray(this.vao)
-    this.copy.use({ area: this.area.slice(0, 3), photo: 0 })
+    const area3 = this._area3
+    area3[0] = this.area[0]
+    area3[1] = this.area[1]
+    area3[2] = this.area[2]
+    this.copy.use({ area: area3, photo: 0 })
+    const rect = this._rect
+    const crop = this._crop
     for (const t of world.casters) {
       if (t.x0 > x + radius || t.x0 + t.w < x - radius || t.z0 > z + radius || t.z0 + t.h < z - radius)
         continue
@@ -125,8 +137,15 @@ export class PhotoAtlas {
       while (source && !source.tex) source = source.parent
       if (!source) continue
       const scale = 2 ** (source.z - t.z)
-      this.copy.set('rect', [t.x0, t.z0, t.w, t.h])
-      this.copy.set('crop', [t.x * scale - source.x, t.y * scale - source.y, scale])
+      rect[0] = t.x0
+      rect[1] = t.z0
+      rect[2] = t.w
+      rect[3] = t.h
+      crop[0] = t.x * scale - source.x
+      crop[1] = t.y * scale - source.y
+      crop[2] = scale
+      this.copy.set('rect', rect)
+      this.copy.set('crop', crop)
       gl.bindTexture(gl.TEXTURE_2D, source.tex)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }

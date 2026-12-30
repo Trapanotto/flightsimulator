@@ -285,6 +285,26 @@ export class CameraResponse {
     this.moverFrame = gl.createFramebuffer()
     this.textures = new Map()
     this.places = new Map()
+    this._nextPlaces = new Map()
+    this._airU = {}
+    this._shadeU = {}
+    this._temporalU = {}
+    this._litTarget = { tex: null, w: 0, h: 0 }
+    this._prevEye = [0, 0, 0]
+    this._prev = {
+      view: null,
+      eye: this._prevEye,
+      lens: null,
+      time: 0,
+      key: '',
+      pulse: 0,
+      pose: null,
+      pos: null,
+    }
+    this._extent = [0, 0]
+    this._halfExtent = [0, 0]
+    this._pixel = [0, 0]
+    this._pace = [0, 0]
   }
   bind(unit, texture) {
     const gl = this.gl
@@ -344,6 +364,7 @@ export class CameraResponse {
       this.textures.clear()
     }
     this.places.clear()
+    this._nextPlaces.clear()
     this.previous = null
     this.weight = 0
   }
@@ -366,21 +387,30 @@ export class CameraResponse {
       u.light * (1 - u.night) * (1 - 0.81 * u.rain) * (0.35 + 0.65 * Math.max(u.warmth, u.cover))
     const shafts = power > 0.025 && !!u.shadowPass
     u.view = this.view
-    if (shafts) this.draw(air, this.air, { ...u, depthMap: 7, sampleCount: q === 2 ? 20 : 8 })
+    if (shafts) {
+      const au = Object.assign(this._airU, u)
+      au.depthMap = 7
+      au.sampleCount = q === 2 ? 20 : 8
+      this.draw(air, this.air, au)
+    }
     this.bind(25, air.tex)
-    this.draw({ tex: lit, w, h }, shading, {
-      ...u,
-      sceneMap: 6,
-      depthMap: 7,
-      traceSteps: q === 2 ? 39 : 18,
-      airPower: shafts ? power : 0,
-      scattering: 25,
-    })
+    const lt = this._litTarget
+    lt.tex = lit
+    lt.w = w
+    lt.h = h
+    const su = Object.assign(this._shadeU, u)
+    su.sceneMap = 6
+    su.depthMap = 7
+    su.traceSteps = q === 2 ? 39 : 18
+    su.airPower = shafts ? power : 0
+    su.scattering = 25
+    this.draw(lt, shading, su)
   }
   // Movement of everything that does not stand still in the landscape.
   movers(target, u, prev, depth) {
     const gl = this.gl,
-      seen = new Map()
+      seen = this._nextPlaces
+    seen.clear()
     const list = u.movers ?? []
     if (list.length) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.moverFrame)
@@ -401,7 +431,12 @@ export class CameraResponse {
       for (const m of list) {
         const old = this.places.get(m.id)
         seen.set(m.id, m)
-        if (!old || !prev || Math.hypot(...sub(m.pos, old.pos)) > 30) continue
+        if (
+          !old ||
+          !prev ||
+          Math.hypot(m.pos[0] - old.pos[0], m.pos[1] - old.pos[1], m.pos[2] - old.pos[2]) > 30
+        )
+          continue
         this.mover.set('pose', m.pose)
         this.mover.set('lastPose', old.pose)
         this.mover.set('place', sub(m.pos, u.eye))
@@ -413,6 +448,7 @@ export class CameraResponse {
       gl.disable(gl.DEPTH_TEST)
       gl.bindVertexArray(null)
     }
+    this._nextPlaces = this.places
     this.places = seen
   }
   present(u, q, lit, depth, own) {
@@ -449,7 +485,7 @@ export class CameraResponse {
       this.draw(raw, this.occlusion, {
         halfMap: 25,
         lens: u.lens,
-        extent: [hw, hh],
+        extent: ((this._halfExtent[0] = hw), (this._halfExtent[1] = hh), this._halfExtent),
         lamp: turn(u.view, u.sun),
         slices: q === 2 ? 3 : 2,
         marches: q === 2 ? 10 : 5,
@@ -466,24 +502,27 @@ export class CameraResponse {
     }
     this.bind(4, lit)
     this.bind(26, history.tex)
-    this.draw(result, this.temporal, {
-      ...motion,
-      litMap: 4,
-      historyMap: 26,
-      halfMap: 25,
-      shadeMap: 27,
-      motionMap: 28,
-      extent: [w, h],
-      retain: this.weight,
-      shading: +this.hdr,
-      day,
-    })
+    this._extent[0] = w
+    this._extent[1] = h
+    const tu = /** @type {any} */ (Object.assign(this._temporalU, motion))
+    tu.litMap = 4
+    tu.historyMap = 26
+    tu.halfMap = 25
+    tu.shadeMap = 27
+    tu.motionMap = 28
+    tu.extent = this._extent
+    tu.retain = this.weight
+    tu.shading = +this.hdr
+    tu.day = day
+    this.draw(result, this.temporal, tu)
     this.bind(26, result.tex)
     let picture = result
     if (velocity && u.motionBlur && dt > 0.0005 && this.weight > 0) {
       // Half of a 60 Hz frame, whatever the actual frame rate.
       const share = clamp(0.0083 / dt, 0, 1) * 0.5
-      const pace = [w * share, h * share]
+      const pace = this._pace
+      pace[0] = w * share
+      pace[1] = h * share
       const bw = Math.ceil(w / 20),
         bh = Math.ceil(h / 20)
       const a = this.target('block0', bw, bh),
@@ -498,23 +537,26 @@ export class CameraResponse {
         motionMap: 28,
         blockMap: 27,
         pace,
-        extent: [w, h],
+        extent: this._extent,
         taps: q === 2 ? 12 : 8,
         phase: u.frame % 8,
       })
       this.bind(26, picture.tex)
     }
     this.finish(u, picture, prev, i, j, q)
-    this.previous = {
-      view: u.view,
-      eye: u.eye.slice(),
-      lens: u.lens,
-      time: u.time,
-      key: this.key,
-      pulse: u.pulse,
-      pose: own?.pose,
-      pos: own?.pos,
-    }
+    this._prevEye[0] = u.eye[0]
+    this._prevEye[1] = u.eye[1]
+    this._prevEye[2] = u.eye[2]
+    const p = this._prev
+    p.view = u.view
+    p.eye = this._prevEye
+    p.lens = u.lens
+    p.time = u.time
+    p.key = this.key
+    p.pulse = u.pulse
+    p.pose = own?.pose
+    p.pos = own?.pos
+    this.previous = p
     this.index = j
   }
   // Scattering in the lens, exposure and film response.
@@ -526,11 +568,13 @@ export class CameraResponse {
     const pyramid = this.target('bloom', bw, bh, this.hdr, true)
     const old = this.target('ev' + j, 1, 1)
     const exposure = this.target('ev' + i, 1, 1)
+    this._pixel[0] = 1 / w
+    this._pixel[1] = 1 / h
     this.draw(pyramid, this.extract, {
       source: 26,
       landscape: 6,
       night: u.night,
-      pixel: [1 / w, 1 / h],
+      pixel: this._pixel,
     })
     this.bind(27, pyramid.tex)
     gl.generateMipmap(gl.TEXTURE_2D)

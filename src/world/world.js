@@ -524,8 +524,8 @@ export class World {
       }
     }
     const now = performance.now()
-    const puv = this._parentUV
-    const tv = this._tileVec
+    const puv = (this._parentUV ??= new Float32Array([0, 0, 1]))
+    const tv = (this._tileVec ??= new Float32Array(4))
     for (const t of this.drawList) {
       // If imagery is late, select the closest available ancestor and
       // sample just this child's quadrant at any depth, also in reflections.

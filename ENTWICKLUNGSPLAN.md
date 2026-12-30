@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.42** (Dezember 2026) beseitigt **Garbage-Collection-Allokationen pro Frame** in `World.select()`, `Buildings.draw()` und `FinePhotos.update()`, überspringt unnötige **`prune.sort()`-Durchläufe** unterhalb von `maxNodes` und begrenzt **`FinePhotos` auf schwachen Geräten (`lowPower`) auf max. `1` parallelen Abruf und `1024²` (−75 % VRAM pro Detailkachel)**.
+Trapanotto Flight Simulator **0.43** (Dezember 2026) eliminiert die letzten **per-Frame-Array-/Objekt-/`Map`-/`Set`-Allokationen** in **`CameraResponse`**, **`PhotoAtlas`** und **`Districts`** und erweitert **`tsconfig.strict.json` auf `41` strikt typgeprüfte Module**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.42 (Dezember 2026)
+## Stand der Version 0.43 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC `CameraResponse` (`src/engine/camera-response.js`) | Wiederverwendete Uniform-/Ziel-/Vektor-Puffer (`_airU`, `_shadeU`, `_temporalU`, `_litTarget`, `_extent`, `_halfExtent`, `_pixel`, `_pace`), Ping-Pong-`Map` (`_nextPlaces`/`places`) in `movers()` statt `new Map()` pro Frame, direkte `Math.hypot()`-Distanz statt `sub()`-Spread sowie persistentes `_prev`/`_prevEye`. |
+| Zero-GC `PhotoAtlas` & `Districts` | `PhotoAtlas`: gecachtes `_uniforms` und wiederverwendete `Float32Array`-Puffer (`_clear`, `_area3`, `_rect`, `_crop`) statt pro-Kachel-Arrays. `Districts.prepare()`: wiederverwendetes `_targets`-`Set` statt `new Set(this.queue.map(...))`. Service Worker auf `trapanotto-v0.43.0`. |
+| Strikte Typprüfung (`tsconfig.strict.json`) | Von **`37 → 41` Module** erweitert (`approach.js`, `preview-coverage.js`, `fine-photos.js`, `photo-url.js`). Mock-Kompatibilität in `World.draw()` via `this._parentUV ??=` / `this._tileVec ??=`. |
+| Verifikation | `437/437` Tests, `typecheck` (`41` strikte Module), `camera-render.js` **HDR + LDR** (je 10 Szenen `err: 0`), `ci-smoke` (`bytes: 93339, glError: 0`, `CI dist OK`). |
+
+## Rückblick auf Version 0.42 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.42** (Dezember 2026) beseitigt **Garbage-Collection-Allokationen pro Frame** in `World.select()`, `Buildings.draw()` und `FinePhotos.update()`, überspringt unnötige **`prune.sort()`-Durchläufe** unterhalb von `maxNodes` und begrenzt **`FinePhotos` auf schwachen Geräten (`lowPower`) auf max. `1` parallelen Abruf und `1024²` (−75 % VRAM pro Detailkachel)**.
+
+### Übersicht Version 0.42
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

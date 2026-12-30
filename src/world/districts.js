@@ -57,6 +57,7 @@ export class Districts {
     this.clock = 0
     this.rendered = 0
     this.received = 0
+    this._targets = new Set()
   }
   clear() {
     this.active = false
@@ -168,7 +169,9 @@ export class Districts {
       this.next = clock + 470
       this.quality = q
       this.queue = districts(world.grid, cam, q, motion)
-      const targets = new Set(this.queue.map((t) => t.key))
+      const targets = this._targets
+      targets.clear()
+      for (let i = 0; i < this.queue.length; i++) targets.add(this.queue[i].key)
       for (const [key, t] of this.tiles) retarget(t, targets.has(key), clock)
       this.pump()
     }
