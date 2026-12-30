@@ -298,7 +298,7 @@ void main(){
     vec3 lake=mix(color*vec3(.76,1.04,1.13),airColor(reflected),.075+.59*pow(1.-abs(rd.y),4.));
     color=mix(color,lake+spec*vec3(1.,.89,.6)+wave*.033,water);
   }
-  if(water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,turfScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
+  if(lowPower<.5&&water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,turfScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
   color*=mix(vec3(1.),vec3(.711,.93,1.58),night);
   color+=cityLights(p,n,dist,water,raw);
   color=runwaySurface(color,p,dist,rd,shadow);
@@ -310,7 +310,7 @@ void main(){
   vec4 atmospheric=cloudAtmosphere(color,vpos,sky,cloudRange);
   atmospheric.rgb+=vec3(.067,.085,.112)*alpenglow*exp(-abs(p.y-1330.)/490.)*smoothstep(1400.,9300.,dist)*(1.-atmospheric.a);
   // Thin, wind-advected ribbons of mist drift across saddles at dusk.
-  if(alpenglow>.015 && dist>2600. && frontMotion.w==0. && waterLine<-1000.){
+  if(lowPower<.5 && alpenglow>.015 && dist>2600. && frontMotion.w==0. && waterLine<-1000.){
     float depth=0.;
     vec3 wind=vec3(windAxis.x,0.,windAxis.y)*time*windSpeed;
     float reach=min(dist,21000.);

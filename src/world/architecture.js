@@ -13,17 +13,28 @@ export function buildingSeed(key) {
 
 export function architecture(points, indices, table, source, grid) {
   const buildings = new Map()
+  let lastId = NaN,
+    lastB = null
   for (let i = 0; i < points.length; i += 4) {
     const id = points[i + 3]
-    let b = buildings.get(id)
+    let b = id === lastId ? lastB : buildings.get(id)
     if (!b) {
       b = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], area: 0 }
       buildings.set(id, b)
     }
-    for (let j = 0; j < 3; j++) {
-      b.lo[j] = Math.min(b.lo[j], points[i + j])
-      b.hi[j] = Math.max(b.hi[j], points[i + j])
-    }
+    lastId = id
+    lastB = b
+    const px = points[i],
+      py = points[i + 1],
+      pz = points[i + 2]
+    const lo = b.lo,
+      hi = b.hi
+    if (px < lo[0]) lo[0] = px
+    if (px > hi[0]) hi[0] = px
+    if (py < lo[1]) lo[1] = py
+    if (py > hi[1]) hi[1] = py
+    if (pz < lo[2]) lo[2] = pz
+    if (pz > hi[2]) hi[2] = pz
   }
   for (const [id, b] of buildings) {
     const key =
@@ -56,43 +67,79 @@ export function architecture(points, indices, table, source, grid) {
     }
   }
   const vertices = []
+  lastId = NaN
+  lastB = null
   for (let i = 0; i < points.length; i += 4) {
-    const b = buildings.get(points[i + 3])
-    vertices.push(points[i], points[i + 1], points[i + 2], ...b.info, b.kind ?? 0)
+    const id = points[i + 3]
+    const b = id === lastId ? lastB : buildings.get(id)
+    lastId = id
+    lastB = b
+    const info = b.info
+    vertices.push(
+      points[i],
+      points[i + 1],
+      points[i + 2],
+      info[0],
+      info[1],
+      info[2],
+      info[3],
+      info[4],
+      info[5],
+      b.kind ?? 0,
+    )
   }
 
   // Use the incenter and inscribed radius of a real roof triangle. This
   // keeps the entire footprint of each additional solid on its roof facet.
-  const point = (i) => [points[i * 4], points[i * 4 + 1], points[i * 4 + 2]]
   for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i],
-      b = indices[i + 1],
-      c = indices[i + 2]
-    const group = buildings.get(points[a * 4 + 3])
+    const a4 = indices[i] * 4,
+      b4 = indices[i + 1] * 4,
+      c4 = indices[i + 2] * 4
+    const group = buildings.get(points[a4 + 3])
     if (group.kind > 0) continue
     if (group.info[3] < 7 || group.hi[1] - group.info[1] < 4) continue
-    const y = (points[a * 4 + 1] + points[b * 4 + 1] + points[c * 4 + 1]) / 3
+    const ay = points[a4 + 1],
+      by = points[b4 + 1],
+      cy = points[c4 + 1]
+    const y = (ay + by + cy) / 3
     const nearRoof = y >= group.hi[1] - 6 && y >= group.info[2] - 0.6
     if (!nearRoof && (group.kind || group.hi[1] - group.info[2] < 0.63)) continue
-    const A = point(a),
-      B = point(b),
-      C = point(c)
-    const u = sub(B, A),
-      v = sub(C, A),
-      n = cross(u, v)
-    const area = Math.abs(n[1])
-    if (area < 0.021 * Math.hypot(n[0], n[2])) considerWall(group, A, B, C)
+    const ax = points[a4],
+      az = points[a4 + 2],
+      bx = points[b4],
+      bz = points[b4 + 2],
+      cx = points[c4],
+      cz = points[c4 + 2]
+    const ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az
+    const vx = cx - ax,
+      vy = cy - ay,
+      vz = cz - az
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx
+    const area = Math.abs(ny)
+    if (area < 0.021 * Math.hypot(nx, nz)) considerWall(group, [ax, ay, az], [bx, by, bz], [cx, cy, cz])
     if (!nearRoof || group.info[0] < 0.18) continue
-    if (area <= Math.max(group.area, 19) || area < 0.69 * Math.hypot(...n)) continue
-    const la = Math.hypot(...sub(B, C)),
-      lb = Math.hypot(...v),
-      lc = Math.hypot(...u),
+    if (area <= Math.max(group.area, 19) || area < 0.69 * Math.hypot(nx, ny, nz)) continue
+    const la = Math.hypot(bx - cx, by - cy, bz - cz),
+      lb = Math.hypot(vx, vy, vz),
+      lc = Math.hypot(ux, uy, uz),
       sum = la + lb + lc
     const radius = area / sum
     if (radius < 0.85) continue
-    const center = mul(add(add(mul(A, la), mul(B, lb)), mul(C, lc)), 1 / sum)
+    const invSum = 1 / sum
+    const center = [
+      (ax * la + bx * lb + cx * lc) * invSum,
+      (ay * la + by * lb + cy * lc) * invSum,
+      (az * la + bz * lb + cz * lc) * invSum,
+    ]
+    const sign = Math.sign(ny)
+    const normal = norm([nx * sign, ny * sign, nz * sign])
+    const axis = norm(lc > lb ? [ux, uy, uz] : [vx, vy, vz])
     group.area = area
-    group.roof = { center, radius, normal: norm(mul(n, Math.sign(n[1]))), axis: norm(lc > lb ? u : v) }
+    group.roof = { center, radius, normal, axis }
   }
   let verandas = 0
   for (const { info, roof, wall } of buildings.values()) {

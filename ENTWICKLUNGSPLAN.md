@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.56** (Dezember 2026) deaktiviert teures CPU-Canvas-2D-`shadowBlur` auf *Leistung*/Touch in den Cockpit-Displays (**`display.js`**, **`c172-display.js`**), macht **`city.worker.js`** (Zero-GC Geodätik in `trees()`, gehoistete Draco-WASM-Calls & entrollte Matrix-Multiplikation) und **`solid.js`** (skalare Bounding-Boxes ohne `[0,1,2].map()`) schneller und erweitert **`tsconfig.strict.json`** von **61 auf 68 strikte Module**.
+Trapanotto Flight Simulator **0.57** (Dezember 2026) gattert im Terrain-Fragment-Shader (**`sky-core.js`**) sowohl `pasture()` als auch die volumetrischen Abendnebel-Bänder unter `lowPower < .5` (spart bis zu `10+` 3D-Textur-Fetches pro Pixel auf Smartphones/*Leistung*), senkt den **`MiniMap`**-Offscreen-Canvas-RAM auf *Leistung*/Touch um **−75 %** (samt Zero-GC pro HUD-Frame), entfernt in **`architecture.js`** sämtliche `...b.info`-Vertex-Spreads sowie Dreiecks-Allokationen und erweitert **`tsconfig.strict.json`** auf **74 strikte Module**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.56 (Dezember 2026)
+## Stand der Version 0.57 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobile Terrain `lowPower`-Gates (`src/engine/sky-core.js`) | `pasture()` und das 5-Schritt-Abendnebel-Raymarching (`alpenglow`-Bänder) laufen nur noch bei `lowPower < .5` (*Hoch*/*Ultra* pixelidentisch). |
+| `MiniMap` −75 % RAM & Zero-GC (`src/ui/minimap.js`) | `OffscreenCanvas` mit `res = 1` (`344×344`) auf *Leistung*/Touch statt `res = 2` (`688×688`, **−75 % RAM & Vektor-Rasterisierung**). Modulweite Konstanten (`airportEntries`, `topPlaces`, `rangeRings`, `dash54`, `dashNone`, `defaultAxis`) und direkte `drawTargets`-Aufrufe ohne Array-Allokationen pro Frame. |
+| Zero-Spread `architecture.js` (`src/world/architecture.js`) | `lastId`/`lastB`-Cache in Bounds- und Vertex-Schleifen, explizite skalare `info[0..5]`-Pushes statt `...b.info` (`50k+` Spreads/Kachel eliminiert), skalare Dach-/Wand-Dreiecksprüfung mit Lazy-Allokation erst für den Sieger-Facet. |
+| **74 strikte TS-Module** (`tsconfig.strict.json`) | +6 Module (`fleet-checklist.js`, `fleet-common.js`, `fleet-systems.js`, `landlight.js`, `chalet.js`, `street-windows.js` → **`68 → 74` Module**). Service Worker auf `trapanotto-v0.57.0`. |
+
+## Rückblick auf Version 0.56 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.56** (Dezember 2026) deaktiviert teures CPU-Canvas-2D-`shadowBlur` auf *Leistung*/Touch in den Cockpit-Displays (**`display.js`**, **`c172-display.js`**), macht **`city.worker.js`** (Zero-GC Geodätik in `trees()`, gehoistete Draco-WASM-Calls & entrollte Matrix-Multiplikation) und **`solid.js`** (skalare Bounding-Boxes ohne `[0,1,2].map()`) schneller und erweitert **`tsconfig.strict.json`** von **61 auf 68 strikte Module**.
+
+### Übersicht Version 0.56
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

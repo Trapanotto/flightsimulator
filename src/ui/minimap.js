@@ -4,9 +4,15 @@ import { lakeCandidates } from '../world/lakes.js'
 // North-up chart. Reuse the road and lake vectors already held by surface
 // traffic. No map requests compete with the landscape or the full M chart.
 const size = 344
-function background(chart, network, grid, lon, lat, scale) {
+const airportEntries = Object.entries(airports)
+const topPlaces = places.slice(0, 10)
+const rangeRings = [1, 2, 3]
+const dash54 = [5, 4]
+const dashNone = []
+const defaultAxis = [1, 0.17]
+function background(chart, network, grid, lon, lat, scale, res = 2) {
   const c = chart.getContext('2d')
-  c.setTransform(2, 0, 0, 2, 0, 0)
+  c.setTransform(res, 0, 0, res, 0, 0)
   c.fillStyle = '#102536'
   c.fillRect(0, 0, size, size)
   c.translate(size / 2, size / 2)
@@ -74,6 +80,7 @@ export class MiniMap {
     this.lat = 0
     this.own = null
     this.chart = null
+    this.res = 0
   }
   draw(c, app, width, height, { box, line, txt, circle }) {
     const f = app.flight,
@@ -81,18 +88,25 @@ export class MiniMap {
       network = app.network
     const [lon, lat] = grid.geo(f.pos)
     const scale = f.onGround ? 0.035 : f.speed > 150 ? 0.006 : 0.009
+    const res = !app.settings?.quality || app.settings?.touch ? 1 : 2
     const px = (a) => (a - lon) * grid.east * scale
     const py = (b) => (lat - b) * grid.north * scale
     if (
       !this.chart ||
+      this.res !== res ||
       this.grid !== grid ||
       this.scale !== scale ||
       this.tiles !== network?.tiles ||
       Math.abs(px(this.lon)) > 42 ||
       Math.abs(py(this.lat)) > 42
     ) {
-      this.chart ??= new OffscreenCanvas(2 * size, 2 * size)
-      background(this.chart, network, grid, lon, lat, scale)
+      if (!this.chart) this.chart = new OffscreenCanvas(res * size, res * size)
+      else if (this.res !== res) {
+        this.chart.width = res * size
+        this.chart.height = res * size
+      }
+      background(this.chart, network, grid, lon, lat, scale, res)
+      this.res = res
       Object.assign(this, { lon, lat, scale, grid, tiles: network?.tiles })
     }
     const factor = Math.min(1, width / 865, height / 598)
@@ -103,7 +117,7 @@ export class MiniMap {
     c.clip()
     c.drawImage(this.chart, px(this.lon) - size / 2, py(this.lat) - size / 2, size, size)
     const range = f.onGround ? 1000 : 5000
-    for (const r of [1, 2, 3]) circle(0, 0, r * range * scale, null, '#b9e2ec30', 0.85)
+    for (const r of rangeRings) circle(0, 0, r * range * scale, null, '#b9e2ec30', 0.85)
     const code = app.circuit?.plan?.to ?? app.place.airport
     const [, , lng, lt] = airports[code]
     const trip = app.plan && app.circuit && !app.circuit.result ? app.circuit : null
@@ -117,18 +131,18 @@ export class MiniMap {
         line(px(a.lon), py(a.lat), px(b.lon), py(b.lat), '#cc92ff', 1.7)
       }
     }
-    c.setLineDash([5, 4])
+    c.setLineDash(dash54)
     line(0, 0, x, y, '#ff75da', 2)
-    c.setLineDash([])
+    c.setLineDash(dashNone)
     const inside = (x, y, margin) =>
       Math.abs(x) < 119 - margin && Math.abs(y) < 80 - margin && Math.hypot(x, y) > 16
-    for (const place of places.slice(0, 10)) {
+    for (const place of topPlaces) {
       const x = px(place.lon),
         y = py(place.lat)
       if (Math.abs(x) > 80 || Math.abs(y) > 58) continue
       txt(place.name, x, y + (y > 13 ? 13 : -21), 11, '#d9eaf2')
     }
-    for (const [key, [, , a, b]] of Object.entries(airports)) {
+    for (const [key, [, , a, b]] of airportEntries) {
       const x = px(a),
         y = py(b)
       if (!inside(x, y, 17)) continue
@@ -136,8 +150,8 @@ export class MiniMap {
       box(x - 20, y - 20, 40, 13, 3, '#071721da')
       txt(key, x, y - 13, 10)
     }
-    for (const list of [app.traffic.targets, app.circuit?.fieldTraffic?.mapTargets]) {
-      if (!list) continue
+    const drawTargets = (list) => {
+      if (!list) return
       for (const t of list) {
         const x = (t.pos[0] - f.pos[0]) * scale,
           y = (t.pos[2] - f.pos[2]) * scale
@@ -150,6 +164,8 @@ export class MiniMap {
         c.restore()
       }
     }
+    drawTargets(app.traffic.targets)
+    drawTargets(app.circuit?.fieldTraffic?.mapTargets)
     c.save()
     c.rotate(f.heading)
     line(0, -14, 0, -49, '#ffffffad', 1.3)
@@ -165,7 +181,7 @@ export class MiniMap {
     box(-114, -75, 23, 23, 6, '#04111bd9')
     txt('N', -102, -63, 12)
     const wind = Number(app.settings?.wind ?? 0)
-    const axis = app.settings?.live?.axis ?? [1, 0.17]
+    const axis = app.settings?.live?.axis ?? defaultAxis
     const windKt = Math.round(Math.abs(wind) * 1.94384)
     box(58, -75, 56, 23, 6, '#04111bd9')
     if (windKt >= 1) {

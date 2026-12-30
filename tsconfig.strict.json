@@ -6,6 +6,9 @@
   "include": [
     "src/types.d.ts",
     "src/aircraft/dial-drive.js",
+    "src/aircraft/fleet-checklist.js",
+    "src/aircraft/fleet-common.js",
+    "src/aircraft/fleet-systems.js",
     "src/aircraft/markings.js",
     "src/aircraft/switch-defs.js",
     "src/aircraft/undercarriage.js",
@@ -18,6 +21,7 @@
     "src/engine/gl.js",
     "src/engine/glass-water.js",
     "src/engine/ground-light.js",
+    "src/engine/landlight.js",
     "src/engine/math.js",
     "src/engine/pacing.js",
     "src/engine/snow-cover.js",
@@ -55,6 +59,7 @@
     "src/ui/touch-text.js",
     "src/world/apron-layout.js",
     "src/world/basin-levels.js",
+    "src/world/chalet.js",
     "src/world/district-grid.js",
     "src/world/fine-photos.js",
     "src/world/forest-batches.js",
@@ -71,6 +76,7 @@
     "src/world/shore-field.js",
     "src/world/solid.js",
     "src/world/stream-city.js",
+    "src/world/street-windows.js",
     "src/world/tile-cache.js"
   ]
 }
