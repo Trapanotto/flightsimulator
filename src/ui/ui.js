@@ -43,6 +43,9 @@ export const notify = (() => {
 })()
 export function interfaceUI(app) {
   const { settings: s } = app
+  /** @type {Promise<any> | null} */
+  let flightCssLoading = null
+  const loadFlightCss = () => (flightCssLoading ??= import('./flight.css'))
   const deps = { open, close, home, resume, restart, refresh }
   let realCareer = null
   let careerLoading = null
@@ -430,6 +433,7 @@ export function interfaceUI(app) {
     }
   }
   function weather() {
+    void loadFlightCss()
     const last = panel.querySelector('.weather-list') && panel.contains(document.activeElement)
     const scroll = last ? panel.scrollTop : 0
     const focused = last
@@ -494,6 +498,7 @@ export function interfaceUI(app) {
     action(panel, 'Fertig', close, true)
   }
   function swissWeather(back = weather) {
+    void loadFlightCss()
     open('Livewetter · Schweiz', '', back)
     const status = el(
       'p',

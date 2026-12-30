@@ -1,3 +1,4 @@
+import './flight.css'
 import {
   DEFAULT_KEYBINDS,
   DEFAULT_INPUT_CONFIG,

@@ -153,7 +153,10 @@ export function shells(features, extent = 4096) {
         }
       } else if (eave === hi) for (const j of tris) indices.push(base + j * 2)
       else {
-        const [a, b, c, d] = [0, 1, 2, 3].map((i) => 2 * ((corner + i) % 4))
+        const a = 2 * (corner & 3),
+          b = 2 * ((corner + 1) & 3),
+          c = 2 * ((corner + 2) & 3),
+          d = 2 * ((corner + 3) & 3)
         const hip = seed % 3 === 0 ? 0.16 : 0
         const ridge = (i, j, k, l) => {
           for (let axis = 0; axis < 2; axis++)
@@ -168,10 +171,30 @@ export function shells(features, extent = 4096) {
         }
         ridge(a, d, b, c)
         ridge(b, c, a, d)
-        for (const j of [a, b, 8, b, 9, 8, c, d, 9, d, 8, 9, d, a, 8, b, c, 9]) indices.push(base + j)
+        indices.push(
+          base + a,
+          base + b,
+          base + 8,
+          base + b,
+          base + 9,
+          base + 8,
+          base + c,
+          base + d,
+          base + 9,
+          base + d,
+          base + 8,
+          base + 9,
+          base + d,
+          base + a,
+          base + 8,
+          base + b,
+          base + c,
+          base + 9,
+        )
       }
       let first = 0
-      for (const last of [...holes, coords.length / 2]) {
+      for (let h = 0; h <= holes.length; h++) {
+        const last = h < holes.length ? holes[h] : coords.length / 2
         for (let j = first; j < last; j++) {
           const a = base + j * 2,
             b = base + (j + 1 === last ? first : j + 1) * 2
@@ -209,17 +232,22 @@ function treePoints({ landcover_pt: points, landcover: areas }) {
           plant(Math.round((p.x * 4096) / f.extent), Math.round((p.y * 4096) / f.extent), false)
     }
   // Sample wooded polygons with an even/odd scanline, including clearings.
-  if (areas)
+  if (areas) {
+    const rows = Array.from({ length: 91 }, () => [])
     for (let i = 0; i < areas.length; i++) {
       const f = areas.feature(i)
       if (f.properties.class !== 'wood' || f.extent !== 4096) continue
       const rings = f.loadGeometry()
-      const rows = Array.from({ length: 91 }, () => [])
+      for (let r = 0; r < 91; r++) rows[r].length = 0
       for (const ring of rings)
         for (let j = 1; j < ring.length; j++) {
           let a = ring[j - 1],
             b = ring[j]
-          if (b.y < a.y) [a, b] = [b, a]
+          if (b.y < a.y) {
+            const tmp = a
+            a = b
+            b = tmp
+          }
           for (
             let k = Math.max(0, Math.ceil((a.y - 22) / 45));
             k < rows.length && k * 45 + 22 < b.y;
@@ -244,6 +272,7 @@ function treePoints({ landcover_pt: points, landcover: areas }) {
         }
       }
     }
+  }
   return new Int16Array(out)
 }
 export function decodeFootprints(data) {

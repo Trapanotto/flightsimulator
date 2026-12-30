@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.57** (Dezember 2026) gattert im Terrain-Fragment-Shader (**`sky-core.js`**) sowohl `pasture()` als auch die volumetrischen Abendnebel-Bänder unter `lowPower < .5` (spart bis zu `10+` 3D-Textur-Fetches pro Pixel auf Smartphones/*Leistung*), senkt den **`MiniMap`**-Offscreen-Canvas-RAM auf *Leistung*/Touch um **−75 %** (samt Zero-GC pro HUD-Frame), entfernt in **`architecture.js`** sämtliche `...b.info`-Vertex-Spreads sowie Dreiecks-Allokationen und erweitert **`tsconfig.strict.json`** auf **74 strikte Module**.
+Trapanotto Flight Simulator **0.58** (Dezember 2026) lagert **503 Zeilen** reine Flug- und Dialog-CSS in **`src/ui/flight.css`** aus (lazy geladen mit `flight-dialogs.js`, `loadFlightScene()` und `weather()`/`swissWeather()`), versieht den Stadt-Fragment-Shader (**`src/world/facades.js`**) mit **`lowPower`-Gates** (Dächer, Parallax-Innenräume, Putz-/Normal-Relief) und macht **`src/world/footprints.js`** im District-Worker deutlich allokationsärmer.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.57 (Dezember 2026)
+## Stand der Version 0.58 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Render-blocking CSS-Split (`src/ui/flight.css`, `style.css`) | `503` Zeilen (`#flightbar`, `.weather-list`, `.switch`, `.range`, `.stats`, `#course`, `.logbook`, `#checklist`, `#controlHint`, `.times`, `.live-*`, `.swiss-weather-*`, `.settings-group`, `.radio-*`) in lazy `flight.css` ausgelagert. Hangar & Basis-Dialoge bleiben FOUC-frei in `style.css`. |
+| Mobile City-Shader `lowPower`-Gates (`src/world/facades.js`) | `uniform float lowPower` gattert teures 3D-Noise auf Dächern, Fenster-Parallax-Raycasting (`d < 265`) sowie feines Putz- und Normal-Relief unter `lowPower < .5` (*Hoch*/*Ultra* unverändert). |
+| Zero-Alloc District-Worker (`src/world/footprints.js`) | `shells()`: skalare Dachfirst-Indizes & Schleife statt `[0,1,2,3].map()` und `[...holes]`. `treePoints()`: `rows` (91 Scanline-Arrays) einmalig pro Kachel angelegt & per `.length = 0` zurückgesetzt; skalarer `tmp`-Swap statt Destructuring. Service Worker auf `trapanotto-v0.58.0`. |
+
+## Rückblick auf Version 0.57 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.57** (Dezember 2026) gattert im Terrain-Fragment-Shader (**`sky-core.js`**) sowohl `pasture()` als auch die volumetrischen Abendnebel-Bänder unter `lowPower < .5` (spart bis zu `10+` 3D-Textur-Fetches pro Pixel auf Smartphones/*Leistung*), senkt den **`MiniMap`**-Offscreen-Canvas-RAM auf *Leistung*/Touch um **−75 %** (samt Zero-GC pro HUD-Frame), entfernt in **`architecture.js`** sämtliche `...b.info`-Vertex-Spreads sowie Dreiecks-Allokationen und erweitert **`tsconfig.strict.json`** auf **74 strikte Module**.
+
+### Übersicht Version 0.57
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

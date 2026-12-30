@@ -303,6 +303,7 @@ function loadFlightScene() {
     loadObstacles(),
     loadInstruments(),
     loadHudFont(),
+    import('./ui/flight.css'),
     loadStorm(),
     loadCareerMod(),
     app.plan ? loadVoyageMod() : null,

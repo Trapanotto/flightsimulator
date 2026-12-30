@@ -58,7 +58,7 @@ ${roomGLSL}
 in vec3 p,local;
 flat in vec4 style;
 flat in float kind;
-uniform float reveal,urbanRange,clipLevel,timberShare;
+uniform float reveal,urbanRange,clipLevel,timberShare,lowPower;
 out vec4 frag;
 float pick(float s){return fract(s*81.173+.372);}
 vec3 plaster(float s){
@@ -181,10 +181,11 @@ void main(){
      ambient=wallLight(n,direct);
    }
    float grain=noise3(vec3(local.xz*.421,s*153.));
-   float streaks=noise3(vec3(plane*vec2(.55,.153),s*232.));
+   float streaks=lowPower<.5?noise3(vec3(plane*vec2(.55,.153),s*232.)):.5;
    float seam=smoothstep(.46,.5,abs(fract(plane.x*1.5)-.5));
-   tiles+=.173*(noise3(vec3(floor(tile),s*73.))-.5);
-   float surface=flatRoof?.12*noise3(local*3.4):t<.22?-.23*seam:tiles;
+   float tileNoise=lowPower<.5?noise3(vec3(floor(tile),s*73.))-.5:0.;
+   tiles+=.173*tileNoise;
+   float surface=flatRoof?(lowPower<.5?.12*noise3(local*3.4):0.):t<.22?-.23*seam:tiles;
    surface*=tileScale;
    col=base*(.62+.2*grain+.25*streaks+surface*fine)*ambient;
    if(kind>=0.&&!flatRoof&&v>.74&&width>10.&&n.z>-.12&&n.y>.59){
@@ -238,7 +239,7 @@ void main(){
    vec3 pane=mix(vec3(.046,.069,.101),heaven,.188+.28*pattern+office*.137);
    vec3 interior=vec3(.624,.584,.555);
    float parallax=1.-smoothstep(95.,265.,d);
-   if (glass>.002 && d<265.){
+   if (lowPower<.5 && glass>.002 && d<265.){
      interior=roomLight(-toEye,n,cell,vec2(pitch,floorH),roomSeed,max(office,street),aa);
      vec3 reflected=environmentPower>.5?heaven*(.6+.2*pattern):heaven*(.32+.23*pattern)*smoothstep(-.24,.55,reflection.y);
      float fresnel=pow(1.-clamp(abs(dot(n,toEye)),0.,1.),3.);
@@ -278,7 +279,7 @@ void main(){
      base*=1.-.34*max(moulding,exp(-abs(local.y-2.09)*11.));
    }
    base=mix(base,timber*(1.-.226*slats*fine),wood*smoothstep(1.8,2.25,local.y));
-   base*=.88+.13*noise3(local*.44)+.09*noise3(local*2.7)*fine;
+   base*=.88+.13*noise3(local*.44)+(lowPower<.5&&fine>.001?.09*noise3(local*2.7)*fine:0.);
    base*=1.-.18*foundation-.19*attic-.136*band*close*step(.48,t);
    float shutter=(1.-street)*(1.-office)*step(.32-.18*historic,s)*(1.-smoothstep(.116,.143+aa,box.x))*(1.-smoothstep(.0,.046+aa,box.y));
    vec3 paint=t<.37?vec3(.168,.275,.222):t<.69?vec3(.435,.19,.125):vec3(.213,.291,.354);
@@ -319,14 +320,14 @@ void main(){
    }
    float ao=.7+.3*smoothstep(-.28,2.31,local.y);
    // Trowel marks of the render and coarse stone in the raking light.
-   if(close>.01&&glass<.5){
+   if(lowPower<.5&&close>.01&&glass<.5){
      vec4 r=relief(local,n,5.,.55);
      n=normalize(n+(.32+.3*historic)*close*r.xyz);
      direct=max(0.,dot(n,sun))*(1.-shade);
      ambient=wallLight(n,direct);
    }
    // Grazing normal relief across masonry seams and timber cladding.
-   if(fine>.01&&glass<.5){
+   if(lowPower<.5&&fine>.01&&glass<.5){
      float microRelief=sin(local.y*11.34*6.28)*step(.5,historic)+sin(local.y*4.78*6.28)*wood;
      float recess=max(0.,1.-smoothstep(.0,.06,rim))*frame;
      n=normalize(n+vec3(0.,(microRelief*.032+recess*.09)*fine,0.));
