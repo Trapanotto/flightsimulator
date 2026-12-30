@@ -122,3 +122,60 @@ test('syncShadowCache skips redundant FBO redraws when aircraft and sun are unch
   assert.equal(syncShadowCache(cache, 'heli', makeOri(0.99), light, flight), false)
   assert.equal(cache.id, null)
 })
+
+test('program.use reads only active uniforms and skips unchanged uploads', async () => {
+  const { program } = await import('../src/engine/gl.js')
+  const prog = {}
+  const active = [
+    { name: 'alpha', type: 0x1406 },
+    { name: 'tint', type: 0x8b51 },
+  ]
+  const uploads = []
+  const gl = {
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    LINK_STATUS: 0x8b82,
+    ACTIVE_UNIFORMS: 0x8b86,
+    FLOAT: 0x1406,
+    FLOAT_VEC2: 0x8b50,
+    FLOAT_VEC3: 0x8b51,
+    FLOAT_VEC4: 0x8b52,
+    FLOAT_MAT3: 0x8b5b,
+    createProgram: () => prog,
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    attachShader() {},
+    deleteShader() {},
+    linkProgram() {},
+    getProgramParameter: (_, pname) => (pname === 0x8b82 ? true : active.length),
+    getShaderInfoLog: () => '',
+    getProgramInfoLog: () => '',
+    getActiveUniform: (_, i) => active[i],
+    getUniformLocation: (_, name) => name,
+    useProgram() {},
+    uniform1f: (loc, v) => uploads.push([loc, v]),
+    uniform3fv: (loc, v) => uploads.push([loc, Array.from(v)]),
+  }
+  const sh = program(gl, '', '')
+  const raw = { alpha: 1.5, tint: new Float32Array([1, 2, 3]) }
+  for (let i = 0; i < 78; i++) raw['unused_' + i] = i
+  const reads = []
+  const bag = new Proxy(raw, {
+    get(target, prop) {
+      reads.push(prop)
+      return target[prop]
+    },
+  })
+  sh.use(bag)
+  assert.deepEqual(reads, ['alpha', 'tint'])
+  assert.deepEqual(uploads, [
+    ['alpha', 1.5],
+    ['tint', [1, 2, 3]],
+  ])
+  uploads.length = 0
+  reads.length = 0
+  sh.use(bag)
+  assert.deepEqual(reads, ['alpha', 'tint'])
+  assert.equal(uploads.length, 0)
+})

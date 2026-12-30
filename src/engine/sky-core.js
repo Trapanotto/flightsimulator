@@ -14,7 +14,7 @@ import { runwayShader, numberTexture } from '../world/runway.js'
 import { airGLSL, cloudShader, lighting, weatherAt } from './weather.js'
 import { WeatherMap, frontSun } from './weather-front.js'
 import { valleyFloor, valleyGradient } from './valley-floor.js'
-import { cameraMatrix, norm } from './math.js'
+import { cameraMatrix } from './math.js'
 
 export const viewGLSL = `
 uniform vec3 eye;
@@ -414,6 +414,30 @@ export class AtmosphereCore {
     this.ground = program(gl, groundVert, groundFrag)
     fractureTexture(gl, lowPower ? 128 : 256)
     this.drops = program(gl, full, rainFrag)
+    this._uniforms = /** @type {any} */ ({})
+    this._geoUV = new Float32Array(4)
+    this._viewport = new Float32Array(2)
+    this._lens = new Float32Array(2)
+    this._strip = new Float32Array(4)
+    this._dimensions = new Float32Array(2)
+    this._streamOrigin = new Float32Array(3)
+    this._burnOrigin = new Float32Array(4)
+    this._lamp = new Float32Array(3)
+    this._defaultSunUniforms = {
+      microSun: 29,
+      nearSun: 14,
+      farSun: 15,
+      sunBasis: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      areas: [65, 810, 13200],
+      shadowPass: 0,
+    }
+    this._defaultFront = [0, 0, 0, 0]
+    this._defaultWind = [0.978, 0.208]
+    this._defaultZero2 = [0, 0]
+    this._defaultFire = [0, 0, 0, 1]
+    this._defaultZero4 = [0, 0, 0, 0]
+    this._defaultUp = [0, 1, 0]
+    this._defaultStream = [1e6, 1e6, 1]
     if (lowPower || !hq) {
       bindDummyTextures(gl)
       this.weatherMap = null
@@ -562,7 +586,9 @@ export class AtmosphereCore {
     const { sun } = lightState
     const local = settings.weather === 6 ? weatherAt(settings, cam.pos, time, world.grid) : null
     if (settings.weather === 6) this.weatherMap ??= new WeatherMap(gl)
-    const frontMotion = this.weatherMap ? this.weatherMap.state(settings, time, cam.pos) : [0, 0, 0, 0]
+    const frontMotion = this.weatherMap
+      ? this.weatherMap.state(settings, time, cam.pos)
+      : this._defaultFront
     this.airframe = flight
     this.direction = direction
     if (this.shower && (local || lightState.rain))
@@ -583,71 +609,97 @@ export class AtmosphereCore {
     const river = world.grid.pos ? riverFrame(world.grid) : null
     const sunUniforms = this.sunMaps
       ? this.sunMaps.update(world, buildings, cam, settings, sun, flight.ground)
-      : {
-          microSun: 29,
-          nearSun: 14,
-          farSun: 15,
-          sunBasis: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-          areas: [65, 810, 13200],
-          shadowPass: 0,
-        }
-    const uniforms = {
-      hdrSky: this.optics.response.hdr && settings.quality > 0,
-      streamOrigin: river ? [river.x, river.z, river.k] : [1e6, 1e6, 1],
-      surfaceWind: settings.live?.axis ?? [0.978, 0.208],
-      ...lightState,
-      lowPower: +(settings.quality === 0),
-      snow: +liveSnow,
-      snowState: (this.snowCover ??= new SnowCover()).step(world.grid, settings, time),
-      basin: valleyGradient(world.grid, cam.pos, floor),
-      frontMotion,
-      frontSun: frontSun(cam.pos, frontMotion, lightState, (p) => world.visibleSurface(p)),
-      frontMap: 21,
-      frontOrigin: this.weatherMap?.origin ?? [0, 0],
-      towns: 16,
-      geoUV: [
-        (world.grid.lon - 5.25) / 6,
-        (48.1 - world.grid.lat) / 2.8,
-        1 / (6 * world.grid.east),
-        1 / (2.8 * world.grid.north),
-      ],
-      ...sunUniforms,
-      ...strike,
-      frame: this.frame++ % 256,
-      skyMap: 5,
-      mistMap: 5,
-      mistRange: 10,
-      aerialObjects: 0,
-      waterLine: -12000,
-      cloudTex: 9,
-      rangeMap: 10,
-      lakeMask: 11,
-      fractures: 23,
-      parentMap: 4,
-      viewport: [width, height],
-      ...shade,
-      view: cameraMatrix(cam),
-      lens: [cam.tan * cam.aspect, cam.tan],
-      eye: cam.pos,
-      incident: +!!flight.wreck,
-      firelight: flight.wreck?.ball ?? [0, 0, 0, 1],
-      burnOrigin: flight.wreck?.fire ? [...flight.wreck.origin, flight.wreck.radius] : [0, 0, 0, 0],
-      flash: flight.wreck?.flash ?? 0,
-      fireGlow: flight.wreck?.glow ?? 0,
-      aircraft: flight.pos,
-      ...contactLight(flight, direction),
-      lamp: flight.systems?.landing
-        ? norm([direction.f[0], direction.f[1] - 0.093, direction.f[2]])
-        : [0, 1, 0],
-      sun,
-      time,
-      noiseTex: 1,
-      ortho: 0,
-      numberTex: 2,
-      strip: [strip.x, strip.z, strip.dx, strip.dz],
-      dimensions: [strip.length, strip.width],
-      apronID: strip.apronID,
-    }
+      : this._defaultSunUniforms
+    let streamOrigin
+    if (river) {
+      streamOrigin = this._streamOrigin
+      streamOrigin[0] = river.x
+      streamOrigin[1] = river.z
+      streamOrigin[2] = river.k
+    } else streamOrigin = this._defaultStream
+    const geoUV = this._geoUV
+    geoUV[0] = (world.grid.lon - 5.25) / 6
+    geoUV[1] = (48.1 - world.grid.lat) / 2.8
+    geoUV[2] = 1 / (6 * world.grid.east)
+    geoUV[3] = 1 / (2.8 * world.grid.north)
+    const viewport = this._viewport
+    viewport[0] = width
+    viewport[1] = height
+    const lens = this._lens
+    lens[0] = cam.tan * cam.aspect
+    lens[1] = cam.tan
+    let burnOrigin
+    if (flight.wreck?.fire) {
+      burnOrigin = this._burnOrigin
+      burnOrigin[0] = flight.wreck.origin[0]
+      burnOrigin[1] = flight.wreck.origin[1]
+      burnOrigin[2] = flight.wreck.origin[2]
+      burnOrigin[3] = flight.wreck.radius
+    } else burnOrigin = this._defaultZero4
+    let lamp
+    if (flight.systems?.landing) {
+      const fx = direction.f[0],
+        fy = direction.f[1] - 0.093,
+        fz = direction.f[2]
+      const inv = 1 / (Math.hypot(fx, fy, fz) || 1)
+      lamp = this._lamp
+      lamp[0] = fx * inv
+      lamp[1] = fy * inv
+      lamp[2] = fz * inv
+    } else lamp = this._defaultUp
+    const stripVec = this._strip
+    stripVec[0] = strip.x
+    stripVec[1] = strip.z
+    stripVec[2] = strip.dx
+    stripVec[3] = strip.dz
+    const dims = this._dimensions
+    dims[0] = strip.length
+    dims[1] = strip.width
+    const uniforms = this._uniforms
+    Object.assign(uniforms, lightState, sunUniforms, strike, shade, contactLight(flight, direction))
+    uniforms.hdrSky = this.optics.response.hdr && settings.quality > 0
+    uniforms.streamOrigin = streamOrigin
+    uniforms.surfaceWind = settings.live?.axis ?? this._defaultWind
+    uniforms.lowPower = +(settings.quality === 0)
+    uniforms.snow = +liveSnow
+    uniforms.snowState = (this.snowCover ??= new SnowCover()).step(world.grid, settings, time)
+    uniforms.basin = valleyGradient(world.grid, cam.pos, floor)
+    uniforms.frontMotion = frontMotion
+    uniforms.frontSun = frontSun(cam.pos, frontMotion, lightState, (p) => world.visibleSurface(p))
+    uniforms.frontMap = 21
+    uniforms.frontOrigin = this.weatherMap?.origin ?? this._defaultZero2
+    uniforms.towns = 16
+    uniforms.geoUV = geoUV
+    uniforms.frame = this.frame++ % 256
+    uniforms.skyMap = 5
+    uniforms.mistMap = 5
+    uniforms.mistRange = 10
+    uniforms.aerialObjects = 0
+    uniforms.waterLine = -12000
+    uniforms.cloudTex = 9
+    uniforms.rangeMap = 10
+    uniforms.lakeMask = 11
+    uniforms.fractures = 23
+    uniforms.parentMap = 4
+    uniforms.viewport = viewport
+    uniforms.view = cameraMatrix(cam)
+    uniforms.lens = lens
+    uniforms.eye = cam.pos
+    uniforms.incident = +!!flight.wreck
+    uniforms.firelight = flight.wreck?.ball ?? this._defaultFire
+    uniforms.burnOrigin = burnOrigin
+    uniforms.flash = flight.wreck?.flash ?? 0
+    uniforms.fireGlow = flight.wreck?.glow ?? 0
+    uniforms.aircraft = flight.pos
+    uniforms.lamp = lamp
+    uniforms.sun = sun
+    uniforms.time = time
+    uniforms.noiseTex = 1
+    uniforms.ortho = 0
+    uniforms.numberTex = 2
+    uniforms.strip = stripVec
+    uniforms.dimensions = dims
+    uniforms.apronID = strip.apronID
     const hour = settings.hour ?? 12
     const dHour =
       this.revHour == null
@@ -697,8 +749,8 @@ export class AtmosphereCore {
     if (this.cloudShadow) this.cloudShadow.update(uniforms, settings.quality, revision)
     else {
       uniforms.shadowColumns = 24
-      uniforms.columnPlane = [0, 0, 0, 0]
-      uniforms.columnWind = [0, 0]
+      uniforms.columnPlane = this._defaultZero4
+      uniforms.columnWind = this._defaultZero2
     }
     const scale =
       [0.36, 0.5, 0.56][settings.quality] *

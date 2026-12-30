@@ -298,10 +298,11 @@ export class CameraResponse {
     this._temporalU = {}
     this._litTarget = { tex: null, w: 0, h: 0 }
     this._prevEye = [0, 0, 0]
+    this._prevLens = [0, 0]
     this._prev = {
       view: null,
       eye: this._prevEye,
-      lens: null,
+      lens: this._prevLens,
       time: 0,
       key: '',
       pulse: 0,
@@ -591,10 +592,12 @@ export class CameraResponse {
     this._prevEye[0] = u.eye[0]
     this._prevEye[1] = u.eye[1]
     this._prevEye[2] = u.eye[2]
+    this._prevLens[0] = u.lens[0]
+    this._prevLens[1] = u.lens[1]
     const p = this._prev
     p.view = u.view
     p.eye = this._prevEye
-    p.lens = u.lens
+    p.lens = this._prevLens
     p.time = u.time
     p.key = this.key
     p.pulse = u.pulse

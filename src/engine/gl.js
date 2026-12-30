@@ -58,7 +58,10 @@ export function program(gl, vert, frag, later = false) {
     gl.deleteShader(s)
   }
   gl.linkProgram(p)
+  /** @type {Record<string, any> | undefined} */
   let loc
+  /** @type {Array<any>} */
+  let entries = []
   function finish() {
     batch?.jobs.delete(p)
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
@@ -66,19 +69,21 @@ export function program(gl, vert, frag, later = false) {
       throw Error([...info, gl.getProgramInfoLog(p)].join('\n'))
     }
     loc = {}
+    entries = []
     const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < count; i++) {
-      const { name, type } = gl.getActiveUniform(p, i)
-      loc[name] = [gl.getUniformLocation(p, name), type, undefined]
+      const info = gl.getActiveUniform(p, i)
+      if (!info) continue
+      const { name, type } = info
+      const slot = [gl.getUniformLocation(p, name), type, undefined, name]
+      loc[name] = slot
+      entries.push(slot)
     }
   }
   if (!batch) finish()
   else if (!later || !batch.parallel)
     batch.jobs.set(p, { finish, cost: (vert.length + frag.length) ** 2 })
-  function set(k, v) {
-    if (!loc) finish()
-    if (!loc[k]) return
-    const slot = loc[k]
+  function applySlot(slot, v) {
     if (unchanged(slot, v)) return
     const [l, t] = slot
     if (t === gl.FLOAT) gl.uniform1f(l, v)
@@ -87,6 +92,11 @@ export function program(gl, vert, frag, later = false) {
     else if (t === gl.FLOAT_VEC4) gl.uniform4fv(l, v)
     else if (t === gl.FLOAT_MAT3) gl.uniformMatrix3fv(l, false, v)
     else gl.uniform1i(l, v)
+  }
+  function set(k, v) {
+    if (!loc) finish()
+    const slot = loc?.[k]
+    if (slot) applySlot(slot, v)
   }
   return {
     set,
@@ -102,7 +112,12 @@ export function program(gl, vert, frag, later = false) {
         gl.useProgram(p)
         activePrograms.set(gl, p)
       }
-      for (const k in values) set(k, values[k])
+      if (!values) return
+      for (let i = 0; i < entries.length; i++) {
+        const slot = entries[i]
+        const v = values[slot[3]]
+        if (v !== undefined) applySlot(slot, v)
+      }
     },
   }
 }

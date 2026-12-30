@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.52** (Dezember 2026) stellt den Service Worker für **alle** release-versionierten statischen Dateien (`*.bin`, `*.webp`, `*.woff2`, `*.js`, `*.css`) auf **striktes Cache-First** um (spart bis zu **10.7 MB** Hintergrund-Redownloads bei jedem mobilen Wiederbesuch!), halbiert/kappt den mobilen **`Districts`**-Atlas auf `768×768` (**−64 % VRAM & Fill-Rate**) und macht **`Districts`** & **`FieldLights`** **Zero-GC** (inkl. Skip leerer Apron-Pavement-Passes).
+Trapanotto Flight Simulator **0.53** (Dezember 2026) stellt `program().use(values)` in **`src/engine/gl.js`** auf **active-uniform-gesteuerte Loops** um (spart **~75 %** ungenutzter Key-Lookups pro Draw-Pass!), macht **`AtmosphereCore.render()`** in `sky-core.js` **Zero-GC** (inkl. `_prevLens`-Kopie in `CameraResponse`), gibt in **`RoofDepth`** auf *Leistung* den Tiefenpuffer sofort auf `1×1` frei und erweitert **`tsconfig.strict.json`** auf **60 strikte Module**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.52 (Dezember 2026)
+## Stand der Version 0.53 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Active-Uniform-Dispatch (`src/engine/gl.js`, `tests/gl-perf.test.js`) | `program().use(values)` iteriert nur noch über die aktiven Shader-Uniforms (`entries`) statt über alle `80+` Keys des Uniform-Bags (Unit-Test prüft exakte Property-Zugriffe und Skip bei unveränderten Werten). |
+| Zero-GC `AtmosphereCore.render()` (`src/engine/sky-core.js`, `camera-response.js`) | Wiederverwendete `_uniforms`, `Float32Array`-Felder (`_geoUV`, `_viewport`, `_lens`, `_strip`, `_dimensions`, `_streamOrigin`, `_burnOrigin`, `_lamp`) und Default-Arrays; `CameraResponse` kopiert `u.lens` in `_prevLens` gegen Aliasing beim Zoomen. |
+| `RoofDepth` VRAM-Release & **60 strikte TS-Module** (`src/world/roof-depth.js`) | Auf deaktiviertem Target (`!target?.enabled`, z. B. *Leistung*) schrumpft `RoofDepth.depth` auf `1×1`; `_combineU` wiederverwendet. `roof-depth.js` in `tsconfig.strict.json` (**`59 → 60` Module**). Service Worker auf `trapanotto-v0.53.0`. |
+
+## Rückblick auf Version 0.52 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.52** (Dezember 2026) stellt den Service Worker für **alle** release-versionierten statischen Dateien (`*.bin`, `*.webp`, `*.woff2`, `*.js`, `*.css`) auf **striktes Cache-First** um (spart bis zu **10.7 MB** Hintergrund-Redownloads bei jedem mobilen Wiederbesuch!), halbiert/kappt den mobilen **`Districts`**-Atlas auf `768×768` (**−64 % VRAM & Fill-Rate**) und macht **`Districts`** & **`FieldLights`** **Zero-GC** (inkl. Skip leerer Apron-Pavement-Passes).
+
+### Übersicht Version 0.52
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

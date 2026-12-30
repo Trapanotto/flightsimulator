@@ -10,6 +10,11 @@ export class RoofDepth {
     this.gl = gl
     this.frame = gl.createFramebuffer()
     this.depth = gl.createTexture()
+    this.w = 0
+    this.h = 0
+    this.source = null
+    this.valid = false
+    this._combineU = { shadowDepth: 18 }
     this.combine = program(
       gl,
       `
@@ -26,7 +31,30 @@ export class RoofDepth {
     )
   }
   begin(target) {
-    if (!target?.enabled) return false
+    if (!target?.enabled) {
+      if (this.w || this.h) {
+        const gl = this.gl
+        gl.activeTexture(gl.TEXTURE0 + 18)
+        gl.bindTexture(gl.TEXTURE_2D, this.depth)
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.DEPTH_COMPONENT24,
+          1,
+          1,
+          0,
+          gl.DEPTH_COMPONENT,
+          gl.UNSIGNED_INT,
+          null,
+        )
+        gl.bindTexture(gl.TEXTURE_2D, null)
+        gl.activeTexture(gl.TEXTURE0)
+        this.w = this.h = 0
+        this.source = null
+        this.valid = false
+      }
+      return false
+    }
     const gl = this.gl,
       { w, h } = target
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.frame)
@@ -70,7 +98,7 @@ export class RoofDepth {
     gl.bindTexture(gl.TEXTURE_2D, this.depth)
     gl.activeTexture(gl.TEXTURE0)
     gl.colorMask(false, false, false, false)
-    this.combine.use({ shadowDepth: 18 })
+    this.combine.use(this._combineU)
     gl.bindVertexArray(null)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.colorMask(true, true, true, true)
