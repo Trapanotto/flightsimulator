@@ -1,5 +1,4 @@
 import { program } from './gl.js'
-import { sub } from './math.js'
 import { frontGLSL } from './weather-front.js'
 
 // Integrate the jittered ray samples in world space. The entry/mean
@@ -141,6 +140,14 @@ export class CloudHistory {
     this.sizes = new Map()
     this.index = 0
     this.range = gl.createTexture()
+    this._filterU = {}
+    this._lowWind = new Float32Array(2)
+    this._lowShift = new Float32Array(3)
+    this._travel = new Float32Array(3)
+    this._prevEye = new Float32Array(3)
+    this._prevLens = new Float32Array(2)
+    this._prev = { eye: this._prevEye, time: 0, view: null, lens: this._prevLens }
+    this.previous = null
   }
   allocate(tex, w, h, hdr = false) {
     const size = this.sizes.get(tex)
@@ -178,15 +185,29 @@ export class CloudHistory {
     const advect = delta * (u.frontMotion?.[3] || u.windSpeed)
     // Rotate the slower lower deck relative to the actual wind. The
     // weather front instead transports both layers as a single system.
-    const [x, z] = u.windAxis
-    const lowWind = u.frontMotion?.[3] ? [x, z] : [0.655 * x - 0.209 * z, 0.209 * x + 0.655 * z]
-    const lowShift = [(x - lowWind[0]) * advect, 0, (z - lowWind[1]) * advect]
-    const travel = sub(sub(u.eye, prior.eye), [advect * x, 0, advect * z])
+    const x = u.windAxis[0],
+      z = u.windAxis[1]
+    const lowWind = this._lowWind
+    if (u.frontMotion?.[3]) {
+      lowWind[0] = x
+      lowWind[1] = z
+    } else {
+      lowWind[0] = 0.655 * x - 0.209 * z
+      lowWind[1] = 0.209 * x + 0.655 * z
+    }
+    const lowShift = this._lowShift
+    lowShift[0] = (x - lowWind[0]) * advect
+    lowShift[1] = 0
+    lowShift[2] = (z - lowWind[1]) * advect
+    const travel = this._travel
+    travel[0] = u.eye[0] - prior.eye[0] - advect * x
+    travel[1] = u.eye[1] - prior.eye[1]
+    travel[2] = u.eye[2] - prior.eye[2] - advect * z
     const keep =
       this.previous &&
       revision === this.revision &&
       Math.abs(delta) < 0.36 &&
-      Math.hypot(...travel) < 90
+      Math.hypot(travel[0], travel[1], travel[2]) < 90
     gl.bindTexture(gl.TEXTURE_2D, this.textures[this.index])
     this.index ^= 1
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
@@ -199,19 +220,25 @@ export class CloudHistory {
     )
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.range, 0)
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-    this.filter.use({
-      ...u,
-      lastSky: 12,
-      lowWind,
-      lowShift,
-      travel,
-      priorView: prior.view,
-      priorLens: prior.lens,
-      retain: keep ? Math.max(0.72, 0.854 - Math.max(0, Math.abs(delta) - 0.017) * 2.1) : 0,
-    })
+    const fu = Object.assign(this._filterU, u)
+    fu.lastSky = 12
+    fu.lowWind = lowWind
+    fu.lowShift = lowShift
+    fu.travel = travel
+    fu.priorView = prior.view
+    fu.priorLens = prior.lens
+    fu.retain = keep ? Math.max(0.72, 0.854 - Math.max(0, Math.abs(delta) - 0.017) * 2.1) : 0
+    this.filter.use(fu)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     this.bind()
-    this.previous = { eye: u.eye.slice(), time: u.time, view: u.view, lens: u.lens }
+    this._prevEye[0] = u.eye[0]
+    this._prevEye[1] = u.eye[1]
+    this._prevEye[2] = u.eye[2]
+    this._prevLens[0] = u.lens[0]
+    this._prevLens[1] = u.lens[1]
+    this._prev.time = u.time
+    this._prev.view = u.view
+    this.previous = this._prev
     this.revision = revision
   }
   bind() {

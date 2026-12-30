@@ -192,6 +192,10 @@ export class ApronEquipment {
     this.sport = null
     this.crew = new Crew(gl)
     this.lounge = new Lounge(gl)
+    this._u = {}
+    this._origin = new Float32Array(3)
+    this._rot = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
+    this._probe = new Float32Array(3)
     this.shader = program(
       gl,
       viewGLSL +
@@ -292,18 +296,30 @@ export class ApronEquipment {
     if (!s || !socks?.length) return
     if (!this.models) this.models = models(gl)
     const shader = this.shader
-    shader.use({ ...u, board: 0 })
+    const du = Object.assign(this._u, u)
+    du.board = 0
+    shader.use(du)
     const wind = Math.atan2(u.windAxis[1], u.windAxis[0])
     for (const m of socks) {
       const [x, z] = localPosition(s, m.a, m.b)
-      const h = world.visibleSurface([x, 0, z])
+      this._probe[0] = x
+      this._probe[1] = 0
+      this._probe[2] = z
+      const h = world.visibleSurface(this._probe)
       if (!h || h.z < 11 || Math.hypot(x - u.eye[0], z - u.eye[2]) > 2100) continue
       const hd = wind + 0.039 * Math.sin(u.time * 2.32 + m.a),
         t = Math.sin(hd),
         c = Math.cos(hd)
-      shader.set('origin', [x, h.h, z])
+      this._origin[0] = x
+      this._origin[1] = h.h
+      this._origin[2] = z
+      this._rot[0] = c
+      this._rot[2] = t
+      this._rot[6] = -t
+      this._rot[8] = c
+      shader.set('origin', this._origin)
       shader.set('row', 0)
-      shader.set('rot', [c, 0, t, 0, 1, 0, -t, 0, c])
+      shader.set('rot', this._rot)
       shader.set('stretch', 1)
       this.models[5].draw()
     }
@@ -320,17 +336,29 @@ export class ApronEquipment {
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.boards)
     const shader = this.shader
-    shader.use({ ...u, board: 0 })
+    const du = Object.assign(this._u, u)
+    du.board = 0
+    shader.use(du)
     const draw = (index, a, b, yaw = 0, row = 0, stretch = 1, plane = null) => {
       const [x, z] = localPosition(s, a, b)
-      const h = world.visibleSurface([x, 0, z])
+      this._probe[0] = x
+      this._probe[1] = 0
+      this._probe[2] = z
+      const h = world.visibleSurface(this._probe)
       if (!h || h.z < 11 || Math.hypot(x - u.eye[0], z - u.eye[2]) > 2100) return
       const hd = s.heading + yaw,
         t = Math.sin(hd),
         c = Math.cos(hd)
-      shader.set('origin', [x, h.h + (plane?.h ?? 0), z])
+      this._origin[0] = x
+      this._origin[1] = h.h + (plane?.h ?? 0)
+      this._origin[2] = z
+      this._rot[0] = c
+      this._rot[2] = t
+      this._rot[6] = -t
+      this._rot[8] = c
+      shader.set('origin', this._origin)
       shader.set('row', row)
-      shader.set('rot', [c, 0, t, 0, 1, 0, -t, 0, c])
+      shader.set('rot', this._rot)
       shader.set('stretch', stretch)
       if (plane) {
         gl.bindTexture(gl.TEXTURE_2D, plane.tex)

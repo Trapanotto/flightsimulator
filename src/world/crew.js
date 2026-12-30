@@ -125,6 +125,9 @@ export class Crew {
     this.low = null
     this.high = null
     this.poses = new Float32Array(capacity * jointCount * 16)
+    this._u = {}
+    this._haloU = {}
+    this._probe = new Float32Array(3)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.bones)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, capacity * jointCount)
@@ -153,17 +156,24 @@ export class Crew {
       const [x, z] = localPosition(s, actor.a, actor.b)
       const distance = Math.hypot(x - u.eye[0], z - u.eye[2])
       if (distance > 313) continue
-      const ground = world.visibleSurface([x, 0, z])
+      this._probe[0] = x
+      this._probe[1] = 0
+      this._probe[2] = z
+      const ground = world.visibleSurface(this._probe)
       if (!ground || ground.z < 11 || Math.abs(ground.h - u.eye[1]) > 221) continue
       pose(actor, this.poses, i)
       const h = ground.h
-      const slope =
-        distance < 73
-          ? [
-              (world.visibleSurface([x + 1, 0, z])?.h ?? h) - h,
-              (world.visibleSurface([x, 0, z + 1])?.h ?? h) - h,
-            ]
-          : [0, 0]
+      let sx = 0,
+        sz = 0
+      if (distance < 73) {
+        this._probe[0] = x + 1
+        this._probe[2] = z
+        sx = (world.visibleSurface(this._probe)?.h ?? h) - h
+        this._probe[0] = x
+        this._probe[2] = z + 1
+        sz = (world.visibleSurface(this._probe)?.h ?? h) - h
+      }
+      const slope = [sx, sz]
       nearby.push({
         distance,
         options: {
@@ -183,7 +193,10 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D, this.bones)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, jointCount * capacity, gl.RGBA, gl.FLOAT, this.poses)
     const shader = this.shader
-    shader.use({ ...u, bones: 0, crewShadow: 0 })
+    const du = Object.assign(this._u, u)
+    du.bones = 0
+    du.crewShadow = 0
+    shader.use(du)
     const set = (options) => {
       for (const key in options) shader.set(key, options[key])
     }
@@ -202,7 +215,9 @@ export class Crew {
     }
     gl.depthMask(false)
     if (nearby[0].options.marshal) {
-      this.halo.use({ ...u, ...nearby[0].options, bones: 0 })
+      const hu = Object.assign(this._haloU, u, nearby[0].options)
+      hu.bones = 0
+      this.halo.use(hu)
       gl.bindVertexArray(null)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
       gl.drawArrays(gl.POINTS, 0, 16)

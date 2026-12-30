@@ -475,6 +475,10 @@ export class Lounge {
     this.gl = gl
     this.shader = program(gl, vertex, fragment, true)
     this.models = {}
+    this._u = {}
+    this._origin = new Float32Array(3)
+    this._rot = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
+    this._probe = new Float32Array(3)
   }
   draw(world, u, guide) {
     const s = world.runway,
@@ -485,7 +489,10 @@ export class Lounge {
     const [x, z] = localPosition(s, apronStart(s.code).along, terminal.side)
     const d = Math.hypot(x - u.eye[0], z - u.eye[2], u.eye[1] - terminal.elevation)
     if (d >= 3280 || !this.shader.ready()) return
-    const ground = world.elevation([x, 0, z])
+    this._probe[0] = x
+    this._probe[1] = 0
+    this._probe[2] = z
+    const ground = world.elevation(this._probe)
     if (!ground || ground.z < 11) return
     this.model = this.models[s.code] ??= architecture(gl, s.code)
     if (this.strip !== s) {
@@ -498,13 +505,19 @@ export class Lounge {
     const fade = Math.max(0, Math.min(1, (3280 - d) / 710, (u.time - this.appeared) * 1.7))
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.model.letters)
-    this.shader.use({
-      ...u,
-      origin: [x, this.base, z],
-      rotation: [s.dx, 0, s.dz, 0, 1, 0, -s.dz, 0, s.dx],
-      signs: 0,
-      fade,
-    })
+    this._origin[0] = x
+    this._origin[1] = this.base
+    this._origin[2] = z
+    this._rot[0] = s.dx
+    this._rot[2] = s.dz
+    this._rot[6] = -s.dz
+    this._rot[8] = s.dx
+    const lu = Object.assign(this._u, u)
+    lu.origin = this._origin
+    lu.rotation = this._rot
+    lu.signs = 0
+    lu.fade = fade
+    this.shader.use(lu)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     this.model.body.draw()

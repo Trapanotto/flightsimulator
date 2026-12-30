@@ -61,11 +61,15 @@ export function decodeTerrain(buffer, width, depth) {
     const x = by * cz - bz * cy,
       y = bz * cx - bx * cz,
       z = bx * cy - by * cx
-    for (const k of [a, b, c]) {
-      v[k + 3] += x
-      v[k + 4] += y
-      v[k + 5] += z
-    }
+    v[a + 3] += x
+    v[a + 4] += y
+    v[a + 5] += z
+    v[b + 3] += x
+    v[b + 4] += y
+    v[b + 5] += z
+    v[c + 3] += x
+    v[c + 4] += y
+    v[c + 5] += z
   }
   for (let i = 0; i < n * 6; i += 6) {
     const r = 1 / (Math.sqrt(v[i + 3] ** 2 + v[i + 4] ** 2 + v[i + 5] ** 2) || 1)
@@ -114,37 +118,59 @@ function directory({ v, indices, count }) {
   const sx = cells / Math.max(1e-6, x1 - x0),
     sz = cells / Math.max(1e-6, z1 - z0)
   const cell = (value) => Math.max(0, Math.min(cells - 1, Math.floor(value)))
-  const bounds = new Uint8Array((count / 3) * 4),
+  const tris = count / 3
+  const bounds = new Uint8Array(tris * 4),
     start = new Uint32Array(cells * cells + 1)
-  const each = (visit) => {
-    for (let k = 0; k < count / 3; k++)
-      for (let row = bounds[k * 4 + 2]; row <= bounds[k * 4 + 3]; row++)
-        for (let col = bounds[k * 4]; col <= bounds[k * 4 + 1]; col++) visit(row * cells + col, k)
-  }
-  for (let k = 0; k < count / 3; k++) {
-    const [a, b, c] = [0, 1, 2].map((n) => indices[k * 3 + n] * 6)
-    const left = Math.min(v[a], v[b], v[c]),
-      right = Math.max(v[a], v[b], v[c]),
-      back = Math.min(v[a + 2], v[b + 2], v[c + 2]),
-      front = Math.max(v[a + 2], v[b + 2], v[c + 2])
+  for (let k = 0; k < tris; k++) {
+    const t3 = k * 3
+    const a = indices[t3] * 6,
+      b = indices[t3 + 1] * 6,
+      c = indices[t3 + 2] * 6
+    const va = v[a],
+      vb = v[b],
+      vc = v[c]
+    const left = va < vb ? (va < vc ? va : vc) : vb < vc ? vb : vc
+    const right = va > vb ? (va > vc ? va : vc) : vb > vc ? vb : vc
+    const wa = v[a + 2],
+      wb = v[b + 2],
+      wc = v[c + 2]
+    const back = wa < wb ? (wa < wc ? wa : wc) : wb < wc ? wb : wc
+    const front = wa > wb ? (wa > wc ? wa : wc) : wb > wc ? wb : wc
     // The hit test accepts points just outside an edge.
     const px = (right - left) * 1e-4 + 1e-4,
       pz = (front - back) * 1e-4 + 1e-4
-    bounds.set(
-      [
-        cell((left - px - x0) * sx),
-        cell((right + px - x0) * sx),
-        cell((back - pz - z0) * sz),
-        cell((front + pz - z0) * sz),
-      ],
-      k * 4,
-    )
+    const k4 = k * 4
+    bounds[k4] = cell((left - px - x0) * sx)
+    bounds[k4 + 1] = cell((right + px - x0) * sx)
+    bounds[k4 + 2] = cell((back - pz - z0) * sz)
+    bounds[k4 + 3] = cell((front + pz - z0) * sz)
   }
-  each((n) => start[n + 1]++)
+  for (let k = 0; k < tris; k++) {
+    const k4 = k * 4
+    const col0 = bounds[k4],
+      col1 = bounds[k4 + 1],
+      row0 = bounds[k4 + 2],
+      row1 = bounds[k4 + 3]
+    for (let row = row0; row <= row1; row++) {
+      const base = row * cells
+      for (let col = col0; col <= col1; col++) start[base + col + 1]++
+    }
+  }
   for (let n = 0; n < cells * cells; n++) start[n + 1] += start[n]
   const list = new Uint32Array(start[cells * cells]),
     next = start.slice()
-  each((n, k) => (list[next[n]++] = k * 3))
+  for (let k = 0; k < tris; k++) {
+    const k4 = k * 4
+    const col0 = bounds[k4],
+      col1 = bounds[k4 + 1],
+      row0 = bounds[k4 + 2],
+      row1 = bounds[k4 + 3]
+    const t3 = k * 3
+    for (let row = row0; row <= row1; row++) {
+      const base = row * cells
+      for (let col = col0; col <= col1; col++) list[next[base + col]++] = t3
+    }
+  }
   return { start, list, find: (x, z) => cell((z - z0) * sz) * cells + cell((x - x0) * sx) }
 }
 export function sampleTerrain(terrain, x, z) {

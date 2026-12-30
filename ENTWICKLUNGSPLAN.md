@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.53** (Dezember 2026) stellt `program().use(values)` in **`src/engine/gl.js`** auf **active-uniform-gesteuerte Loops** um (spart **~75 %** ungenutzter Key-Lookups pro Draw-Pass!), macht **`AtmosphereCore.render()`** in `sky-core.js` **Zero-GC** (inkl. `_prevLens`-Kopie in `CameraResponse`), gibt in **`RoofDepth`** auf *Leistung* den Tiefenpuffer sofort auf `1×1` frei und erweitert **`tsconfig.strict.json`** auf **60 strikte Module**.
+Trapanotto Flight Simulator **0.54** (Dezember 2026) behebt das `priorLens`-Aliasing in **`CloudHistory.accumulate()`** (samt vollständigem Zero-GC-Umbau), eliminiert **`3 × N_tris`** Hauptthread- und Worker-Allokationen in **`src/world/quantized.js`** (`decodeTerrain()` & `directory()`, neu in **`tsconfig.strict.json`** → **61 strikte Module**) und entfernt sämtliche verbliebenen **`{ ...u }`**-Uniform-Spreads in der gesamten Engine (`weather-rain`, `environment`, `windshield`, `apron-equipment`, `crew`, `lounge`, `tbm-cabin`).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.53 (Dezember 2026)
+## Stand der Version 0.54 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| `CloudHistory` Fix & Zero-GC (`src/engine/cloud-history.js`) | `u.lens` wird in `_prevLens` kopiert (verhindert Reproduktions-Aliasing mit `AtmosphereCore._lens` aus v0.53), `u.eye` in `_prevEye`. Wiederverwendete `_filterU`, `_lowWind`, `_lowShift`, `_travel` und skalare Berechnung (entfernt `sub`-Import). |
+| Zero-GC Quantized-Mesh & **61 strikte TS-Module** (`src/world/quantized.js`) | `decodeTerrain()` akkumuliert Dreiecksnormalen skalar statt `[a, b, c]` pro Dreieck (`15k–40k` Arrays/Kachel im Worker). `directory()` baut das `24×24`-Kollisionsgrid direkt skalar ohne `[0,1,2].map()`/`bounds.set([...])`/Closure-Callbacks. Neu in `tsconfig.strict.json` (**`60 → 61` Module**). |
+| Letzte `{ ...u }`-Uniform-Spreads eliminiert | `weather-rain.js` (`Shower`: `_u`, `Float32Array` `drift`/`velocity`/`eye`), `environment.js` (`_sceneU`, `_eye`, `_lens`, `_viewport`), `windshield.js` (`_frameU`, `_rig`, `_arc`), `apron-equipment.js`, `crew.js`, `lounge.js` und `tbm-cabin.js` nutzen wiederverwendete Uniform-Objekte und Typ-Arrays. Service Worker auf `trapanotto-v0.54.0`. |
+
+## Rückblick auf Version 0.53 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.53** (Dezember 2026) stellt `program().use(values)` in **`src/engine/gl.js`** auf **active-uniform-gesteuerte Loops** um (spart **~75 %** ungenutzter Key-Lookups pro Draw-Pass!), macht **`AtmosphereCore.render()`** in `sky-core.js` **Zero-GC** (inkl. `_prevLens`-Kopie in `CameraResponse`), gibt in **`RoofDepth`** auf *Leistung* den Tiefenpuffer sofort auf `1×1` frei und erweitert **`tsconfig.strict.json`** auf **60 strikte Module**.
+
+### Übersicht Version 0.53
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

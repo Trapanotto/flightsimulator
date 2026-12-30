@@ -168,6 +168,10 @@ export class Environment {
     this.fenceAge = 0
     this._skyFlat = new Float32Array(18)
     this._faceTiles = []
+    this._sceneU = {}
+    this._eye = new Float32Array(3)
+    this._lens = new Float32Array([1, 1])
+    this._viewport = new Float32Array([size, size])
   }
   allocate() {
     const gl = this.gl
@@ -271,21 +275,24 @@ export class Environment {
   face(world, u, i) {
     const gl = this.gl,
       { view, forward } = probeFaces[i]
-    if (!i) this.eye = u.eye.slice()
-    const scene = {
-      ...u,
-      view,
-      lens: [1, 1],
-      eye: this.eye,
-      viewport: [size, size],
-      waterLine: -12000,
-      level: -12000,
-      aerialObjects: 1,
-      reflectionPass: 0,
-      steps: 30,
-      frame: 0,
-      hdrSky: true,
+    if (!i) {
+      this._eye[0] = u.eye[0]
+      this._eye[1] = u.eye[1]
+      this._eye[2] = u.eye[2]
+      this.eye = this._eye
     }
+    const scene = Object.assign(this._sceneU, u)
+    scene.view = view
+    scene.lens = this._lens
+    scene.eye = this.eye
+    scene.viewport = this._viewport
+    scene.waterLine = -12000
+    scene.level = -12000
+    scene.aerialObjects = 1
+    scene.reflectionPass = 0
+    scene.steps = 30
+    scene.frame = 0
+    scene.hdrSky = true
     gl.bindVertexArray(null)
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.BLEND)

@@ -212,28 +212,36 @@ export function createLounge(gl, Shape, box) {
   stairs(ladder, box)
   return { room: room.build(gl), hatch: hatch.build(gl), ladder: ladder.build(gl) }
 }
+const _loungeU = {}
+const _loungeLens = new Float32Array(2)
+const _loungeAirframe = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
+const _loungeRoom = new Float32Array(3)
+const _loungeZero3 = new Float32Array(3)
+
 export function drawLounge(gl, shader, models, app, cam, u, dir) {
   const f = app.flight,
     t = f.hatch || 0
   if (!t && !f.cabinView) return
   gl.enable(gl.DEPTH_TEST)
   const offset = sub(f.pos, cam.pos)
-  shader.use({
-    ...u,
-    view: steadyView(cameraMatrix(cam), u.lens, u),
-    rotation: modelMatrix(dir),
-    offset,
-    lens: [cam.tan * cam.aspect, cam.tan],
-    airframe: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-    instruments: 0,
-    sun: u.sun,
-    room: [f.cabinView ? 0 : -1, 0, 0],
-    brightness: u.light,
-    time: u.time,
-    inflation: -2,
-  })
+  _loungeLens[0] = cam.tan * cam.aspect
+  _loungeLens[1] = cam.tan
+  _loungeRoom[0] = f.cabinView ? 0 : -1
+  const lu = Object.assign(_loungeU, u)
+  lu.view = steadyView(cameraMatrix(cam), u.lens, u)
+  lu.rotation = modelMatrix(dir)
+  lu.offset = offset
+  lu.lens = _loungeLens
+  lu.airframe = _loungeAirframe
+  lu.instruments = 0
+  lu.sun = u.sun
+  lu.room = _loungeRoom
+  lu.brightness = u.light
+  lu.time = u.time
+  lu.inflation = -2
+  shader.use(lu)
   models.room.draw()
-  shader.set('room', [0, 0, 0])
+  shader.set('room', _loungeZero3)
   if (t > 0.001 || f.cabinView) {
     const pivot = (o, a, scale = 1) => {
       const part = basis(0, 0, a)

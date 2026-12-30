@@ -65,26 +65,51 @@ export class Shower {
   constructor(gl) {
     this.gl = gl
     this.shader = program(gl, vertex, fragment)
-    this.drift = [0, 0]
-    this.velocity = [0, 0, 0]
+    this.drift = new Float32Array(2)
+    this.velocity = new Float32Array(3)
+    this.eye = new Float32Array(3)
+    this.time = NaN
+    this._u = /** @type {any} */ ({})
   }
   move(eye, time, wind = 0, axis = [1, 0.17]) {
+    const velocity = (this.velocity ??= new Float32Array(3))
+    const last = (this.eye ??= new Float32Array(3))
     const dt = time - this.time
     if (dt > 0 && dt < 0.29) {
       // Integrate gusts. Multiplying instantaneous wind by elapsed time
       // would teleport every particle on every wind change.
       for (let i = 0; i < 2; i++) this.drift[i] = (this.drift[i] + dt * wind * axis[i]) % 5600
-      const velocity = eye.map((v, i) => (v - this.eye[i]) / dt)
-      this.velocity = Math.hypot(...velocity) < 490 ? velocity : [0, 0, 0]
-    } else if (dt !== 0) this.velocity = [0, 0, 0]
-    this.eye = eye.slice()
+      const vx = (eye[0] - last[0]) / dt,
+        vy = (eye[1] - last[1]) / dt,
+        vz = (eye[2] - last[2]) / dt
+      if (Math.hypot(vx, vy, vz) < 490) {
+        velocity[0] = vx
+        velocity[1] = vy
+        velocity[2] = vz
+      } else {
+        velocity[0] = 0
+        velocity[1] = 0
+        velocity[2] = 0
+      }
+    } else if (dt !== 0) {
+      velocity[0] = 0
+      velocity[1] = 0
+      velocity[2] = 0
+    }
+    last[0] = eye[0]
+    last[1] = eye[1]
+    last[2] = eye[2]
     this.time = time
   }
   draw(u) {
     const gl = this.gl
     gl.enable(gl.DEPTH_TEST)
     gl.depthMask(false)
-    this.shader.use({ ...u, carrier: this.velocity, drift: this.drift, terrainDepth: 7 })
+    const du = Object.assign(this._u, u)
+    du.carrier = this.velocity
+    du.drift = this.drift
+    du.terrainDepth = 7
+    this.shader.use(du)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 23040)
     gl.depthMask(true)
     gl.disable(gl.DEPTH_TEST)

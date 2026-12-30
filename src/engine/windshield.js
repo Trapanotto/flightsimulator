@@ -271,6 +271,9 @@ export class Windshield {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    this._frameU = {}
+    this._rig = new Float32Array([blade.x, blade.y, blade.root, blade.tip])
+    this._arc = new Float32Array(4)
   }
   select(f) {
     if (this.flight === f) return
@@ -356,31 +359,32 @@ export class Windshield {
     if (!cockpit?.cam) return
     const w = water.wiper
     const s = this.flight.systems
-    const frame = {
-      ...u,
-      head: cockpit.head,
-      cabin: steadyView(cameraMatrix(cockpit.cam), u.lens, u),
-      rig: [blade.x, blade.y, blade.root, blade.tip],
-      profile: this.profile,
-      panel: +!!s.panel,
-      landing: +!!s.landing,
-    }
+    const frame = Object.assign(this._frameU, u)
+    frame.head = cockpit.head
+    frame.cabin = steadyView(cameraMatrix(cockpit.cam), u.lens, u)
+    frame.rig = this._rig
+    frame.profile = this.profile
+    frame.panel = +!!s.panel
+    frame.landing = +!!s.landing
+    frame.behind = 0
+    frame.sweep = 1
     if (water.count) {
       this.upload(u.hdrSky)
-      this.film.use({
-        ...frame,
-        behind: 0,
-        sweep: 1,
-        arc: [blade.parked, blade.travel, +w.present, water.water],
-      })
+      this._arc[0] = blade.parked
+      this._arc[1] = blade.travel
+      this._arc[2] = +w.present
+      this._arc[3] = water.water
+      frame.arc = this._arc
+      this.film.use(frame)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3)
       gl.bindVertexArray(this.vao)
-      this.beads.use({ ...frame, behind: 0 })
+      this.beads.use(frame)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, water.count)
       gl.bindVertexArray(null)
     }
     if (w.present) {
-      this.arm.use({ ...frame, angle: w.angle })
+      frame.angle = w.angle
+      this.arm.use(frame)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
   }
