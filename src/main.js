@@ -14,7 +14,6 @@ import {
   add,
   mul,
   basis,
-  modelMatrix,
   orient,
   localGrid,
   damp,
@@ -1594,6 +1593,11 @@ let pacedQuality = -1
 const lowered = new Set()
 const lightUniforms = {}
 const gateUniforms = {}
+const scaleArgs = { width: 0, height: 0, density: 1, quality: 0, mobile, pace: 1 }
+const headingVec = new Float32Array(3)
+const ownPose = new Float32Array(9)
+const ownPos = new Float32Array(3)
+const ownState = { pose: ownPose, pos: ownPos }
 function render(ts) {
   if (document.hidden) {
     last = ts
@@ -1637,14 +1641,12 @@ function render(ts) {
     frameStart = ts
     frames = 0
   }
-  const scale = renderScale({
-    width: innerWidth,
-    height: innerHeight,
-    density: devicePixelRatio,
-    quality: settings.quality,
-    mobile,
-    pace: pacer.scale,
-  })
+  scaleArgs.width = innerWidth
+  scaleArgs.height = innerHeight
+  scaleArgs.density = devicePixelRatio
+  scaleArgs.quality = settings.quality
+  scaleArgs.pace = pacer.scale
+  const scale = renderScale(scaleArgs)
   const w = Math.max(1, Math.round(innerWidth * scale)),
     h = Math.max(1, Math.round(innerHeight * scale))
   if (canvas.width !== w || canvas.height !== h) {
@@ -1710,7 +1712,10 @@ function render(ts) {
     if (!startAreaReady) startAreaReady = menuProgress(world, app.lod, ts)
     if (graphicsReady && startAreaReady && settings.buildings && !lowStartup) {
       const b = ensureBuildings()
-      b?.prepare(world, cam, settings, cam.pos[1] - ground, [dir.f[0], dir.f[2], f.speed])
+      headingVec[0] = dir.f[0]
+      headingVec[1] = dir.f[2]
+      headingVec[2] = f.speed
+      b?.prepare(world, cam, settings, cam.pos[1] - ground, headingVec)
     }
     if (app.state === 'loading' && graphicsReady && ts - launchTime > 14000) {
       home()
@@ -1740,11 +1745,16 @@ function render(ts) {
   )
   if (settings.buildings || buildings) {
     const b = ensureBuildings()
-    b?.prepare(world, cam, settings, app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt, [
-      dir.f[0],
-      dir.f[2],
-      f.speed,
-    ])
+    headingVec[0] = dir.f[0]
+    headingVec[1] = dir.f[2]
+    headingVec[2] = f.speed
+    b?.prepare(
+      world,
+      cam,
+      settings,
+      app.lod ? cam.pos[1] - ground : cam.pos[1] - app.spot.alt,
+      headingVec,
+    )
   }
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
   buildings?.draw(cam, uniforms, settings.quality, false, sky.optics)
@@ -1764,9 +1774,21 @@ function render(ts) {
     if (app.circuit?.taxi) taxiGuideMod.ensure()?.draw(app, uniforms)
   }
   // Whoever is falling carries the camera, otherwise the aircraft does.
-  uniforms.own = jumped
-    ? { pose: modelMatrix(basis(app.walk.heading, 0, app.walk.bank)), pos: app.walk.pos.slice() }
-    : { pose: modelMatrix(dir), pos: f.pos.slice() }
+  const ownDir = jumped ? basis(app.walk.heading, 0, app.walk.bank) : dir
+  const ownSrc = jumped ? app.walk.pos : f.pos
+  ownPose[0] = ownDir.r[0]
+  ownPose[1] = ownDir.r[1]
+  ownPose[2] = ownDir.r[2]
+  ownPose[3] = ownDir.u[0]
+  ownPose[4] = ownDir.u[1]
+  ownPose[5] = ownDir.u[2]
+  ownPose[6] = -ownDir.f[0]
+  ownPose[7] = -ownDir.f[1]
+  ownPose[8] = -ownDir.f[2]
+  ownPos[0] = ownSrc[0]
+  ownPos[1] = ownSrc[1]
+  ownPos[2] = ownSrc[2]
+  uniforms.own = ownState
   sky.optics.resolve(uniforms, settings.quality)
   const inside = !replay && app.view === 1 && !!cockpit
   const cabinVisit = !replay && hasBoarding(f) && app.walk && !jumped

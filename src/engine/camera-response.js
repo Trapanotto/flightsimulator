@@ -299,6 +299,8 @@ export class CameraResponse {
     this._litTarget = { tex: null, w: 0, h: 0 }
     this._prevEye = [0, 0, 0]
     this._prevLens = [0, 0]
+    this._prevPose = new Float32Array(9)
+    this._prevPos = new Float32Array(3)
     this._prev = {
       view: null,
       eye: this._prevEye,
@@ -601,8 +603,15 @@ export class CameraResponse {
     p.time = u.time
     p.key = this.key
     p.pulse = u.pulse
-    p.pose = own?.pose
-    p.pos = own?.pos
+    if (own?.pose && own?.pos) {
+      this._prevPose.set(own.pose)
+      this._prevPos.set(own.pos)
+      p.pose = this._prevPose
+      p.pos = this._prevPos
+    } else {
+      p.pose = undefined
+      p.pos = undefined
+    }
     this.previous = p
     this.index = j
   }

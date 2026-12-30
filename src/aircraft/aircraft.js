@@ -1310,6 +1310,22 @@ void main(){
 // Sideways and lengthwise shift of each layer per metre of height.
 const ripples = [-3, -2, -1, 0, 1, 2, 3].map((i) => [0.035 * (((i * 3 + 14) % 7) - 3), 0.09 * i])
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+const heliDiscMat = new Float32Array([1, 0, 0, 0, 0, 1, 0, 1, 0])
+function fillModelMatrix(out, dir) {
+  const r = dir.r,
+    u = dir.u,
+    f = dir.f
+  out[0] = r[0]
+  out[1] = r[1]
+  out[2] = r[2]
+  out[3] = u[0]
+  out[4] = u[1]
+  out[5] = u[2]
+  out[6] = -f[0]
+  out[7] = -f[1]
+  out[8] = -f[2]
+  return out
+}
 // Zero-allocation check whether the aircraft shadow FBO can be reused as-is.
 // Returns true when unchanged (skip render + generateMipmap); updates cache otherwise.
 const shadowTols = [
@@ -1399,6 +1415,21 @@ export class Aircraft {
     this._shadowU = {}
     this._wetU = {}
     this._drawU = {}
+    this._lightX = new Float32Array(3)
+    this._lightY = new Float32Array(3)
+    this._lightZ = new Float32Array(3)
+    this._shadowResult = {
+      lightX: this._lightX,
+      lightY: this._lightY,
+      lightZ: this._lightZ,
+      castMap: 8,
+      mask: 3,
+      shadowAmount: 0,
+    }
+    this._zero3 = new Float32Array(3)
+    this._ref3 = new Float32Array(3)
+    this._rotMat = new Float32Array(9)
+    this._localMat = new Float32Array(9)
     this.shader = program(gl, planeVert, planeFrag)
     this.wet = lowPower ? null : program(gl, wetVert, wetFrag)
     this.shadow = program(gl, shadowVert, 'out vec4 frag; void main(){frag=vec4(1.);}')
@@ -1446,16 +1477,30 @@ export class Aircraft {
     this.prepare(a, variant)
     const altitude = flight.pos[1] - flight.ground
     const radius = (flight.wreck ? 2.15 : 0.68) * Math.max(a.span, a.length)
-    const x = norm(cross([0, 1, 0], light)),
-      y = cross(x, light)
-    const uniforms = {
-      lightX: mul(x, 1 / radius),
-      lightY: mul(y, 1 / radius),
-      lightZ: mul(light, 1 / radius),
-      castMap: 8,
-      mask: 3,
-      shadowAmount: 1 - clamp((altitude - 9) / 155),
-    }
+    const invR = 1 / radius
+    const lx = light[0],
+      ly = light[1],
+      lz = light[2]
+    // x = norm(cross([0,1,0], light)) = norm([lz, 0, -lx])
+    const xInv = 1 / (Math.hypot(lz, lx) || 1)
+    const xx = lz * xInv,
+      xy = 0,
+      xz = -lx * xInv
+    // y = cross(x, light)
+    const yx = xy * lz - xz * ly,
+      yy = xz * lx - xx * lz,
+      yz = xx * ly - xy * lx
+    this._lightX[0] = xx * invR
+    this._lightX[1] = xy * invR
+    this._lightX[2] = xz * invR
+    this._lightY[0] = yx * invR
+    this._lightY[1] = yy * invR
+    this._lightY[2] = yz * invR
+    this._lightZ[0] = lx * invR
+    this._lightZ[1] = ly * invR
+    this._lightZ[2] = lz * invR
+    const uniforms = this._shadowResult
+    uniforms.shadowAmount = 1 - clamp((altitude - 9) / 155)
     if (uniforms.shadowAmount <= 0.001) return uniforms
     if (syncShadowCache(this._shadowCache, a.id, orientation, light, flight)) return uniforms
 
@@ -1465,12 +1510,12 @@ export class Aircraft {
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     const su = Object.assign(this._shadowU, uniforms, rigState(flight))
-    su.rotation = modelMatrix(orientation)
+    su.rotation = fillModelMatrix(this._rotMat, orientation)
     su.gearScale = 1
     this.shadow.use(su)
     if (flight.wreck) this.drawPieces(this.shadow, flight.wreck, flight.pos, true)
     else {
-      this.shadow.set('delta', [0, 0, 0])
+      this.shadow.set('delta', this._zero3)
       this.model.body.draw()
     }
     if (!flight.wreck && flight.gearPos > 0.04) {
@@ -1508,8 +1553,11 @@ export class Aircraft {
     this.wet ??= program(gl, wetVert, wetFrag)
     const wu = Object.assign(this._wetU, uniforms, rigState(flight))
     wu.surface = surface
-    wu.offset = sub(flight.pos, cam.pos)
-    wu.rotation = modelMatrix(orientation)
+    this._ref3[0] = flight.pos[0] - cam.pos[0]
+    this._ref3[1] = flight.pos[1] - cam.pos[1]
+    this._ref3[2] = flight.pos[2] - cam.pos[2]
+    wu.offset = this._ref3
+    wu.rotation = fillModelMatrix(this._rotMat, orientation)
     this.wet.use(wu)
     gl.enable(gl.DEPTH_TEST)
     this.wet.set('layers', ripples.length)
@@ -1554,14 +1602,17 @@ export class Aircraft {
     du.aperture = +!!flight.hatch
     du.visit = +!!flight.cabinView
     du.skyhawk = a.id === 'sport' ? (inside || flight.visit172 ? 2 : 1) : 0
-    du.reference = sub(flight.pos, cam.pos)
+    this._ref3[0] = flight.pos[0] - cam.pos[0]
+    this._ref3[1] = flight.pos[1] - cam.pos[1]
+    this._ref3[2] = flight.pos[2] - cam.pos[2]
+    du.reference = this._ref3
     du.lengthScale = a.length / 10
     du.navLights = +(flight.systems?.nav ?? true)
     du.landingLight = +!!flight.systems?.landing
-    du.offset = du.reference
-    du.rotation = modelMatrix(orientation)
+    du.offset = this._ref3
+    du.rotation = fillModelMatrix(this._rotMat, orientation)
     du.local = identity
-    du.pivot = [0, 0, 0]
+    du.pivot = this._zero3
     du.skin = 0
     du.sceneColour = 6
     du.sceneReflection = uniforms.reflectionPass ?? 0
@@ -1589,7 +1640,7 @@ export class Aircraft {
         if (blur) {
           shader.set('alpha', blur * (inside && a.id !== 'heli' ? 0.22 : 0.85))
           shader.set('pivot', pivot)
-          shader.set('local', a.id === 'heli' ? [1, 0, 0, 0, 0, 1, 0, 1, 0] : identity)
+          shader.set('local', a.id === 'heli' ? heliDiscMat : identity)
           disc.draw()
           if (blur === 1) continue
         }
@@ -1605,16 +1656,35 @@ export class Aircraft {
                 : ((a.id === 'falcon' ? 0.47 : 1.17) * (1 - blur)) / count,
         )
         shader.set('pivot', pivot)
+        const lm = this._localMat
         for (let i = 0; i < count; i++) {
           const t =
               (unit ? unit.phase : flight.spin) +
               i * (a.id === 'heli' ? 0.069 : a.id === 'falcon' ? (2 * PI) / (5 * count) : 0.094),
             c = Math.cos(t),
             s = Math.sin(t)
-          shader.set(
-            'local',
-            a.id === 'heli' ? [c, 0, s, -s, 0, c, 0, 1, 0] : [c, s, 0, -s, c, 0, 0, 0, 1],
-          )
+          if (a.id === 'heli') {
+            lm[0] = c
+            lm[1] = 0
+            lm[2] = s
+            lm[3] = -s
+            lm[4] = 0
+            lm[5] = c
+            lm[6] = 0
+            lm[7] = 1
+            lm[8] = 0
+          } else {
+            lm[0] = c
+            lm[1] = s
+            lm[2] = 0
+            lm[3] = -s
+            lm[4] = c
+            lm[5] = 0
+            lm[6] = 0
+            lm[7] = 0
+            lm[8] = 1
+          }
+          shader.set('local', lm)
           prop.draw()
         }
       }

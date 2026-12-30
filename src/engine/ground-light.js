@@ -2,6 +2,9 @@ import { gearLayout } from '../aircraft/undercarriage.js'
 
 // Local axes and contact points for soft occlusion below the landing gear.
 // This is independent of the sun projection, including at dusk or in rain.
+const _contactFrame = new Float32Array(4)
+const _axles = new Float32Array(4)
+const _contactResult = { contactFrame: _contactFrame, axles: _axles }
 export function contactLight(f, dir) {
   const spec = f.spec,
     g = gearLayout(spec),
@@ -10,7 +13,15 @@ export function contactLight(f, dir) {
   const strength = f.wreck || spec.id === 'heli' ? 0 : Math.max(0, 1 - delta / 1.6) * f.gearPos
   const tail = spec.id === 'extra' || spec.id === 'bi'
   const front = spec.id === 'sail' ? 3.97 : tail ? 3.96 : spec.id === 'liner' ? -3.329 : -3.29
-  return { contactFrame: [dir.r[0], dir.r[2], k, strength], axles: [g.x, g.z, front * k, g.r] }
+  _contactFrame[0] = dir.r[0]
+  _contactFrame[1] = dir.r[2]
+  _contactFrame[2] = k
+  _contactFrame[3] = strength
+  _axles[0] = g.x
+  _axles[1] = g.z
+  _axles[2] = front * k
+  _axles[3] = g.r
+  return _contactResult
 }
 export const groundLightGLSL = `
 uniform sampler2D mask;

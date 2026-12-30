@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.61** (Dezember 2026) skaliert das **`CitationDisplay`** adaptiv auf *Leistung*/Touch (`1480×446`, **−75 % RAM & Textur-Upload**, Desktop bleibt `2960×892`), cached Horizont-Gradienten in **`cj4-display.js`** & **`display.js`**, verzichtet in **`Cockpit.refresh()`** auf *Leistung* auf `generateMipmap`, baut **`SunMaps.update()`** in `landlight.js` **Zero-GC** um (inkl. **`microSun`-VRAM-Release** `4–9 MB` im Reiseflug) und strafft die innere **`groundSeeds()`**-Schleife.
+Trapanotto Flight Simulator **0.62** (Dezember 2026) macht **`Aircraft`** (`projectShadow()`, `mirrorOnRunway()`, `draw()` inkl. Propeller-/Rotorblatt-Matrizen), **`contactLight()`**, **`renderScale()`** und den **`main.js`-`render()`-Loop** **Zero-GC** (inkl. `_prevPose`/`_prevPos`-Kopie in `CameraResponse` gegen TAA/Motion-Aliasing) und erweitert **`tsconfig.strict.json`** von **74 auf 85 strikte Module** (+11).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.61 (Dezember 2026)
+## Stand der Version 0.62 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC `Aircraft` (`src/aircraft/aircraft.js`) | `fillModelMatrix()`, `heliDiscMat`, skalare Licht-Basis in `projectShadow()`, wiederverwendete `_lightX/Y/Z`, `_shadowResult`, `_zero3`, `_ref3`, `_rotMat`, `_localMat` (null Matrix-Allokationen pro Propeller-/Rotorblatt). |
+| Zero-GC `contactLight`, `pacing`, `main.js` & `CameraResponse`-Fix | `ground-light.js`: `_contactFrame`/`_axles`/`_contactResult`. `pacing.js`: skalares `renderScale()`. `main.js`: `scaleArgs`, `headingVec`, `ownState` (`ownPose`/`ownPos`). `camera-response.js`: kopiert `own.pose`/`own.pos` in `_prevPose`/`_prevPos`. |
+| **85 strikte TS-Module** (`tsconfig.strict.json`) | +11 Module (`c172-layout`, `cj4-layout`, `fleet-aerobatic`, `fleet-glider`, `fleet-panel`, `fleet-rotor`, `fleet-turbines`, `apron`, `bridges`, `limmat`, `promenade` → **`74 → 85` Module**). Service Worker auf `trapanotto-v0.62.0`. |
+
+## Rückblick auf Version 0.61 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.61** (Dezember 2026) skaliert das **`CitationDisplay`** adaptiv auf *Leistung*/Touch (`1480×446`, **−75 % RAM & Textur-Upload**, Desktop bleibt `2960×892`), cached Horizont-Gradienten in **`cj4-display.js`** & **`display.js`**, verzichtet in **`Cockpit.refresh()`** auf *Leistung* auf `generateMipmap`, baut **`SunMaps.update()`** in `landlight.js` **Zero-GC** um (inkl. **`microSun`-VRAM-Release** `4–9 MB` im Reiseflug) und strafft die innere **`groundSeeds()`**-Schleife.
+
+### Übersicht Version 0.61
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

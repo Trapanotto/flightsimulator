@@ -111,7 +111,7 @@ const widths = [1280, 2240, 3840]
 const pixels = [0.64e6, 1.85e6, 3.7e6]
 // Device pixels per CSS pixel. Upright phones are limited by their area.
 export function renderScale({ width, height, density, quality, mobile, pace = 1 }) {
-  const limits = [density, widths[quality] / width]
-  if (mobile) limits.push(Math.sqrt(pixels[quality] / (width * height)))
-  return Math.min(...limits) * pace
+  let limit = Math.min(density, widths[quality] / width)
+  if (mobile) limit = Math.min(limit, Math.sqrt(pixels[quality] / (width * height)))
+  return limit * pace
 }
