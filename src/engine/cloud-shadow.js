@@ -38,58 +38,137 @@ export class CloudShadow {
     this.gl = gl
     this.cast = program(gl, full, common + cloudDensity + columns)
     this.fbo = gl.createFramebuffer()
-    this.map = gl.createTexture()
+    this.maps = [gl.createTexture(), gl.createTexture()]
+    this.front = 0
     this.size = 0
+    this.job = null
+    this.plane = null
+    this.stamp = -Infinity
+    this.key = ''
+    this.advance = 0
     this._castU = {}
-    this._zeroPlane = [0, 0, 0, 0]
-    this._columnWind = [0, 0]
+    this._zeroPlane = new Float32Array(4)
+    this._plane = new Float32Array(4)
+    this._jobPlane = new Float32Array(4)
+    this._columnWind = new Float32Array(2)
+  }
+  get map() {
+    return this.maps[this.front]
   }
   update(u, q, revision) {
     const gl = this.gl
-    gl.activeTexture(gl.TEXTURE0 + 24)
-    gl.bindTexture(gl.TEXTURE_2D, this.map)
     const use = q > 0 && u.cover > 0.05 && u.night < 0.99
-    const size = q === 2 ? 512 : 320
+    const size = q === 2 ? 512 : 256
     const radius = q === 2 ? 20480 : 19200
+    const steps = q === 2 ? 5 : 3
     const grid = (2 * radius) / size
     const anchor = (v) => Math.round(v / grid) * grid
     const advance = u.frontMotion[3] > 0 ? u.frontMotion[2] : u.windSpeed * u.time
-    const [x, , z] = u.eye
+    const x = u.eye[0],
+      z = u.eye[2]
     if (!this.size || (use && size !== this.size) || (!use && this.size > 1)) {
       const n = use ? size : 1
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.activeTexture(gl.TEXTURE0 + 24)
+      for (const tex of this.maps) {
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null)
       this.size = n
       this.plane = null
+      this.job = null
     }
     const age = u.time - this.stamp
-    if (
-      use &&
-      (!this.plane ||
+    if (use) {
+      const immediate =
+        !this.plane ||
         this.key !== revision ||
         age < 0 ||
-        age > (q === 2 ? 0.42 : 0.67) ||
-        Math.abs(advance - this.advance) > 31 ||
-        Math.hypot(this.plane[0] - x, this.plane[1] - z) > 750)
-    ) {
-      this.plane = [anchor(x), anchor(z), 1400, radius]
-      this.stamp = u.time
-      this.key = revision
-      this.advance = advance
-      gl.bindVertexArray(null)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.map, 0)
-      gl.disable(gl.DEPTH_TEST)
-      gl.viewport(0, 0, size, size)
-      const cu = Object.assign(this._castU, u)
-      cu.shadowPlane = this.plane
-      cu.shadowSteps = q === 2 ? 6 : 4
-      this.cast.use(cu)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        Math.hypot(this.plane[0] - x, this.plane[1] - z) > 4000
+      if (immediate) {
+        this.job = null
+        this._plane[0] = anchor(x)
+        this._plane[1] = anchor(z)
+        this._plane[2] = 1400
+        this._plane[3] = radius
+        this.plane = this._plane
+        this.stamp = u.time
+        this.key = revision
+        this.advance = advance
+        gl.activeTexture(gl.TEXTURE0 + 24)
+        gl.bindTexture(gl.TEXTURE_2D, null)
+        gl.bindVertexArray(null)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
+        gl.framebufferTexture2D(
+          gl.FRAMEBUFFER,
+          gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_2D,
+          this.maps[this.front],
+          0,
+        )
+        gl.disable(gl.DEPTH_TEST)
+        gl.disable(gl.SCISSOR_TEST)
+        gl.viewport(0, 0, size, size)
+        const cu = Object.assign(this._castU, u)
+        cu.shadowPlane = this._plane
+        cu.shadowSteps = steps
+        this.cast.use(cu)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      } else {
+        if (
+          !this.job &&
+          (age > (q === 2 ? 0.65 : 1.0) ||
+            Math.abs(advance - this.advance) > 45 ||
+            Math.hypot(this.plane[0] - x, this.plane[1] - z) > 750)
+        ) {
+          this._jobPlane[0] = anchor(x)
+          this._jobPlane[1] = anchor(z)
+          this._jobPlane[2] = 1400
+          this._jobPlane[3] = radius
+          this.job = { step: 0, stamp: u.time, key: revision, advance, steps }
+        }
+        if (this.job) {
+          const back = this.front ^ 1
+          const tex = this.maps[back]
+          const step = this.job.step
+          const y0 = (step * size) >> 2
+          const y1 = ((step + 1) * size) >> 2
+          gl.bindVertexArray(null)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+          gl.disable(gl.DEPTH_TEST)
+          gl.viewport(0, 0, size, size)
+          gl.enable(gl.SCISSOR_TEST)
+          gl.scissor(0, y0, size, y1 - y0)
+          const cu = Object.assign(this._castU, u)
+          cu.shadowPlane = this._jobPlane
+          cu.shadowSteps = this.job.steps
+          this.cast.use(cu)
+          gl.drawArrays(gl.TRIANGLES, 0, 3)
+          gl.disable(gl.SCISSOR_TEST)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+          this.job.step++
+          if (this.job.step >= 4) {
+            this.front = back
+            this._plane[0] = this._jobPlane[0]
+            this._plane[1] = this._jobPlane[1]
+            this._plane[2] = this._jobPlane[2]
+            this._plane[3] = this._jobPlane[3]
+            this.plane = this._plane
+            this.stamp = this.job.stamp
+            this.key = this.job.key
+            this.advance = this.job.advance
+            this.job = null
+          }
+        }
+      }
     }
+    gl.activeTexture(gl.TEXTURE0 + 24)
+    gl.bindTexture(gl.TEXTURE_2D, this.maps[this.front])
     gl.activeTexture(gl.TEXTURE0)
     u.shadowColumns = 24
     u.columnPlane = use ? this.plane : this._zeroPlane

@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.59** (Dezember 2026) senkt die Runway-3D-Textur-Fetches auf *Leistung*/Smartphones um **−78 %** (`9 → 2` in **`src/world/runway.js`**, inkl. Subpixel-Guards für alle Stufen), versieht **`src/world/forest.js`** mit **`lowPower`-Gates** und verlagert **`slider()`, `weather()`, `weatherDetails()`, `swissWeather()` und `weatherOptions()`** (~240 Zeilen) aus `src/ui/ui.js` in das lazy geladene **`src/ui/flight-dialogs.js`**.
+Trapanotto Flight Simulator **0.60** (Dezember 2026) ersetzt das synchrone Vollbild-Rendern in **`CloudShadow`** (`src/engine/cloud-shadow.js`) durch ein **4-Strip-Ping-Pong-Time-Slicing** (mit atomarem Textur-Swap & sofortigem Vollbild auf Kaltstart/Wetterwechsel/Teleport), senkt die *Hoch*-Wolken-Raymarch-Skala (`0.50 → 0.44`) und halbiert bis eliminiert damit Ruckler in bewölkten Szenen (**`CJ4 Jungfrau clouds 1`: `45 → 60 FPS`, `P99 47.8 → 22.9 ms`, `over33: 36 → 1`**, **`streaming-bench Hoch`: `P99 58.6 → 37.8 ms`, `over33_4: 38 → 8`**).
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.59 (Dezember 2026)
+## Stand der Version 0.60 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| 4-Strip Ping-Pong `CloudShadow` (`src/engine/cloud-shadow.js`, `tests/cloud-shadow.test.js`) | Doppelgepufferte Schatten-Textur (`maps[0..1]`), *Hoch*: `256×256` / `3` Steps (statt `320×320` / `4`), *Ultra*: `5` Steps (statt `6`). Kaltstart/Wetterwechsel/Teleport rendert sofort vollständig; laufende Updates laufen über 4 Scissor-Streifen mit atomarem `front`-Swap. |
+| *Hoch*-Wolken-Skala (`src/engine/sky-core.js`) | `[0.36, 0.44, 0.56][settings.quality]` (**−22.6 %** Wolken-Raymarch-Pixel auf *Hoch*; *Leistung* & *Ultra* unverändert). |
+| Gemessene GPU-Benchmarks (M4 Metal, vor → nach v0.60) | **`CJ4 Jungfrau clouds 1` (*Hoch*)**: `45 → 60 FPS`, P99 `47.8 → 22.9 ms`, `longest 158.3 → 36.4 ms`, `over33: 36 → 1`. **`CJ4 exterior 1` (*Hoch*)**: P99 `48.2 → 30.3 ms`, `over33: 42 → 2` (bei `1708×960`). **`CJ4 Jungfrau clouds 2` (*Ultra*)**: `40 → 43 FPS`, P95 `52.7 → 37.9 ms`, P99 `67.5 → 53.9 ms`, `over33: 57 → 34`. **`CJ4 exterior 0` (*Leistung*)**: `60 FPS`, P99 `20.1 → 18.6 ms`, `over33: 0`. **`streaming-bench Hoch`**: P99 `58.6 → 37.8 ms`, `over33_4: 38 → 8`. **`streaming-bench Ultra`**: `44 → 50 FPS`, P99 `81.0 → 61.3 ms`, `over33_4: 40 → 22`. Service Worker auf `trapanotto-v0.60.0`. |
+
+## Rückblick auf Version 0.59 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.59** (Dezember 2026) senkt die Runway-3D-Textur-Fetches auf *Leistung*/Smartphones um **−78 %** (`9 → 2` in **`src/world/runway.js`**, inkl. Subpixel-Guards für alle Stufen), versieht **`src/world/forest.js`** mit **`lowPower`-Gates** und verlagert **`slider()`, `weather()`, `weatherDetails()`, `swissWeather()` und `weatherOptions()`** (~240 Zeilen) aus `src/ui/ui.js` in das lazy geladene **`src/ui/flight-dialogs.js`**.
+
+### Übersicht Version 0.59
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

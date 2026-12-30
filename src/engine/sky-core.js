@@ -753,7 +753,7 @@ export class AtmosphereCore {
       uniforms.columnWind = this._defaultZero2
     }
     const scale =
-      [0.36, 0.5, 0.56][settings.quality] *
+      [0.36, 0.44, 0.56][settings.quality] *
       this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
