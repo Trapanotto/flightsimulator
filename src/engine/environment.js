@@ -138,6 +138,15 @@ export function balanceSky(pixels, base) {
   })
 }
 
+function packSky(sky, out) {
+  for (let i = 0; i < 6; i++) {
+    const c = sky[i]
+    out[i * 3] = c[0]
+    out[i * 3 + 1] = c[1]
+    out[i * 3 + 2] = c[2]
+  }
+  return out
+}
 export class Environment {
   /** @type {Float32Array | undefined} */
   pixels
@@ -157,6 +166,8 @@ export class Environment {
     this.sky = null
     this.lastReadback = -Infinity
     this.fenceAge = 0
+    this._skyFlat = new Float32Array(18)
+    this._faceTiles = []
   }
   allocate() {
     const gl = this.gl
@@ -208,12 +219,14 @@ export class Environment {
       this.power = 0
       this.key = null
       u.environmentPower = 0
-      u['skyCube[0]'] = base.flat()
+      u['skyCube[0]'] = packSky(base, this._skyFlat)
       return
     }
     const gl = this.gl
     if (!this.capture) this.allocate()
-    const far = this.eye && Math.hypot(...u.eye.map((v, i) => v - this.eye[i])) > 2500
+    const far =
+      this.eye &&
+      Math.hypot(u.eye[0] - this.eye[0], u.eye[1] - this.eye[1], u.eye[2] - this.eye[2]) > 2500
     const reset = this.key !== revision || !this.ready
     if (reset) {
       this.key = revision
@@ -232,12 +245,17 @@ export class Environment {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.bindVertexArray(null)
     const target = this.pixels ? balanceSky(this.pixels, base) : base
-    this.sky =
-      this.sky && !reset
-        ? this.sky.map((c, i) => c.map((v, k) => v + (target[i][k] - v) * 0.06))
-        : target
+    if (this.sky && !reset) {
+      for (let i = 0; i < 6; i++) {
+        const cur = this.sky[i]
+        const tgt = target[i]
+        cur[0] += (tgt[0] - cur[0]) * 0.06
+        cur[1] += (tgt[1] - cur[1]) * 0.06
+        cur[2] += (tgt[2] - cur[2]) * 0.06
+      }
+    } else this.sky = target
     u.environmentPower = 1
-    u['skyCube[0]'] = this.sky.flat()
+    u['skyCube[0]'] = packSky(this.sky, this._skyFlat)
   }
   advance(world, u, quality = 1) {
     if (this.step < 6) this.face(world, u, this.step)
@@ -289,14 +307,19 @@ export class Environment {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.DEPTH_TEST)
     const [x, y, z] = this.eye
-    const tiles = (world.casters ?? world.drawList).filter((t) => {
+    const source = world.casters ?? world.drawList
+    const tiles = this._faceTiles
+    tiles.length = 0
+    for (let i = 0; i < source.length; i++) {
+      const t = source[i]
       const r = Math.hypot(t.w, t.h) * 0.6 + 300
       const dx = t.x0 + t.w / 2 - x,
         dz = t.z0 + t.h / 2 - z,
         dy = (t.terrain?.high ?? 500) - y
-      return dx * forward[0] + dy * forward[1] + dz * forward[2] > Math.hypot(dx, dy, dz) * 0.5 - r
-    })
-    world.draw.call(Object.create(world, { drawList: { value: tiles } }), this.terrain, scene)
+      if (dx * forward[0] + dy * forward[1] + dz * forward[2] > Math.hypot(dx, dy, dz) * 0.5 - r)
+        tiles.push(t)
+    }
+    world.draw(this.terrain, scene, tiles)
     gl.disable(gl.DEPTH_TEST)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null)
     this.clouds.history.bind()

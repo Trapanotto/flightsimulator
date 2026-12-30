@@ -104,6 +104,8 @@ export class SunMaps {
       time: -Infinity,
       center: [0, 0, 0],
     }))
+    this._nearby = []
+    this._offset = new Float32Array(3)
   }
   update(world, buildings, cam, settings, sun, ground) {
     const gl = this.gl,
@@ -198,30 +200,45 @@ export class SunMaps {
           shader.use(args)
           shader.set('opacity', 1)
           const maxDist = i === 0 ? 1800 : i === 1 ? 6200 : 25000
+          const off = this._offset
           for (const tile of world.casters) {
             const dx = tile.x0 + tile.w * 0.5 - center[0],
               dz = tile.z0 + tile.h * 0.5 - center[2]
             if (Math.hypot(dx, dz) - tile.h * 0.65 > maxDist) continue
-            shader.set('offset', [tile.x0, 0, tile.z0])
+            off[0] = tile.x0
+            off[1] = 0
+            off[2] = tile.z0
+            shader.set('offset', off)
             tile.gpu.draw()
           }
           if (i < 2 && settings.buildings && buildings) {
-            shader.set('offset', [0, 0, 0])
+            off[0] = 0
+            off[1] = 0
+            off[2] = 0
+            shader.set('offset', off)
             const range = i === 0 ? 320 : 2120
             // Kiosks and garages are hardly taller than the terrain's offset.
             gl.polygonOffset(1, 2)
-            const nearby = [...buildings.structures()].filter(
-              (t) => Math.hypot(...sub(t.mid, center)) - t.radius < range,
-            )
+            const nearby = this._nearby
+            nearby.length = 0
+            for (const t of buildings.structures()) {
+              if (
+                t.reveal > 0.003 &&
+                Math.hypot(t.mid[0] - center[0], t.mid[1] - center[1], t.mid[2] - center[2]) -
+                  t.radius <
+                  range
+              )
+                nearby.push(t)
+            }
             for (const t of nearby)
-              if (!t.trees && t.reveal > 0.003) {
+              if (!t.trees) {
                 shader.set('opacity', t.reveal)
                 t.draw()
               }
             gl.disable(gl.POLYGON_OFFSET_FILL)
             this.trees.use(args)
             for (const t of nearby)
-              if (t.trees && t.reveal > 0.003) {
+              if (t.trees) {
                 this.trees.set('opacity', t.reveal)
                 t.cast()
               }

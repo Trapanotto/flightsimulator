@@ -489,7 +489,7 @@ export class World {
     }
     return null
   }
-  draw(shader, uniforms) {
+  draw(shader, uniforms, list = this.drawList) {
     const gl = this.gl
     shader.use(uniforms)
     let bound11 = null,
@@ -526,7 +526,7 @@ export class World {
     const now = performance.now()
     const puv = (this._parentUV ??= new Float32Array([0, 0, 1]))
     const tv = (this._tileVec ??= new Float32Array(4))
-    for (const t of this.drawList) {
+    for (const t of list) {
       // If imagery is late, select the closest available ancestor and
       // sample just this child's quadrant at any depth, also in reflections.
       let ancestor = t.parent

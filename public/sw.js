@@ -1,4 +1,4 @@
-const CACHE = 'trapanotto-v0.43.0'
+const CACHE = 'trapanotto-v0.44.0'
 const STATIC_EXT = /\.(?:js|css|wasm|woff2?|jpg|webp|svg|bin)$/
 
 self.addEventListener('install', () => {

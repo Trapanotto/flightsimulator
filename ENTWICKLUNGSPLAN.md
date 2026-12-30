@@ -1,10 +1,23 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.43** (Dezember 2026) eliminiert die letzten **per-Frame-Array-/Objekt-/`Map`-/`Set`-Allokationen** in **`CameraResponse`**, **`PhotoAtlas`** und **`Districts`** und erweitert **`tsconfig.strict.json` auf `41` strikt typgeprüfte Module**.
+Trapanotto Flight Simulator **0.44** (Dezember 2026) beseitigt die letzten **GC-Allokationen in `SunMaps` (`landlight.js`), `Environment` (`environment.js`) und `LakeMirror` (`mirror.js`)** — inkl. In-Place-`skyCube` (`Float32Array(18)` ohne `.flat()`), direktem `world.draw(..., list)` statt `Object.create()` pro Cubemap-Face und skalarem `dominantLake()`.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.43 (Dezember 2026)
+## Stand der Version 0.44 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Zero-GC `SunMaps` (`src/engine/landlight.js`) | Wiederverwendetes `_nearby`-Array (nur `reveal > 0.003` statt `[...buildings.structures()].filter(...)`), wiederverwendetes `_offset`-`Float32Array(3)` statt pro-Kachel-Arrays und direkte `Math.hypot()`-Distanz. |
+| Zero-GC `Environment` (`src/engine/environment.js`, `world.js`) | `packSky()` schreibt `6×3` Himmelsfarben in-place in `_skyFlat` (`Float32Array(18)`) ohne `.map()`/`.flat()` pro Frame; `_faceTiles` + optionaler 3. Parameter `list` an `World.draw(shader, uniforms, list)` ersetzen `Object.create()` pro Cubemap-Face; skalare `far`-Distanzprüfung. |
+| Zero-GC `LakeMirror` (`src/engine/mirror.js`) | Modulweites `lakeScore`-`Map` und skalare Vektorrechnung in `dominantLake()`, wiederverwendetes `_reflectionU` und `_viewport` in `render()`. Service Worker auf `trapanotto-v0.44.0`. |
+| Verifikation | `437/437` Tests, `format`/`lint`/`typecheck` (`41` strikte Module), `build` (`661 ms`), `ci-smoke` (`bytes: 85816, glError: 0`, `CI dist OK`), `camera-render.js` (alle 10 HDR-Szenen `err: 0`). |
+
+## Rückblick auf Version 0.43 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.43** (Dezember 2026) eliminiert die letzten **per-Frame-Array-/Objekt-/`Map`-/`Set`-Allokationen** in **`CameraResponse`**, **`PhotoAtlas`** und **`Districts`** und erweitert **`tsconfig.strict.json` auf `41` strikt typgeprüfte Module**.
+
+### Übersicht Version 0.43
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

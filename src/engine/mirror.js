@@ -5,21 +5,30 @@ import { dot, sub } from './math.js'
 
 // Select the main lake by approximate solid angle, not tile count. Smaller
 // lakes at other elevations retain the screen-space path.
+const lakeScore = new Map()
 export function dominantLake(tiles, cam, previous = null) {
-  const score = new Map()
+  lakeScore.clear()
   let best = 0,
     level = null
+  const cx = cam.pos[0],
+    cy = cam.pos[1],
+    cz = cam.pos[2]
+  const fx = cam.f[0],
+    fy = cam.f[1],
+    fz = cam.f[2]
   for (const { water, x0, z0, w, h } of tiles) {
-    if (!water?.level || cam.pos[1] < water.level - 0.5) continue
-    const rel = [x0 + w * 0.5 - cam.pos[0], water.level - cam.pos[1], z0 + h * 0.5 - cam.pos[2]]
+    if (!water?.level || cy < water.level - 0.5) continue
+    const rx = x0 + w * 0.5 - cx,
+      ry = water.level - cy,
+      rz = z0 + h * 0.5 - cz
     const r = Math.hypot(w, h) * 0.5,
-      d = Math.hypot(...rel)
-    if (d - r > 19700 || dot(rel, cam.f) + r < d * 0.49) continue
+      d = Math.hypot(rx, ry, rz)
+    if (d - r > 19700 || rx * fx + ry * fy + rz * fz + r < d * 0.49) continue
     // Avoid alternating planes when two lakes have nearly equal screen area.
     const priority = water.level === previous ? 1.12 : 1
     const importance = (w * h * water.fraction * priority) / (d * d + r * r * 0.38 + 100)
-    const area = (score.get(water.id) ?? 0) + importance
-    score.set(water.id, area)
+    const area = (lakeScore.get(water.id) ?? 0) + importance
+    lakeScore.set(water.id, area)
     if (area > best) {
       best = area
       level = water.level
@@ -44,6 +53,8 @@ export class LakeMirror {
     this.backdrop = backdrop
     this.clouds = new CloudPass(gl, full, primary.shader, primary.history.filter)
     this.revision = 0
+    this._reflectionU = {}
+    this._viewport = [0, 0]
     this.terrain = program(
       gl,
       groundVert,
@@ -165,18 +176,18 @@ export class LakeMirror {
         this.w = w
         this.h = h
       }
-      const reflection = {
-        ...u,
-        level,
-        eye,
-        view,
-        lens,
-        waterLine: level,
-        viewport: [w, h],
-        aerialObjects: 1,
-        frame: this.revision++ % 256,
-        steps: quality === 2 ? 36 : 26,
-      }
+      this._viewport[0] = w
+      this._viewport[1] = h
+      const reflection = /** @type {any} */ (Object.assign(this._reflectionU, u))
+      reflection.level = level
+      reflection.eye = eye
+      reflection.view = view
+      reflection.lens = lens
+      reflection.waterLine = level
+      reflection.viewport = this._viewport
+      reflection.aerialObjects = 1
+      reflection.frame = this.revision++ % 256
+      reflection.steps = quality === 2 ? 36 : 26
       // Terrain and windows need better resolution than soft cloud edges.
       this.clouds.render(reflection, Math.ceil(w * 0.68), Math.ceil(h * 0.68), revision + '/' + level)
       gl.viewport(0, 0, w, h)
