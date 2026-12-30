@@ -52,13 +52,21 @@ function attitude(c, t, app) {
   const ft = j.altitude(f.pos[1] * 3.28084),
     kt = f.airspeed * 1.94384
   const indicator = f.indicated * 1.94384
-  const sky = c.createLinearGradient(0, -183, 0, 0)
-  sky.addColorStop(0, '#062d76')
-  sky.addColorStop(0.66, '#1272c7')
-  sky.addColorStop(1, '#6abde4')
-  const earth = c.createLinearGradient(0, 0, 0, 186)
-  earth.addColorStop(0, '#9d693d')
-  earth.addColorStop(1, '#4a2d23')
+  let sky = c._cj4Sky
+  if (!sky) {
+    sky = c.createLinearGradient(0, -183, 0, 0)
+    sky.addColorStop(0, '#062d76')
+    sky.addColorStop(0.66, '#1272c7')
+    sky.addColorStop(1, '#6abde4')
+    c._cj4Sky = sky
+  }
+  let earth = c._cj4Earth
+  if (!earth) {
+    earth = c.createLinearGradient(0, 0, 0, 186)
+    earth.addColorStop(0, '#9d693d')
+    earth.addColorStop(1, '#4a2d23')
+    c._cj4Earth = earth
+  }
   c.save()
   c.translate(x, y)
   c.rotate(-f.roll)
@@ -666,17 +674,33 @@ function controls(t, app, hover) {
 export class CitationDisplay {
   constructor(tools) {
     this.canvas = document.createElement('canvas')
-    this.canvas.width = width * 2
-    this.canvas.height = height * 2
     this.base = /** @type {HTMLCanvasElement} */ (this.canvas.cloneNode())
     this.c = this.canvas.getContext('2d', { alpha: false })
     this.t = tools(this.c)
-    this.c.scale(2, 2)
-    const c = this.base.getContext('2d', { alpha: false })
-    c.scale(2, 2)
-    plate(c, tools(c))
+    this.tools = tools
+    this.scale = 0
+  }
+  resize(scale) {
+    if (this.scale === scale) return
+    this.scale = scale
+    const w = Math.round(width * scale),
+      h = Math.round(height * scale)
+    this.canvas.width = w
+    this.canvas.height = h
+    this.base.width = w
+    this.base.height = h
+    this.c.setTransform(scale, 0, 0, scale, 0, 0)
+    const cc = /** @type {any} */ (this.c)
+    cc._cj4Sky = null
+    cc._cj4Earth = null
+    const bc = this.base.getContext('2d', { alpha: false })
+    bc.setTransform(scale, 0, 0, scale, 0, 0)
+    plate(bc, this.tools(bc))
   }
   update(app, hover) {
+    const q = app.settings?.quality ?? 1
+    const scale = !q || app.settings?.touch ? 1 : 2
+    this.resize(scale)
     const c = this.c,
       t = this.t,
       s = app.flight.systems,

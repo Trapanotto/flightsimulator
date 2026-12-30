@@ -1,6 +1,5 @@
 import { program } from './gl.js'
 import { speciesGLSL } from '../world/forest-species.js'
-import { add, mul, cross, norm, dot, sub } from './math.js'
 
 const shadowFragment = `
 uniform float opacity;
@@ -102,53 +101,96 @@ export class SunMaps {
       grid: null,
       hour: -1,
       time: -Infinity,
-      center: [0, 0, 0],
+      center: new Float32Array(3),
     }))
     this._nearby = []
     this._offset = new Float32Array(3)
+    this._sunBasis = new Float32Array(9)
+    this._areas = new Float32Array(3)
+    this._result = {
+      microSun: 29,
+      nearSun: 14,
+      farSun: 15,
+      sunBasis: this._sunBasis,
+      areas: this._areas,
+      shadowPass: 0,
+      focusM: this.maps[0].center,
+      focusA: this.maps[1].center,
+      focusB: this.maps[2].center,
+    }
+    this._args = { shadowOrigin: this.maps[0].center, inverseWidth: 1, sunBasis: this._sunBasis }
   }
   update(world, buildings, cam, settings, sun, ground) {
     const gl = this.gl,
       quality = settings.quality
-    const right = norm(cross([0, 1, 0], sun)),
-      up = cross(sun, right)
-    const sunBasis = [right[0], up[0], sun[0], right[1], up[1], sun[1], right[2], up[2], sun[2]]
-    const useMicro = quality > 0 && cam.pos[1] - ground < 180
-    const areas = [useMicro ? 65 : 0.001, quality === 2 ? 940 : 810, 13200]
+    const sx = sun[0],
+      sy = sun[1],
+      sz = sun[2]
+    // right = norm(cross([0,1,0], sun)) = norm([sz, 0, -sx])
+    const rInv = 1 / (Math.hypot(sz, sx) || 1)
+    const rx = sz * rInv,
+      ry = 0,
+      rz = -sx * rInv
+    // up = cross(sun, right)
+    const ux = sy * rz - sz * ry,
+      uy = sz * rx - sx * rz,
+      uz = sx * ry - sy * rx
+    const sunBasis = this._sunBasis
+    sunBasis[0] = rx
+    sunBasis[1] = ux
+    sunBasis[2] = sx
+    sunBasis[3] = ry
+    sunBasis[4] = uy
+    sunBasis[5] = sy
+    sunBasis[6] = rz
+    sunBasis[7] = uz
+    sunBasis[8] = sz
+    const agl = cam.pos[1] - ground
+    const useMicro = quality > 0 && agl < 180
+    const areas = this._areas
+    areas[0] = useMicro ? 65 : 0.001
+    areas[1] = quality === 2 ? 940 : 810
+    areas[2] = 13200
     const now = performance.now()
-    const result = {
-      microSun: 29,
-      nearSun: 14,
-      farSun: 15,
-      sunBasis,
-      areas,
-      shadowPass: +!!quality,
-    }
+    const result = this._result
+    result.shadowPass = +!!quality
     let rebuiltNonForced = false
     for (let i = 0; i < 3; i++) {
       const map = this.maps[i],
         radius = areas[i]
       if (i === 0 && !useMicro && map.size > 0) {
+        if (map.size > 1 && agl > 260) {
+          gl.activeTexture(gl.TEXTURE0 + map.unit)
+          gl.bindTexture(gl.TEXTURE_2D, map.tex)
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.DEPTH_COMPONENT24,
+            1,
+            1,
+            0,
+            gl.DEPTH_COMPONENT,
+            gl.UNSIGNED_INT,
+            null,
+          )
+          map.size = 1
+        }
         result.focusM = map.center
         continue
       }
       const size = !quality ? 1 : i === 0 ? (quality === 2 ? 1536 : 1024) : quality === 2 ? 2048 : 1280
       const gap = (2 * radius) / size
       const axis = cam.f
-      const focus =
-        i === 0
-          ? [
-              cam.pos[0] + axis[0] * radius * 0.25,
-              ground + Math.min(45, cam.pos[1] - ground),
-              cam.pos[2] + axis[2] * radius * 0.25,
-            ]
-          : [
-              cam.pos[0] + axis[0] * radius * 0.23,
-              ground + Math.min(310, cam.pos[1] - ground),
-              cam.pos[2] + axis[2] * radius * 0.23,
-            ]
-      const snap = (b) => mul(b, Math.round(dot(focus, b) / gap) * gap)
-      const center = add(snap(right), add(snap(up), snap(sun)))
+      const fDist = i === 0 ? radius * 0.25 : radius * 0.23
+      const fx = cam.pos[0] + axis[0] * fDist
+      const fy = ground + Math.min(i === 0 ? 45 : 310, agl)
+      const fz = cam.pos[2] + axis[2] * fDist
+      const sr = Math.round((fx * rx + fy * ry + fz * rz) / gap) * gap
+      const su = Math.round((fx * ux + fy * uy + fz * uz) / gap) * gap
+      const ss = Math.round((fx * sx + fy * sy + fz * sz) / gap) * gap
+      const cx = rx * sr + ux * su + sx * ss
+      const cy = ry * sr + uy * su + sy * ss
+      const cz = rz * sr + uz * su + sz * ss
       gl.activeTexture(gl.TEXTURE0 + map.unit)
       gl.bindTexture(gl.TEXTURE_2D, map.tex)
       const resize = map.size !== size
@@ -161,7 +203,8 @@ export class SunMaps {
       const stale =
         forced ||
         now - map.time > interval ||
-        Math.hypot(...sub(center, map.center)) > radius * (i === 0 ? 0.14 : 0.097)
+        Math.hypot(cx - map.center[0], cy - map.center[1], cz - map.center[2]) >
+          radius * (i === 0 ? 0.14 : 0.097)
       // Stagger non-forced shadow cascade rebuilds to at most 1 per frame to avoid double spikes.
       const needs = forced || (stale && !rebuiltNonForced)
       if (needs) {
@@ -188,12 +231,20 @@ export class SunMaps {
           gl.drawBuffers([gl.NONE])
           gl.readBuffer(gl.NONE)
         }
-        Object.assign(map, { center, grid: world.grid, size, time: now, hour: settings.hour })
+        map.center[0] = cx
+        map.center[1] = cy
+        map.center[2] = cz
+        map.grid = world.grid
+        map.size = size
+        map.time = now
+        map.hour = settings.hour
         gl.enable(gl.DEPTH_TEST)
         gl.viewport(0, 0, size, size)
         gl.clear(gl.DEPTH_BUFFER_BIT)
         if (quality) {
-          const args = { shadowOrigin: center, inverseWidth: 1 / radius, sunBasis }
+          const args = this._args
+          args.shadowOrigin = map.center
+          args.inverseWidth = 1 / radius
           gl.enable(gl.POLYGON_OFFSET_FILL)
           gl.polygonOffset(1.84, 3)
           const shader = this.staticMesh
@@ -202,8 +253,8 @@ export class SunMaps {
           const maxDist = i === 0 ? 1800 : i === 1 ? 6200 : 25000
           const off = this._offset
           for (const tile of world.casters) {
-            const dx = tile.x0 + tile.w * 0.5 - center[0],
-              dz = tile.z0 + tile.h * 0.5 - center[2]
+            const dx = tile.x0 + tile.w * 0.5 - cx,
+              dz = tile.z0 + tile.h * 0.5 - cz
             if (Math.hypot(dx, dz) - tile.h * 0.65 > maxDist) continue
             off[0] = tile.x0
             off[1] = 0
@@ -224,9 +275,7 @@ export class SunMaps {
             for (const t of buildings.structures()) {
               if (
                 t.reveal > 0.003 &&
-                Math.hypot(t.mid[0] - center[0], t.mid[1] - center[1], t.mid[2] - center[2]) -
-                  t.radius <
-                  range
+                Math.hypot(t.mid[0] - cx, t.mid[1] - cy, t.mid[2] - cz) - t.radius < range
               )
                 nearby.push(t)
             }

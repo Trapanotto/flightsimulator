@@ -42,14 +42,18 @@ export function groundSeeds(t, strip, x0, z0, radius) {
     const dx = (by * cz - bz * cy) / area,
       dz = (bx * cy - by * cx) / area
     if (dx * dx + dz * dz > 2.1) continue
-    for (let iz = zMin; iz < zMax; iz++)
+    const r1 = (radius + 1) * (radius + 1)
+    for (let iz = zMin; iz < zMax; iz++) {
+      const dz0 = iz - z0,
+        dz2 = dz0 * dz0
       for (let ix = xMin; ix < xMax; ix++) {
-        const near = (ix - x0) ** 2 + (iz - z0) ** 2 < 22 ** 2
-        const d2 = (ix - x0) ** 2 + (iz - z0) ** 2
-        if (!near && d2 > (radius + 1) ** 2) continue
+        const dx0 = ix - x0,
+          d2 = dx0 * dx0 + dz2
+        const near = d2 < 484
+        if (!near && d2 > r1) continue
         // Every fourth tuft is enough in the distance. The shader has faded
         // the others out before they are dropped here.
-        if (d2 > 60 ** 2 && (ix & 1 || iz & 1)) continue
+        if (d2 > 3600 && (ix & 1 || iz & 1)) continue
         for (let k = 0; k < (near ? 4 : 1); k++) {
           const corner = k ^ (hash(ix, iz) & 3)
           const seed = hash(ix * 2 + (corner & 1), iz * 2 + (corner >> 1))
@@ -71,6 +75,7 @@ export function groundSeeds(t, strip, x0, z0, radius) {
           result.push(x, v[a + 1] + by * u + cy * w, z, (seed >>> 16) / 65536 + (k ? 1 : 0), dx, dz)
         }
       }
+    }
   }
   return new Float32Array(result)
 }

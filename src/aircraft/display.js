@@ -75,12 +75,20 @@ function flightDisplay(c, f, settings, route) {
   c.translate(cx, cy)
   c.rotate(-f.roll)
   c.translate(0, f.pitch * 335)
-  const air = c.createLinearGradient(0, -159, 0, 0)
-  air.addColorStop(0, '#114997')
-  air.addColorStop(1, '#299ee3')
-  const earth = c.createLinearGradient(0, 0, 0, 180)
-  earth.addColorStop(0, '#ae7134')
-  earth.addColorStop(1, '#543015')
+  let air = c._fdAir
+  if (!air) {
+    air = c.createLinearGradient(0, -159, 0, 0)
+    air.addColorStop(0, '#114997')
+    air.addColorStop(1, '#299ee3')
+    c._fdAir = air
+  }
+  let earth = c._fdEarth
+  if (!earth) {
+    earth = c.createLinearGradient(0, 0, 0, 180)
+    earth.addColorStop(0, '#ae7134')
+    earth.addColorStop(1, '#543015')
+    c._fdEarth = earth
+  }
   rect(-600, -800, 1200, 800, 0, air)
   rect(-600, 0, 1200, 800, 0, earth)
   line(-600, 0, 600, 0, W, 2.4)

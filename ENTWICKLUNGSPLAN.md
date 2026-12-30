@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.60** (Dezember 2026) ersetzt das synchrone Vollbild-Rendern in **`CloudShadow`** (`src/engine/cloud-shadow.js`) durch ein **4-Strip-Ping-Pong-Time-Slicing** (mit atomarem Textur-Swap & sofortigem Vollbild auf Kaltstart/Wetterwechsel/Teleport), senkt die *Hoch*-Wolken-Raymarch-Skala (`0.50 → 0.44`) und halbiert bis eliminiert damit Ruckler in bewölkten Szenen (**`CJ4 Jungfrau clouds 1`: `45 → 60 FPS`, `P99 47.8 → 22.9 ms`, `over33: 36 → 1`**, **`streaming-bench Hoch`: `P99 58.6 → 37.8 ms`, `over33_4: 38 → 8`**).
+Trapanotto Flight Simulator **0.61** (Dezember 2026) skaliert das **`CitationDisplay`** adaptiv auf *Leistung*/Touch (`1480×446`, **−75 % RAM & Textur-Upload**, Desktop bleibt `2960×892`), cached Horizont-Gradienten in **`cj4-display.js`** & **`display.js`**, verzichtet in **`Cockpit.refresh()`** auf *Leistung* auf `generateMipmap`, baut **`SunMaps.update()`** in `landlight.js` **Zero-GC** um (inkl. **`microSun`-VRAM-Release** `4–9 MB` im Reiseflug) und strafft die innere **`groundSeeds()`**-Schleife.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.60 (Dezember 2026)
+## Stand der Version 0.61 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Adaptives CJ4-Display & Gradient-Cache (`src/aircraft/cj4-display.js`, `display.js`) | `CitationDisplay.resize(scale)`: `1×` (`1480×446`, **−75 % RAM/Upload/Draw**) auf *Leistung*/Touch, `2×` (`2960×892`) auf Desktop (*Hoch*/*Ultra*, kompatibel mit `cj4-cockpit.js`). Statische Horizont-Gradienten (`sky`/`earth`, `air`/`earth`) pro Context gecacht. |
+| Cockpit Zero-Mipmap auf *Leistung* (`src/aircraft/cockpit.js`) | `texMipmapped`-Toggle schaltet auf `q === 0` auf `gl.LINEAR` um und überspringt `generateMipmap` (`10–12×/s` gespart). |
+| Zero-GC `SunMaps` & `microSun`-VRAM-Release (`src/engine/landlight.js`) | Skalare `sunBasis`/`focus`/`snap`-Mathematik (ohne `add`/`mul`/`cross`/`norm`/`dot`/`sub`-Allokationen), wiederverwendete `_result`/`_args`/`center`-`Float32Array`s. Hysterese (`agl > 260 m`) schrumpft `microSun` auf `1×1` (**4–9 MB VRAM** im Reiseflug). `ground-cover.js`: straffere `groundSeeds()`-Schleife. Service Worker auf `trapanotto-v0.61.0`. |
+
+## Rückblick auf Version 0.60 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.60** (Dezember 2026) ersetzt das synchrone Vollbild-Rendern in **`CloudShadow`** (`src/engine/cloud-shadow.js`) durch ein **4-Strip-Ping-Pong-Time-Slicing** (mit atomarem Textur-Swap & sofortigem Vollbild auf Kaltstart/Wetterwechsel/Teleport), senkt die *Hoch*-Wolken-Raymarch-Skala (`0.50 → 0.44`) und halbiert bis eliminiert damit Ruckler in bewölkten Szenen (**`CJ4 Jungfrau clouds 1`: `45 → 60 FPS`, `P99 47.8 → 22.9 ms`, `over33: 36 → 1`**, **`streaming-bench Hoch`: `P99 58.6 → 37.8 ms`, `over33_4: 38 → 8`**).
+
+### Übersicht Version 0.60
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

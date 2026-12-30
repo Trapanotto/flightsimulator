@@ -491,6 +491,7 @@ export class Cockpit {
     this.tex = texture(gl, this.display.canvas)
     this.texWidth = panelWidth
     this.texHeight = panelHeight
+    this.texMipmapped = true
     /** @type {any} */
     this.model = null
     /** @type {any} */
@@ -671,9 +672,18 @@ export class Cockpit {
         this.texWidth = canvas.width
         this.texHeight = canvas.height
       } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      this.hasFrame = true
       const q = app.settings?.quality ?? 1
+      const wantMip = q > 0
+      if (wantMip !== this.texMipmapped) {
+        gl.texParameteri(
+          gl.TEXTURE_2D,
+          gl.TEXTURE_MIN_FILTER,
+          wantMip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
+        )
+        this.texMipmapped = wantMip
+      }
+      if (wantMip) gl.generateMipmap(gl.TEXTURE_2D)
+      this.hasFrame = true
       const hz =
         q === 0
           ? app.flight.systems.tbm
