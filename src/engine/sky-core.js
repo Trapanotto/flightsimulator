@@ -87,6 +87,7 @@ const groundFrag =
   materialGLSL +
   landscapeGLSL +
   materialsGLSL +
+  'uniform float lowPower;\n' +
   runwayShader +
   townsGLSL +
   groundLightGLSL +
@@ -96,7 +97,6 @@ uniform vec2 viewport;
 uniform vec3 parentUV;
 uniform float detailMix;
 uniform float reflectionPass;
-uniform float lowPower;
 in vec2 uv;
 in vec3 vpos,N;
 out vec4 frag;

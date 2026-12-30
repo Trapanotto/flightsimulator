@@ -240,7 +240,7 @@ in float layer,depthShade;
 in vec3 cardX,cardY;
 flat in float kind,pixels,detail,larch,seedOut,leafLayer;
 uniform highp sampler2DArray foliageTex;
-uniform float incident,reveal,urbanRange;
+uniform float incident,reveal,urbanRange,lowPower;
 out vec4 frag;
 void main(){
   float dist=length(p);
@@ -262,7 +262,7 @@ void main(){
   if(kind>3.5){
     float bark=detail>.01?noise3(localPos*vec3(22.,1.86,22.)):.5;
     occlusion*=.55+.7*bark;
-    if(dist<86.){
+    if(lowPower<.5&&dist<86.){
       float groove=noise3(localPos*vec3(42.,3.1,42.)+.57*bark);
       float barkScale=1.-smoothstep(34.,86.,dist);
       occlusion*=1.+barkScale*((groove-.5)*.72-.28*(1.-smoothstep(.064,.149,abs(bark-.36))));
@@ -281,7 +281,7 @@ void main(){
     }
     if(coarse>.001&&leafLayer>1.5){
       float mass=noise3(localPos*vec3(.17,.23,.17)+3.)-.5;
-      float bough=noise3(localPos*vec3(.36,.45,.36)+11.)-.5;
+      float bough=lowPower<.5?noise3(localPos*vec3(.36,.45,.36)+11.)-.5:0.;
       float relief=coarse*(mass+.75*bough*smoothstep(8.,22.,pixels));
       // Gaps between the limbs open the outline and lie in shade.
       float edge=1.-abs(dot(p/dist,n));
@@ -302,10 +302,10 @@ void main(){
       // Broadleaf crowns also show the shade between their limbs.
       float leafy=step(1.5,leafLayer);
       float clump=noise3(localPos*vec3(.52,.74,.52));
-      float limb=leafy*(noise3(localPos*vec3(.27,.33,.27)+7.)-.5);
+      float limb=lowPower<.5?leafy*(noise3(localPos*vec3(.27,.33,.27)+7.)-.5):0.;
       // Side views of the same leaf sprays give the closed shell its texture.
-      float leaf=.5+.95*(.5*(texture(foliageTex,vec3(localPos.xy*.15,leafLayer)).r+
-        texture(foliageTex,vec3(localPos.zy*.15,leafLayer)).r)-.42);
+      float leaf=lowPower<.5?.5+.95*(.5*(texture(foliageTex,vec3(localPos.xy*.15,leafLayer)).r+
+        texture(foliageTex,vec3(localPos.zy*.15,leafLayer)).r)-.42):.5+.95*(texture(foliageTex,vec3(localPos.xy*.15,leafLayer)).r-.42);
       // Break up the outline of the distant shell. The core behind nearby
       // foliage stays closed.
       float rim=1.-smoothstep(.06,.62,abs(dot(p/dist,n)));
@@ -321,7 +321,7 @@ void main(){
     float leafy=step(1.5,leafLayer);
     float cover=leaves.a+mix(.2,.04,leafy)*(1.-smoothstep(120.,900.,pixels));
     // From afar the gaps between sprays remain visible, single leaves do not.
-    float clump=leafy*medium*(noise3(localPos*vec3(1.15,1.4,1.15))-.5);
+    float clump=lowPower<.5?leafy*medium*(noise3(localPos*vec3(1.15,1.4,1.15))-.5):0.;
     cover+=.34*clump;
     if(cover<.42)discard;
     alpha*=smoothstep(.3,.62,cover);

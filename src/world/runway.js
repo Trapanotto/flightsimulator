@@ -74,16 +74,17 @@ vec3 runwaySurface(vec3 original,vec3 p,float dist,vec3 rd,float shadow){
   float span=max(across,forward);
   float coarse=(noise3(vec3(coord*.092,1.3))-.5)*(1.-smoothstep(6.,20.,span));
   float wear=mix(noise3(vec3(coord*vec2(1.7,.019),7.6)),.5,smoothstep(.65,2.,max(across*1.7,forward*.019)));
-  float grain=(noise3(vec3(coord*49.,3.))-.5)*(1.-smoothstep(.013,.043,span));
-  float fines=(noise3(vec3(coord*13.,9.))-.5)*(1.-smoothstep(.052,.158,span));
-  float mottling=(noise3(vec3(coord*vec2(6.1,2.6),14.))-.5)*(1.-smoothstep(.65,2.,max(across*6.1,forward*2.6)));
+  float grain=lowPower<.5&&span<.043?(noise3(vec3(coord*49.,3.))-.5)*(1.-smoothstep(.013,.043,span)):0.;
+  float fines=lowPower<.5&&span<.158?(noise3(vec3(coord*13.,9.))-.5)*(1.-smoothstep(.052,.158,span)):0.;
+  float mSpan=max(across*6.1,forward*2.6);
+  float mottling=lowPower<.5&&mSpan<2.?(noise3(vec3(coord*vec2(6.1,2.6),14.))-.5)*(1.-smoothstep(.65,2.,mSpan)):0.;
   // Single stones and bitumen, one tone per cell, up to a size of two pixels.
   vec2 oblique=mat2(.819,.574,-.574,.819)*coord;
   float stones=(hash(floor(oblique*26.))-.5)*(1.-smoothstep(.022,.06,span))+
     (hash(floor(oblique.yx*15.7+.37))-.5)*.55*(1.-smoothstep(.035,.09,span));
   // Bitumen-filled cracks wander through older sections of the surface.
   float seal=0.,repair=0.;
-  if(medium>.01){
+  if(lowPower<.5&&medium>.01){
     vec2 bent=coord*.21+.9*vec2(noise3(vec3(coord*.33,21.)),noise3(vec3(coord*.33,34.)));
     float vein=abs(noise3(vec3(bent,5.))-.5);
     float aged=smoothstep(.5,.66,noise3(vec3(coord*.019,77.)));

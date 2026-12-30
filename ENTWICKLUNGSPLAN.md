@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.58** (Dezember 2026) lagert **503 Zeilen** reine Flug- und Dialog-CSS in **`src/ui/flight.css`** aus (lazy geladen mit `flight-dialogs.js`, `loadFlightScene()` und `weather()`/`swissWeather()`), versieht den Stadt-Fragment-Shader (**`src/world/facades.js`**) mit **`lowPower`-Gates** (Dächer, Parallax-Innenräume, Putz-/Normal-Relief) und macht **`src/world/footprints.js`** im District-Worker deutlich allokationsärmer.
+Trapanotto Flight Simulator **0.59** (Dezember 2026) senkt die Runway-3D-Textur-Fetches auf *Leistung*/Smartphones um **−78 %** (`9 → 2` in **`src/world/runway.js`**, inkl. Subpixel-Guards für alle Stufen), versieht **`src/world/forest.js`** mit **`lowPower`-Gates** und verlagert **`slider()`, `weather()`, `weatherDetails()`, `swissWeather()` und `weatherOptions()`** (~240 Zeilen) aus `src/ui/ui.js` in das lazy geladene **`src/ui/flight-dialogs.js`**.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.58 (Dezember 2026)
+## Stand der Version 0.59 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Runway-Shader `lowPower` & Subpixel-Guards (`src/world/runway.js`) | `grain`, `fines` und `mottling` werden nur noch unter `lowPower < .5` und sichtbarem Footprint (`span`) gesampelt; Bitumen-Risse/Flicken (`medium`) ebenfalls unter `lowPower < .5`. **−78 %** Runway-3D-Fetches auf Mobilgeräten bei unverändert scharfen Markierungen, Pfützen & Lichtern. |
+| Forest-Shader `lowPower`-Gates (`src/world/forest.js`) | `uniform float lowPower` überspringt feine Rindenrillen (`dist < 86`), sekundäres Ast-/Laub-3D-Noise (`bough`, `limb`, `clump`) und halbiert Closed-Shell-Blatt-Samples auf *Leistung*/Smartphones (*Hoch*/*Ultra* unverändert). |
+| Wetter-Dialoge lazy (`src/ui/ui.js`, `src/ui/flight-dialogs.js`) | ~240 Zeilen (`slider`, `weather`, `weatherDetails`, `swissWeather`, `weatherOptions`) in lazy `flight-dialogs.js` verschoben; `loadFlightCss` entfernt (bereits statisch in `flight-dialogs.js`). `MOBILE_DIST_V59`: **`28` Reqs, `290.3 KB raw`, `191.9 KB gz`** (`main-*.js`: `59.98 KB raw / 22.93 KB gz`). Service Worker auf `trapanotto-v0.59.0`. |
+
+## Rückblick auf Version 0.58 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.58** (Dezember 2026) lagert **503 Zeilen** reine Flug- und Dialog-CSS in **`src/ui/flight.css`** aus (lazy geladen mit `flight-dialogs.js`, `loadFlightScene()` und `weather()`/`swissWeather()`), versieht den Stadt-Fragment-Shader (**`src/world/facades.js`**) mit **`lowPower`-Gates** (Dächer, Parallax-Innenräume, Putz-/Normal-Relief) und macht **`src/world/footprints.js`** im District-Worker deutlich allokationsärmer.
+
+### Übersicht Version 0.58
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |
