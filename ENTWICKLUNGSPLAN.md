@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.47** (Dezember 2026) verschiebt **`Flight`**, **`AircraftSystems`** (`systems.js` + alle 9 Flugzeug-Avionikmodule), **`aerobatics.js`/`rigid-flight.js`** und **`failures.js`** aus dem mobilen Initial-Startpfad: **erstmals unter 500 KB raw und unter 70 KB JS gzip** (**`491 KB raw / 365 KB gz`**, **`js: 69 KB gz`**, `41` Requests).
+Trapanotto Flight Simulator **0.48** (Dezember 2026) drückt den mobilen Initial-Transfer auf **`442 KB raw / 324 KB gzip`** (**`33` Requests**, **`js: 60 KB gz`** — **−40 % JS gzip seit v0.39** und **−96.5 % seit vor v0.18!**): `runway-data.js` extrahiert, `inspection.js`/`undercarriage.js` & `traffic.js` lazy-loaded, `keyMap` nach `controls-help.js` verlegt und Off-Screen-Wetter-WebPs per `IntersectionObserver` verzögert.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.47 (Dezember 2026)
+## Stand der Version 0.48 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mobiler Initial-Transfer (`390×844` Produktion) | **`442 KB raw / 324 KB gz`** (`33` Requests statt `41`; `html: 2 KB gz`, `css: 10 KB gz`, `woff2: 70 KB`, **`js: 60 KB gz`** statt `69 KB gz`, **`webp: 181 KB` / `10` reqs** statt `212 KB / 17 reqs`). Statischer `main-*.js`-Graph: **`150.09 → 132.37 KB raw`** / **`64.31 → 55.33 KB gz`** (**−42.0 % seit v0.46**). |
+| Lazy `runwayShader`, `undercarriage`, `inspection` & `Traffic` | `src/world/runway-data.js` (striktes TS → **`59` strikte Module**) liefert `runway()`/`landingReport()` ohne Shader-Code (re-exportiert aus `runway.js`). `inspection.js` (und damit `undercarriage.js`) wird erst beim Aktivieren der Detailkamera geladen. `traffic.js` lädt erst in `loadFlightScene()` hinter einem leichten Proxy. |
+| `keyMap` & Wetter-Thumbnails (`src/ui/controls-help.js`, `src/ui/flight-menu.js`) | `keyMap` in das lazy-geladene `controls-help.js` verschoben. Nicht sichtbare Wetter-WebPs (`weather/*.webp`) werden per `IntersectionObserver` (`rootMargin: '120px'`) erst kurz vor dem Scrollen geladen. Service Worker auf `trapanotto-v0.48.0`. |
+
+## Rückblick auf Version 0.47 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.47** (Dezember 2026) verschiebt **`Flight`**, **`AircraftSystems`** (`systems.js` + alle 9 Flugzeug-Avionikmodule), **`aerobatics.js`/`rigid-flight.js`** und **`failures.js`** aus dem mobilen Initial-Startpfad: **erstmals unter 500 KB raw und unter 70 KB JS gzip** (**`491 KB raw / 365 KB gz`**, **`js: 69 KB gz`**, `41` Requests).
+
+### Übersicht Version 0.47
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

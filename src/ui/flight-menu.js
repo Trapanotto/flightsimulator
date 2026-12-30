@@ -2,70 +2,6 @@ import { fleet, weatherNames } from '../flight/data.js'
 import { normal } from '../flight/departures.js'
 import { icon } from './icons.js'
 
-export const keyMap = {
-  Touchscreen: [
-    ['Knüppel', 'Rechts unten · fliegen, am Boden lenken, zu Fuss gehen'],
-    ['Schub', 'Hebel links nach oben oder unten schieben'],
-    ['◀ ▶', 'Seitenruder halten'],
-    ['Ziehen', 'Auf der Landschaft umsehen'],
-    ['Spreizen', 'Mit zwei Fingern zoomen'],
-    ['Mehr', 'Checkliste, Karte, Flughelfer, Parkbremse, Licht und Trimmung'],
-    ['Bedienung', 'Tasten aus- und einblenden'],
-  ],
-  'Fliegen & Rollen': [
-    ['W S', 'Schub oder Kollektiv erhöhen / senken'],
-    ['↑ ↓', 'Nase senken / heben'],
-    ['← →', 'Links / rechts rollen · im manuellen Flug zum Ausleiten gegensteuern'],
-    ['A D', 'Seitenruder oder am Boden lenken'],
-    ['Q E', 'Trimmung senken / heben'],
-    ['B', 'Bremsen halten'],
-    ['Shift B', 'Mit gelöster Parkbremse zurückschieben'],
-    ['G F', 'Fahrwerk / Klappenstufe'],
-    ['L', 'Flughelfer umschalten · MAN manuell / STAB automatische Stabilisierung'],
-    ['Ziehen', 'Mit linker Maustaste fliegen oder lenken'],
-  ],
-  'Kamera & Anzeigen': [
-    ['C H', 'Kamera / Anzeigen wechseln'],
-    ['Rechts', 'Mit rechter Maustaste umsehen'],
-    ['Mausrad', 'Kamera zoomen · über Drehknöpfen den Wert ändern'],
-    ['Shift Ziehen', 'Sitz verschieben · R zentriert'],
-    ['F7', 'Filmkamera ein- und ausschalten'],
-    ['N', 'Detailkameras an der Maschine · C zurück'],
-    ['T', 'Begleitkamera mit Blick auf Kondensstreifen'],
-    ['M', 'Navigationskarte'],
-    ['Shift M', 'Minimap ein- oder ausblenden'],
-    ['F8', 'Ladezustand von Piste und Umgebung'],
-  ],
-  'Cockpit & Navigation': [
-    ['1 2 3 4', 'Batterie, Kraftstoff, Motor, Avionik'],
-    ['5 6 7 8', 'Position, Landelicht, Panellicht, Parkbremse'],
-    ['0', 'Bordnavigation öffnen / schliessen'],
-    ['V K', 'Instrumentenansicht / Checkliste'],
-    ['Shift V', 'TBM und Citation · Mittelkonsole und Leistungshebel'],
-    ['F9', 'Scheibenwischer · A320, King Air und H125'],
-    ['F6', 'Turmfunk / ATIS und Verkehrsmeldung abrufen'],
-    ['Y', 'Streckenkarte bei aktivem Flugplan'],
-    ['J', 'Hinweise zur Platzrunde ein / aus'],
-    ['Z', 'Platzrunde · Rollhilfe bis zum nächsten Halt'],
-  ],
-  'Kabine & Absprung': [
-    ['I', 'Kabine betreten / zum Pilotensitz zurück'],
-    ['U', 'Am Boden aussteigen / einsteigen'],
-    ['Shift U', 'Im Stand abstellen und aussteigen'],
-    ['E', 'Beim Rundgang die Tür öffnen · TBM und Skyhawk'],
-    ['W A S D', 'Gehen / Fallschirm steuern'],
-    ['X', 'Aus dem fliegenden Flugzeug abspringen'],
-    ['Leertaste', 'Fallschirm öffnen'],
-  ],
-  'Menü & Ton': [
-    ['F1', 'Steuerung öffnen / schliessen'],
-    ['P Esc', 'Pause und Flugmenü'],
-    ['O', 'Ton ein- oder ausschalten'],
-    ['/', 'Startort suchen'],
-    ['Strg Enter', 'Aus der Flugauswahl direkt starten'],
-  ],
-}
-
 // Use the rendered column count so the same keys work across breakpoints.
 export function navigateChoices(event) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
@@ -212,8 +148,7 @@ export function skyMenu(root, app, refresh) {
     button.querySelector('strong').textContent = i === 1 ? 'Heiter' : title
     button.setAttribute('aria-label', title)
     if (automatic) button.title = 'Livewetter mit gerundeter Flugposition von Open-Meteo abrufen'
-    else
-      button.style.backgroundImage = 'url("' + import.meta.env.BASE_URL + 'weather/' + name + '.webp")'
+    else button.dataset.bg = import.meta.env.BASE_URL + 'weather/' + name + '.webp'
     button.onclick = () => {
       if (automatic) {
         if (live.active) live.disable()
@@ -224,6 +159,26 @@ export function skyMenu(root, app, refresh) {
     grid.append(button)
     return button
   })
+  const applyThumbs = () => {
+    for (const b of options) {
+      if (b.dataset.bg) {
+        b.style.backgroundImage = 'url("' + b.dataset.bg + '")'
+        delete b.dataset.bg
+      }
+    }
+  }
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          applyThumbs()
+          io.disconnect()
+        }
+      },
+      { rootMargin: '120px' },
+    )
+    io.observe(grid)
+  } else applyThumbs()
   for (const [label, h] of hours) {
     const b = document.createElement('button')
     b.textContent = String(label)

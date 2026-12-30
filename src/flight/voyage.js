@@ -1,7 +1,7 @@
 import { levelThrottle } from './performance.js'
 import { airports, pad } from './data.js'
 import { localGrid, clamp, DEG } from '../engine/math.js'
-import { runway } from '../world/runway.js'
+import { runway } from '../world/runway-data.js'
 import { TaxiRoute } from './taxi.js'
 import { JourneyFields } from '../world/field-traffic-slots.js'
 import { profiles } from '../aircraft/systems.js'

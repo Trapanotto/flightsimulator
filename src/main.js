@@ -22,15 +22,13 @@ import {
 } from './engine/math.js'
 import { apronStart, localPosition } from './world/apron-layout.js'
 import { World } from './world/world.js'
-import { detailViews, inspectCamera } from './flight/inspection.js'
 import { places, fleet, launch } from './flight/data.js'
-import { Traffic } from './world/traffic.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
 import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
-import { runway, landingReport } from './world/runway.js'
+import { runway, landingReport } from './world/runway-data.js'
 import { apronAircraft } from './flight/airport-spots.js'
 import { incompleteApproach } from './flight/approach.js'
 import { follow } from './flight/follow-camera.js'
@@ -164,14 +162,37 @@ let storm = null,
   stormLoading = null,
   FlightClass = null,
   flightLoading = null,
+  inspectionMod = null,
+  inspectionLoading = null,
+  realTraffic = null,
+  trafficLoading = null,
   LandingRecorderClass = null,
   careerLoading = null,
   voyageMod = null,
   voyageLoading = null,
   CircuitClass = null,
   circuitLoading = null
+const emptyTargets = []
 const loadFlight = () =>
   (flightLoading ??= import('./flight/flight.js').then((m) => (FlightClass = m.Flight)))
+const loadInspection = () =>
+  (inspectionLoading ??= import('./flight/inspection.js').then((m) => (inspectionMod = m)))
+const loadTraffic = () =>
+  (trafficLoading ??= import('./world/traffic.js').then((m) => (realTraffic ??= new m.Traffic())))
+const traffic = {
+  get targets() {
+    return realTraffic ? realTraffic.targets : emptyTargets
+  },
+  get own() {
+    return realTraffic ? realTraffic.own : null
+  },
+  reset(f, t) {
+    realTraffic?.reset(f, t)
+  },
+  update(f, dir, t, s, h) {
+    realTraffic?.update(f, dir, t, s, h)
+  },
+}
 function menuFlightStub(spec, spot, start = 0) {
   const onGround = start === 1 || start === 3
   return /** @type {any} */ ({
@@ -274,6 +295,7 @@ function ensureFlightModes() {
 function loadFlightScene() {
   return (flightSceneLoading ??= Promise.all([
     loadFlight(),
+    loadTraffic(),
     loadSky(),
     loadWeather(),
     loadAircraft(),
@@ -287,6 +309,7 @@ function loadFlightScene() {
     !app.plan && app.practice ? loadCircuitMod() : null,
   ]).then(async () => {
     hydrateFlight()
+    realTraffic?.reset(app.flight, now)
     const lateBatch = graphicsReady
     if (lateBatch) startPrograms(gl)
     if (!sky && SkyClass) sky = new SkyClass(gl, lowStartup)
@@ -322,7 +345,6 @@ const ensureInterior = () => {
   void loadInterior()
   return null
 }
-const traffic = new Traffic()
 let graphicsReady = false
 let startAreaReady = false
 const heightAt = (p) => world.elevation(p)?.h
@@ -726,7 +748,13 @@ function home() {
 }
 function inspect() {
   if (app.walk || app.flight.wreck) return
-  const views = detailViews(app.flight)
+  if (!inspectionMod) {
+    void loadInspection().then(() => {
+      if (app.state === 'flight' && !app.walk && !app.flight.wreck) inspect()
+    })
+    return
+  }
+  const views = inspectionMod.detailViews(app.flight)
   app.detail = app.view === 5 ? (app.detail + 1) % views.length : 0
   app.view = 5
   zoom = 1
@@ -1511,8 +1539,14 @@ function cameras(aspect, dt) {
       return { cam, dir }
     }
   }
-  if (app.view === 5)
-    return { cam: inspectCamera(f, dir, app.detail, aspect, zoom, yaw, tilt, world), dir }
+  if (app.view === 5) {
+    if (inspectionMod)
+      return {
+        cam: inspectionMod.inspectCamera(f, dir, app.detail, aspect, zoom, yaw, tilt, world),
+        dir,
+      }
+    void loadInspection()
+  }
   if (app.view === 4) {
     const tan = 0.302,
       distance = (Math.max(53, size * 3.2) * zoom) / Math.min(1, aspect / 1.37)
@@ -1719,7 +1753,7 @@ function render(ts) {
   lights.draw(world, cam, lightUniforms, app.circuit?.fieldTraffic)
   if (!replay && (settings.traffic || settings.trails)) {
     traffic.update(f, dir, now, settings, heightAt)
-    airspaceMod.ensure()?.draw(traffic, cam, uniforms)
+    if (realTraffic) airspaceMod.ensure()?.draw(realTraffic, cam, uniforms)
   }
   if (settings.roadTraffic || settings.ships) {
     streetMod.ensure()?.draw(world, cam, settings, uniforms)

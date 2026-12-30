@@ -59,6 +59,7 @@
     "src/world/live-weather.js",
     "src/world/photo-atlas.js",
     "src/world/photo-url.js",
+    "src/world/runway-data.js",
     "src/world/shore-field.js",
     "src/world/stream-city.js",
     "src/world/tile-cache.js"
