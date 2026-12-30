@@ -51,6 +51,14 @@ test('Instruments.due throttles unchanged frames without allocating scene string
     assert.equal(hud.due(app, 160), true)
     app.settings.hudMode = 'compact'
     assert.equal(hud.due(app, 165), true)
+    // Hoch (quality: 1) also caps unchanged HUD repaints at 30 Hz (33 ms)
+    app.settings.quality = 1
+    assert.equal(hud.due(app, 200), true)
+    assert.equal(hud.due(app, 220), false)
+    assert.equal(hud.due(app, 235), true)
+    // Active drag bypasses throttle immediately
+    app.drag = { dx: 1, dy: 0 }
+    assert.equal(hud.due(app, 240), true)
   } finally {
     globalThis.innerWidth = prevW
     globalThis.innerHeight = prevH

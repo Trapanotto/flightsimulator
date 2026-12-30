@@ -11,6 +11,20 @@ const white = '#f5fbff',
   gold = '#ffc96e',
   dark = '#0a1421bd',
   teal = '#5ee1bb'
+const chNumber = new Intl.NumberFormat('de-CH')
+const dialBase = 0.77 * PI
+const dialRange = 1.46 * PI
+/** @type {number[]} */
+const dialShortTicks = []
+/** @type {number[]} */
+const dialLongTicks = []
+for (let i = 0; i <= 40; i++) {
+  const b = dialBase + (dialRange * i) / 40
+  const cos = Math.cos(b),
+    sin = Math.sin(b)
+  if (i % 5 === 0) dialLongTicks.push(60 * cos, 60 * sin, 70 * cos, 70 * sin)
+  else dialShortTicks.push(65 * cos, 65 * sin, 70 * cos, 70 * sin)
+}
 // Top edge for the warning stack, in HUD units. The approach bar and the
 // short messages are page elements that cover this canvas.
 export function warningTop(covers, ratio, height) {
@@ -92,7 +106,7 @@ export class Instruments {
       hudMode === this._hudMode
     // On a slow device the interval has to exceed one frame to save anything.
     const frame = Math.min(46, 1000 / Math.max(1, app.fps || 60))
-    const wait = !s.quality ? Math.max(48, 2 * frame) : frame > 22 ? Math.max(24, 1.5 * frame) : 0
+    const wait = !s.quality ? Math.max(48, 2 * frame) : Math.max(33, 1.5 * frame)
     if (same && !app.drag && now - this.drawn < wait) return false
     this._w = w
     this._h = h
@@ -193,6 +207,11 @@ export class Instruments {
       c.stroke()
     }
     const shadow = (t) => {
+      if (!s.quality || s.touch) {
+        c.shadowBlur = 0
+        c.shadowOffsetY = 0
+        return
+      }
       c.shadowColor = '#021224bd'
       c.shadowBlur = t * scale
       c.shadowOffsetY = t ? 1 : 0
@@ -248,25 +267,21 @@ export class Instruments {
       c.save()
       c.translate(x, y)
       circle(0, 0, 87, dark, '#ffffff61', 1.2)
-      const base = 0.77 * PI,
-        range = 1.46 * PI
-      arc(0, 0, 76, base, base + range, '#ffffff38', 4)
-      arc(0, 0, 76, base, base + range * clamp(n / max), accent, 4)
-      for (const long of [false, true]) {
+      arc(0, 0, 76, dialBase, dialBase + dialRange, '#ffffff38', 4)
+      arc(0, 0, 76, dialBase, dialBase + dialRange * clamp(n / max), accent, 4)
+      for (let long = 0; long < 2; long++) {
+        const ticks = long ? dialLongTicks : dialShortTicks
         c.beginPath()
-        for (let i = 0; i <= 40; i++) {
-          if ((i % 5 === 0) !== long) continue
-          const b = base + (range * i) / 40,
-            l = long ? 60 : 65
-          c.moveTo(l * Math.cos(b), l * Math.sin(b))
-          c.lineTo(70 * Math.cos(b), 70 * Math.sin(b))
+        for (let i = 0; i < ticks.length; i += 4) {
+          c.moveTo(ticks[i], ticks[i + 1])
+          c.lineTo(ticks[i + 2], ticks[i + 3])
         }
         c.strokeStyle = long ? white : '#ffffff98'
         c.lineWidth = long ? 1.9 : 1
         c.stroke()
       }
       txt(label, 0, -33, 11, dim)
-      value(Math.round(n).toLocaleString('de-CH'), 0, -3, 42)
+      value(chNumber.format(Math.round(n)), 0, -3, 42)
       txt(unit, 0, 24, 11, accent)
       txt(sub, 0, 54, 12, white)
       c.restore()

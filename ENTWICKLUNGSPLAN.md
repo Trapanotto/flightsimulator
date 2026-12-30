@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.40** (Dezember 2026) **verdoppelt die Apple-M4-Frame-Rate auf *Ultra* seit v0.26 (`25 → 52 FPS`, +108 %!)**: durch präzise abgestimmtes **`Ultra`/`Hoch`-Wolken-Raymarching** (`steps: 58`, `cloudScale: 0.56`, `lowDeck: 12+9` / `9+7`) sinkt ***Ultra*-P99 auf `42,4 ms` (−82,9 % vs. v0.26)**, ***Ultra*-Stotterer um −82 % (`45 → 8`)** und **`CJ4 Jungfrau clouds Ultra` steigt von `40 → 50 FPS` bei +38 % mehr Pixeln** (`1049×590 → 1234×694`).
+Trapanotto Flight Simulator **0.41** (Dezember 2026) halbiert die **2D-HUD-Neuzeichnungsrate auf *Hoch*/*Ultra* (`30 Hz` statt `60 Hz`)**, ersetzt **Skalen-Trigonometrie & `toLocaleString`** durch vorberechnete Arrays bzw. einen gecachten `Intl.NumberFormat('de-CH')`, überspringt **teures Canvas-2D-`shadowBlur`** auf Mobilgeräten/*Leistung* und **pausiert Cockpit-`texSubImage2D`/`generateMipmap`-Uploads** im Pause-Dialog.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.40 (Dezember 2026)
+## Stand der Version 0.41 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| HUD-2D-Canvas (`src/ui/hud.js`) | `Instruments.due()` drosselt unveränderte Neuzeichnungen auf *Hoch*/*Ultra* auf `33 ms` (~`30 Hz`; bei `app.drag`, Resize oder Einstellungswechsel sofort). Statische Skalenstriche (`dialShortTicks`/`dialLongTicks`) einmalig beim Laden berechnet; `chNumber = new Intl.NumberFormat('de-CH')` gecacht; `shadowBlur` auf `!s.quality || s.touch` deaktiviert. Unit-Tests in `tests/gl-perf.test.js` (`4/4` grün). |
+| Cockpit-Texture-Uploads (`src/aircraft/cockpit.js`) | `Cockpit.refresh()` überspringt 2D-Neuzeichnung, `texSubImage2D` und `generateMipmap` bei pausiertem/beendetem Flug (`hasFrame && !app.replay`) und senkt *Hoch*-Frequenz leicht (`15 Hz`, TBM `20 Hz`; *Ultra* unverändert `18/25 Hz`, *Leistung* `10/12 Hz`). Service Worker auf `trapanotto-v0.41.0`. |
+| Verifikation (`menu-performance` & `ci-smoke`) | `format`, `lint`, `typecheck`, `npm test`, `build` (`926 ms`), `ci-smoke` (Apple M4 Metal: `bytes: 100017, glError: 0`, `CI dist OK`), `menu-performance` (unter Fremdlast `load avg 70`: `CJ4 exterior Leistung` **`60 FPS`**, `CJ4 Jungfrau clear Ultra` **`60 FPS`**, `CJ4 Jungfrau clouds Hoch` **`55 FPS`**, `hudResizes: 0`, `error: 0`). Hinweis: `CI=1` SwiftShader lief unter externer Fremdlast (`load 68–160`) ins 60-s-Timeout. |
+
+## Rückblick auf Version 0.40 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.40** (Dezember 2026) **verdoppelt die Apple-M4-Frame-Rate auf *Ultra* seit v0.26 (`25 → 52 FPS`, +108 %!)**: durch präzise abgestimmtes **`Ultra`/`Hoch`-Wolken-Raymarching** (`steps: 58`, `cloudScale: 0.56`, `lowDeck: 12+9` / `9+7`) sinkt ***Ultra*-P99 auf `42,4 ms` (−82,9 % vs. v0.26)**, ***Ultra*-Stotterer um −82 % (`45 → 8`)** und **`CJ4 Jungfrau clouds Ultra` steigt von `40 → 50 FPS` bei +38 % mehr Pixeln** (`1049×590 → 1234×694`).
+
+### Übersicht Version 0.40
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

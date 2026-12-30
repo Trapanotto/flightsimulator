@@ -519,6 +519,7 @@ export class Cockpit {
     this.hover = null
     this.cam = null
     this.next = 0
+    this.hasFrame = false
     this.headPhysics.reset()
   }
   seatedFrame(f) {
@@ -652,6 +653,7 @@ export class Cockpit {
     const gl = this.gl
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.tex)
+    if ((app.state === 'paused' || app.state === 'ended') && this.hasFrame && !app.replay) return
     if (ts >= this.next) {
       const canvas = this.display.update(app, this.hover)
       checklistGuide(canvas, app, this.head)
@@ -661,14 +663,20 @@ export class Cockpit {
         this.texHeight = canvas.height
       } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
       gl.generateMipmap(gl.TEXTURE_2D)
+      this.hasFrame = true
+      const q = app.settings?.quality ?? 1
       const hz =
-        app.settings?.quality === 0
+        q === 0
           ? app.flight.systems.tbm
             ? 12
             : 10
-          : app.flight.systems.tbm
-            ? 25
-            : 18
+          : q === 1
+            ? app.flight.systems.tbm
+              ? 20
+              : 15
+            : app.flight.systems.tbm
+              ? 25
+              : 18
       this.next = ts + 1000 / hz
     }
   }
