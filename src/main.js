@@ -112,6 +112,7 @@ let sky = null,
   buildings = null,
   BuildingsClass = null,
   buildingsLoading = null,
+  buildingsDelayTimer = null,
   interior = null,
   InteriorClass = null,
   interiorLoading = null
@@ -167,7 +168,13 @@ const loadFlight = () =>
 const loadInspection = () =>
   (inspectionLoading ??= import('./flight/inspection.js').then((m) => (inspectionMod = m)))
 const loadTraffic = () =>
-  (trafficLoading ??= import('./world/traffic.js').then((m) => (realTraffic ??= new m.Traffic())))
+  (trafficLoading ??= import('./world/traffic.js').then((m) => {
+    if (!realTraffic) {
+      realTraffic = new m.Traffic()
+      if (app.flight) realTraffic.reset(app.flight, now)
+    }
+    return realTraffic
+  }))
 const traffic = {
   get targets() {
     return realTraffic ? realTraffic.targets : emptyTargets
@@ -179,7 +186,9 @@ const traffic = {
     realTraffic?.reset(f, t)
   },
   update(f, dir, t, s, h) {
-    realTraffic?.update(f, dir, t, s, h)
+    if (!realTraffic) return
+    if (!realTraffic.lanes) realTraffic.reset(f, t)
+    realTraffic.update(f, dir, t, s, h)
   },
 }
 function menuFlightStub(spec, spot, start = 0) {
@@ -284,17 +293,14 @@ function ensureFlightModes() {
 function loadFlightScene() {
   return (flightSceneLoading ??= Promise.all([
     loadFlight(),
-    loadTraffic(),
     loadSky(),
     loadWeather(),
     loadAircraft(),
-    loadLights(),
     loadObstacles(),
-    loadInstruments(),
-    loadHudFont(),
     import('./ui/flight.css'),
     loadStorm(),
-    loadCareerMod(),
+    !lowStartup || app.start !== 0 ? loadLights() : null,
+    app.start === 3 || app.view === 1 ? loadCockpit() : null,
     app.plan ? loadVoyageMod() : null,
     !app.plan && app.practice ? loadCircuitMod() : null,
   ]).then(async () => {
@@ -304,7 +310,8 @@ function loadFlightScene() {
     if (lateBatch) startPrograms(gl)
     if (!sky && SkyClass) sky = new SkyClass(gl, lowStartup)
     ensureAircraft()
-    ensureLights()
+    if (FieldLightsClass) ensureLights()
+    if (CockpitClass && (app.start === 3 || app.view === 1)) ensureCockpit()
     if (lateBatch) {
       await finishPrograms(gl, () => new Promise((r) => requestAnimationFrame(r)))
     }
@@ -709,6 +716,12 @@ function begin() {
   if (!fromMenu) reset()
   $('error').hidden = true
   void loadFlightScene()
+  void loadInstruments()
+  void loadHudFont()
+  void loadTraffic()
+  void loadCareerMod()
+  if (app.start !== 0) void loadLights()
+  if (app.start === 3 || app.view === 1) void loadCockpit()
   ensureFlightModes()
   void loadAtc()
   void touch.load()
@@ -729,6 +742,10 @@ function resume() {
   sound.resume()
 }
 function home() {
+  if (buildingsDelayTimer) {
+    clearTimeout(buildingsDelayTimer)
+    buildingsDelayTimer = null
+  }
   ui.career.leave()
   ui.challenges.leave()
   sound.suspend()
@@ -1283,11 +1300,13 @@ function simulate(dt, ts) {
       if (app.place.custom && !app.start) f.pos[1] = Math.max(2100, ground.h + 1420)
     }
     const fastLaunch = settings.quality === 0 || mobile
-    const areaWait = fastLaunch ? 1200 : 4000
-    const lodWait = fastLaunch ? 2200 : 5500
-    const minLod = app.start ? (fastLaunch ? 11 : 13) : fastLaunch ? 9 : 10
+    const areaWait = fastLaunch ? 400 : 2500
+    const lodWait = fastLaunch ? 800 : 4000
+    const minLod = app.start ? (fastLaunch ? 10 : 12) : fastLaunch ? 9 : 10
     if (app.state === 'loading') {
       if (!flightSceneLoading) void loadFlightScene()
+      if (app.start !== 0 && !lightsLoading) void loadLights()
+      if ((app.start === 3 || app.view === 1) && !cockpitLoading) void loadCockpit()
       ensureFlightModes()
     }
     if (
@@ -1300,11 +1319,10 @@ function simulate(dt, ts) {
       ground &&
       sky &&
       aircraft &&
-      lights &&
+      (!app.start || lights) &&
       flightObstacles &&
       footObstacles &&
       storm &&
-      LandingRecorderClass &&
       (!app.plan || app.circuit) &&
       (!app.practice || app.circuit) &&
       (startAreaReady || ts - launchTime > areaWait) &&
@@ -1312,9 +1330,20 @@ function simulate(dt, ts) {
         ts - launchTime > lodWait)
     ) {
       app.state = 'flight'
-      void loadCockpit()
+      void loadLights()
       void loadImpact()
-      if (settings.buildings) void loadBuildings()
+      if (lowStartup) {
+        if (app.view === 1 || app.start === 3) void loadCockpit()
+        if (settings.buildings && !buildings && !buildingsDelayTimer) {
+          buildingsDelayTimer = setTimeout(() => {
+            buildingsDelayTimer = null
+            if (app.state === 'flight' && settings.buildings) void loadBuildings()
+          }, 2200)
+        }
+      } else {
+        void loadCockpit()
+        if (settings.buildings) void loadBuildings()
+      }
       ui.refresh()
       const hint =
         f.pos[1] > 8200
@@ -1733,7 +1762,7 @@ function render(ts) {
     heightAt,
     (d, pan) => sound.thunder(d, pan),
   )
-  if (settings.buildings || buildings) {
+  if (buildings || (settings.buildings && (BuildingsClass || !lowStartup))) {
     const b = ensureBuildings()
     headingVec[0] = dir.f[0]
     headingVec[1] = dir.f[2]
@@ -1748,10 +1777,13 @@ function render(ts) {
   }
   const uniforms = sky.render(cam, world, settings, f, dir, aircraft, now, strike, buildings)
   buildings?.draw(cam, uniforms, settings.quality, false, sky.optics)
-  Object.assign(lightUniforms, uniforms)
-  if (buildings?.photos.uniforms) Object.assign(lightUniforms, buildings.photos.uniforms)
-  lightUniforms.grassRows = [0, 4, 8][settings.quality]
-  lights.draw(world, cam, lightUniforms, app.circuit?.fieldTraffic)
+  const fl = lights || ensureLights()
+  if (fl) {
+    Object.assign(lightUniforms, uniforms)
+    if (buildings?.photos.uniforms) Object.assign(lightUniforms, buildings.photos.uniforms)
+    lightUniforms.grassRows = [0, 4, 8][settings.quality]
+    fl.draw(world, cam, lightUniforms, app.circuit?.fieldTraffic)
+  }
   if (!replay && (settings.traffic || settings.trails)) {
     traffic.update(f, dir, now, settings, heightAt)
     if (realTraffic) airspaceMod.ensure()?.draw(realTraffic, cam, uniforms)
@@ -1925,36 +1957,30 @@ if (!lowStartup) {
   buildings = ensureBuildings()
   await prepare(0.12)
   await loadFlightScene()
+  await loadInstruments()
+  await loadHudFont()
+  await loadTraffic()
+  await loadCareerMod()
   await sky.loadHighQuality()
   sky.ensureHighQuality()
   await prepare(0.18)
   await loadCockpit()
   cockpit = ensureCockpit()
 }
-if (!lowStartup) {
-  await airspaceMod.prefetch()
-  airspaceMod.ensure()
-  await loadInterior()
-  interior = ensureInterior()
-  await prepare(0.22)
-  await Promise.all([
-    loadImpact(),
-    taxiGuideMod.prefetch(),
-    streetMod.prefetch(),
-    plumeMod.prefetch(),
-    groundEffectsMod.prefetch(),
-    gatesMod.prefetch(),
-  ])
-  taxiGuideMod.ensure()
-  streetMod.ensure()
-  plumeMod.ensure()
-  groundEffectsMod.ensure()
-  gatesMod.ensure()
-}
 await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total))
 await prepare(1, 'Startgebiet wird geladen')
 if (app.state === 'loading') launchTime = performance.now()
 graphicsReady = true
+if (lowStartup) {
+  const scheduleCorePrefetch = () => {
+    const run = () => {
+      if (app.state === 'home' && !flightSceneLoading && !document.hidden) void loadFlightScene()
+    }
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 })
+    else run()
+  }
+  setTimeout(scheduleCorePrefetch, 1600)
+}
 if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
   setTimeout(() => {
     navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {})

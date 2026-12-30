@@ -153,7 +153,17 @@ export class World {
       slot.jobs.add(id)
       this.pending.set(id, { resolve, reject })
       slot.worker.postMessage(
-        { id, buffer, w: t.w, h: t.h, x: t.x, y: t.y, z: t.z, lowPower: this.lowPower },
+        {
+          id,
+          buffer,
+          w: t.w,
+          h: t.h,
+          x: t.x,
+          y: t.y,
+          z: t.z,
+          lowPower: this.lowPower,
+          preview: Boolean(this.preview),
+        },
         [buffer],
       )
     })
@@ -302,14 +312,17 @@ export class World {
     }
     const approach = destination && Math.hypot(destination.x - px, destination.z - pz) < 8000
     this.arrival = approach ? destination : null
-    const horizon =
-      [this.lowPower ? 34000 : 42000, 59000, 77000][quality] * (stream.mode === 'eco' ? 0.76 : 1)
+    const horizon = preview
+      ? this.lowPower
+        ? 14000
+        : [15000, 22000, 26000][quality]
+      : [this.lowPower ? 34000 : 42000, 59000, 77000][quality] * (stream.mode === 'eco' ? 0.76 : 1)
     const threshold = Math.max(
       preview ? 0.59 : 0,
       [1.02, 0.59, 0.434][quality] * clamp(cam.tan / 0.415, 0.58, 1.5),
     )
     const minZ = 9,
-      maxZ = preview ? (quality === 0 ? 11 : 13) : [14, 16, 17][quality]
+      maxZ = preview ? (quality === 0 ? 10 : 11) : [14, 16, 17][quality]
     const half = Math.atan(cam.tan * Math.max(1, cam.aspect)) + 0.12
     const back = Math.cos(half)
     const list = this.queue
@@ -446,9 +459,11 @@ export class World {
     const d = step(minZ),
       cx = Math.floor((lng + 180) / d),
       cy = Math.floor((90 - lat) / d)
+    const rx = preview ? 2 : 4,
+      ry = preview ? 2 : 3
     this.roots.length = 0
-    for (let i = cx - 4; i <= cx + 4; i++)
-      for (let j = cy - 3; j <= cy + 3; j++) {
+    for (let i = cx - rx; i <= cx + rx; i++)
+      for (let j = cy - ry; j <= cy + ry; j++) {
         const root = visit(minZ, i, j)
         if (root) this.roots.push(root)
       }

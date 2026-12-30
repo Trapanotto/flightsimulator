@@ -12,7 +12,7 @@ const getLakes = () =>
       console.warn('Seen', e)
       return []
     }))
-self.onmessage = async ({ data: { id, buffer, w, h, x, y, z, lowPower } }) => {
+self.onmessage = async ({ data: { id, buffer, w, h, x, y, z, lowPower, preview } }) => {
   try {
     const header = new Uint8Array(buffer, 0, 2)
     if (header[0] === 31 && header[1] === 139) {
@@ -22,11 +22,15 @@ self.onmessage = async ({ data: { id, buffer, w, h, x, y, z, lowPower } }) => {
     }
     const t = decodeTerrain(buffer, w, h)
     const transfers = [t.v.buffer, t.indices.buffer]
-    try {
-      t.water = rasterLakes(await getLakes(), t, x, y, z, w, h, !!lowPower)
-      if (t.water) transfers.push(t.water.pixels.buffer)
-    } catch (e) {
-      console.warn('Ufermaske', e)
+    if (!(preview && z <= 10)) {
+      try {
+        t.water = rasterLakes(await getLakes(), t, x, y, z, w, h, !!lowPower)
+        if (t.water) transfers.push(t.water.pixels.buffer)
+      } catch (e) {
+        console.warn('Ufermaske', e)
+      }
+    } else {
+      t.water = null
     }
     t.cliffs = lowPower && z < 14 ? null : cliffMesh(t, w, h, z)
     if (t.cliffs) transfers.push(t.cliffs.v.buffer, t.cliffs.indices.buffer)

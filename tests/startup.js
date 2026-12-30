@@ -98,7 +98,7 @@ try {
         window.refining = true
         await detailed
       }
-      if (mode === '?hold' && /\/4326\/1[2-7]\//.test(url) && url.endsWith('.jpeg')) {
+      if (mode === '?hold' && /\/4326\/1[1-7]\//.test(url) && url.endsWith('.jpeg')) {
         window.held = url
         await gate
       }

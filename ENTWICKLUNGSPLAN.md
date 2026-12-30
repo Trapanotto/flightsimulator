@@ -1,10 +1,22 @@
 # Trapanotto Flight Simulator · Entwicklungsplan
 
-Trapanotto Flight Simulator **0.64** (Dezember 2026) macht **`LakeMirror`** (`mirrorView()`/`render()`), **`Flight.step()`** und die Canvas-2D-Primitive in **`Instruments.draw()`** (`hud.js`) **Zero-GC** und erweitert **`tsconfig.strict.json`** von **85 auf 89 strikte Module** (+4).
+Trapanotto Flight Simulator **0.65** (Dezember 2026) führt den **Minimal-Core-Schnellstart** für Intel-UHD-/Linux-Mesa-Laptops und Smartphones ein: verkleinerter **Mini-Preview-Kern** (`14 km`, `maxZ 10/11`, `5×5`-Wurzeln), **nicht-blockierendes `seen.bin`** im Terrain-Worker (`preview && z <= 10`), schlanker **6-Modul-Kern** mit leisem Idle-Prefetch (`1.6 s`) im Sparmodus, **entfernte 8 Sekundär-Module** aus dem blockierenden Desktop-Boot sowie **verzögerte 3D-Gebäude (`2.2 s`) & On-Demand-Cockpit** nach dem Abheben.
 
 [Bedienung](README.md) · [Standanalyse](docs/Standanalyse.md) · [Flugzeugdaten](docs/Flotte.md) · [Vergleich mit Microsoft Flight Simulator 2024](docs/Vergleich.md)
 
-## Stand der Version 0.64 (Dezember 2026)
+## Stand der Version 0.65 (Dezember 2026)
+
+| Bereich | Ergebnisse & Änderungen |
+| --- | --- |
+| Mini-Core-Preview & non-blocking `seen.bin` (`src/world/world.js`, `decode.worker.js`) | Im `preview`-Modus kleinerer Start-Horizont (`14 km` lowPower, `15/22/26 km` Desktop), `maxZ 10/11`, `5×5`-Wurzeln (`cx ± 2`, `cy ± 2`). `decode.worker.js` überspringt `seen.bin`/Ufermasken für grobe Erst-Kacheln (`preview && z <= 10`), alle Flug-/Detailkacheln (`z >= 11`) behalten vollständige Seen-Ufer. |
+| Minimal-Core-Start & Idle-Prefetch (`src/main.js`) | `loadFlightScene()` lädt nur noch den Kern (`flight`, `sky-core`, `weather`, `aircraft`, `obstacles`, `storm`, `flight.css`; `lights` nur bei Bodenstart, `cockpit` nur bei Cockpit-/Kaltstart). `fastLaunch`-Warteschranken auf `400 ms` (`areaWait`) / `800 ms` (`lodWait`) verkürzt. Im Sparmodus stiller Kern-Prefetch nach `1.6 s` Idle im Menü (`requestIdleCallback`). |
+| Entlasteter Desktop-Boot & gestaffelte Nachlade-Module (`src/main.js`) | 8 nicht-kritische Module (`airspace`, `interior`, `impact`, `taxiGuide`, `vehicles`, `plume`, `groundEffects`, `gates`) aus dem blockierenden Start vor `graphicsReady` entfernt (alle laden bei Bedarf). Nach Flugstart im Sparmodus: `lights` sofort asynchron, `cockpit` on-demand (`C`), `city.js`/Draco um `2.2 s` verzögert (Timer wird bei `home()` sauber abgebrochen). Service Worker auf `trapanotto-v0.65.0`. |
+
+## Rückblick auf Version 0.64 (Dezember 2026)
+
+Trapanotto Flight Simulator **0.64** (Dezember 2026) macht **`LakeMirror`** (`mirrorView()`/`render()`), **`Flight.step()`** und die Canvas-2D-Primitive in **`Instruments.draw()`** (`hud.js`) **Zero-GC** und erweitert **`tsconfig.strict.json`** von **85 auf 89 strikte Module** (+4).
+
+### Übersicht Version 0.64
 
 | Bereich | Ergebnisse & Änderungen |
 | --- | --- |

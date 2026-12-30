@@ -58,6 +58,8 @@ test('Hilft eine tiefere Auflösung nicht, meldet der Regler eine zu hohe Stufe'
 test('Schwache Grafik wird am Namen erkannt', () => {
   for (const name of [
     'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Intel, Mesa Intel(R) Graphics (RPL-P), OpenGL 4.6)',
+    'Mesa Intel(R) Graphics (RPL-P)',
     'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
     'Adreno (TM) 650',
     'Mali-G78',

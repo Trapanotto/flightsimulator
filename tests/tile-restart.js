@@ -28,7 +28,7 @@ const server = await createServer({
           )
         if (!id.endsWith('/src/world/world.js')) return
         return (
-          "import {replayFetch} from '../tests/route-fixture.js'\n" +
+          "import {replayFetch} from '../../tests/route-fixture.js'\n" +
           src.replace('await fetch(url, options)', `await window.fixture(replayFetch,url,options)`)
         )
       },
