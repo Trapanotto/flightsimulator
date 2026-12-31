@@ -3,7 +3,8 @@ import { acousticScene, valleyAcoustics } from './acoustic-scene.js'
 import { FlightMixer } from './acoustics.js'
 import { CalloutTracker, playCallout } from './callouts.js'
 import { playRadioTransmission } from './atc-radio.js'
-import { buildEngineLoop, loopFamilyFor } from './engine-loops.js'
+import { SampleBank, mixEngines, mixSurroundings } from './sample-bank.js'
+import { loopFamilyFor } from './engine-loops.js'
 import { GliderVarioAudio } from './vario.js'
 import processorURL from './acoustics.js?url'
 
@@ -20,12 +21,10 @@ export class EngineAudio {
     this.callouts = new CalloutTracker()
     this.vario = new GliderVarioAudio()
     this.lastEnvelopeUntil = -Infinity
-    /** @type {Map<string, AudioBuffer>} */
-    this.loopBuffers = new Map()
-    /** @type {{ family: string, src: AudioBufferSourceNode, gain: GainNode, filter: BiquadFilterNode } | null} */
-    this.loopVoice = null
   }
   async start() {
+    clearTimeout(this.suspendTimer)
+    this.suspendTimer = null
     if (this.ctx) {
       await this.ctx.resume()
       return this.ready
@@ -66,6 +65,7 @@ export class EngineAudio {
     this.samples = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const data = this.samples.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    this.bank = new SampleBank(ctx, out, this.fx, send)
     this.traffic = this.passing()
     const resumed = ctx.resume()
     this.ready = this.install(ctx)
@@ -105,56 +105,26 @@ export class EngineAudio {
     cancelSpeech()
     if (!this.ctx) return
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
-    if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
+    this.bank.finishFrame()
     if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)
     this.vario.mute(this.ctx)
   }
   suspend() {
     this.mute()
     if (this.ctx && this.ctx.state === 'running') {
-      this.ctx.suspend().catch(() => {})
+      // Let the fade reach silence before freezing the audio clock.
+      clearTimeout(this.suspendTimer)
+      this.suspendTimer = setTimeout(() => {
+        this.ctx.suspend().catch(() => {})
+      }, 320)
     }
   }
   resume() {
+    clearTimeout(this.suspendTimer)
+    this.suspendTimer = null
     if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
       this.ctx.resume().catch(() => {})
     }
-  }
-  ensureLoop(family) {
-    const ctx = this.ctx
-    if (!ctx) return null
-    if (this.loopVoice?.family === family) return this.loopVoice
-    if (this.loopVoice) {
-      try {
-        this.loopVoice.src.stop()
-      } catch {}
-      this.loopVoice.src.disconnect()
-      this.loopVoice.filter.disconnect()
-      this.loopVoice.gain.disconnect()
-      this.loopVoice = null
-    }
-    let buf = this.loopBuffers.get(family)
-    if (!buf) {
-      const rate = Math.min(24000, ctx.sampleRate || 24000)
-      const data = buildEngineLoop(family, rate)
-      buf = ctx.createBuffer(2, data.left.length, rate)
-      buf.getChannelData(0).set(data.left)
-      buf.getChannelData(1).set(data.right)
-      this.loopBuffers.set(family, buf)
-    }
-    const src = ctx.createBufferSource()
-    src.buffer = buf
-    src.loop = true
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 1800
-    const gain = ctx.createGain()
-    gain.gain.value = 0
-    src.connect(filter).connect(gain).connect(this.out)
-    if (this.valleyBus) gain.connect(this.valleyBus.send)
-    src.start()
-    this.loopVoice = { family, src, gain, filter }
-    return this.loopVoice
   }
   passing() {
     const ctx = this.ctx
@@ -177,7 +147,7 @@ export class EngineAudio {
     tone.start()
     return { level, pan, body, tone }
   }
-  flyby(cam, targets, enclosure) {
+  flyby(cam, targets, enclosure, environment) {
     const voice = this.traffic,
       now = this.ctx.currentTime
     let near = 4600,
@@ -210,17 +180,26 @@ export class EngineAudio {
     const closing = target.id === voice.id ? (voice.last - near) / Math.max(0.04, now - voice.time) : 0
     const shift = 343 / (343 - clamp(closing, -220, 161))
     const panDot = cam.r[0] * bestDx + cam.r[1] * bestDy + cam.r[2] * bestDz
-    set(voice.pan.pan, clamp(panDot / Math.max(1, near), -1, 1))
-    set(
-      voice.level.gain,
-      (((1 - 0.71 * enclosure) * 1.78) / (1 + (near / 275) ** 1.27)) * (1 - near / 4600),
+    const pan = clamp(panDot / Math.max(1, near), -1, 1)
+    const gain = ((1 - 0.71 * enclosure) * (1 - near / 4600)) / (1 + (near / 275) ** 1.27)
+    const family = loopFamilyFor(target.spec.id)
+    const sampled = this.bank.loop(
+      family === 'prop' ? 'blade' : family,
+      gain * environment * 0.91,
+      shift,
+      pan,
+      520 + 8900 / (1 + near / 240),
+      'traffic',
     )
+    set(voice.pan.pan, pan)
+    set(voice.level.gain, sampled ? 0 : 1.78 * gain)
     set(voice.body.frequency, shift * (272 + 763 / (1 + near / 450)))
     set(voice.tone.frequency, (target.spec.id === 'twin' ? 117 : 179) * shift)
     Object.assign(voice, { id: target.id, last: near, time: now })
   }
   burst(freq, end, span, level, pan = 0, wait = 0, tone = false) {
     if (!this.ctx) return
+    if (tone && this.bank.cue(freq, end, wait, span, level, false, this.fx)) return
     const ctx = this.ctx,
       t = ctx.currentTime + wait
     const env = ctx.createGain(),
@@ -253,6 +232,10 @@ export class EngineAudio {
   }
   click(id) {
     const pan = ['master', 'fuel', 'engine'].includes(id) ? -0.35 : 0.27
+    if (this.bank?.hit(pan < 0 ? 'toggle' : 'click', 0.39, pan, 0, 0.95 + Math.random() * 0.1)) {
+      if (id === 'parking') this.bank.hit('link', 0.48, pan, 0.035, 0.62)
+      return
+    }
     this.burst(2650, 1510, 0.049, 0.48, pan)
     this.burst(470, 185, 0.103, 0.5, pan, 0.021)
     if (id === 'parking') this.burst(135, 69, 0.29, 0.24, pan, 0.04, true)
@@ -260,6 +243,16 @@ export class EngineAudio {
   thunder(distance, pan) {
     const ctx = this.ctx
     if (!ctx) return
+    if (
+      this.bank.hit(
+        'thunder',
+        1.25 * Math.exp(-distance / 5500) + 0.06,
+        pan * 0.76,
+        0,
+        0.92 + 0.13 * Math.random(),
+      )
+    )
+      return
     const stereo = ctx.createStereoPanner()
     stereo.pan.value = pan * 0.76
     stereo.connect(this.fx)
@@ -292,6 +285,7 @@ export class EngineAudio {
   }
   impact(strength, settings) {
     if (!settings.sound || !this.ctx) return
+    if (this.bank.hit('crash', 0.58 + 0.74 * strength)) return
     const ctx = this.ctx
     for (const [freq, wait, span, level] of [
       [73, 0, 2.36, 3.16],
@@ -326,6 +320,7 @@ export class EngineAudio {
       clamp(s.callouts ?? 0.8),
       clamp(s.volume ?? 1),
       this.samples,
+      this.bank,
     )
   }
   chime(kind) {
@@ -349,7 +344,7 @@ export class EngineAudio {
   }
   alert(severity, impact = false) {
     if (!this.ctx || !this.fx) return
-    if (impact) this.burst(115, 42, 0.42, 1.4, 0)
+    if (impact && !this.bank.hit('tyre', 0.88, 0, 0, 0.72)) this.burst(115, 42, 0.42, 1.4, 0)
     if (severity === 'warning') {
       this.burst(880, 880, 0.14, 0.18, 0, 0, true)
       this.burst(660, 660, 0.16, 0.18, 0, 0.16, true)
@@ -358,7 +353,7 @@ export class EngineAudio {
     }
   }
   update(f, s, mode, view, person, cam, targets, runway, brake = 0, valley = null) {
-    if (!this.ctx || !this.send) return
+    if (!this.ctx || !this.send || this.suspendTimer) return
     const t = this.ctx.currentTime
     const playing = mode === 'flight' || mode === 'impact'
     const active = s.sound && !document.hidden && (playing || mode === 'home')
@@ -368,7 +363,7 @@ export class EngineAudio {
     if (!active) {
       this.last = null
       this.traffic.id = null
-      if (this.loopVoice) this.loopVoice.gain.gain.setTargetAtTime(0, t, 0.05)
+      this.bank.finishFrame()
       if (this.valleyBus) this.valleyBus.send.gain.setTargetAtTime(0, t, 0.05)
       this.vario.mute(this.ctx)
       return
@@ -379,37 +374,55 @@ export class EngineAudio {
     const prev = this.last
     const { state, next } = acousticScene(f, s, view, person, cam, runway, brake, playing ? prev : null)
     const inside = state.inside > 0.5
-    // Hybrid sample layer blended beneath the real-time AudioWorklet synth.
     const family = loopFamilyFor(f.spec.id)
-    const loop = this.ensureLoop(family)
-    if (loop) {
-      const power = clamp(state.power ?? f.throttle ?? 0)
-      const spool = f.wreck ? 0 : clamp(state.spool ?? 0)
-      const pitchBase =
-        family === 'rotor'
-          ? 0.92 + 0.1 * power
-          : family === 'air'
-            ? 0.65 + clamp(state.air ?? 0) * 0.9
-            : family === 'fan'
-              ? 0.62 + power * 0.85
-              : 0.58 + power * 0.92
-      loop.src.playbackRate.setTargetAtTime(
-        clamp(pitchBase * Math.max(0.35, family === 'air' ? 1 : spool), 0.35, 2.2),
-        t,
-        0.08,
-      )
-      loop.filter.frequency.setTargetAtTime(
-        inside ? (family === 'air' ? 1400 : 820 + 680 * power) : 3400 + 2200 * power,
-        t,
-        0.09,
-      )
-      const level =
-        family === 'air'
-          ? clamp(state.air ?? 0) * (s.environment ?? 0.86) * 0.16
-          : clamp(s.motor ?? 1) * clamp(state.distance ?? 1) * spool * (0.14 + 0.14 * power)
-      loop.gain.gain.setTargetAtTime(playing ? level : 0, t, 0.08)
+    const enclosure = clamp(state.inside - 0.84 * state.leak)
+    const powered = mixEngines(this.bank, state, f, enclosure)
+    mixSurroundings(this.bank, state, enclosure)
+    this.flyby(cam, targets, enclosure, state.environment)
+    this.bank.finishFrame()
+    // Retain shaft-locked pulses, transient response and cabin reflections
+    // underneath the recordings. Keep full synthesis until decoding succeeds.
+    if (powered) state.motor *= 0.22
+    if (this.flight !== f) {
+      this.flight = f
+      this.bank.preload([
+        'click',
+        'toggle',
+        'radio',
+        'bell',
+        'buzzer',
+        'crash',
+        'canopy',
+        'tyre',
+        'shock',
+        'chirp',
+      ])
+      if (family === 'air') this.bank.buffer('pitot')
+      if (family === 'piston') this.bank.preload(['idle', 'piston'])
+      if (family === 'fan' || family === 'rotor') this.bank.buffer('turbine')
+      if (family === 'prop') this.bank.preload(['blade', 'prop'])
+      if (!f.systems.running && family !== 'air')
+        this.bank.buffer(family === 'piston' ? 'crank' : 'spin')
     }
-    this.flyby(cam, targets, state.inside - 0.84 * state.leak)
+    if (!this.groundLoaded && (f.onGround || f.pos[1] - f.ground < 90)) {
+      this.groundLoaded = true
+      this.bank.preload([
+        'door',
+        'latch',
+        'link',
+        'stop',
+        'step',
+        'foot1',
+        'foot2',
+        'cabin1',
+        'cabin2',
+        'roll',
+        'brake',
+        'flap',
+        'gear',
+      ])
+    }
+    if (state.rain) this.bank.buffer('thunder')
     this.send(state)
     if (this.valleyBus) {
       const echo = valleyAcoustics(cam?.pos ?? f.pos, f.ground, valley, state.inside, state.leak)
@@ -424,12 +437,20 @@ export class EngineAudio {
     }
     // Cockpit GPWS & radio-altimeter callouts.
     const calloutLevel = typeof s.callouts === 'number' ? s.callouts : s.callouts === false ? 0 : 0.9
-    this.vario.update(this.ctx, this.out, f, playing && inside, calloutLevel, t)
+    this.vario.update(
+      this.ctx,
+      this.out,
+      f,
+      playing && inside,
+      calloutLevel,
+      t,
+      this.bank.buffers.get('pitot'),
+    )
     if (playing && inside && calloutLevel > 0.01) {
       const event = this.callouts.update(f, f.time)
       if (event) {
         f.callout = { text: event.text, priority: event.priority, until: f.time + 2.1 }
-        playCallout(this.ctx, this.out, event, calloutLevel, volume)
+        playCallout(this.ctx, this.out, event, calloutLevel, volume, this.bank)
       }
       if (
         f.callout &&
@@ -449,6 +470,7 @@ export class EngineAudio {
           },
           calloutLevel,
           volume,
+          this.bank,
         )
       }
     } else if (!playing) {
@@ -458,21 +480,18 @@ export class EngineAudio {
     if (playing && prev?.flight === f) {
       if (foot !== null && prev.foot !== null && prev.foot !== foot) {
         const side = (foot % 2 ? 1 : -1) * 0.275
-        this.burst(cabin ? 158 : 215, 69, 0.237, cabin ? 0.73 : 0.54, side)
-        this.burst(cabin ? 722 : 1280, 389, 0.157, cabin ? 0.125 : 0.199, side, 0.035)
-        this.burst(471, 212, 0.114, 0.167, side, 0.091)
+        const sample = (cabin ? 'cabin' : 'foot') + (side > 0 ? '1' : '2')
+        if (!this.bank.hit(sample, cabin ? 0.34 : 0.48, side, 0, 0.94 + Math.random() * 0.12))
+          this.burst(cabin ? 158 : 215, 69, 0.237, cabin ? 0.73 : 0.54, side)
       }
-      if (prev.cabin !== cabin && !jump && !f.systems.tbm) {
-        this.burst(196, 55, 0.38, 0.97, 0.46)
-        this.burst(1405, 440, 0.157, 0.34, 0.43, 0.027)
-      }
-      if (!prev.deployed && person?.deployed) {
+      if (prev.cabin !== cabin && !jump && !f.systems.tbm) this.bank.hit('step', 0.42, 0.46, 0, 0.86)
+      if (!prev.deployed && person?.deployed && !this.bank.hit('canopy', 1.12))
         this.burst(179, 39, 1.58, 2.6)
-        this.burst(1587, 254, 0.88, 0.67, 0.48, 0.05)
+      if (f.systems.engine === 'starting' && prev.engine !== 'starting') {
+        const starter = family === 'piston' ? 'crank' : 'spin'
+        if (!this.bank.hit(starter, 0.62 * s.motor, -0.13, 0, 1, this.out))
+          this.burst(423, 653, 1.83, 0.57, -0.13)
       }
-      if (f.systems.engine === 'starting' && prev.engine !== 'starting')
-        this.burst(423, 653, 1.83, 0.57, -0.13)
-      if (prev.engine === 'starting' && f.systems.running) this.burst(86, 210, 1.59, 1.26)
     }
     this.last = {
       ...next,

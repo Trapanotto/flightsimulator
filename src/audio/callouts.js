@@ -192,15 +192,20 @@ export class CalloutTracker {
  * @param {AudioContext} ctx
  * @param {AudioNode} dest
  * @param {{ id: string, text: string, priority: number, speech: string }} event
+ * @param {import('./sample-bank.js').SampleBank | null} [bank]
  * @param {number} [level=0.9]
  */
-export function playCallout(ctx, dest, event, level = 0.9, masterVolume = 1) {
+export function playCallout(ctx, dest, event, level = 0.9, masterVolume = 1, bank = null) {
   if (!ctx || !dest || !event) return
   const gainScale = clamp(level, 0, 1)
   if (gainScale <= 0.01) return
 
   /** @param {number} startHz @param {number} endHz @param {number} wait @param {number} span @param {number} peak @param {OscillatorType} [type='sine'] */
   const tone = (startHz, endHz, wait, span, peak, type = 'sine') => {
+    if (
+      bank?.cue(startHz, endHz, wait, span, peak * gainScale, type === 'sawtooth' || type === 'square')
+    )
+      return
     const t = ctx.currentTime + wait
     const osc = ctx.createOscillator()
     const env = ctx.createGain()

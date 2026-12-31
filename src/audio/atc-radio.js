@@ -7,6 +7,7 @@ import { clamp } from '../engine/math.js'
  * @param {AudioContext} ctx
  * @param {AudioNode} dest
  * @param {{ text: string, kind?: string }} msg
+ * @param {import('./sample-bank.js').SampleBank | null} [bank]
  * @param {number} [level=0.8]
  */
 export function playRadioTransmission(
@@ -16,6 +17,7 @@ export function playRadioTransmission(
   level = 0.8,
   masterVolume = 1,
   noiseBuffer = null,
+  bank = null,
 ) {
   if (!ctx || !dest || !msg) return
   const scale = clamp(level, 0, 1)
@@ -33,6 +35,15 @@ export function playRadioTransmission(
     })()
 
   const squelch = (when, duration, gainPeak) => {
+    // Mechanical push-to-talk click over the short band-limited carrier.
+    bank?.hit(
+      'radio',
+      gainPeak * scale * 1.8,
+      0,
+      when - ctx.currentTime,
+      duration > 0.07 ? 1.1 : 0.84,
+      dest,
+    )
     const src = ctx.createBufferSource()
     src.buffer = sharedNoise
     const bp = ctx.createBiquadFilter()

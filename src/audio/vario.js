@@ -41,14 +41,19 @@ export function varioAudioParams(varioMs, active = true) {
  */
 export class GliderVarioAudio {
   constructor() {
-    /** @type {{ osc: OscillatorNode, filter: BiquadFilterNode, pulse: GainNode, gain: GainNode, lfo: OscillatorNode | null, lfoDepth: GainNode | null, dc: ConstantSourceNode | null } | null} */
+    /** @type {{ osc: OscillatorNode | AudioBufferSourceNode, filter: BiquadFilterNode, pulse: GainNode, gain: GainNode, lfo: OscillatorNode | null, lfoDepth: GainNode | null, dc: ConstantSourceNode | null } | null} */
     this.voice = null
   }
-  ensure(ctx, out) {
+  ensure(ctx, out, buffer) {
     if (this.voice) return this.voice
-    const osc = ctx.createOscillator()
-    osc.type = 'triangle'
-    osc.frequency.value = 600
+    const osc = buffer ? ctx.createBufferSource() : ctx.createOscillator()
+    if (buffer) {
+      osc.buffer = buffer
+      osc.loop = true
+    } else {
+      osc.type = 'triangle'
+      osc.frequency.value = 600
+    }
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
     filter.frequency.value = 2200
@@ -105,7 +110,7 @@ export class GliderVarioAudio {
       } catch {}
     }
   }
-  update(ctx, out, f, active, level, now) {
+  update(ctx, out, f, active, level, now, buffer = null) {
     if (f?.spec?.id !== 'sail') {
       this.stop()
       return
@@ -122,9 +127,12 @@ export class GliderVarioAudio {
       }
       return
     }
-    const voice = this.ensure(ctx, out)
-    voice.osc.frequency.setTargetAtTime(p.freqHz, now, 0.02)
-    voice.gain.gain.setTargetAtTime(p.gain * level, now, 0.02)
+    if (buffer && this.voice && 'frequency' in this.voice.osc) this.stop()
+    const voice = this.ensure(ctx, out, buffer)
+    const sampled = 'playbackRate' in voice.osc
+    if ('playbackRate' in voice.osc) voice.osc.playbackRate.setTargetAtTime(p.freqHz / 1003, now, 0.02)
+    else voice.osc.frequency.setTargetAtTime(p.freqHz, now, 0.02)
+    voice.gain.gain.setTargetAtTime(p.gain * level * (sampled ? 3.9 : 1), now, 0.02)
     if (voice.lfo && voice.lfoDepth && voice.dc) {
       if (p.mode === 'lift' && p.rateHz > 0) {
         voice.lfo.frequency.setTargetAtTime(p.rateHz, now, 0.03)

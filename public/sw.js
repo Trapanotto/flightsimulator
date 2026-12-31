@@ -1,5 +1,5 @@
-const CACHE = 'trapanotto-v1.0.1'
-const STATIC_EXT = /\.(?:js|css|wasm|woff2?|jpg|webp|svg|bin)$/
+const CACHE = 'trapanotto-v1.0.1-audio'
+const STATIC_EXT = /\.(?:js|css|wasm|woff2?|jpg|webp|svg|bin|flac)$/
 
 self.addEventListener('install', () => {
   self.skipWaiting()

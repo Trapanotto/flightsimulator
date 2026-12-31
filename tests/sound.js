@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { preview } from 'vite'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readdirSync } from 'node:fs'
 mkdirSync('.playwright', { recursive: true })
 const server = process.env.URL
   ? null
@@ -38,7 +38,23 @@ await p.addInitScript(() => {
       this.addEventListener('processorerror', () => (window.failed = true))
     }
   }
+  const decoded = new WeakSet()
+  window.sampledLoops = 0
   window.AudioContext = class extends window.AudioContext {
+    async decodeAudioData(bytes) {
+      const buffer = await super.decodeAudioData(bytes)
+      decoded.add(buffer)
+      return buffer
+    }
+    createBufferSource() {
+      const src = super.createBufferSource()
+      const start = src.start.bind(src)
+      src.start = (...args) => {
+        if (src.loop && decoded.has(src.buffer)) window.sampledLoops++
+        start(...args)
+      }
+      return src
+    }
     createDynamicsCompressor() {
       const limiter = super.createDynamicsCompressor()
       const meter = this.createAnalyser()
@@ -73,6 +89,7 @@ try {
 
   await click('#fly')
   await mode('In der Luft')
+  await p.waitForFunction(() => window.sampledLoops >= 3)
   await p.waitForTimeout(1450)
   const exterior = await meter()
   assert.ok(exterior > 0.018)
@@ -94,6 +111,26 @@ try {
   await p.getByText('Weiterfliegen').click()
   const quiet = await meter()
   assert.ok(quiet > 0.001 && quiet < enclosed)
+  // The fallback can mask a broken sample URL. Check every export including
+  // aircraft, weather and ground events absent from the default flight.
+  const files = readdirSync('public/audio').filter((file) => file.endsWith('.flac'))
+  const invalid = await p.evaluate(async (names) => {
+    const ctx = new OfflineAudioContext(2, 128, 48000)
+    const failed = []
+    for (const name of names) {
+      const response = await fetch('audio/' + name)
+      if (!response.ok) throw Error(name + ' HTTP ' + response.status)
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const samples = buffer.getChannelData(ch)
+        let peak = 0
+        for (const v of samples) peak = Math.max(peak, Math.abs(v))
+        if (!(peak > 0.01 && peak < 1)) failed.push({ name, ch, peak })
+      }
+    }
+    return failed
+  }, files)
+  assert.deepEqual(invalid, [])
   assert.deepEqual(errors, [])
 } catch (e) {
   await shot('sound-error')

@@ -241,7 +241,7 @@ class Exterior {
     this.buffet.tune(44 + rough * 56, 0.79)
     this.rain.tune(3470 - 1930 * inside, 0.87)
   }
-  sample(n, air, roll, rain, rough, inside, jump) {
+  sample(n, air, roll, rain, rough, inside, jump, windDetail) {
     this.gust += (n - this.gust) * 0.00074
     const wind =
       (0.118 * this.wind.tick(n) + 0.86 * this.buffet.tick(n)) *
@@ -250,7 +250,7 @@ class Exterior {
       (0.94 + this.gust * 5)
     this.drop = n > 0.9978 && rain > 0.001 ? 1 : this.drop * 0.991
     const rainNoise = this.rain.tick(n) * (0.116 + this.drop * (0.47 + inside * 0.51)) * rain
-    return wind + rainNoise
+    return wind * windDetail + rainNoise
   }
 }
 // Each recorded state change excites a short, bounded bank of resonances.
@@ -415,6 +415,8 @@ const defaults = {
   grass: 0,
   apron: 0,
   wind: 0,
+  windDetail: 1,
+  wheelDetail: 1,
   gearPump: 0,
   gearPos: 1,
   flapDrive: 0,
@@ -482,6 +484,7 @@ export class FlightMixer {
     }
     if (state.id && state.id !== this.target.id) this.voices = 0
     for (const event of state.events ?? []) {
+      if (event.sampled) continue
       const index = Math.min(this.pool.length - 1, this.voices)
       this.pool[index].start(event, 1 + this.noise() * 0.043)
       this.voices = Math.min(this.voices + 1, this.pool.length)
@@ -547,7 +550,7 @@ export class FlightMixer {
     const lag = Math.floor(samples),
       frac = samples - lag
     const reflectionOffset = Math.floor(echo.length * 0.44)
-    const ambient = (0.018 * s.apron + 0.12 * s.wind) * (0.97 - 0.77 * enclosure)
+    const ambient = (0.018 * s.apron + 0.12 * s.wind * s.windDetail) * (0.97 - 0.77 * enclosure)
     const field = s.apron * (1 - 0.81 * enclosure)
     const reflections = s.inside - 0.43 * s.leak
     for (let i = 0; i < left.length; i++) {
@@ -557,14 +560,32 @@ export class FlightMixer {
         b = pair ? this.engine[1].sample(y) : 0
       const center = pair ? (a + b) * 0.63 : a
       const side = (a - b) * 0.42 * spread
-      const l = this.outdoor[0].sample(x, s.air, s.roll, s.rain, s.rough, s.inside, s.jump)
-      const r = this.outdoor[1].sample(y, s.air, s.roll, s.rain, s.rough, s.inside, s.jump)
+      const l = this.outdoor[0].sample(
+        x,
+        s.air,
+        s.roll,
+        s.rain,
+        s.rough,
+        s.inside,
+        s.jump,
+        s.windDetail,
+      )
+      const r = this.outdoor[1].sample(
+        y,
+        s.air,
+        s.roll,
+        s.rain,
+        s.rough,
+        s.inside,
+        s.jump,
+        s.windDetail,
+      )
       this.whistlePhase = (this.whistlePhase + (368 + 340 * s.air + 29 * x) / this.rate) % 1
       const airTone =
         s.whistle * (0.019 * wave(this.whistlePhase) + 0.007 * wave(2 * this.whistlePhase))
       const servo = this.servos.sample(x, y, s)
-      const wheelsL = this.wheels[0].sample(x, s),
-        wheelsR = this.wheels[1].sample(y, s)
+      const wheelsL = this.wheels[0].sample(x, s) * s.wheelDetail,
+        wheelsR = this.wheels[1].sample(y, s) * s.wheelDetail
       let strikeL = 0,
         strikeR = 0
       for (let j = this.voices - 1; j >= 0; j--) {

@@ -106,7 +106,7 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 **[Platzrunde ab Stand E5](docs/Platzrunde.md)** unter Startposition auswählen. Die TBM 960 startet in Zürich mit abgestelltem Motor. Vor dem Anlassen mit **U** aussteigen, mit **E** die Tür und Treppe bedienen und mit **U** wieder einsteigen. Nach dem Kaltstart mit **M** die Rollkarte öffnen und die Parkbremse mit **8** lösen. Mit **Z** die optionale Rollhilfe bis E1 einschalten und am Halt erneut **Z** drücken. Zum Übernehmen genügt ein Lenkeingriff. Der Weg führt zur Piste 16, über sechs Flugabschnitte zurück zum Einweiser und zur Auswertung am Stand. Mit **J** lassen sich die Hinweise und Bodenpfeile ausblenden.
 
-**[Vorfeldbetrieb](docs/Flugplatz.md)** in Zürich und Samedan mit je fünf animierten Personen und bremsenden Gepäckzügen. In der Aussenansicht werfen die Räder [Sprühwasser](docs/Gischt.webp) auf. Beim trockenen Aufsetzen gibt es Rauch und Reifenspuren. Beim H125 wirbelt der Rotor bodennah Partikel auf. Beim Öffnen der Tür ändert sich die Akustik. [27 Sekunden Hörprobe](docs/Vorfeld-Klang.mp3) aus dem Synthesizer des Simulators.
+**[Vorfeldbetrieb](docs/Flugplatz.md)** in Zürich und Samedan mit je fünf animierten Personen und bremsenden Gepäckzügen. In der Aussenansicht werfen die Räder [Sprühwasser](docs/Gischt.webp) auf. Beim trockenen Aufsetzen gibt es Rauch und Reifenspuren. Beim H125 wirbelt der Rotor bodennah Partikel auf. Beim Öffnen der Tür ändert sich die Akustik. [27 Sekunden Hörprobe](docs/Vorfeld-Klang.mp3) aus der früheren Syntheseversion.
 
 ## Seit Version 0.5
 
@@ -128,7 +128,7 @@ Für einen ersten Eindruck unter **Szenen** die Szene **Regenbogen** wählen, da
 
 **Über den Wolken** die Jungfrau mit «Wolkentürme» oder für Kondensstreifen den Gotthard in 9’200 m Höhe mit dem A320 wählen. T schaltet auf ein anderes Flugzeug, M zeigt die Karte. Für Details am eigenen Flugzeug N wiederholt drücken. C führt zurück zur normalen Kamerawahl.
 
-**Ton** startet nach einer Benutzerinteraktion, sofern er aktiviert ist. O schaltet ihn im Flug um. Im Klangmischer lassen sich die Pegel anpassen. Die [Hörprobe mit fünf Flugzeugen](docs/Klangprobe.mp3) zeigt die synthetischen Klänge für TBM, A320, Cessna, H125 und King Air.
+**Ton** startet nach einer Benutzerinteraktion, sofern er aktiviert ist. O schaltet ihn im Flug um. Im Klangmischer lassen sich die Pegel anpassen. 43 mit OpenAI Sound erzeugte und für den Simulator zugeschnittene FLAC-Dateien liefern Motoren, Fahrtwind, Wetter, Rollgeräusche, Mechanik und Signaltöne. Drehzahl, Last, Blickrichtung und Türstellung steuern den Mix. Gesprochene Meldungen nutzen die Sprachausgabe des Browsers. Die [ältere Hörprobe](docs/Klangprobe.mp3) zeigt die reine Synthese.
 
 [Gebäude bei Tag](docs/Zuerich-Quartier.webp) · [Zürichsee bei Nacht](docs/Zuerichsee-Nacht.webp) · [Wolkentürme](docs/Wolkentuerme.webp) · [Tragfläche](docs/Tragflaeche.webp) · [Flugverkehr](docs/Kondensstreifen.webp)
 
@@ -252,7 +252,7 @@ Die Quellen unter `src/` sind in sechs Domänen gegliedert:
 - `src/world/` — Kachel-Streaming, Höhenmodell (`world.js`, `quantized.js`, `decode.worker.js`), 3D-Gebäude (`city.js`, `city.worker.js`, `facades.js`), Wald (`forest.js`), Terrain-Material, Verkehr, Tiere und Vorfelder.
 - `src/flight/` — Flugphysik mit 120 Hz (`flight.js`, `rigid-flight.js`, `aerobatics.js`), entkoppelte 3-Rad-Bodenkräfte (`wheel-forces.js`), Gamepad-/Joystick-Steuerung (`gamepad.js`), synthetischer Schweizer Turmfunk & ATIS (`atc.js`), POH-Referenzabgleich (`poh-calibration.js`), Routenplanung (`voyage.js`), Platzrunden und Flottendaten (`data.js`).
 - `src/aircraft/` — 3D-Modelle, Fahrwerke (`undercarriage.js`), Bordsysteme und dedizierte Cockpits für TBM 960, Cessna 172, Citation CJ4 und weitere Muster.
-- `src/audio/` — AudioWorklet-Synthese (`acoustics.js`), Stereo-Grundloops (`engine-loops.js`), räumliche Akustik (`acoustic-scene.js`), Cockpit-Callouts (`callouts.js`) und VHF-Turmfunk (`atc-radio.js`).
+- `src/audio/` — AudioWorklet-Synthese (`acoustics.js`), dynamische Samples (`sample-bank.js`, `public/audio/`), räumliche Akustik (`acoustic-scene.js`), Cockpit-Callouts (`callouts.js`) und VHF-Turmfunk (`atc-radio.js`).
 - `src/ui/` — HUD (`hud.js`), Menüs (`ui.js`), persistente Einstellungen (`settings-store.js`), Steuerungshilfe (`controls-help.js`) und Kartenansichten. `src/main.js` verbindet Eingaben, Physik, Welt und Renderer.
 
 «Leistung» verringert Auflösung und Sichtweite und deaktiviert Bäume. «Ultra» erhöht die Detailstufe und die Anzahl sichtbarer Kacheln. «Flugdaten» blendet Bildrate, Geländestufe und Kachelzahlen ein. Der Klangmischer regelt Gesamtlautstärke, Triebwerke, Umgebung sowie **Cockpit-Callouts & Warnungen** getrennt. Grafik-, Ton- und Helfereinstellungen werden lokal gespeichert.
@@ -264,7 +264,7 @@ Die Quellen unter `src/` sind in sechs Domänen gegliedert:
 - `src/stream-city.js` bestimmt die Reihenfolge beim Laden aus Blickrichtung, Geschwindigkeit und Flugrichtung. Im Nahbereich werden auch Kacheln hinter der Kamera berücksichtigt. Eine schnelle Drehung löst dadurch seltener einen Neuaufbau aus. Neue Häuser erscheinen über 1,38 Sekunden leicht versetzt. Nach dem Verlassen des Ladebereichs bleiben sie mindestens 3,5 Sekunden erhalten und blenden dann über 2,2 Sekunden aus. Die bisherige Abschaltung bei 1’450 m über Grund ist durch einen Übergang zwischen 1’480 und 2’500 m ersetzt. In dicht bebauten Gebieten wird die Einblenddistanz je Blickrichtung aus der tatsächlichen Kachelauswahl geschätzt. Bei einer Kameradrehung bleibt die vorherige Reichweite kurz erhalten.
 - `architecture.js` ordnet Teile der 3D-Geometrie anhand der Gebäude-ID zusammen. `facades.js` berechnet Fenster, Läden, Putz, Holz, Solarmodule und Dacheindeckungen. Kamine und Oberlichter sitzen auf geeigneten Dachdreiecken. Das sind gestalterische Ergänzungen. Die tatsächliche Farbe eines bestimmten Hauses kann abweichen.
 - `weather.js` und `cloud-history.js` kombinieren dreidimensionale Dichtefelder mit der Bewegung der Kamera und dem Wind. `landlight.js` berechnet Schatten über zwei Entfernungsbereiche. `mirror.js` rendert eine gespiegelte Ansicht von Himmel, Gelände und Gebäuden am dominanten See. `optics.js` ergänzt Spiegelungen aus dem Bild und Kontaktabdunklung.
-- `traffic.js` und `airspace.js` erzeugen Luftverkehr und Kondensstreifen. `routes.js`, `vehicles.js` und `towns.js` verarbeiten Strassen, Schifffahrtslinien und Siedlungsdichte. `acoustics.js` synthetisiert Antrieb und Fahrtgeräusche im AudioWorklet.
+- `traffic.js` und `airspace.js` erzeugen Luftverkehr und Kondensstreifen. `routes.js`, `vehicles.js` und `towns.js` verarbeiten Strassen, Schifffahrtslinien und Siedlungsdichte. `acoustics.js` ergänzt die Samples um drehzahlsynchrone Impulse und Kabinenreflexionen. Solange die Dateien laden oder falls die Dekodierung fehlschlägt, liefert das AudioWorklet den Grundklang.
 
 ## Daten und Grenzen
 
