@@ -1,7 +1,47 @@
 #flightbar {
   position: fixed;
-  right: 2.4vw;
-  top: 3vh;
+  right: max(14px, env(safe-area-inset-right));
+  top: max(12px, env(safe-area-inset-top));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 17, 28, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0.65;
+  transition:
+    opacity 0.18s,
+    background 0.18s;
+}
+#flightbar:hover,
+#flightbar:focus-within {
+  opacity: 1;
+  background: rgba(8, 17, 28, 0.76);
+}
+#flightbar .round {
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+#flightbar .round:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+#flightbar .round svg {
+  width: 16px;
+  height: 16px;
+}
+body.touch-ui #flightbar {
+  opacity: 0.82;
+}
+body.touch-ui #flightbar :is(#flightHelp, #flightSound) {
+  display: none;
+}
+body.touch-ui #flightbar .round {
+  width: 34px;
+  height: 34px;
 }
 dialog.preview:has(.weather-list) {
   padding: clamp(14px, 2.5vh, 25px);
@@ -141,15 +181,15 @@ input[type='range'] {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  top: 2.8vh;
-  padding: 12px 18px;
-  border: 1px solid #ffffff28;
-  border-radius: 12px;
+  top: max(12px, env(safe-area-inset-top));
+  padding: 7px 13px;
+  border: 1px solid #ffffff24;
+  border-radius: 999px;
   color: white;
-  background: rgba(8, 17, 28, 0.86);
+  background: rgba(8, 17, 28, 0.68);
   pointer-events: none;
   white-space: pre;
-  font-size: clamp(12px, 1.02vw, 16px);
+  font-size: clamp(11.5px, 0.92vw, 14px);
   font-variant-numeric: tabular-nums;
 }
 #course strong {

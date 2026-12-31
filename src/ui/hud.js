@@ -510,58 +510,89 @@ export class Instruments {
           )
         }
       }
-      if (!s.touch) {
+      if (!s.touch && !hudCompact) {
         drawBox(c, W / 2 - 234, H - 77, 468, 41, 12, dark, '#ffffff40')
         drawTxt(c, hint, W / 2, H - 56, 14, white)
+      } else if (!s.touch && hudCompact) {
+        drawBox(c, W / 2 - 208, H - 50, 416, 32, 16, '#07111ca8', '#ffffff24')
+        drawTxt(c, hint, W / 2, H - 34, 12.5, white)
       }
-      shadow(6)
-      drawTxt(c, label, 34, 37, 17, white, 'left', 700)
-      shadow(0)
+      if (!hudCompact) {
+        shadow(6)
+        drawTxt(c, label, 34, 37, 17, white, 'left', 700)
+        shadow(0)
+      }
       return
     } else if (app.view !== 1 && !hudMinimal) {
-      const narrow = s.touch && W < 840
-      compass(
-        narrow ? W * 0.29 : W / 2,
-        narrow ? 112 : 38,
-        Math.min(520, W * (narrow ? 0.46 : s.touch ? 0.3 : 0.52)),
-      )
-      const small = W < 840
-      const base = H - 122
-      if (!s.touch)
-        dial(
-          120,
-          base,
-          knots,
-          a.limit * 2.25,
-          'SPEED',
-          'KT',
-          Math.round(f.throttle * 100) + ' %  PWR',
-          cyan,
+      if (hudCompact) {
+        if (!s.touch) {
+          const parts = [
+            Math.round(knots) + ' KT',
+            pad(hdg) + '°',
+            chNumber.format(Math.round(ft)) + ' FT',
+          ]
+          if (f.gear && a.retract) parts.push('GEAR')
+          if (f.flaps > 0) parts.push('FLP ' + f.flaps)
+          if (!s.assist && a.id !== 'sail') parts.push('MAN')
+          const pillTxt = parts.join('   ·   ')
+          const pillW = Math.max(216, pillTxt.length * 7.6 + 34)
+          const px = (W - pillW) * 0.5
+          const py = H - 46
+          drawBox(c, px, py, pillW, 32, 16, '#07111ca8', '#ffffff24')
+          drawTxt(c, pillTxt, W * 0.5, py + 15.5, 13.5, white, 'center', 600, 'Barlow Condensed')
+          if (a.thrust > 0) {
+            const barW = pillW - 36
+            const bx = px + 18
+            drawBox(c, bx, py + 28, barW, 2, 1, '#ffffff22')
+            if (f.throttle > 0.01)
+              drawBox(c, bx, py + 28, Math.max(2, barW * clamp(f.throttle)), 2, 1, cyan)
+          }
+        }
+      } else {
+        const narrow = s.touch && W < 840
+        compass(
+          narrow ? W * 0.29 : W / 2,
+          narrow ? 112 : 38,
+          Math.min(520, W * (narrow ? 0.46 : s.touch ? 0.3 : 0.52)),
         )
-      if (!s.touch) dial(W - 120, base, ft, 20000, 'ALT', 'FT', Math.round(agl) + ' AGL', teal)
-      if (!small && !s.touch && !hudCompact) {
-        const display = [
-          [a.id === 'heli' ? 'KOLL' : 'PWR', Math.round(100 * f.throttle) + '%'],
-          ['V/S', Math.round(vs) + ' ft/m'],
-          ['GEAR', f.gear ? 'DOWN' : 'UP'],
-          ['FLAPS', String(f.flaps)],
-          [
-            'BANK',
-            Math.round(Math.abs(f.roll) * DEG) +
-              '°' +
-              (Math.abs(f.roll) * DEG < 0.5 ? '' : f.roll < 0 ? ' L' : ' R'),
-          ],
-          ['MODUS', s.assist ? 'STAB' : 'MAN'],
-        ]
-        const dx = Math.min(99, (W - 448) / display.length)
-        const size = dx * display.length
-        drawBox(c, (W - size) * 0.5, H - 95, size, 61, 13, dark, '#ffffff40')
-        display.forEach(([k, v], i) => {
-          const x = (W - size) * 0.5 + (i + 0.5) * dx
-          if (i) drawLine(c, x - dx / 2, H - 80, x - dx / 2, H - 47, '#ffffff36')
-          drawTxt(c, k, x, H - 76, 10, dim)
-          drawTxt(c, v, x, H - 55, 14, k === 'MODUS' ? cyan : white)
-        })
+        const small = W < 840
+        const base = H - 122
+        if (!s.touch)
+          dial(
+            120,
+            base,
+            knots,
+            a.limit * 2.25,
+            'SPEED',
+            'KT',
+            Math.round(f.throttle * 100) + ' %  PWR',
+            cyan,
+          )
+        if (!s.touch) dial(W - 120, base, ft, 20000, 'ALT', 'FT', Math.round(agl) + ' AGL', teal)
+        if (!small && !s.touch) {
+          const display = [
+            [a.id === 'heli' ? 'KOLL' : 'PWR', Math.round(100 * f.throttle) + '%'],
+            ['V/S', Math.round(vs) + ' ft/m'],
+            ['GEAR', f.gear ? 'DOWN' : 'UP'],
+            ['FLAPS', String(f.flaps)],
+            [
+              'BANK',
+              Math.round(Math.abs(f.roll) * DEG) +
+                '°' +
+                (Math.abs(f.roll) * DEG < 0.5 ? '' : f.roll < 0 ? ' L' : ' R'),
+            ],
+            ['MODUS', s.assist ? 'STAB' : 'MAN'],
+          ]
+          const dx = Math.min(99, (W - 448) / display.length)
+          const size = dx * display.length
+          drawBox(c, (W - size) * 0.5, H - 95, size, 61, 13, dark, '#ffffff40')
+          display.forEach(([k, v], i) => {
+            const x = (W - size) * 0.5 + (i + 0.5) * dx
+            if (i) drawLine(c, x - dx / 2, H - 80, x - dx / 2, H - 47, '#ffffff36')
+            drawTxt(c, k, x, H - 76, 10, dim)
+            drawTxt(c, v, x, H - 55, 14, k === 'MODUS' ? cyan : white)
+          })
+        }
       }
       if (app.view === 2) {
         drawLine(c, W / 2 - 23, H / 2, W / 2 - 6, H / 2)
@@ -570,21 +601,23 @@ export class Instruments {
       }
     }
     if (!hudMinimal) {
-      shadow(6)
-      drawTxt(c, a.name, 34, 36, 17, white, 'left', 700)
-      if (!hudCompact)
+      if (!hudCompact) {
+        shadow(6)
+        drawTxt(c, a.name, 34, 36, 17, white, 'left', 700)
         drawTxt(c, a.reg + '    /    ' + clock(s.hour) + ' LT', 34, 58, 11, white, 'left')
-      if (!hudCompact && app.liveWeather?.active)
-        drawTxt(
-          c,
-          (app.liveWeather.failed ? '' : 'LIVE  ') + app.liveWeather.status,
-          34,
-          s.debug ? 103 : 81,
-          11,
-          app.liveWeather.failed ? gold : teal,
-          'left',
-        )
-      if (s.debug)
+        if (app.liveWeather?.active)
+          drawTxt(
+            c,
+            (app.liveWeather.failed ? '' : 'LIVE  ') + app.liveWeather.status,
+            34,
+            s.debug ? 103 : 81,
+            11,
+            app.liveWeather.failed ? gold : teal,
+            'left',
+          )
+      }
+      if (s.debug) {
+        shadow(6)
         drawTxt(
           c,
           app.fps +
@@ -596,16 +629,19 @@ export class Instruments {
             (app.buildings?.tiles.size ?? 0) +
             ' 3D',
           34,
-          hudCompact ? 58 : 81,
+          hudCompact ? (s.touch ? 62 : 34) : 81,
           11,
           cyan,
           'left',
         )
+      }
       shadow(0)
       if (
         !app.walk &&
         !f.onGround &&
-        (f.spec.id === 'extra' || f.spec.id === 'bi' || Math.abs((f.load ?? 1) - 1) > 0.45)
+        (hudCompact
+          ? Math.abs((f.load ?? 1) - 1) > 0.85
+          : f.spec.id === 'extra' || f.spec.id === 'bi' || Math.abs((f.load ?? 1) - 1) > 0.45)
       ) {
         const gLoad = Number.isFinite(f.load) ? f.load : 1
         const gColor =
@@ -614,7 +650,17 @@ export class Instruments {
             : Math.abs(gLoad) >= 4 || gLoad < -1
               ? gold
               : white
-        const gy = hudCompact ? (s.debug ? 74 : 54) : s.debug ? 116 : app.liveWeather?.active ? 98 : 76
+        const gy = hudCompact
+          ? s.touch
+            ? Math.round((s.debug ? 76 : 52) / ratio)
+            : s.debug
+              ? 54
+              : 24
+          : s.debug
+            ? 116
+            : app.liveWeather?.active
+              ? 98
+              : 76
         drawBox(c, 34, gy, 72, 22, 5, dark, '#ffffff38')
         drawTxt(c, gLoad.toFixed(1) + ' G', 70, gy + 11, 11, gColor, 'center', 700)
       }
@@ -628,7 +674,7 @@ export class Instruments {
         c.restore()
       } else if (!app.navVisible && app.showMap && !app.walk)
         map(30, 104, Math.min(362, W * 0.45), Math.min(300, H * 0.38), 10)
-      else if (!app.navVisible && s.minimap && !hudCompact) {
+      else if (!app.navVisible && s.minimap) {
         this.minimap ??= new MiniMap()
         this.minimap.draw(c, app, W, H, this._minimapPrimitives)
       }
@@ -732,8 +778,8 @@ export class Instruments {
       const style = radioBannerStyle(m.kind)
       const lineText = `${m.freq} ${m.station} · ${m.text}`
       const maxW = Math.min(W - 68, Math.max(300, lineText.length * 6.5 + 32))
-      // In the cockpit the lower position would cover the instruments.
-      const y = app.view === 1 ? cy : H - 142
+      // In the cockpit or touch mode the lower position would cover controls.
+      const y = app.view === 1 || s.touch ? cy : hudCompact ? H - 84 : H - 142
       drawBox(c, W / 2 - maxW / 2, y, maxW, 28, 6, style.bg, style.border)
       drawTxt(c, lineText.slice(0, 110), W / 2, y + 14, 11, style.fg, 'center', 600)
     }

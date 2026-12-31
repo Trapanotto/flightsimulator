@@ -25,7 +25,9 @@ void main(){
  vec2 uv=corners[gl_VertexID];
  vec4 anchor=mix(edge0,edge1,uv.y);
  anchor.xz+=lateral.xy*uv.x*lateral.z;
- vec3 v=view*(anchor.xyz-eye);
+ vec3 rel=anchor.xyz-eye;
+ rel.y-=dot(rel.xz,rel.xz)/12742000.;
+ vec3 v=view*rel;
  gl_Position=vec4(v.xy/lens,((99001.)*v.z-198000.)/98999.,v.z);
  ground=anchor.xz;
  across=uv.x;alpha=anchor.w;wet=lateral.w;
@@ -155,7 +157,7 @@ class Instances {
     }
     gl.bindVertexArray(null)
   }
-  draw(end, uniforms) {
+  draw(end, uniforms, offset = false) {
     if (!end) return
     const gl = this.gl
     gl.bindVertexArray(this.vao)
@@ -165,8 +167,13 @@ class Instances {
     gl.depthMask(false)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    if (offset) {
+      gl.enable(gl.POLYGON_OFFSET_FILL)
+      gl.polygonOffset(-1, -2)
+    }
     this.shader.use(uniforms)
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, end / 12)
+    if (offset) gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.depthMask(true)
     gl.disable(gl.BLEND)
     gl.bindVertexArray(null)
@@ -202,7 +209,7 @@ export class GroundEffects {
       data[end++] = t.width * 0.5
       data[end++] = +t.wet
     }
-    this.marks.draw(end, uniforms)
+    this.marks.draw(end, uniforms, true)
   }
   draw(cam, uniforms, depth, external) {
     const samples = this.wake.samples

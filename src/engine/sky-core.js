@@ -62,6 +62,7 @@ const groundVert =
   viewGLSL +
   cliffGLSL +
   `
+invariant gl_Position;
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
 uniform vec4 tile;
@@ -461,6 +462,8 @@ export class AtmosphereCore {
     this._lastCloudRev = ''
     this._lastCloudEye = new Float32Array(3)
     this._lastCloudF = new Float32Array(3)
+    this._lastCloudR = new Float32Array(3)
+    this._lastCloudScale = 1
     this._lastCloudValid = false
     fractureTexture(gl, lowPower ? 128 : 256)
     this.drops = program(gl, full, rainFrag)
@@ -837,9 +840,6 @@ export class AtmosphereCore {
       uniforms.steps = qTier.cloudStepsLow
     }
     const cloudScaleBase = this.lowPower && qTier.id === 0 ? qTier.cloudScaleLow : qTier.cloudScale
-    const scale = cloudScaleBase * this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
-    const w = Math.max(1, Math.round(width * scale)),
-      h = Math.max(1, Math.round(height * scale))
     const canReuseClouds =
       this.lowPower &&
       qTier.id === 0 &&
@@ -850,13 +850,20 @@ export class AtmosphereCore {
         cam.pos[0] - this._lastCloudEye[0],
         cam.pos[1] - this._lastCloudEye[1],
         cam.pos[2] - this._lastCloudEye[2],
-      ) < 3.2 &&
+      ) < 0.25 &&
       cam.f[0] * this._lastCloudF[0] + cam.f[1] * this._lastCloudF[1] + cam.f[2] * this._lastCloudF[2] >
-        0.9996
+        0.999998 &&
+      cam.r[0] * this._lastCloudR[0] + cam.r[1] * this._lastCloudR[1] + cam.r[2] * this._lastCloudR[2] >
+        0.999998
     if (canReuseClouds) {
       this.layers.history.bind()
     } else {
+      this._lastCloudScale = this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
+      const scale = cloudScaleBase * this._lastCloudScale
+      const w = Math.max(1, Math.round(width * scale)),
+        h = Math.max(1, Math.round(height * scale))
       this.layers.render(uniforms, w, h, revision)
+      this.cloudBudget.end()
       this._lastCloudRev = revision
       this._lastCloudEye[0] = cam.pos[0]
       this._lastCloudEye[1] = cam.pos[1]
@@ -864,9 +871,11 @@ export class AtmosphereCore {
       this._lastCloudF[0] = cam.f[0]
       this._lastCloudF[1] = cam.f[1]
       this._lastCloudF[2] = cam.f[2]
+      this._lastCloudR[0] = cam.r[0]
+      this._lastCloudR[1] = cam.r[1]
+      this._lastCloudR[2] = cam.r[2]
       this._lastCloudValid = true
     }
-    this.cloudBudget.end()
     if (settings.quality && this.surfaces) this.surfaces()
     uniforms.motionBlur = settings.motionBlur
     if (this.environment)

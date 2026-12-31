@@ -83,6 +83,7 @@ void main(){
   vec2 tc=uv*.5+.5;
   vec2 stepSize=1./vec2(textureSize(skyMap,0));
   vec4 current=texture(skyMap,tc);
+  if(any(isnan(current))||any(isinf(current)))current=vec4(0.);
   vec4 d=texture(rangeMap,tc);
   float metres=56000.*(d.y+d.w/255.);
   vec3 ray=normalize(vec3(uv*lens,1.)*view);
@@ -110,6 +111,7 @@ void main(){
   vec3 prev=priorView*(ray*mix(45000.,max(80.,metres),smoothstep(.0,.16,current.a))+displacement);
   vec2 loc=.5+.5*prev.xy/(priorLens*max(.1,prev.z));
   vec4 history=textureLod(lastSky,loc,0.);
+  if(any(isnan(history))||any(isinf(history)))history=current;
   // Only the main deck is present in skyMap. Composite the visible lower
   // deck over each neighbour before using it to constrain temporal colour.
   vec4 lo=current,hi=current,nearby=vec4(0.);
@@ -146,7 +148,8 @@ export class CloudHistory {
     this._travel = new Float32Array(3)
     this._prevEye = new Float32Array(3)
     this._prevLens = new Float32Array(2)
-    this._prev = { eye: this._prevEye, time: 0, view: null, lens: this._prevLens }
+    this._prevView = new Float32Array(9)
+    this._prev = { eye: this._prevEye, time: 0, view: this._prevView, lens: this._prevLens }
     this.previous = null
   }
   allocate(tex, w, h, hdr = false) {
@@ -237,7 +240,8 @@ export class CloudHistory {
     this._prevLens[0] = u.lens[0]
     this._prevLens[1] = u.lens[1]
     this._prev.time = u.time
-    this._prev.view = u.view
+    this._prevView.set(u.view)
+    this._prev.view = this._prevView
     this.previous = this._prev
     this.revision = revision
   }

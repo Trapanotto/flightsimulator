@@ -120,6 +120,7 @@ export class PhotoAtlas {
         gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0)
     }
+    gl.bindTexture(gl.TEXTURE_2D, null)
     this.area = [x, z, 1 / radius, size / (2 * radius)]
     gl.viewport(0, 0, size, size)
     gl.disable(gl.DEPTH_TEST)
@@ -156,6 +157,7 @@ export class PhotoAtlas {
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.activeTexture(gl.TEXTURE0 + photoUnit)
+    gl.bindTexture(gl.TEXTURE_2D, this.tex)
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.activeTexture(gl.TEXTURE0)
     gl.enable(gl.DEPTH_TEST)

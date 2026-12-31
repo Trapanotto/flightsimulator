@@ -317,11 +317,12 @@ small,
 }
 .credit {
   position: fixed;
-  right: var(--gap);
-  bottom: 2vh;
+  right: 14px;
+  bottom: 6px;
   color: #ffffffbb;
+  opacity: 0.45;
   text-shadow: 0 1px 5px #000a;
-  font-size: 10px;
+  font-size: 9px;
   text-decoration: none;
 }
 .credit:hover {
@@ -731,8 +732,11 @@ kbd {
   }
 }
 #toast {
-  top: clamp(85px, 12vh, 160px);
+  top: clamp(68px, 10vh, 130px);
   max-width: 88%;
+  padding: 8px 15px;
+  background: rgba(8, 17, 28, 0.72);
+  font-size: 12.5px;
   text-align: center;
   line-height: 1.4;
 }

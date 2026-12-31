@@ -135,7 +135,9 @@ void main(){
  float total=0.;
  for(int i=0;i<5;i++){
    vec2 o=i==4?vec2(0.):vec2(i<2?-1.:1.,i%2==0?-1.:1.);
-   vec3 c=min(textureLod(source,tc+o*pixel,0.).rgb,vec3(5.));
+   vec3 sc=textureLod(source,tc+o*pixel,0.).rgb;
+   if(any(isnan(sc))||any(isinf(sc)))sc=vec3(0.);
+   vec3 c=min(max(sc,vec3(0.)),vec3(5.));
    c*=c;
    float w=(i==4?2.:1.)/(1.+max(c.r,max(c.g,c.b)));
    sum+=c*w;total+=w;
@@ -146,6 +148,7 @@ void main(){
  float over=max(0.,peak-knee);
  c*=over*over/(over+.35)/max(.001,peak);
  float Y=dot(textureLod(landscape,tc,0.).rgb,vec3(.2126,.7152,.0722));
+ if(!(Y>=0.)||isinf(Y))Y=0.;
  frag=vec4(c,clamp((log2(.015+Y*Y)+6.5)/8.,0.,1.));
 }`
 // Walk back up the pyramid. Each level adds its own, narrower halo.
@@ -182,11 +185,13 @@ uniform float night,adapt,resetMeter;
 out vec4 frag;
 void main(){
  float avg=textureLod(pyramid,vec2(.5),15.).a*8.-6.5;
+ if(isnan(avg)||isinf(avg))avg=mix(-2.3,-5.19,night);
  // Bright snow should stay white, with headroom for fine ridges and
  // direct reflections. A dark valley can retain its actual black level.
  float base=mix(-2.3,-5.19,night);
  float ev=clamp((base-avg)*mix(.3,.23,night),-.57,mix(.74,.52,night));
  float before=textureLod(priorMeter,vec2(.5),0.).x*2.-1.;
+ if(isnan(before)||isinf(before))before=ev;
  float speed=ev<before?3.2:1.21;
  float weight=max(resetMeter,1.-exp(-adapt*speed));
  frag=vec4(.5+.5*mix(before,ev,weight),0.,0.,1.);
@@ -216,15 +221,15 @@ vec3 agxTonemap(vec3 color){
  v=clamp(log2(max(v,vec3(1e-6))),-12.47393,4.026069);
  v=(v+12.47393)/(4.026069+12.47393);
  v=agxContrast(v);
- v=max(vec3(0.),outset*v);
+ v=max(outset*v,vec3(0.));
  // AgX Punchy look — returns display-encoded sRGB (do NOT apply sqrt/gamma again).
  vec3 lw=vec3(.2126,.7152,.0722);
  v=pow(max(v,vec3(0.)),vec3(1.24));
- return max(vec3(0.),mix(vec3(dot(v,lw)),v,1.18));
+ return max(mix(vec3(dot(v,lw)),v,1.18),vec3(0.));
 }
 void main(){
  vec2 tc=uv*.5+.5;
- vec3 base=max(vec3(.0),textureLod(source,tc,0.).rgb);
+ vec3 base=max(textureLod(source,tc,0.).rgb,vec3(0.));
  float ev=textureLod(meterMap,vec2(.5),0.).r*2.-1.;
  // Existing material outputs follow a display response. Undo it before
  // combining light levels, then develop with AgX filmic tonemapping.
@@ -239,7 +244,7 @@ void main(){
  radiance+=glow*mix(.11,.3,night);
  // Natural light fall-off towards the corners of a wide lens.
  radiance*=1.-.075*dot(uv,uv);
- vec3 linearLit=max(vec3(0.),radiance*exp2(ev));
+ vec3 linearLit=max(radiance*exp2(ev),vec3(0.));
  // Single-gamma baseline display color with luminance shoulder to preserve hue.
  vec3 rawDisp=sqrt(linearLit);
  float rawLum=dot(rawDisp,vec3(.2126,.7152,.0722));
@@ -313,18 +318,23 @@ export class CameraResponse {
     this._litTarget = { tex: null, w: 0, h: 0 }
     this._prevEye = [0, 0, 0]
     this._prevLens = [0, 0]
+    this._savedView = new Float32Array(9)
+    this._prevView = new Float32Array(9)
     this._prevPose = new Float32Array(9)
     this._prevPos = new Float32Array(3)
     this._prev = {
-      view: null,
+      view: this._prevView,
       eye: this._prevEye,
       lens: this._prevLens,
       time: 0,
       key: '',
+      meterKey: '',
       pulse: 0,
       pose: null,
       pos: null,
     }
+    /** @type {Record<number, WebGLTexture | null>} */
+    this._bound = { 4: null, 25: null, 26: null, 27: null, 28: null }
     this._extent = [0, 0]
     this._halfExtent = [0, 0]
     this._pixel = [0, 0]
@@ -369,6 +379,7 @@ export class CameraResponse {
   }
   bind(unit, texture) {
     const gl = this.gl
+    if (unit in this._bound) this._bound[unit] = texture
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, texture)
   }
@@ -408,6 +419,7 @@ export class CameraResponse {
   }
   draw(target, shader, params) {
     const gl = this.gl
+    for (const u of [4, 25, 26, 27, 28]) if (this._bound[u] === target.tex) this.bind(u, null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.tex, 0)
     gl.viewport(0, 0, target.w, target.h)
@@ -427,14 +439,17 @@ export class CameraResponse {
     }
     this.places.clear()
     this._nextPlaces.clear()
+    this._bound = { 4: null, 25: null, 26: null, 27: null, 28: null }
     this.previous = null
     this.weight = 0
   }
-  prepare(u, key) {
+  prepare(u, key, meterKey = key) {
     const weight = historyWeight(this.previous, u, key)
     this.weight = weight
     this.key = key
-    this.view = u.view
+    this.meterKey = meterKey
+    this._savedView.set(u.view)
+    this.view = this._savedView
     this.jittered = sampleView(this.view, u.lens, u.viewport, u.frame)
     u.view = this.jittered
     u.subpixel = u.frame
@@ -613,11 +628,13 @@ export class CameraResponse {
     this._prevLens[0] = u.lens[0]
     this._prevLens[1] = u.lens[1]
     const p = this._prev
-    p.view = u.view
+    this._prevView.set(u.view)
+    p.view = this._prevView
     p.eye = this._prevEye
     p.lens = this._prevLens
     p.time = u.time
     p.key = this.key
+    p.meterKey = this.meterKey
     p.pulse = u.pulse
     if (own?.pose && own?.pos) {
       this._prevPose.set(own.pose)
@@ -664,7 +681,7 @@ export class CameraResponse {
     this.bind(28, old.tex)
     const meterU = this._meterU
     meterU.night = u.night
-    meterU.resetMeter = prev && prev.key === this.key ? 0 : 1
+    meterU.resetMeter = prev && prev.meterKey === this.meterKey ? 0 : 1
     meterU.adapt = prev ? clamp(u.time - prev.time, 0, 0.1) : 0
     this.draw(exposure, this.meter, meterU)
     this.bind(28, exposure.tex)

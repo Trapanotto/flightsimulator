@@ -1072,8 +1072,20 @@ function keyDown(e) {
       ui.refresh()
       break
     case 'KeyH':
-      app.hud = !app.hud
-      if (!app.hud) notify('')
+      if (e.shiftKey) {
+        const order = ['compact', 'full', 'off']
+        const next = order[(order.indexOf(settings.hudMode ?? 'compact') + 1) % order.length]
+        settings.hudMode = next
+        app.hud = true
+        save()
+        notify(
+          next === 'compact' ? 'HUD · Minimal' : next === 'full' ? 'HUD · Vollständig' : 'HUD · Aus',
+          1100,
+        )
+      } else {
+        app.hud = !app.hud
+        if (!app.hud) notify('')
+      }
       ui.refresh()
       break
   }
@@ -1299,21 +1311,7 @@ function simulate(dt, ts) {
         if (settings.buildings) void loadBuildings()
       }
       ui.refresh()
-      const hint =
-        f.pos[1] > 8200
-          ? 'T  Begleitkamera und Kondensstreifen   ·   M  Verkehrskarte   ·   C  Kamera   ·   Esc  Menü'
-          : app.start === 3
-            ? '1–8  Schalter   ·   V  Instrumente' + '   ·   U  Rundgang'
-            : f.spec.id === 'heli'
-              ? 'W / S  Kollektiv    ·    ↑  Vorwärts    ·    A / D  Drehen    ·    Esc  Menü'
-              : f.spec.id === 'sail'
-                ? 'Pfeiltasten  Steuern    ·    B  Bremsen    ·    C  Kamera    ·    Esc  Menü'
-                : app.start === 1
-                  ? 'W  Schub erhöhen     ·     ↓  Abheben     ·     Esc  Menü'
-                  : settings.assist
-                    ? 'STAB  Flughelfer ein   ·   L  Manuell   ·   C  Kamera   ·   Esc  Menü'
-                    : 'MAN  Mit ← / → gegensteuern   ·   L  Flughelfer   ·   C  Kamera   ·   F1  Steuerung'
-      notify(app.assignment ? app.assignment.title + '  ·  ' + app.assignment.task : hint, 5200)
+      if (app.assignment) notify(app.assignment.title + '  ·  ' + app.assignment.task, 4200)
     }
     return
   }

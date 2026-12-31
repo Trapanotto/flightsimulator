@@ -267,6 +267,7 @@ export class SunMaps {
           gl.drawBuffers([gl.NONE])
           gl.readBuffer(gl.NONE)
         }
+        gl.bindTexture(gl.TEXTURE_2D, null)
         map.center[0] = cx
         map.center[1] = cy
         map.center[2] = cz
@@ -329,6 +330,8 @@ export class SunMaps {
               }
           }
         }
+        gl.activeTexture(gl.TEXTURE0 + map.unit)
+        gl.bindTexture(gl.TEXTURE_2D, map.tex)
       }
       result[i === 0 ? 'focusM' : i === 1 ? 'focusA' : 'focusB'] = map.center
     }

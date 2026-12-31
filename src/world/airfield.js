@@ -153,6 +153,7 @@ export class FieldLights {
       gl,
       viewGLSL +
         `
+    invariant gl_Position;
     layout(location=0) in vec3 point;
     uniform vec2 offset;
     out vec3 rel;
@@ -242,6 +243,8 @@ export class FieldLights {
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
         gl.depthMask(false)
         gl.depthFunc(gl.LEQUAL)
+        gl.enable(gl.POLYGON_OFFSET_FILL)
+        gl.polygonOffset(-1, -2)
         const off = this._offset2
         for (let i = 0; i < tiles.length; i++) {
           const t = tiles[i]
@@ -251,6 +254,7 @@ export class FieldLights {
           t.gpu.draw(0, t.terrain.count)
         }
         tiles.length = 0
+        gl.disable(gl.POLYGON_OFFSET_FILL)
         gl.depthFunc(gl.LESS)
         gl.depthMask(true)
         gl.disable(gl.BLEND)

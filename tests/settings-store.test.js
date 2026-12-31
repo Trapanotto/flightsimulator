@@ -68,20 +68,30 @@ test('SettingsStore · migrates legacy assist flag and ignores corrupt JSON', ()
   })
 })
 
-test('SettingsStore · persists valid hudMode and falls back to full on invalid value', () => {
+test('SettingsStore · persists valid hudMode and migrates legacy defaults to minimal UI', () => {
   withMocks((store) => {
     const s = createSettings(() => 'falcon', false)
-    assert.equal(s.hudMode, 'full')
-    s.hudMode = 'compact'
+    assert.equal(s.hudMode, 'compact')
+    assert.equal(s.minimap, false)
+    s.hudMode = 'full'
+    s.minimap = true
     saveSettings(s)
-    assert.equal(createSettings(() => 'falcon', false).hudMode, 'compact')
+    const reloaded = createSettings(() => 'falcon', false)
+    assert.equal(reloaded.hudMode, 'full')
+    assert.equal(reloaded.minimap, true)
 
     s.hudMode = 'off'
     saveSettings(s)
     assert.equal(createSettings(() => 'falcon', false).hudMode, 'off')
 
-    store.set(SETTINGS_KEY, JSON.stringify({ pacing: 2, quality: 1, hudMode: 'bogus' }))
-    assert.equal(createSettings(() => 'falcon', false).hudMode, 'full')
+    store.set(SETTINGS_KEY, JSON.stringify({ pacing: 2, minimalUi: 1, quality: 1, hudMode: 'bogus' }))
+    assert.equal(createSettings(() => 'falcon', false).hudMode, 'compact')
+
+    // One-time migration: pre-minimalUi entries reset hudMode and minimap to clean defaults.
+    store.set(SETTINGS_KEY, JSON.stringify({ pacing: 2, quality: 1, hudMode: 'full', minimap: true }))
+    const migrated = createSettings(() => 'falcon', false)
+    assert.equal(migrated.hudMode, 'compact')
+    assert.equal(migrated.minimap, false)
   })
 })
 

@@ -190,6 +190,7 @@ uniform float retain,shading,day;
 in vec2 uv;
 out vec4 frag;
 float luma(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}
+vec3 cleanRGB(vec3 v){return any(isnan(v))||any(isinf(v))?vec3(0.):max(v,vec3(0.));}
 vec3 toYCoCg(vec3 c){return vec3(.25*c.r+.5*c.g+.25*c.b,.5*c.r-.5*c.b,-.25*c.r+.5*c.g-.25*c.b);}
 vec3 toRGB(vec3 c){float t=c.x-c.z;return vec3(t+c.y,c.x+c.z,t-c.y);}
 vec4 motion(vec2 tc){return ${buffered ? 'textureLod(motionMap,tc,0.)' : 'motionAt(tc)'};}
@@ -198,27 +199,27 @@ vec3 history(vec2 tc){
   vec2 at=tc*extent,mid=floor(at-.5)+.5,f=at-mid;
   vec2 a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),c=f*(.5+f*(2.-1.5*f)),d=f*f*(-.5+.5*f);
   vec2 bc=b+c,m=(mid+c/bc)/extent,l=(mid-1.)/extent,h=(mid+2.)/extent;
-  vec4 s=vec4(textureLod(historyMap,m,0.).rgb,1.)*bc.x*bc.y;
-  s+=vec4(textureLod(historyMap,vec2(m.x,l.y),0.).rgb,1.)*bc.x*a.y;
-  s+=vec4(textureLod(historyMap,vec2(l.x,m.y),0.).rgb,1.)*a.x*bc.y;
-  s+=vec4(textureLod(historyMap,vec2(h.x,m.y),0.).rgb,1.)*d.x*bc.y;
-  s+=vec4(textureLod(historyMap,vec2(m.x,h.y),0.).rgb,1.)*bc.x*d.y;
-  return max(vec3(0.),s.rgb/s.w);
+  vec4 s=vec4(cleanRGB(textureLod(historyMap,m,0.).rgb),1.)*bc.x*bc.y;
+  s+=vec4(cleanRGB(textureLod(historyMap,vec2(m.x,l.y),0.).rgb),1.)*bc.x*a.y;
+  s+=vec4(cleanRGB(textureLod(historyMap,vec2(l.x,m.y),0.).rgb),1.)*a.x*bc.y;
+  s+=vec4(cleanRGB(textureLod(historyMap,vec2(h.x,m.y),0.).rgb),1.)*d.x*bc.y;
+  s+=vec4(cleanRGB(textureLod(historyMap,vec2(m.x,h.y),0.).rgb),1.)*bc.x*d.y;
+  return cleanRGB(s.rgb/max(s.w,1e-4));
 }
 void main(){
   vec2 tc=.5+.5*uv,px=1./extent;
   vec4 lit=textureLod(litMap,tc,0.);
-  vec3 c=max(vec3(0.),lit.rgb);
+  vec3 c=cleanRGB(lit.rgb);
   vec3 yc=toYCoCg(c),m1=yc,m2=yc*yc,ring=vec3(0.);
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
     if(x==0&&y==0)continue;
-    vec3 s=max(vec3(0.),textureLod(litMap,tc+px*vec2(x,y),0.).rgb);
+    vec3 s=cleanRGB(textureLod(litMap,tc+px*vec2(x,y),0.).rgb);
     ring+=s;
     s=toYCoCg(s);
     m1+=s;
     m2+=s*s;
   }
-  vec3 mean=m1/9.,spread=sqrt(max(vec3(0.),m2/9.-mean*mean));
+  vec3 mean=m1/9.,spread=sqrt(max(m2/9.-mean*mean,vec3(0.)));
   vec4 here=motion(tc),front=here;
   float trust=lit.a;
   for(int i=0;i<4;i++){
@@ -278,7 +279,7 @@ void main(){
     vec3 unit=abs(offset/extentY);
     float over=max(unit.x,max(unit.y,unit.z));
     if(over>1.)past=mean+offset/over;
-    vec3 old=max(vec3(0.),toRGB(past));
+    vec3 old=cleanRGB(toRGB(past));
     // Weight by brightness so that single glints cannot flicker.
     float wa=(1.-keep)/(1.+luma(c)),wb=keep/(1.+luma(old));
     c=(c*wa+old*wb)/(wa+wb);
@@ -345,7 +346,7 @@ void main(){
     sum+=w*col*col;
     weight+=w;
   }
-  frag=vec4(sqrt(sum/weight),c.a);
+  frag=vec4(sqrt(max(sum/max(weight,1e-5),vec3(0.))),c.a);
 }`
 
 // Column-major 3 x 3 helpers for the movement between two frames.

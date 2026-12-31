@@ -79,6 +79,8 @@ export function touchMenu(app) {
   if (c) list.push(['Streckenhinweise', c.visible, 'KeyJ'])
   if (c?.taxi) list.push(['Rollhilfe', !!c.taxi.assist, 'KeyZ'])
   if (app.plan) list.push(['Streckenkarte', false, 'KeyY'])
+  list.push(['Minimap', !!app.settings.minimap, '@minimap'])
+  list.push(['Ton', !!app.settings.sound, 'KeyO'])
   return list
 }
 
@@ -122,7 +124,7 @@ export class TouchControls {
     this.data = $('data')
     this.more = $('more')
     this.fold = $('fold')
-    this.cells = ['kt', 'ft', 'ft über Grund', 'ft/min'].map((unit) => {
+    this.cells = ['kt', 'ft', '°'].map((unit) => {
       const cell = document.createElement('div')
       cell.innerHTML = '<dd></dd><dt></dt>'
       cell.lastElementChild.textContent = unit
@@ -266,7 +268,7 @@ export class TouchControls {
         power = app.flight.throttle
         y = e.clientY
       },
-      (e) => set(leverPower(power, e.clientY - y, lever.clientHeight - 76)),
+      (e) => set(leverPower(power, e.clientY - y, Math.max(64, lever.clientHeight - 48))),
       () => {},
     )
     lever.addEventListener('keydown', (e) => {
@@ -288,7 +290,11 @@ export class TouchControls {
         b.classList.toggle('on', !!on)
         this.tap(b, () => {
           this.showMenu(false)
-          this.press(code)
+          if (code === '@minimap') {
+            this.app.settings.minimap = !this.app.settings.minimap
+            this.app.showMap = false
+            this.app.save()
+          } else this.press(code)
         })
         return b
       }),
@@ -330,6 +336,11 @@ export class TouchControls {
     }
     const kind = walking ? app.walk.kind : app.view === 1 ? 'cockpit' : 'outside'
     if (root.dataset.kind !== kind) root.dataset.kind = kind
+    const groundControls = Boolean(f.onGround || f.spec.id === 'heli')
+    if (root.dataset.ground !== String(groundControls)) {
+      root.dataset.ground = String(groundControls)
+      if (!groundControls) for (const code of [...this.held]) this.up(code)
+    }
     const percent = Math.round(f.throttle * 100)
     const name = f.spec.id === 'heli' ? 'Kollektiv' : 'Schub'
     root.classList.toggle('glider', f.spec.id === 'sail')
@@ -344,14 +355,14 @@ export class TouchControls {
       this.signature = signature
       this.showActions(actions)
     }
+    const hdgDeg = ((Math.round((f.heading * 180) / Math.PI) % 360) + 360) % 360
     const values = [
-      f.indicated * 1.94384,
-      Math.round((f.pos[1] * 3.28084) / 10) * 10,
-      Math.max(0, f.pos[1] - f.ground - f.spec.clearance) * 3.28084,
-      Math.round((f.vs * 196.85) / 50) * 50,
+      Math.round(f.indicated * 1.94384) || 0,
+      Math.round((f.pos[1] * 3.28084) / 10) * 10 || 0,
+      hdgDeg,
     ]
     this.cells.forEach((cell, i) => {
-      const text = (Math.round(values[i]) || 0).toLocaleString('de-CH')
+      const text = i === 2 ? String(values[2]).padStart(3, '0') : values[i].toLocaleString('de-CH')
       if (cell.textContent !== text) cell.textContent = text
     })
   }

@@ -241,6 +241,7 @@ export class Districts {
         gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.atlasTex, 0)
     }
+    gl.bindTexture(gl.TEXTURE_2D, null)
     gl.viewport(0, 0, size, size)
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.DITHER)
@@ -290,6 +291,8 @@ export class Districts {
     gl.enable(gl.DEPTH_TEST)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.bindVertexArray(null)
+    gl.activeTexture(gl.TEXTURE0 + 17)
+    gl.bindTexture(gl.TEXTURE_2D, this.atlasTex)
     gl.activeTexture(gl.TEXTURE0)
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
   }

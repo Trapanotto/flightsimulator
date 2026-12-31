@@ -488,14 +488,14 @@ export function createFlightDialogs(app, panel, deps) {
       row('HUD-Anzeige', 'Instrumente im Blickfeld oder nur Warnungen und Funk'),
     )
     for (const [val, label] of [
-      ['full', 'Vollständig'],
-      ['compact', 'Kompakt'],
-      ['off', 'Minimal (nur Warnungen)'],
+      ['compact', 'Minimal (Standard)'],
+      ['full', 'Vollständig (Rundinstrumente)'],
+      ['off', 'Aus (nur Warnungen)'],
     ]) {
       const opt = el('option', '', hudSel, label)
       opt.value = val
     }
-    hudSel.value = s.hudMode ?? 'full'
+    hudSel.value = s.hudMode ?? 'compact'
     hudSel.onchange = () => {
       s.hudMode = hudSel.value
       app.save()

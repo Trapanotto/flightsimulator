@@ -295,7 +295,9 @@ void main(){
  vec2 across=vec2(-forward.y,forward.x);
  vec3 p=origin+vec3(.0,.212,.0);
  p.xz+=(across*st.x*(4.+st.y*43.)-forward*(st.y*164.-7.))*scale;
- gl_Position=project(p-eye,1.,99000.);
+ vec3 rel=p-eye;
+ rel.y-=dot(rel.xz,rel.xz)/12742000.;
+ gl_Position=project(rel,1.,99000.);
 }`
 const waveFragment =
   viewGLSL +
@@ -493,6 +495,8 @@ export class SurfaceTraffic {
     gl.bindVertexArray(null)
     if (waves.length) {
       this.wake.use(u)
+      gl.enable(gl.POLYGON_OFFSET_FILL)
+      gl.polygonOffset(-1, -2)
       const origin = this._wakeOrigin
       const forward = this._wakeForward
       for (let i = 0; i < waves.length; i += 6) {
@@ -506,6 +510,7 @@ export class SurfaceTraffic {
         this.wake.set('scale', waves[i + 5])
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 34)
       }
+      gl.disable(gl.POLYGON_OFFSET_FILL)
     }
     if (lights.length) {
       if (lights.length > this.lightBuf.length) {

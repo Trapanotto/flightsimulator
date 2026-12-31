@@ -156,7 +156,7 @@ void main(){
     float cosine=clamp(-dot(rd,n),0.,1.);
     // Fresnel of water (n = 1.33), averaged over the wave slopes that are
     // smaller than a pixel (after Bruneton et al.).
-    float fresnel=.02+.98*pow(1.-cosine,5.*exp(-2.69*slope))/(1.+22.7*pow(slope,1.5));
+    float fresnel=.02+.98*pow(max(1e-6,1.-cosine),5.*exp(-2.69*slope))/(1.+22.7*pow(max(1e-6,slope),1.5));
     float sunPath=night<.99?glitter(n,rd,sun,slope):0.;
     float moonPath=night>.01?glitter(n,rd,moon,slope+.02):0.;
     float visible=(1.-smoothstep(.16,.91,blocked))*(1.-waterRain)*exp(-.00023*z*inversion.y);
@@ -177,6 +177,7 @@ void main(){
     col=mix(col,water,shore);
   }
   col=shaftLight(col,tc,rd,z);
+  if(any(isnan(col))||any(isinf(col)))col=scene.rgb;
   // From here on alpha tells how far the past may be trusted.
   frag=vec4(max(col,vec3(0.)),1.-.45*smoothstep(.3,.8,1.-scene.a));
 }`
@@ -268,6 +269,11 @@ export class Optics {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       return
     }
+    gl.activeTexture(gl.TEXTURE6)
+    gl.bindTexture(gl.TEXTURE_2D, null)
+    gl.activeTexture(gl.TEXTURE7)
+    gl.bindTexture(gl.TEXTURE_2D, null)
+    gl.activeTexture(gl.TEXTURE0)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
     if (this.w !== width || this.h !== height) {
       this.w = width
@@ -278,7 +284,12 @@ export class Optics {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       }
     }
-    if (this.enabled) this.response.prepare(u, revision + '/' + [width, height, quality].join('/'))
+    if (this.enabled)
+      this.response.prepare(
+        u,
+        revision + '/' + [width, height, quality].join('/'),
+        revision + '/' + quality,
+      )
     gl.clear(gl.DEPTH_BUFFER_BIT)
   }
   // Complete the landscape. Objects of the player are drawn from here on.

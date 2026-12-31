@@ -96,6 +96,8 @@ try {
   await page.waitForFunction(() => window.navigation?.ready)
   // A normal launch keeps the HUD on. The inset map and checklist
   // must leave the chart area free, then return with their prior state.
+  // Enable the optional minimap so the test can verify FMS hides it.
+  await page.keyboard.press('Shift+M')
   await page.waitForFunction(() => window.navigation.draws > 0)
   await page.keyboard.press('k')
   await page.waitForSelector('#checklist')

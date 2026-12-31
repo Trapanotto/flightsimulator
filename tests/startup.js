@@ -222,8 +222,10 @@ try {
   await page.keyboard.press('Escape')
   await page.waitForSelector('#flightbar')
   // A heading-up aircraft on the compact north-up vector map, a separate
-  // chart on M, and no map when the pilot disables the overlay.
+  // chart on M, and no map by default until the pilot enables the overlay.
   const overlay = () => page.evaluate(() => window.mapState())
+  assert.deepEqual(await overlay(), { ready: false, mini: false, full: false })
+  await page.keyboard.press('Shift+M')
   await page.waitForFunction(() => window.mapState().ready)
   assert.deepEqual(await overlay(), { ready: true, mini: true, full: false })
   await shot('minimap')
@@ -232,8 +234,7 @@ try {
   await page.keyboard.press('m')
   assert.equal((await overlay()).full, true)
   await page.keyboard.press('m')
-  await page.keyboard.press('Shift+M')
-  assert.deepEqual(await overlay(), { ready: true, mini: true, full: false })
+  assert.deepEqual(await overlay(), { ready: true, mini: false, full: false })
   await page.keyboard.press('F7')
   await page.locator('#toast').filter({ hasText: 'Filmkamera' }).waitFor()
   await shot('cinematic')

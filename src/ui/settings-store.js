@@ -56,7 +56,7 @@ export function createSettings(getSpecId, weak = handheld()) {
     buildings: true,
     traffic: true,
     trails: true,
-    minimap: true,
+    minimap: false,
     roadTraffic: !weak,
     ships: !weak,
     ...restoreControls(),
@@ -77,7 +77,7 @@ export function createSettings(getSpecId, weak = handheld()) {
     failureMode: 'off',
     headShake: true,
     timeCycle: false,
-    hudMode: 'full',
+    hudMode: 'compact',
     liveries: {},
     keybinds: { ...DEFAULT_KEYBINDS },
     gamepadDeadzone: DEFAULT_INPUT_CONFIG.deadzone,
@@ -99,10 +99,15 @@ export function loadSettings(settings) {
       const { assist: _assist, keybinds, ...current } = prefs
       // Earlier versions stored this switch as off without having been asked.
       if (!prefs.pacing) delete current.adaptive
+      if (!prefs.minimalUi) {
+        delete current.hudMode
+        delete current.minimap
+      }
       delete current.pacing
+      delete current.minimalUi
       Object.assign(settings, current, restoreControls(prefs))
       settings.keybinds = normalizeKeybinds(keybinds)
-      if (!['full', 'compact', 'off'].includes(settings.hudMode)) settings.hudMode = 'full'
+      if (!['full', 'compact', 'off'].includes(settings.hudMode)) settings.hudMode = 'compact'
       const cleanLiveries = {}
       if (prefs.liveries && typeof prefs.liveries === 'object' && !Array.isArray(prefs.liveries)) {
         for (const [id, val] of Object.entries(prefs.liveries)) {
@@ -117,7 +122,7 @@ export function loadSettings(settings) {
 
 export function saveSettings(settings) {
   /** @type {Record<string, any>} */
-  const payload = { pacing: 2 }
+  const payload = { pacing: 2, minimalUi: 1 }
   for (const key of PERSISTED_KEYS) payload[key] = settings[key]
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload))
