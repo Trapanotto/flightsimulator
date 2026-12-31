@@ -29,7 +29,7 @@ interface Engine {
   stop(): void
 }
 
-const VOLUME = 0.75
+const VOLUME = 0.52
 const GESTURES = ['pointerup', 'touchend', 'keydown'] as const
 /** Shares the main thread: never more than about 3 ms at a time. */
 async function render(job: Render): Promise<Float32Array<ArrayBuffer>> {
@@ -75,9 +75,12 @@ export class Sound {
   private readonly wake = () => {
     const c = this.context
     // iOS leaves the context "interrupted" after a call or a trip to another app.
-    if (c && this.on && !this.paused && c.state !== 'running') void c.resume().catch(() => {})
+    if (c && this.audible && c.state !== 'running') void c.resume().catch(() => {})
   }
 
+  private get audible() {
+    return this.on && !this.paused && !document.hidden
+  }
   get enabled() {
     return this.on
   }
@@ -96,6 +99,7 @@ export class Sound {
         return
       }
       for (const type of GESTURES) addEventListener(type, this.wake, { passive: true })
+      document.addEventListener('visibilitychange', this.apply)
     }
     this.wake()
   }
@@ -112,6 +116,7 @@ export class Sound {
   dispose() {
     this.disposed = true
     for (const type of GESTURES) removeEventListener(type, this.wake)
+    document.removeEventListener('visibilitychange', this.apply)
     void this.context?.close().catch(() => {})
     this.context = null
   }
@@ -145,9 +150,9 @@ export class Sound {
         set(e.soft.source.playbackRate, 0.7 + 0.3 * rate)
         set(e.hard.source.playbackRate, 0.6 + 0.45 * rate)
         set(e.tone.source.playbackRate, rate)
-        set(e.soft.gain.gain, alive * (0.16 + 0.34 * n))
+        set(e.soft.gain.gain, alive * (0.09 + 0.2 * n))
         set(e.hard.gain.gain, alive * 1.0 * n ** 2.4)
-        set(e.tone.gain.gain, alive * (0.05 + 0.05 * n) * (inside ? 0.7 : 1))
+        set(e.tone.gain.gain, alive * (0.03 + 0.035 * n) * (inside ? 0.7 : 1))
       } else {
         const rate = clamp((n * MAX_RPM) / e.reference, 0.22, 1.3)
         set(e.soft.source.playbackRate, rate)
@@ -163,8 +168,8 @@ export class Sound {
     if (this.wind) {
       // Slip, load factor and high incidence make the airflow louder.
       const rough = 1 + 0.25 * clamp(Math.abs(s.gForce - 1), 0, 3) + 0.4 * s.stall
-      set(this.windBand.frequency, 260 + 780 * q, 0.12)
-      set(this.wind.gain.gain, Math.min(0.75, 0.46 * q ** 1.7 * rough) * (inside ? 1.1 : 0.85), 0.12)
+      set(this.windBand.frequency, 240 + 520 * q, 0.12)
+      set(this.wind.gain.gain, Math.min(0.56, 0.42 * q ** 1.7 * rough) * (inside ? 1.1 : 0.85), 0.12)
     }
     if (this.buffet)
       set(this.buffet.gain.gain, s.onGround ? 0 : 0.95 * smoothstep(0.35, 1, s.stall), 0.09)
@@ -322,15 +327,15 @@ export class Sound {
   }
 
   /** Fades first, then stops the audio hardware, so nothing clicks and the battery rests. */
-  private apply() {
+  private readonly apply = () => {
     const c = this.context
     if (!c) return
-    const audible = this.on && !this.paused
+    const { audible } = this
     this.master.gain.setTargetAtTime(audible ? VOLUME : 0, c.currentTime, audible ? 0.12 : 0.04)
     if (audible) this.wake()
     else
       setTimeout(() => {
-        if (this.context === c && (!this.on || this.paused) && c.state === 'running')
+        if (this.context === c && !this.audible && c.state === 'running')
           void c.suspend().catch(() => {})
       }, 260)
   }

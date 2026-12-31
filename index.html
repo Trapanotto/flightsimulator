@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link vite-ignore rel="preload" href="h/root.bin" as="fetch" crossorigin />
     <link vite-ignore rel="preload" href="h/index.bin" as="fetch" crossorigin />
-    <link vite-ignore rel="preload" href="overview.webp" as="fetch" crossorigin />
+    <link vite-ignore rel="preload" href="overview.webp" as="fetch" crossorigin fetchpriority="low" />
     <link rel="preconnect" href="https://wmts.geo.admin.ch" crossorigin />
     <link vite-ignore rel="manifest" href="manifest.webmanifest" />
     <link vite-ignore rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -113,6 +113,19 @@
       .ready #scene {
         opacity: 1;
       }
+      /* A soft copy of the last picture hides jumps to another place. */
+      #veil {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        transition: opacity 0.7s;
+        pointer-events: none;
+      }
+      #veil.on {
+        opacity: 1;
+        transition-duration: 0.22s;
+      }
       .glyph {
         width: 44px;
         height: 44px;
@@ -136,10 +149,17 @@
         flex-direction: column;
         justify-content: flex-end;
         padding: var(--t) var(--r) var(--b) var(--l);
-        text-shadow: 0 0 14px #04101c66;
+        text-shadow:
+          0 0 2px #04101c80,
+          0 0 14px #04101c80;
         background:
-          linear-gradient(#04101c8f, #04101c85 calc(var(--t) + 26px), #04101c00 220px),
-          linear-gradient(to top, #04101cd6, #04101c99 38%, #04101c00 84%);
+          linear-gradient(#04101c59, #04101c00 calc(var(--t) + 96px)),
+          linear-gradient(
+            to top,
+            #04101cb8,
+            #04101c80 calc(var(--b) + 190px),
+            #04101c00 calc(var(--b) + 350px)
+          );
         touch-action: none;
       }
       h1 {
@@ -168,14 +188,14 @@
         top: var(--t);
         right: calc(var(--r) - 11px);
       }
-      #where {
-        transition:
-          opacity 0.22s,
-          transform 0.22s;
+      .enter {
+        animation: enter 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
       }
-      #where.out {
-        opacity: 0;
-        transform: translateX(calc(var(--dir, 1) * -18px));
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateX(calc(var(--dir, 1) * 22px));
+        }
       }
       #region {
         font-size: clamp(15px, 2.2vmin, 19px);
@@ -206,25 +226,31 @@
       }
       #choices {
         display: flex;
-        gap: 30px;
+        gap: 24px;
         margin-right: auto;
       }
+      /* Fixed widths: nothing moves while a choice is cycled. */
       #choices button {
-        min-width: 44px;
+        width: 5.4em;
         height: 44px;
         text-align: left;
         font-size: 17px;
       }
+      #choices button + button {
+        width: 4.1em;
+      }
       #choices i {
         display: flex;
-        gap: 3px;
+        gap: 4px;
         margin-top: 5px;
       }
       #choices b {
-        width: 11px;
-        height: 1.5px;
+        flex: 1;
+        height: 2px;
+        border-radius: 1px;
         background: #fff;
-        opacity: 0.4;
+        box-shadow: 0 0 4px #04101c80;
+        opacity: 0.35;
         transition: opacity 0.2s;
       }
       #choices b.on {
@@ -305,6 +331,17 @@
         #arrows {
           bottom: calc(var(--b) + 38px);
         }
+        #menu {
+          background:
+            linear-gradient(#04101c59, #04101c00 calc(var(--t) + 96px)),
+            radial-gradient(
+              ellipse max(560px, 62vw) 88% at 0 100%,
+              #04101cb8,
+              #04101c80 42%,
+              #04101c2e 74%,
+              #04101c00
+            );
+        }
       }
       @media (min-width: 1100px) {
         :root {
@@ -366,6 +403,7 @@
       <path fill="var(--near)" d="M0 700l120 34 150 66 170 26 150-34 170-60 120-50 120-22v340H0z" />
     </svg>
     <canvas id="scene" tabindex="-1" aria-label="Flug über die Schweizer Alpen"></canvas>
+    <canvas id="veil" aria-hidden="true"></canvas>
     <main id="menu">
       <h1>Trapanotto <span>Flight Simulator</span></h1>
       <button id="gear" class="glyph" aria-label="Einstellungen" aria-haspopup="dialog">
@@ -404,7 +442,7 @@
         </div>
       </div>
       <p id="failed">Der Start ist fehlgeschlagen. Bitte die Seite neu laden.</p>
-      <p id="credit">Luftbild: swisstopo · Höhen: Copernicus DEM © DLR/Airbus, ESA</p>
+      <p id="credit">© swisstopo, BAFU · Copernicus DEM © DLR/Airbus, ESA</p>
       <noscript>Dieser Flugsimulator braucht JavaScript und WebGL 2.</noscript>
     </main>
   </body>

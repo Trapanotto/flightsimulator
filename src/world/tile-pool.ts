@@ -133,7 +133,8 @@ export function buildSurface(p: Float32Array, spacing: number, shore: Int8Array 
         const o = i & 1
         gz = (p[c + 2 * WIDE - o] + p[c + 2 * WIDE + o] - p[c - 2 * WIDE - o] - p[c - 2 * WIDE + o]) / 8
       } else gz = (p[c + WIDE] - p[c - WIDE]) / 2
-      const l = Math.hypot(gx, gz, spacing)
+      // Math.hypot is several times slower.
+      const l = Math.sqrt(gx * gx + gz * gz + spacing * spacing)
       const h = p[c]
       const near = (p[c - 2] + p[c + 2] + p[c - 2 * WIDE] + p[c + 2 * WIDE]) / 4 - h
       const far = (p[c - 6] + p[c + 6] + p[c - 6 * WIDE] + p[c + 6 * WIDE]) / 4 - h

@@ -3,7 +3,8 @@ import { decodeRefine, decodeRoot } from './height-codec.ts'
 import { buildCells, buildSurface, detailNoise, padBlock, padRoot } from './tile-pool.ts'
 
 export type WorkerRequest =
-  | { t: 'start'; base: string; root: boolean; overview: boolean; detail: number }
+  | { t: 'root'; root: ArrayBuffer; index: ArrayBuffer; detail: number }
+  | { t: 'overview'; file: ArrayBuffer }
   | { t: 'prefetch'; key: number; url: string }
   | {
       t: 'height'
@@ -14,6 +15,8 @@ export type WorkerRequest =
       parent: Float32Array
       apron: Float32Array
     }
+  /** Forgets a prefetched height file that nobody needs any more. */
+  | { t: 'drop'; key: number }
   | { t: 'image'; key: number; url: string }
   | { t: 'abort'; key: number }
 
@@ -36,7 +39,7 @@ const post = (m: WorkerReply, transfer: Transferable[] = []) =>
   (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer)
 
 class Gone extends Error {}
-const files = new Map<number, Promise<ArrayBuffer>>()
+const files = new Map<number, { data: Promise<ArrayBuffer>; control: AbortController }>()
 const images = new Map<number, AbortController>()
 
 async function get(url: string, signal?: AbortSignal) {
@@ -47,18 +50,17 @@ async function get(url: string, signal?: AbortSignal) {
   if (!r.ok || r.status === 204) throw new Error(String(r.status))
   return r
 }
-async function inflate(url: string) {
-  const r = await get(url)
-  return new Response(r.body!.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
-}
+const inflate = (r: Response) =>
+  new Response(r.body!.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
 function file(key: number, url: string) {
-  let p = files.get(key)
-  if (!p) {
-    p = inflate(url)
-    p.catch(() => {})
-    files.set(key, p)
+  let f = files.get(key)
+  if (!f) {
+    const control = new AbortController()
+    f = { data: get(url, control.signal).then(inflate), control }
+    f.data.catch(() => {})
+    files.set(key, f)
   }
-  return p
+  return f
 }
 function build(
   grid: Float32Array,
@@ -73,9 +75,9 @@ const fail = (what: 'root' | 'height' | 'image' | 'overview', key: number, e: un
   post({ t: 'fail', what, key, gone: e instanceof Gone })
 const plain: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
 
-async function root(base: string) {
+async function root(files: ArrayBuffer[]) {
   try {
-    const [r, index] = await Promise.all([inflate(base + 'h/root.bin'), inflate(base + 'h/index.bin')])
+    const [r, index] = await Promise.all(files.map((f) => inflate(new Response(f))))
     const heights = decodeRoot(r)
     const blocks: BlockData[] = []
     // Four pseudo parents at z7; the northern two are only half covered.
@@ -90,9 +92,9 @@ async function root(base: string) {
     fail('root', 0, e)
   }
 }
-async function overview(base: string) {
+async function overview(file: ArrayBuffer) {
   try {
-    const whole = await createImageBitmap(await (await get(base + 'overview.webp')).blob(), plain)
+    const whole = await createImageBitmap(new Blob([file]), plain)
     const strips: ImageBitmap[] = []
     for (let i = 0; i < 12; i++) {
       const w = whole.width / 4
@@ -106,26 +108,32 @@ async function overview(base: string) {
 }
 
 self.onmessage = async ({ data: m }: MessageEvent<WorkerRequest>) => {
-  if (m.t === 'start') {
-    if (m.root) void root(m.base)
-    if (m.overview) void overview(m.base)
+  if (m.t === 'root') {
+    await root([m.root, m.index])
     if (m.detail) {
       const data = detailNoise(m.detail)
       post({ t: 'detail', size: m.detail, data }, [data.buffer])
     }
-  } else if (m.t === 'prefetch') {
-    file(m.key, m.url).catch((e) => {
+  } else if (m.t === 'overview') void overview(m.file)
+  else if (m.t === 'prefetch') {
+    const f = file(m.key, m.url)
+    f.data.catch((e) => {
+      if (f.control.signal.aborted) return
       files.delete(m.key)
       fail('height', m.key, e)
     })
+  } else if (m.t === 'drop') {
+    files.get(m.key)?.control.abort()
+    files.delete(m.key)
   } else if (m.t === 'height') {
     let raw: ArrayBuffer
     try {
-      raw = await file(m.key, m.url)
+      raw = await file(m.key, m.url).data
     } catch {
       return // reported by the prefetch
+    } finally {
+      files.delete(m.key)
     }
-    files.delete(m.key)
     try {
       const { grid, shore } = decodeRefine(raw, m.parent)
       const block = build(grid, padBlock(grid, m.apron), m.spacing, shore)

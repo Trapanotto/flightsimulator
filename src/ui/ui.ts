@@ -13,13 +13,13 @@ import {
   type Selection,
   type Settings,
 } from './settings.ts'
-import { headingText, stickVector, terrainAhead, timeText } from './format.ts'
+import { stickVector, terrainAhead, timeText } from './format.ts'
 import css from './ui.css?inline'
 
 export type { Selection, Settings } from './settings.ts'
 export type Screen = 'menu' | 'flight' | 'pause' | 'result'
 
-export interface Handlers {
+interface Handlers {
   start(sel: Selection): void
   select(sel: Selection): void
   pause(): void
@@ -33,9 +33,8 @@ export interface Handlers {
   throttle(v: number): void
   brake(b: boolean): void
 }
-export interface HudExtra {
+interface HudExtra {
   ring?: { index: number; count: number; time: number }
-  warning?: string
 }
 
 const NAMES: Record<AircraftId | Selection['time'] | Selection['mode'], string> = {
@@ -45,7 +44,7 @@ const NAMES: Record<AircraftId | Selection['time'] | Selection['mode'], string> 
   morning: 'Morgen',
   day: 'Tag',
   evening: 'Abend',
-  free: 'Frei',
+  free: 'Freiflug',
   rings: 'Ringe',
   runway: 'Piste',
 }
@@ -84,10 +83,26 @@ class Text {
   }
 }
 
+/** Shrinks the picture to a few pixels and enlarges it in steps: a cheap, smooth blur. */
+function paintVeil(veil: HTMLCanvasElement, scene: HTMLCanvasElement) {
+  const c = veil.getContext('2d', { alpha: false })
+  if (!c || !scene.width) return
+  const ratio = scene.height / scene.width
+  let w = Math.round(28 * Math.sqrt(1 / ratio))
+  veil.width = w * 16
+  veil.height = Math.round(veil.width * ratio)
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(scene, 0, 0, w, Math.round(w * ratio))
+  // Half a pixel inside, or the empty canvas around the small copy would darken the edges.
+  for (; w < veil.width; w *= 2)
+    c.drawImage(veil, 0.5, 0.5, w - 1, Math.floor(w * ratio) - 1, 0, 0, w * 2, Math.ceil(w * 2 * ratio))
+}
+
 export class UI {
   readonly selection: Selection = toSelection(read('selection'))
   readonly settings: Settings = toSettings(read('settings'))
   private readonly on: Handlers
+  private readonly graphics: Settings['graphics']
   private readonly root = document.documentElement
   private screen: Screen = 'menu'
   private waiting = false
@@ -95,28 +110,30 @@ export class UI {
 
   private readonly speed = new Text()
   private readonly altitude = new Text()
-  private readonly heading = new Text()
   private readonly ringCount = new Text()
   private readonly ringTime = new Text()
   private readonly warningText = new Text()
-  private readonly power = new Text()
-  private readonly vario = h('i', { id: 'vario' })
   private readonly ring = h('p', { id: 'ring', hidden: '' })
   private readonly warning = h('p', { id: 'warning', role: 'alert' })
   private readonly hint = h('p', { id: 'hint' })
   private readonly toastLine = h('p', { id: 'toast', role: 'status' })
   private readonly touch = h('div', { id: 'touch' })
+  private readonly lever = h('div', { id: 'thrust' })
   private readonly stick = h('div', { id: 'stick' }, h('i'))
   private readonly thrust = h('i')
   private readonly brake = h('button', { id: 'brake' }, 'Bremse')
   private readonly panel = h('section', { id: 'panel' })
   private readonly dialog = h('dialog', { 'aria-label': 'Einstellungen' })
+  private readonly veil = $<HTMLCanvasElement>('veil')
+  /** Work that waits until the veil hides the scene. */
+  private covered: (() => void)[] = []
 
   private lastHud = 0
   private lastWake = 0
   private calm = false
   private hinting = false
   private throttle = 0
+  private leverTimer = 0
   private throttleId = -1
   /** Until then the lever shows the thumb's last setting while the engine spools up. */
   private throttleHold = 0
@@ -125,13 +142,21 @@ export class UI {
 
   constructor(handlers: Handlers) {
     this.on = handlers
+    this.graphics = this.settings.graphics
     document.head.append(h('style', {}, css))
     this.root.dataset.screen = 'menu'
     this.root.classList.toggle('touch', isTouch())
     this.root.classList.toggle('swap', this.settings.swap)
     // Escape closes the dialog and must not reach the flight controls behind it.
     this.dialog.onkeydown = (e) => e.stopPropagation()
-    this.dialog.onclose = () => this.root.classList.remove('modal')
+    this.dialog.onclose = () => {
+      this.root.classList.remove('modal')
+      // Another graphics level needs a new start; it happens when the panel closes.
+      if (this.settings.graphics === this.graphics) return
+      if (toSettings(read('settings')).graphics === this.settings.graphics)
+        this.on.settings({ ...this.settings })
+      else this.toast('Der Browser speichert keine Einstellungen')
+    }
     this.buildMenu()
     this.buildFlight()
     this.buildTouch()
@@ -141,6 +166,8 @@ export class UI {
     addEventListener('pointerdown', (e) => {
       // Hybrid devices get the touch controls with the first touch.
       if (e.pointerType === 'touch') this.root.classList.add('touch')
+      // The touch layer would keep a mouse from looking around.
+      else if (e.pointerType === 'mouse' && !isTouch()) this.root.classList.remove('touch')
       this.wake()
     })
     addEventListener('pointermove', (e) => e.pointerType === 'mouse' && this.wake())
@@ -169,10 +196,32 @@ export class UI {
     void this.lock?.release().catch(() => {})
     this.lock = null
     if (screen === 'pause') this.fillPanel('Pause', '', 'Weiter')
-    // Settings and credits stay reachable in both places.
+    // The settings stay reachable in both places.
     const host = screen === 'menu' ? $('menu') : this.panel
-    if (screen !== 'result') host.append($('gear'), $('credit'))
+    if (screen !== 'result') host.append($('gear'))
     if (screen === 'menu' && before !== 'menu') $('fly').focus({ preventScroll: true })
+  }
+
+  /** Hides the scene behind a soft copy of itself, then runs the action that changes it. */
+  cover(action: () => void) {
+    this.covered.push(action)
+    if (this.covered.length > 1) return
+    const run = () => {
+      const all = this.covered
+      this.covered = []
+      for (const f of all) f()
+    }
+    if (this.veil.classList.contains('on')) return run()
+    // Runs after the render loop in the same frame, while the drawing buffer is still valid.
+    requestAnimationFrame(() => {
+      paintVeil(this.veil, $<HTMLCanvasElement>('scene'))
+      this.veil.classList.add('on')
+      setTimeout(run, 230)
+    })
+  }
+  /** Call as soon as the scene is presentable again. */
+  reveal() {
+    if (!this.covered.length) this.veil.classList.remove('on')
   }
 
   /** Call every frame while the scene is loading; writes only on visible change. */
@@ -193,9 +242,6 @@ export class UI {
     this.speed.set(String(Math.round(Math.max(0, s.airspeed) * 3.6)))
     const step = s.agl < 150 ? 1 : 10
     this.altitude.set(String(Math.round(s.pos[1] / step) * step))
-    this.heading.set(headingText(s.heading))
-    const climb = Math.abs(s.verticalSpeed) < 0.3 ? 0 : clamp(s.verticalSpeed / 10, -1, 1)
-    this.vario.style.transform = `scaleY(${climb.toFixed(2)})`
 
     const ring = extra.ring
     if (this.ring.hidden !== !ring) this.ring.hidden = !ring
@@ -203,9 +249,13 @@ export class UI {
       this.ringCount.set(`${ring.index}/${ring.count}`)
       this.ringTime.set(timeText(ring.time))
     }
-    const warning =
-      extra.warning ||
-      (s.onGround ? '' : s.stall > 0.55 ? 'Strömungsabriss' : terrainAhead(s) ? 'Gelände' : '')
+    const warning = s.onGround
+      ? ''
+      : s.stall > 0.55
+        ? 'Strömungsabriss'
+        : terrainAhead(s)
+          ? 'Gelände'
+          : ''
     this.warning.classList.toggle('on', !!warning)
     if (warning) this.warningText.set(warning)
     else if (!this.warning.classList.contains('on')) this.warningText.set('')
@@ -250,6 +300,14 @@ export class UI {
     this.root.classList.toggle('bare')
   }
 
+  /** The browser or the pilot refused the motion sensors. */
+  tiltDenied() {
+    this.settings.tilt = false
+    write('settings', this.settings)
+    if (this.dialog.open) this.openSettings('Dieses Gerät gibt die Neigung nicht frei.')
+    else this.toast('Neigung nicht verfügbar')
+  }
+
   toggleSound() {
     this.settings.sound = !this.settings.sound
     this.saveSettings()
@@ -278,7 +336,7 @@ export class UI {
       button.onclick = () => {
         s[key] = all[(all.indexOf(s[key]) + 1) % all.length]
         paint()
-        this.saveSelection()
+        this.saveSelection(key === 'time')
       }
       paint()
       choices.append(button)
@@ -314,17 +372,24 @@ export class UI {
     addEventListener('pointercancel', end)
   }
 
-  private step(by: number) {
+  /** The main button of whatever is on screen, for gamepads. */
+  confirm() {
+    if (this.dialog.open) this.dialog.close()
+    else if (this.screen === 'menu') this.fly()
+    else this.panel.querySelector<HTMLElement>('.main')?.click()
+  }
+
+  step(by: number) {
+    if (this.screen !== 'menu' || this.dialog.open) return
     const i = places.findIndex((p) => p.id === this.selection.place)
     this.selection.place = places[(i + by + places.length) % places.length].id
-    this.saveSelection()
+    this.paintPlace()
     const where = $('where')
     where.style.setProperty('--dir', String(by))
-    where.classList.add('out')
-    setTimeout(() => {
-      this.paintPlace()
-      where.classList.remove('out')
-    }, 200)
+    where.classList.remove('enter')
+    void where.offsetWidth // Restarts the animation.
+    where.classList.add('enter')
+    this.saveSelection(true)
   }
 
   private paintPlace() {
@@ -334,16 +399,28 @@ export class UI {
     write('label', `${p.name}|${p.region}`)
   }
 
-  private saveSelection() {
+  private saveSelection(jump: boolean) {
     this.root.dataset.time = this.selection.time
     write('selection', this.selection)
-    this.on.select(this.selection)
+    const select = () => this.on.select(this.selection)
+    if (jump) this.cover(select)
+    else select()
   }
 
   private fly() {
     if (this.waiting) return
     this.setWaiting(true)
     this.on.start(this.selection)
+  }
+
+  /** A restart from a panel shows on its main button that the start is loading. */
+  wait() {
+    if (this.screen !== 'pause' && this.screen !== 'result') return
+    const [main, ...others] = this.panel.querySelectorAll<HTMLButtonElement>('#actions button')
+    main.textContent = 'Gleich …'
+    main.setAttribute('aria-busy', '')
+    main.onclick = null
+    for (const b of others) b.hidden = b.textContent !== 'Menü'
   }
 
   private setWaiting(waiting: boolean) {
@@ -371,7 +448,7 @@ export class UI {
 
   // Settings -----------------------------------------------------------------
 
-  private openSettings() {
+  private openSettings(note = '') {
     const s = this.settings
     const line = <K extends keyof Settings>(
       key: K,
@@ -418,37 +495,45 @@ export class UI {
     const close = h('button', { class: 'main' }, 'Fertig')
     close.onclick = () => this.dialog.close()
     this.dialog.replaceChildren(
-      line('graphics', 'Grafik', [
-        ['auto', 'Auto'],
-        ...(['Leicht', 'Mittel', 'Hoch', 'Ultra'].map((n, i) => [i, n]) as [Tier, string][]),
-      ]),
+      ...(this.screen === 'menu'
+        ? [
+            line('graphics', 'Grafik', [
+              ['auto', 'Auto'],
+              ...(['Leicht', 'Mittel', 'Hoch', 'Ultra'].map((n, i) => [i, n]) as [Tier, string][]),
+            ]),
+          ]
+        : []),
       line('sound', 'Ton', onOff),
-      line('invert', 'Höhe umkehren', onOff),
+      line('invert', 'Steigen mit', [
+        [false, touch ? 'Ziehen' : 'Pfeil ab'],
+        [true, touch ? 'Drücken' : 'Pfeil auf'],
+      ]),
       ...(touch
         ? [
-            line('tilt', 'Neigung steuert', onOff),
+            line('tilt', 'Neigen lenkt', onOff),
             line('swap', 'Steuerhand', [
               [false, 'Rechts'],
               [true, 'Links'],
             ]),
           ]
         : []),
+      h('p', { id: 'note', role: 'alert' }, note),
       close,
       h('p', { class: 'fine' }, touch ? TOUCH_HELP : unbroken(KEY_HELP)),
       h(
         'p',
         { class: 'fine' },
-        'Luftbild © swisstopo. Höhen: produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.',
+        'Luftbild, Gebäude und Landesgrenze © swisstopo. Seen: BAFU. Pisten: OurAirports. Höhen: produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.',
       ),
     )
     this.root.classList.add('modal')
-    this.dialog.showModal()
+    if (!this.dialog.open) this.dialog.showModal()
   }
 
   private saveSettings() {
     write('settings', this.settings)
     this.root.classList.toggle('swap', this.settings.swap)
-    this.on.settings({ ...this.settings })
+    this.on.settings({ ...this.settings, graphics: this.graphics })
   }
 
   // Flight -------------------------------------------------------------------
@@ -460,10 +545,14 @@ export class UI {
       '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
     )
     const pause = glyph('pause', 'Pause', '<path d="M9 5v14M15 5v14"/>')
-    camera.onclick = () => this.on.camera()
+    camera.onclick = (e) => {
+      this.on.camera()
+      // The space bar is the brake and must not press the button again.
+      if (e.detail) camera.blur()
+    }
     pause.onclick = () => this.on.pause()
-    const value = (text: Text, unit: string, ...more: Child[]) =>
-      h('p', {}, ...more, text.node, ...(unit ? [h('small', {}, unit)] : []))
+    const value = (text: Text, unit: string) => h('p', {}, text.node, h('small', {}, unit))
+    this.lever.append(this.thrust)
     this.ring.append(h('small', {}, 'Ring'), this.ringCount.node, h('small'), this.ringTime.node)
     this.warning.append(this.warningText.node)
     this.brake.hidden = true
@@ -472,16 +561,11 @@ export class UI {
         'div',
         { id: 'flight' },
         this.touch,
+        this.lever,
         h(
           'div',
           { id: 'hud' },
-          h(
-            'div',
-            { id: 'numbers' },
-            value(this.speed, 'km/h'),
-            value(this.altitude, 'm', this.vario),
-            value(this.heading, ''),
-          ),
+          h('div', { id: 'numbers' }, value(this.speed, 'km/h'), value(this.altitude, 'm')),
           this.ring,
         ),
         this.warning,
@@ -495,10 +579,11 @@ export class UI {
 
   private showHint() {
     if (read('hint') === 1) return
+    const { swap, tilt } = this.settings
     this.hint.textContent = this.root.classList.contains('touch')
-      ? this.settings.swap
-        ? 'Links lenken, rechts Schub'
-        : 'Rechts lenken, links Schub'
+      ? tilt
+        ? `Neigen lenkt, ${swap ? 'rechter' : 'linker'} Daumen gibt Schub`
+        : `${swap ? 'Linker' : 'Rechter'} Daumen lenkt, ${swap ? 'rechter' : 'linker'} gibt Schub`
       : 'Pfeiltasten lenken, + und − für Schub'
     this.hint.classList.add('on')
     this.hinting = true
@@ -515,9 +600,10 @@ export class UI {
     if (this.calm) this.root.classList.toggle('calm', (this.calm = false))
   }
   private async keepAwake() {
+    if (this.lock && !this.lock.released) return
     try {
       const lock = await navigator.wakeLock?.request('screen')
-      if (this.screen === 'flight') this.lock = lock ?? null
+      if (this.screen === 'flight' && (!this.lock || this.lock.released)) this.lock = lock ?? null
       else void lock?.release()
     } catch {
       // Battery saver or unsupported: the screen may dim.
@@ -536,14 +622,14 @@ export class UI {
     main.className = 'main'
     const actions = h('div', { id: 'actions' }, main)
     if (this.screen === 'pause') actions.append(button('Neustart', () => this.on.restart()))
-    if (again || this.screen === 'pause') actions.append(button('Menü', () => this.on.menu()))
+    actions.append(button('Menü', () => this.on.menu()))
     const heading = h('h2', { id: 'title' }, title)
     const children: Child[] = [
       h('div', { role: 'status' }, heading, h('p', { id: 'detail' }, unbroken(detail))),
       actions,
     ]
-    // Gear and credits may live in the panel while paused: move them back first.
-    if (this.panel.contains($('gear'))) $('menu').append($('gear'), $('credit'))
+    // The settings button may live in the panel while paused: move it back first.
+    if (this.panel.contains($('gear'))) $('menu').append($('gear'))
     this.panel.replaceChildren(...children)
     main.focus({ preventScroll: true })
   }
@@ -552,8 +638,7 @@ export class UI {
 
   private buildTouch() {
     const knob = this.stick.firstElementChild as HTMLElement
-    const track = h('div', { id: 'thrust' }, this.thrust)
-    this.touch.append(track, h('span', { id: 'thrust-label' }, this.power.node), this.stick)
+    this.touch.append(this.stick)
     let stickId = -1
     let ox = 0
     let oy = 0
@@ -627,10 +712,12 @@ export class UI {
   private releaseTouches = () => {}
 
   private showThrottle(v: number) {
+    if (Math.abs(v - this.throttle) < 0.004) return
     this.throttle = v
-    const percent = Math.round(v * 100)
-    this.power.set(percent + ' %')
-    this.thrust.style.transform = `scaleY(${percent / 100})`
+    this.thrust.style.transform = `scaleY(${v.toFixed(2)})`
+    this.lever.classList.add('on')
+    clearTimeout(this.leverTimer)
+    this.leverTimer = window.setTimeout(() => this.lever.classList.remove('on'), 1500)
   }
   private braking = false
   private setBrake(on: boolean) {

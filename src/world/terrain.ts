@@ -24,6 +24,8 @@ const MIN_IMAGE_Z = 10
 const MIPS = 7
 const MAX_NODES = 800
 const FADE = 0.35
+/** Share of tiles with a sharp picture that ends the wait for the first frame early. */
+const FIRST_SHARE = 0.4
 /** The camera is snapped to 1/1024 tile of this zoom (0.2 m) for exact float32 vertex positions. */
 const SNAP_Z = 17
 /** Zoom of the root blocks (parents of the root tiles). */
@@ -89,7 +91,7 @@ interface PictureJob {
   worker: Worker
 }
 
-export interface TerrainStats {
+interface TerrainStats {
   nodes: number
   triangles: number
   blocks: number
@@ -137,6 +139,8 @@ export class Terrain implements Ground {
   private readonly instances = new Float32Array(MAX_NODES * FLOATS)
   private readonly indexCount: number
   private readonly nodeTarget: number
+  /** Asked once: every query waits for the whole GPU queue. */
+  private maxAnisotropy = 0
   private readonly bias: number
   /** Split distance in node sizes, steered to stay within the budget. */
   private lod = 2.4
@@ -177,10 +181,15 @@ export class Terrain implements Ground {
   private startFails = 0
   private readonly started = performance.now()
   private isReady = false
+  /** Most pictures of the first view have arrived; uploads are generous until then. */
+  filled = false
+  /** Time at which the ground at the focus was detailed enough, for a bounded wait. */
+  private groundAt = Infinity
   private lastBlock: Block | null = null
   private disposed = false
 
-  constructor(gl: GL, quality: Quality) {
+  /** onDead: without its worker the terrain never appears. */
+  constructor(gl: GL, quality: Quality, onDead: () => void) {
     this.gl = gl
     this.q = quality
     this.bias = quality.tier === 0 ? 2 : 1
@@ -205,6 +214,9 @@ export class Terrain implements Ground {
     this.surfaceTex = this.array(gl.RGBA8, SIDE, this.blocks.size, 1, gl.LINEAR)
     this.imageTex = this.array(gl.SRGB8_ALPHA8, 256, this.pictures.size, MIPS, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    // Marks the levels as initialised. The browser would otherwise clear every layer of every level
+    // one by one at the first upload, which takes up to 0.7 s.
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
     this.anisotropy(gl.TEXTURE_2D_ARRAY, quality.tier === 0 ? 2 : quality.tier === 1 ? 4 : 8)
     this.stagingTex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, this.stagingTex)
@@ -233,14 +245,53 @@ export class Terrain implements Ground {
     for (let i = 0; i < n; i++) {
       const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' })
       w.onmessage = (e: MessageEvent<WorkerReply>) => this.receive(e.data)
+      w.onerror = () => this.roots.length || onDead()
       this.workers.push(w)
     }
-    this.start(true, true)
+    addEventListener('online', this.online)
+    void this.loadRoot()
+    void this.loadOverview()
+    // Runs after the root blocks; until then the ground has no fine structure.
+    if (quality.tier > 0) this.addDetail(1, new Uint8Array([128, 128, 128, 115]))
   }
 
-  private start(root: boolean, overview: boolean) {
-    const detail = this.q.tier > 0 && !this.detailTex ? 256 : 0
-    this.send(this.workers[0], { t: 'start', base: this.base, root, overview, detail })
+  private readonly online = () => {
+    this.imagePause = this.heightPause = this.imageFails = this.heightFails = 0
+  }
+
+  /** The page preloads these files, and only a fetch from the page itself can use that. */
+  private async file(name: string) {
+    const r = await fetch(this.base + name)
+    if (!r.ok) throw new Error(name + ' ' + r.status)
+    return r
+  }
+  private async loadRoot() {
+    try {
+      const [root, index] = await Promise.all(
+        ['h/root.bin', 'h/index.bin'].map(async (name) => (await this.file(name)).arrayBuffer()),
+      )
+      if (this.disposed) return
+      const detail = this.q.tier > 0 ? 256 : 0
+      this.send(this.workers[0], { t: 'root', root, index, detail }, [root, index])
+    } catch {
+      this.retry(() => this.loadRoot())
+    }
+  }
+  private async loadOverview() {
+    try {
+      // Not blob(): Chromium fails on that for preloaded files.
+      const file = await (await this.file('overview.webp')).arrayBuffer()
+      // The last worker, so that the picture does not hold up the heights.
+      if (this.disposed) return
+      this.send(this.workers[this.workers.length - 1], { t: 'overview', file }, [file])
+    } catch {
+      // Without it the scene starts anyway, with the finer pictures only.
+      this.overviewSettled = true
+      this.retry(() => this.loadOverview())
+    }
+  }
+  private retry(again: () => void) {
+    setTimeout(() => !this.disposed && again(), Math.min(15000, 800 * 2 ** this.startFails++))
   }
   private send(w: Worker, m: WorkerRequest, transfer: Transferable[] = []) {
     w.postMessage(m, transfer)
@@ -258,11 +309,14 @@ export class Terrain implements Ground {
     return t
   }
   private anisotropy(target: number, amount: number) {
-    const { gl } = this
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic')
+    const ext = this.gl.getExtension('EXT_texture_filter_anisotropic')
     if (!ext) return
-    const max = gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number
-    gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(amount, max))
+    this.maxAnisotropy ||= this.gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number
+    this.gl.texParameterf(
+      target,
+      ext.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.max(1, Math.min(amount, this.maxAnisotropy)),
+    )
   }
 
   /** Grid with a skirt; vertices are x, y, skirt. */
@@ -354,18 +408,16 @@ export class Terrain implements Ground {
     } else if (m.what === 'image') {
       this.jobs.delete(m.key)
       if (m.gone) this.noPictures.add(m.key)
-      else this.imagePause = this.time + Math.min(30, 0.5 * 2 ** this.imageFails++)
+      // Parallel requests fail together: that is one outage, not many.
+      else if (this.time >= this.imagePause)
+        this.imagePause = this.time + Math.min(30, 0.5 * 2 ** this.imageFails++)
     } else if (m.what === 'height') {
       this.wishes.delete(m.key)
       if (m.gone) this.missing.add(m.key)
-      else this.heightPause = this.time + Math.min(20, 0.5 * 2 ** this.heightFails++)
-    } else {
-      const overview = m.what === 'overview'
-      if (overview) this.overviewSettled = true
-      if (overview && m.gone) return
-      const wait = Math.min(15000, 800 * 2 ** this.startFails++)
-      setTimeout(() => !this.disposed && this.start(!overview, overview), wait)
-    }
+      else if (this.time >= this.heightPause)
+        this.heightPause = this.time + Math.min(20, 0.5 * 2 ** this.heightFails++)
+    } else if (m.what === 'overview') this.overviewSettled = true
+    else this.retry(() => this.loadRoot())
   }
 
   private addBlock(z: number, x: number, y: number, data: BlockData) {
@@ -410,6 +462,7 @@ export class Terrain implements Ground {
 
   private addDetail(size: number, data: Uint8Array) {
     const { gl } = this
+    gl.deleteTexture(this.detailTex)
     this.detailTex = gl.createTexture()!
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.detailTex)
@@ -463,12 +516,12 @@ export class Terrain implements Ground {
     bitmap.close()
   }
 
-  /** A few uploads per frame within a time budget; generous until the first view is complete. */
+  /** A few uploads per frame within a time budget; generous until the first view has its pictures. */
   private upload() {
     const t0 = performance.now()
-    const budget = this.isReady ? (this.q.tier < 2 ? 1.5 : 2.5) : 8
+    const budget = this.filled ? (this.q.tier < 2 ? 1.5 : 2.5) : this.isReady ? 4 : 8
     let images = 0
-    const most = this.isReady ? [2, 3, 5, 6][this.q.tier] : 24
+    const most = this.filled ? [2, 3, 5, 6][this.q.tier] : this.isReady ? 8 : 24
     do {
       const strip = this.newStrips.shift()
       if (strip) {
@@ -503,8 +556,7 @@ export class Terrain implements Ground {
       this.blocks.touch(block, this.frame)
       return true
     }
-    if ((this.index && !this.index.has(z, x, y)) || this.missing.has(key))
-      return this.ensure(z - 1, x >> 1, y >> 1, priority)
+    if (this.absent(z, x, y)) return this.ensure(z - 1, x >> 1, y >> 1, priority)
     const decodable = this.ensure(z - 1, x >> 1, y >> 1, priority)
     let w = this.wishes.get(key)
     if (!w) {
@@ -517,12 +569,30 @@ export class Terrain implements Ground {
     return false
   }
 
+  private absent(z: number, x: number, y: number) {
+    return (!!this.index && !this.index.has(z, x, y)) || this.missing.has(tileKey(z, x, y))
+  }
+  /** The parent of a wish is loaded, or the nearest one that exists. */
+  private hasParent({ z, x, y }: HeightWish) {
+    do {
+      z--
+      x >>= 1
+      y >>= 1
+    } while (z > TOP && this.absent(z, x, y))
+    return this.blocks.get(tileKey(z, x, y)) !== undefined
+  }
+
   private sendHeights() {
     let busy = 0
     for (const w of this.wishes.values()) {
-      if (w.state === 'fetching' && w.decodable) this.decode(w)
-      if (w.state !== 'new') busy++
-      else if (this.frame - w.frame > 20) this.wishes.delete(w.key)
+      const age = this.frame - w.frame
+      // Nobody asks again for a tile left behind, so its parent is looked up here.
+      if (w.state === 'fetching' && (w.decodable ||= this.hasParent(w))) this.decode(w)
+      if (w.state === 'fetching' && age > 60) {
+        this.send(this.worker(w.key), { t: 'drop', key: w.key })
+        this.wishes.delete(w.key)
+      } else if (w.state !== 'new') busy++
+      else if (age > 20) this.wishes.delete(w.key)
     }
     if (this.time < this.heightPause) return
     const slots = this.q.tier === 0 ? 5 : 8
@@ -821,7 +891,8 @@ export class Terrain implements Ground {
   setFocus(x: number, z: number) {
     this.focus[0] = x
     this.focus[1] = z
-    this.isReady = false
+    this.isReady = this.filled = false
+    this.groundAt = Infinity
     this.speed[0] = this.speed[1] = 0
     this.keepNear(x, z, -5)
     this.sendHeights()
@@ -835,8 +906,11 @@ export class Terrain implements Ground {
     return this.ensure(this.q.maxHeightZ - 1, Math.floor(tx), Math.floor(ty), priority)
   }
 
-  /** Call once per frame before the main pass; leaves the default framebuffer bound. */
-  update(f: FrameState) {
+  /**
+   * Call once per frame before the main pass; leaves the default framebuffer bound.
+   * render = false only loads: no draw calls while programs are still being linked.
+   */
+  update(f: FrameState, render = true) {
     const { cam, look, q, stats } = this
     this.frame++
     this.time = (performance.now() - this.started) / 1000
@@ -894,15 +968,15 @@ export class Terrain implements Ground {
     if (this.stripsDone === 12)
       this.overviewFade = Math.min(1, this.overviewFade + (this.isReady ? f.dt / FADE : 1))
     this.checkReady()
-    if (this.roots.length)
+    if (this.roots.length && render)
       this.reliefMap.update(p[0], p[2], this.time, this.blocks.map.values(), this.heightTex)
   }
 
   // ---------------------------------------------------------------- drawing
 
-  draw(f: FrameState) {
+  draw() {
     const { gl, program, count, cam } = this
-    if (!count || !program.ready() || (this.q.tier > 0 && !this.detailTex)) return
+    if (!count || !program.ready()) return
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer)
     gl.bufferData(gl.ARRAY_BUFFER, this.instances.byteLength, gl.DYNAMIC_DRAW)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instances, 0, count * FLOATS)
@@ -939,7 +1013,6 @@ export class Terrain implements Ground {
     gl.bindVertexArray(this.vao)
     gl.drawElementsInstanced(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_SHORT, 0, count)
     gl.bindVertexArray(null)
-    void f
   }
 
   updateRelief(sunDir: Vec3) {
@@ -1002,14 +1075,19 @@ export class Terrain implements Ground {
     return b ? b.z + 1 : -1
   }
 
+  /** Mountains with their overview colours are a picture already; the rest sharpens while it fades in. */
   private checkReady() {
-    if (this.isReady || !this.roots.length) return
+    if ((this.filled && this.isReady) || !this.roots.length) return
+    const { time } = this
     const [x, z] = this.focus
-    const near = this.keepNear(x, z, -5) || this.levelAt(x, z) >= 12
-    const pictures = this.count > 0 && this.satisfied > this.count * 0.6
-    const age = performance.now() - this.started
-    if (near && this.overviewSettled && (pictures || this.imageFails > 1)) this.isReady = true
-    else if (near && age > 12000) this.isReady = true
+    this.keepNear(x, z, -5)
+    const share = this.count ? this.satisfied / this.count : 0
+    if (this.groundAt === Infinity && this.levelAt(x, z) >= 11) this.groundAt = time
+    const waited = time - this.groundAt
+    this.filled ||= share > 0.6 || waited > 6
+    if (this.isReady || !this.program.ready() || !this.count) return
+    const settled = this.overviewSettled && (!this.reliefMap.enabled || this.relief.size > 0)
+    this.isReady = (settled && waited >= 0 && (share > FIRST_SHARE || waited > 0.6)) || time > 12
   }
   progress(): LoadProgress {
     if (this.isReady) return { value: 1, ready: true }
@@ -1022,13 +1100,14 @@ export class Terrain implements Ground {
       (this.roots.length ? 0.25 : 0) +
       depth * 0.3 +
       (this.overviewSettled ? 0.15 : 0) +
-      Math.min(1, pictures / 0.6) * 0.3
+      Math.min(1, pictures / FIRST_SHARE) * 0.3
     return { value: Math.min(0.99, value), ready: false }
   }
 
   dispose() {
     const { gl } = this
     this.disposed = true
+    removeEventListener('online', this.online)
     for (const w of this.workers) w.terminate()
     for (const i of this.newImages) i.bitmap.close()
     for (const s of this.newStrips) s.close()

@@ -75,10 +75,10 @@ vec2 sunHeading() { return normalize(uSun.xz + vec2(1e-5, 0.0)); }
 vec3 skyRadiance(vec3 d) {
   return skyLookup(dot(d.xz, sunHeading()) / max(length(d.xz), 1e-4), d.y);
 }
-// x = cumulus amount 0..1, y = relative height 0..1 at a world position.
+// x = cumulus amount (> 0 inside, up to 1), y = relative height 0..1 at a world position.
 vec2 cloudFieldAt(vec4 w, float broad) {
   float edge = 0.98 - uWeather4.x * 0.95 + (broad - 0.5) * 0.3;
-  return vec2(clamp((w.r - edge) * 3.6, 0.0, 1.0), w.g);
+  return vec2((w.r - edge) * 3.6, w.g);
 }
 vec2 cloudUv(vec2 xz) { return (xz + uCam.w * vec2(-7.0, 3.0)) / 38000.0; }
 vec2 cloudField(vec2 xz) {

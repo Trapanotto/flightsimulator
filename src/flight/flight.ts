@@ -18,6 +18,7 @@ import {
   smoothstep,
 } from '../core/math.ts'
 import type { Quat, Vec3 } from '../core/math.ts'
+import { BOUNDS } from '../core/geo.ts'
 import { runways } from '../core/places.ts'
 
 export const G = 9.80665
@@ -30,7 +31,7 @@ const MAX_FRAME = 0.25
 export const density = (alt: number) => Math.max(0.05, 1 - 2.25577e-5 * alt) ** 4.2559
 
 /** Quantities derived from a spec once. */
-export interface Derived {
+interface Derived {
   /** Zero-lift angle of attack, placing the nose about 1.5 degrees up in cruise. */
   zeroLift: number
   /** Stall speed at sea level, clean. */
@@ -39,7 +40,7 @@ export interface Derived {
   thrustExp: number
   thrustZero: number
 }
-export function derive(spec: AircraftSpec): Derived {
+function derive(spec: AircraftSpec): Derived {
   const w = spec.mass * G
   const q = (v: number) => 0.5 * RHO0 * v * v * spec.wingArea
   const clCruise = w / q(spec.cruise)
@@ -56,12 +57,16 @@ export function derive(spec: AircraftSpec): Derived {
   }
 }
 /** Full-throttle thrust in newtons. */
-export const thrustAt = (spec: AircraftSpec, d: Derived, v: number, rho: number) =>
+const thrustAt = (spec: AircraftSpec, d: Derived, v: number, rho: number) =>
   spec.thrust *
   (spec.propeller ? 1.13 * rho - 0.13 : rho ** 0.8) *
   (1 - (clamp(v, 0, d.thrustZero) / d.thrustZero) ** d.thrustExp)
 
-export type ResetOptions =
+/** Softens partial stick on aircraft quicker than `calm` rad/s; full travel keeps the full rate. */
+const tame = (stick: number, rate: number, calm: number) =>
+  stick * lerp(stick * stick, 1, Math.min(1, calm / rate))
+
+type ResetOptions =
   { x: number; z: number; alt: number; heading: number; speed: number } | { runway: Runway }
 
 export class Flight {
@@ -430,7 +435,7 @@ export class Flight {
       const free = smoothstep(0.8, 0.95, pull)
       if (this.tick++ % 12 === 0) this.low = lever > 0.25 && V > vStall * 1.5 && this.terrainAhead()
       if (pullActive) {
-        cx = inPitch * spec.pitchRate * rate
+        cx = tame(inPitch, spec.pitchRate, 1.1) * spec.pitchRate * rate
         if (uy > 0.3) {
           if (inPitch > 0) cx = Math.min(cx, Math.max(0, 40 * DEG - theta) * 2 + free * 9)
           else {
@@ -478,19 +483,21 @@ export class Flight {
       cy = clamp(cy, -spec.yawRate * 1.5, spec.yawRate * 1.5)
 
       if (Math.abs(inRoll) > 0.02) {
-        let turn = Math.abs(inRoll) * spec.rollRate * rate
+        let turn = Math.abs(tame(inRoll, spec.rollRate, 2)) * spec.rollRate * rate
         const over = bank * Math.sign(inRoll)
         if (over > 0 && over < 80 * DEG)
           turn = Math.min(
             turn,
-            Math.max(0, 65 * DEG - over) * 3 + smoothstep(0.8, 0.95, Math.abs(inRoll)) * 9,
+            Math.max(0, 62 * DEG - over) * 3 +
+              // Only an aerobatic aircraft rolls over at full stick.
+              (spec.rollRate > 4 ? smoothstep(0.8, 0.95, Math.abs(inRoll)) * 9 : 0),
           )
         cz = -Math.sign(inRoll) * turn
         this.holdBank = bank
       } else {
         const a = Math.abs(this.holdBank)
         this.holdBank *= 1 - 0.5 * H * (1 - smoothstep(7 * DEG, 14 * DEG, a))
-        if (a > 50 * DEG) this.holdBank -= Math.sign(this.holdBank) * 0.6 * H
+        if (a > 38 * DEG) this.holdBank -= Math.sign(this.holdBank) * 0.6 * H
         const calm =
           smoothstep(0.25, 0.5, cosTheta) * (1 - smoothstep(0.15, 0.5, pull) * smoothstep(0.6, 1, a))
         if (calm < 0.5) this.holdBank = bank
@@ -606,6 +613,8 @@ export class Flight {
         const park = lever < 0.03 && V < 1.5
         let mu = hit ? 0.45 : onRunway(p[0], p[2]) ? 0.02 : 0.06
         if (input.brake || park) mu = Math.max(mu, 0.5)
+        // After landing an idle lever brakes gently by itself.
+        else if (this.rolled && lever < 0.05) mu = Math.max(mu, 0.2)
         if (water) mu = 0.6
         const grip = mu * push
         const fa = clamp(-along / H, -grip, grip)
@@ -624,7 +633,7 @@ export class Flight {
     }
     s.onGround = touching > 0 || (wasGround && this.airTime < 0.1)
     this.airTime = touching > 0 ? 0 : this.airTime + H
-    if (s.onGround && V < 0.4 && this.rolled && lever < 0.1) {
+    if (s.onGround && V < 0.4 && this.rolled && (lever < 0.1 || input.brake)) {
       this.rolled = false
       if (this.afloat) return this.crash(true)
       this.emit({ type: 'stopped' })
@@ -670,8 +679,26 @@ export class Flight {
   }
 }
 
+const EDGE = 9000
+/**
+ * Flies a gentle turn back near the edge of the map by overriding the roll command.
+ * `active` is the result of the previous call and keeps the turn going until it is complete.
+ */
+export function turnBack(s: FlightState, c: ControlInput, active: boolean) {
+  const [x, , z] = s.pos
+  const edge = active ? EDGE * 2.5 : EDGE
+  const dx = x < BOUNDS[0] + edge ? 1 : x > BOUNDS[2] - edge ? -1 : 0
+  const dz = z < BOUNDS[1] + edge ? 1 : z > BOUNDS[3] - edge ? -1 : 0
+  if ((!dx && !dz) || s.crashed || s.onGround) return false
+  let err = Math.atan2(dx, -dz) - s.heading
+  err -= 2 * Math.PI * Math.round(err / (2 * Math.PI))
+  if (Math.abs(err) < (active ? 3 : 75) * DEG && (!active || Math.abs(s.bank) < 6 * DEG)) return false
+  c.roll = clamp((clamp(err * 1.2, -40 * DEG, 40 * DEG) - s.bank) * 1.6, -0.7, 0.7)
+  return true
+}
+
 /** True on one of the known hard runways. */
-export function onRunway(x: number, z: number) {
+function onRunway(x: number, z: number) {
   for (const r of runways) {
     const dx = x - r.start[0]
     const dz = z - r.start[1]

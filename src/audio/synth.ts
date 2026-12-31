@@ -71,7 +71,7 @@ const resonator = (hz: number, q: number) => {
   }
 }
 
-export interface PistonOptions {
+interface PistonOptions {
   cylinders: number
   /** Crankshaft speed the loop is rendered at; playback rate shifts it. */
   rpm: number

@@ -317,9 +317,23 @@ vec3 dials(vec2 p, out float glow) {
   vec2 q = (p - vec2(i * r * 2.3, 0.0)) / r;
   float d = length(q);
   glow = 0.0;
-  vec3 c = vec3(0.045, 0.046, 0.05);
+  vec3 c = vec3(0.085, 0.087, 0.092);
   vec2 s = vec2(abs(abs(p.x) - r * 1.15 * 1.0), 0.0);
   c = mix(c, vec3(0.10), fill(abs(box(p, vec2(r * 3.35, r * 1.1), r * 0.12)) - r * 0.012));
+  // Navigation screen with range rings where the panel has room.
+  vec2 g = p / r - vec2(6.3, 0.0);
+  float bezel = box(g, vec2(2.1, 0.98), 0.12);
+  if (abs(g.x) < 2.6 && abs(g.y) < 1.4) {
+    c = mix(c, vec3(0.03), fill(bezel - 0.1));
+    if (bezel < 0.0) {
+      glow = 1.0;
+      vec2 o = g + vec2(0.0, 0.75);
+      float ring = min(abs(length(o) - 0.8), min(abs(length(o) - 1.6), max(abs(o.x), 0.2 - o.y)));
+      c = mix(vec3(0.012, 0.03, 0.045), vec3(0.06, 0.30, 0.34), fill(ring - 0.012) * step(bezel, -0.04));
+      c = mix(c, vec3(0.9, 0.55, 0.05), fill(max(abs(o.x) + o.y * 0.5 - 0.1, -0.1 - o.y)) * step(bezel, -0.04));
+    }
+    return c;
+  }
   if (d > 1.12) return c;
   c = mix(vec3(0.015), vec3(0.16) * (0.6 + 0.4 * q.y), smoothstep(1.0, 1.05, d) * smoothstep(1.12, 1.09, d));
   if (d > 1.0) return c;
@@ -393,7 +407,7 @@ void main() {
     vRough = 0.35; vMetal = 1.0;
   }
   else if (m == M_PANEL) {
-    c = vec3(0.05, 0.051, 0.055); vRough = 0.7; cabin = 1.0;
+    c = vec3(0.085, 0.087, 0.092); vRough = 0.7; cabin = 1.0;
     if (vL.z > 0.7) c = dials(vP.xy - uPanel.xy, glow);
   }
   else if (m == M_RED) { c = vec3(0.6, 0.01, 0.01); vRough = 0.15; vCoat = 1.0; glow = 3.0; }

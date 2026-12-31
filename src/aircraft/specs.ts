@@ -4,7 +4,6 @@ export const aircraft: readonly AircraftSpec[] = [
   {
     id: 'trainer',
     name: 'Hochdecker',
-    note: 'Gutmütig und übersichtlich – ideal zum Einsteigen',
     mass: 1100,
     wingArea: 16.2,
     span: 11,
@@ -30,7 +29,6 @@ export const aircraft: readonly AircraftSpec[] = [
   {
     id: 'aero',
     name: 'Kunstflug',
-    note: 'Leicht, stark und extrem wendig',
     mass: 870,
     wingArea: 10.7,
     span: 8,
@@ -56,7 +54,6 @@ export const aircraft: readonly AircraftSpec[] = [
   {
     id: 'jet',
     name: 'Jet',
-    note: 'Schnell und ruhig über weite Strecken',
     mass: 7000,
     wingArea: 30.7,
     span: 15.5,

@@ -9,13 +9,20 @@ Ein Flugsimulator über den echten Schweizer Alpen. Er läuft ohne Installation 
 | | Tastatur | Touch |
 | --- | --- | --- |
 | Neigen und Rollen | Pfeiltasten oder WASD | rechter Daumen |
-| Schub | siehe Hinweis im Flug | Regler am linken Rand |
-| Seitenruder | Q / E | automatisch |
-| Bremse | Leertaste | Taste am Boden |
-| Kamera | C | Kamerataste |
-| Pause | Esc | Pausetaste |
+| Schub | + / −, Bild auf / ab oder Umschalt / Y | linker Daumen, auf und ab wischen |
+| Seitenruder | Q / E | – |
+| Bremse | Leertaste oder B | Taste «Bremse», erscheint am Boden |
+| Klappen | F | – |
+| Fahrwerk | automatisch, G schaltet um | automatisch |
+| Kamera | C, umsehen mit gedrückter Maustaste | Kamerataste |
+| Neustart | R | Pause, dann «Neustart» |
+| Pause | Esc oder P | Pausetaste |
+| Anzeige aus | H | – |
+| Ton | M | Einstellungen |
 
-Ein Gamepad wird automatisch erkannt.
+Nach hinten ziehen hebt die Nase: Pfeil ab oder Daumen nach unten. Das lässt sich in den Einstellungen umkehren, ebenso die Steuerhand; auf dem Handy kann auch die Neigung lenken.
+
+Ein Gamepad wird automatisch erkannt: linker Stick lenkt, Schultertasten geben Seitenruder, Trigger Schub, A bremst, B Klappen, X Fahrwerk, Y Kamera, Menü pausiert. In Menüs bestätigt A, das Steuerkreuz wechselt den Ort.
 
 ## Entwicklung
 
@@ -36,7 +43,7 @@ npm start
 | `src/aircraft` | Flugzeugdaten und prozedurale Modelle |
 | `src/flight` | Flugphysik, Eingabe, Kameras, Ringkurs |
 | `src/ui`, `src/audio` | Oberfläche und synthetischer Klang |
-| `scripts` | Vorberechnung der Höhendaten |
+| `scripts` | Vorberechnung der Höhendaten und Ringkurse |
 
 Das Format der Höhenkacheln steht in [FORMAT.md](src/world/FORMAT.md). Die Vorgängerversion liegt im Tag `v1-final`; der Ordner `docs` und `ENTWICKLUNGSPLAN.md` beziehen sich auf sie.
 

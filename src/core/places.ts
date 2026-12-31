@@ -21,8 +21,8 @@ export const places: readonly Place[] = [
     region: 'Berner Oberland',
     lon: 7.905,
     lat: 46.655,
-    alt: 2350,
-    heading: 172,
+    alt: 2450,
+    heading: 158,
     runway: 'LSMM',
   },
   {

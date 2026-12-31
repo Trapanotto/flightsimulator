@@ -32,7 +32,6 @@ const ground: Ground = { heightAt: () => 0, waterAt: () => false, levelAt: () =>
 const spec = {
   id: 'trainer',
   name: '',
-  note: '',
   mass: 1100,
   wingArea: 16.2,
   span: 11,
@@ -157,6 +156,17 @@ test('gamepad: dead zone, look, triggers and edge-triggered buttons', () => {
   assert.ok(!input.control.roll && input.control.pitch === 1)
   assert.ok(input.control.throttle > 0.4 && input.look[0] > 1)
   assert.deepEqual(actions, ['camera'])
+  // The brake held while a panel opens does not press its button; a fresh press does.
+  buttons[0].value = 1
+  run(0.1)
+  input.enabled = false
+  input.poll()
+  assert.deepEqual(actions, ['camera'])
+  buttons[0].value = 0
+  input.poll()
+  buttons[0].value = buttons[15].value = 1
+  input.poll()
+  assert.deepEqual(actions, ['camera', 'confirm', 'next'])
   pads.length = 0
   input.dispose()
 })

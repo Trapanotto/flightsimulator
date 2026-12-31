@@ -10,7 +10,7 @@ import {
 import { tileOrigin, tileSize } from '../core/geo.ts'
 
 /** A height block as the relief map needs it: parent tile and layer in the height array. */
-export interface ReliefBlock {
+interface ReliefBlock {
   z: number
   x: number
   y: number

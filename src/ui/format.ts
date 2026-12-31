@@ -1,10 +1,5 @@
 import type { FlightState } from '../core/contracts.ts'
 
-/** Three digits, north is 000. */
-export const headingText = (radians: number) => {
-  const degrees = ((Math.round((radians * 180) / Math.PI) % 360) + 360) % 360
-  return String(degrees).padStart(3, '0') + '°'
-}
 /** m:ss.t */
 export const timeText = (seconds: number) => {
   const tenths = Math.floor(Math.max(0, seconds) * 10 + 1e-6)

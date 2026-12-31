@@ -1,11 +1,13 @@
 // Offline support. Caches of the previous generation were named trapanotto-*.
 const SHELL = 'tfs-shell-1' // page, icons, hashed bundles
-const DATA = 'tfs-data-1' // elevation and overview: raise the number when public/h is baked anew
+const DATA = 'tfs-data-1' // elevation and overview, emptied when the page names another data version
 const IMAGES = 'tfs-images-1' // swisstopo tiles
-const LIMIT = { [SHELL]: 80, [DATA]: 1200, [IMAGES]: 600 }
+const LIMIT = { [SHELL]: 80, [DATA]: 2100, [IMAGES]: 1500 }
 
 const base = new URL('./', self.location.href)
 const PAGE = base.href
+const VERSION = PAGE + 'data-version'
+const START = ['h/root.bin', 'h/index.bin', 'overview.webp']
 const BUNDLE = /[\w.-]+-[\w-]{8}\.(?:js|css)\b/g
 
 const sound = (r) => r && r.status === 200 && r.type !== 'opaque' && !r.redirected
@@ -13,7 +15,12 @@ const sound = (r) => r && r.status === 200 && r.type !== 'opaque' && !r.redirect
 self.addEventListener('install', (event) => {
   self.skipWaiting()
   // Offline copy of the page; a slow line must not hold up activation.
-  const page = fetch(PAGE, { cache: 'no-cache' }).then(storePage)
+  const page = fetch(PAGE, { cache: 'no-cache' }).then(async (r) => {
+    await checkData(r.clone())
+    await storePage(r)
+    // Loaded by the page before this worker existed, so mostly answered by the HTTP cache.
+    await caches.open(DATA).then((c) => c.addAll(START))
+  })
   event.waitUntil(Promise.race([page, wait(4000)]).catch(() => {}))
 })
 
@@ -60,9 +67,24 @@ async function page(event) {
   const network = fetch(event.request, { cache: 'no-cache' })
   event.waitUntil(network.then((r) => storePage(r.clone())).catch(() => {}))
   const first = await Promise.race([network.catch(() => null), wait(2500)])
-  if (first && first.status < 500) return first
+  if (first && first.status < 500) {
+    await checkData(first.clone()).catch(() => {})
+    return first
+  }
   const stored = await (await caches.open(SHELL)).match(PAGE)
   return stored || network
+}
+
+/** A page built with newly baked data must never meet tiles of the old bake. */
+async function checkData(response) {
+  if (!sound(response)) return
+  const version = (await response.text()).match(/name="data-version" content="(\w+)"/)?.[1]
+  if (!version) return
+  const shell = await caches.open(SHELL)
+  const known = await shell.match(VERSION)
+  if (known && (await known.text()) === version) return
+  await caches.delete(DATA)
+  await shell.put(VERSION, new Response(version))
 }
 
 /**
@@ -112,7 +134,8 @@ async function cacheFirst(event, name) {
     recent.add(request.url)
     return hit
   }
-  const response = await fetch(request)
+  // The HTTP cache may still hold a file of the previous bake: ask the server.
+  const response = await fetch(request, name === DATA ? { cache: 'no-cache' } : undefined)
   if (cache && sound(response)) {
     const copy = response.clone()
     event.waitUntil(
@@ -149,8 +172,10 @@ async function trim(name, share = 1) {
   const limit = LIMIT[name] * share
   if (keys.length <= limit) return
   let excess = keys.length - Math.floor(limit * 0.85)
-  const idle = keys.filter((k) => k.url !== PAGE && !recent.has(k.url))
-  const order = idle.length >= excess ? idle : keys.filter((k) => k.url !== PAGE)
+  const kept = [PAGE, VERSION, ...START.map((s) => PAGE + s)]
+  const all = keys.filter((k) => !kept.includes(k.url))
+  const idle = all.filter((k) => !recent.has(k.url))
+  const order = idle.length >= excess ? idle : all
   await Promise.all(order.slice(0, excess).map((k) => cache.delete(k)))
   recent.clear()
 }

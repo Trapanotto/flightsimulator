@@ -27,9 +27,7 @@ export interface Quality {
   reliefSize: number
   /** Relief-marched mountain reflections in lakes. */
   reflections: boolean
-  /** 0 = cheap sky-dome layer, otherwise ray-march steps of the volumetric clouds. */
-  cloudSteps: number
-  /** Resolution divisor of the cloud pass. */
+  /** Resolution divisor of the cloud pass with HDR. */
   cloudScale: number
   /** Ranges in metres, 0 = off. */
   treeRange: number
@@ -90,8 +88,6 @@ export type AircraftId = 'trainer' | 'aero' | 'jet'
 export interface AircraftSpec {
   id: AircraftId
   name: string
-  /** One short German line for the menu. */
-  note: string
   mass: number
   wingArea: number
   span: number

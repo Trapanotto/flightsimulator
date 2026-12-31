@@ -24,7 +24,7 @@ import { bodyVS, depthFS, glassFS, glowFS, glowVS, groundFS, groundVS, paintFS }
 import { aircraft } from './specs.ts'
 import workerUrl from './worker.ts?worker&url'
 
-export type AircraftView = 'outside' | 'cockpit'
+type AircraftView = 'outside' | 'cockpit'
 
 const DETAIL = [0.9, 1.2, 1.7, 2.3]
 const MAP = [256, 512, 1024, 1024]
@@ -189,7 +189,8 @@ export class AircraftModel {
   private rate = 100
   private sitting = 0
 
-  constructor(gl: GL, quality: Quality, id: AircraftId) {
+  /** onFail: the mesh could not be built, usually because its code did not arrive. */
+  constructor(gl: GL, quality: Quality, id: AircraftId, onFail: () => void) {
     this.gl = gl
     this.spec = aircraft.find((a) => a.id === id)!
     this.look = looks[id]
@@ -244,10 +245,10 @@ export class AircraftModel {
     gl.readBuffer(gl.NONE)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
-    this.build(id, DETAIL[quality.tier])
+    this.build(id, DETAIL[quality.tier], onFail)
   }
 
-  private build(id: AircraftId, detail: number) {
+  private build(id: AircraftId, detail: number, onFail: () => void) {
     const fallback = async () => {
       this.worker?.terminate()
       this.worker = null
@@ -257,6 +258,7 @@ export class AircraftModel {
       }
       this.upload(buildAircraft(id, detail))
     }
+    const plan = () => void fallback().catch(() => this.disposed || onFail())
     try {
       const worker = new Worker(workerUrl, { type: 'module' })
       this.worker = worker
@@ -265,10 +267,10 @@ export class AircraftModel {
         this.worker = null
         this.upload(e.data)
       }
-      worker.onerror = () => void fallback().catch(console.warn)
+      worker.onerror = plan
       worker.postMessage({ id, detail })
     } catch {
-      void fallback().catch(console.warn)
+      plan()
     }
   }
 

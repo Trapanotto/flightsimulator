@@ -42,11 +42,12 @@ uniform vec2 uMix; // bloom, sharpening
 in vec2 vUv;
 out vec4 o;
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy), hi = ivec2(uViewport.xy) - 1;
-  vec3 c = texelFetch(uScene, p, 0).rgb;
+  // The canvas keeps its size, the scene may be smaller.
+  vec2 t = uViewport.zw;
+  vec3 c = textureLod(uScene, vUv, 0.0).rgb;
   if (uMix.y > 0.0) {
-    vec3 n = texelFetch(uScene, min(p + ivec2(0, 1), hi), 0).rgb, s = texelFetch(uScene, max(p - ivec2(0, 1), ivec2(0)), 0).rgb;
-    vec3 e = texelFetch(uScene, min(p + ivec2(1, 0), hi), 0).rgb, w = texelFetch(uScene, max(p - ivec2(1, 0), ivec2(0)), 0).rgb;
+    vec3 n = textureLod(uScene, vUv + vec2(0.0, t.y), 0.0).rgb, s = textureLod(uScene, vUv - vec2(0.0, t.y), 0.0).rgb;
+    vec3 e = textureLod(uScene, vUv + vec2(t.x, 0.0), 0.0).rgb, w = textureLod(uScene, vUv - vec2(t.x, 0.0), 0.0).rgb;
     c = clamp(c + (c - 0.25 * (n + s + e + w)) * uMix.y, min(c, min(min(n, s), min(e, w))), max(c, max(max(n, s), max(e, w))));
   }
   if (uMix.x > 0.0) c = mix(c, textureLod(uBloom, vUv, 0.0).rgb, uMix.x);
@@ -56,6 +57,22 @@ void main() {
   float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   o = vec4(c + (noise - 0.5) / 255.0, 1.0);
 }`
+
+/** Canvas size for a page size, and the factor by which it stays below the display's pixels. */
+export function renderSize(
+  q: Quality,
+  cssWidth: number,
+  cssHeight: number,
+  dpr: number,
+  scale: number,
+) {
+  const full = Math.max(1, cssWidth * dpr * cssHeight * dpr)
+  const factor = Math.min(1, Math.sqrt(q.maxPixels / full)) * scale
+  const limit = 4096 / Math.max(cssWidth * dpr, cssHeight * dpr, 1)
+  const k = dpr * Math.min(factor, limit)
+  const edge = (css: number) => Math.max(16, Math.round(css * k))
+  return { w: edge(cssWidth), h: edge(cssHeight), factor }
+}
 
 interface Target {
   texture: WebGLTexture
@@ -73,8 +90,9 @@ export class Pipeline {
   private readonly format: { internal: number; format: number; type: number }
   private readonly samples: number
   private sharpen = 0
-  private sizeW = 0
-  private sizeH = 0
+  /** Pixels of the scene; the canvas can be larger. */
+  sizeW = 0
+  sizeH = 0
   private msaaFbo: WebGLFramebuffer | null = null
   private buffers: WebGLRenderbuffer[] = []
   private resolveFbo: WebGLFramebuffer | null = null
@@ -117,24 +135,25 @@ export class Pipeline {
 
   /** Cheap to call every frame; reallocates only when the pixel size really changes. */
   resize(cssWidth: number, cssHeight: number, dpr: number, scale: number) {
-    const full = Math.max(1, cssWidth * dpr * cssHeight * dpr)
-    const factor = Math.min(1, Math.sqrt(this.quality.maxPixels / full)) * scale
-    const limit = 4096 / Math.max(cssWidth * dpr, cssHeight * dpr, 1)
-    const k = dpr * Math.min(factor, limit)
-    const w = Math.max(16, Math.round(cssWidth * k))
-    const h = Math.max(16, Math.round(cssHeight * k))
+    const { w, h, factor } = renderSize(this.quality, cssWidth, cssHeight, dpr, scale)
+    // Resizing the canvas makes the page wait for the GPU, so with own targets it keeps its size.
+    const { hdr } = this.quality
+    const out = hdr ? renderSize(this.quality, cssWidth, cssHeight, dpr, 1) : { w, h }
     this.sharpen = factor < 0.97 ? Math.min(0.5, 0.25 + (1 - factor) * 0.5) : 0.12
     if (w === this.sizeW && h === this.sizeH) return
-    this.sizeW = this.canvas.width = w
-    this.sizeH = this.canvas.height = h
-    if (this.quality.hdr) this.allocate(w, h)
+    this.sizeW = w
+    this.sizeH = h
+    // Setting the size reallocates the drawing buffer even when it stays the same.
+    if (this.canvas.width !== out.w) this.canvas.width = out.w
+    if (this.canvas.height !== out.h) this.canvas.height = out.h
+    if (hdr) this.allocate(w, h)
   }
 
   private allocate(w: number, h: number) {
     const { gl } = this
     this.free()
     gl.activeTexture(gl.TEXTURE0)
-    this.scene = this.target(w, h, gl.NEAREST)
+    this.scene = this.target(w, h, gl.LINEAR)
     this.depth = createTexture2D(gl, w, h, {
       internal: gl.DEPTH_COMPONENT24,
       format: gl.DEPTH_COMPONENT,
@@ -178,7 +197,7 @@ export class Pipeline {
   }
 
   /** Binds and clears the scene target. Depth test LEQUAL and depth writes are on afterwards. */
-  begin(_frame: FrameState) {
+  begin() {
     const { gl } = this
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.quality.hdr ? (this.msaaFbo ?? this.resolveFbo) : null)
     gl.viewport(0, 0, this.sizeW, this.sizeH)
@@ -227,7 +246,7 @@ export class Pipeline {
       gl.disable(gl.BLEND)
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, w, h)
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height)
     final.use()
     gl.bindTexture(gl.TEXTURE_2D, scene.texture)
     if (glow) {

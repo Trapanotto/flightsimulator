@@ -11,12 +11,12 @@ import { DEG } from '../src/core/math.ts'
 import { runways } from '../src/core/places.ts'
 import { aircraft } from '../src/aircraft/specs.ts'
 import { Flight, G } from '../src/flight/flight.ts'
-import { Race, planCourse } from '../src/flight/race.ts'
+import { Race, toRings } from '../src/flight/race.ts'
+import { planCourse } from '../scripts/plan_courses.ts'
 
 const spec = (o: Partial<AircraftSpec>): AircraftSpec => ({
   id: 'trainer',
   name: '',
-  note: '',
   mass: 1100,
   wingArea: 16.2,
   span: 11,
@@ -342,6 +342,21 @@ test('an erratic beginner survives the first 30 seconds', () => {
     }
 })
 
+test('a held roll key ends in a steep turn, not upside down, and letting go eases it', () => {
+  for (const s of aircraft.filter((a) => a.id !== 'aero')) {
+    const { f, c } = airborne(s, 2000)
+    c.roll = 1
+    run(f, 10, c, () => assert.ok(Math.abs(f.state.bank) < 70 * DEG, `${s.id} ${f.state.bank}`))
+    assert.ok(f.state.bank > 50 * DEG && f.state.pos[1] > 1500, `${s.id} ${f.state.pos[1]}`)
+    c.roll = 0
+    run(f, 5, c)
+    assert.ok(
+      Math.abs(f.state.bank) < 42 * DEG && f.state.verticalSpeed > -8,
+      `${s.id} ${f.state.bank}`,
+    )
+  }
+})
+
 test('letting go in a dive pulls out', () => {
   for (const s of aircraft) {
     const { f, c } = airborne(s, 3000)
@@ -424,14 +439,7 @@ const valley: Ground = {
 for (const s of Object.values(specs))
   test(`${s.id}: course is flyable and clear of terrain`, () => {
     const start = { x: 0, z: 0, alt: 1500, heading: 0 }
-    let ms = Infinity
-    let rings = planCourse(valley, start, s)
-    for (let k = 0; k < 5; k++) {
-      const t = performance.now()
-      rings = planCourse(valley, start, s)
-      ms = Math.min(ms, performance.now() - t)
-    }
-    assert.ok(ms < 60, `${ms} ms`)
+    const rings = toRings(planCourse(valley, start, s), s)
     assert.ok(rings.length >= 8 && rings.length <= 10)
     for (let i = 0; i < rings.length; i++) {
       const { pos, radius } = rings[i]
@@ -439,7 +447,7 @@ for (const s of Object.values(specs))
       if (!i) continue
       const a = rings[i - 1]
       const d = Math.hypot(pos[0] - a.pos[0], pos[2] - a.pos[2])
-      assert.ok(d > 500 && Math.abs(pos[1] - a.pos[1]) / d < 0.2)
+      assert.ok(d > 500 && Math.abs(pos[1] - a.pos[1]) / d < 0.12)
       for (let k = 0; k <= 1; k += 0.1) {
         const x = a.pos[0] + (pos[0] - a.pos[0]) * k
         const z = a.pos[2] + (pos[2] - a.pos[2]) * k
@@ -449,7 +457,10 @@ for (const s of Object.values(specs))
   })
 
 test('course reports passes, misses and the finish', () => {
-  const course = new Race('test', { x: 0, z: 0, alt: 1500, heading: 0 }, specs.trainer, valley)
+  const course = new Race(
+    'test',
+    toRings(planCourse(valley, { x: 0, z: 0, alt: 1500, heading: 0 }, specs.trainer), specs.trainer),
+  )
   const { state } = new Flight(specs.trainer, valley)
   const seen: string[] = []
   const n = course.rings.length

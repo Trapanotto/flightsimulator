@@ -21,7 +21,7 @@ const UNIT = TILE_M / 4096
 const MASK = 1024
 const MASK_M = TILE_M / MASK
 
-export interface Photo {
+interface Photo {
   size: number
   data: Uint8ClampedArray
 }

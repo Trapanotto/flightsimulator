@@ -9,9 +9,10 @@ permissions:
   contents: read
   pages: write
   id-token: write
+# Only pull requests replace their own older runs; a deployment is never cancelled.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest

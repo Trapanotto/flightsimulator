@@ -1,7 +1,7 @@
 import type { FrameState, Quality } from '../core/contracts.ts'
 import { clamp, DEG, dot, normalize, smoothstep, type Vec3 } from '../core/math.ts'
 import { atmosphereGLSL, SKY_H, SKY_W } from './atmosphere.ts'
-import { Clouds } from './clouds.ts'
+import type { Clouds } from './clouds.ts'
 import type { FrameLighting } from './frame.ts'
 import { createProgram, createTexture2D, fullscreenVS, type GL, type Program, UNIT } from './gl.ts'
 import { halfFloatTargets, noiseGLSL } from './noise.ts'
@@ -256,16 +256,25 @@ export class Daylight {
       }
     }
     const direct = Math.max(0, sun[1])
+    // Shade is not lit by the blue sky alone, sunny slopes around add neutral light.
+    // It weighs more when the sun is low and the valleys lie in shadow.
+    const neutral = lum(up)
+    const fill = 1 + 0.6 * (1 - smoothstep(0.08, 0.45, sun[1]))
+    const tint: Vec3 = [1.03, 1.1, 1.03]
     const bounce: Vec3 = [0.12, 0.125, 0.1]
     const cloud = l.cloudCover * 0.12
     const night: Vec3 = [0.00025, 0.0004, 0.0008]
     for (let c = 0; c < 3; c++) {
-      up[c] += cloud * l.sunColor[c] * direct + night[c]
+      up[c] =
+        (0.65 * up[c] + 0.35 * neutral) * fill * tint[c] +
+        (cloud + 0.035) * l.sunColor[c] * direct +
+        night[c]
       l.skyDown[c] = bounce[c] * (l.sunColor[c] * direct + up[c]) + 0.22 * up[c]
     }
     // The eye adapts, but not completely: evenings stay darker than noon.
     const scene = lum(l.sunColor) * (0.12 + 0.88 * direct) + lum(up)
-    l.exposure = 1.65 * Math.pow(scene + 0.001, -0.7)
+    l.exposure = 1.8 * Math.pow(scene + 0.001, -0.6)
+    l.haze = 0.12 + 0.1 * (1 - smoothstep(0.08, 0.4, sun[1]))
     l.daylight = smoothstep(-0.1, 0.06, sun[1])
   }
 }
@@ -411,7 +420,7 @@ void main() {
   // Aureole and disc. The disc is slightly enlarged and softly limited.
   float a2 = max(2.0 - 2.0 * mu, 0.0);
   vec3 sun = uSunColor.rgb * low;
-  c += sun * (0.0016 / (a2 + 0.0035) + 0.00004 / (a2 + 0.00004) * 0.6);
+  c += sun * (0.0022 / (a2 + 0.0035) + 0.00004 / (a2 + 0.00004) * 0.6);
   c += sun * 26.0 * smoothstep(0.0000620, 0.0000420, a2);
   o = encode(c);
 #ifndef HDR
@@ -426,10 +435,8 @@ export class Sky {
   private readonly view: Program
   private readonly weather: Program
   private readonly dome: Program
-  /** Low-resolution cumulus for the tiers without post processing, created after the start. */
-  private layer: Clouds | null = null
-  private readonly quality: Quality
-  private updates = 0
+  /** Low-resolution cumulus for the tiers without post processing, set after the start. */
+  layer: Clouds | null = null
   private pending: FrameState | null = null
   private readonly vao: WebGLVertexArrayObject
   private readonly fbo: WebGLFramebuffer
@@ -437,9 +444,8 @@ export class Sky {
   private weatherDone = false
   private lastSun = 9
   private lastHeight = -1
-  constructor(gl: GL, quality: Quality) {
+  constructor(gl: GL, _quality: Quality) {
     this.gl = gl
-    this.quality = quality
     const half = halfFloatTargets(gl)
     this.view = createProgram(gl, fullscreenVS, skyViewFS)
     this.weather = createProgram(gl, fullscreenVS, weatherFS)
@@ -478,20 +484,13 @@ export class Sky {
     sunDirection(this.sunDir, clamp(hour, 5, 22))
     this.day.update(this.sunDir)
   }
-  setClouds(cover: number) {
-    this.day.lighting.cloudCover = clamp(cover, 0, 1)
-    this.day.update(this.sunDir)
-  }
   ready(): boolean {
     return this.view.ready() && this.weather.ready() && this.dome.ready()
   }
   /** Call once per frame before anything is drawn; changes the framebuffer only when work is due. */
   update(frame: FrameState) {
     const { gl } = this
-    if (!this.quality.hdr && this.weatherDone) {
-      if (++this.updates === 20) this.layer = new Clouds(gl, this.quality)
-      this.pending = frame
-    }
+    if (this.layer && this.weatherDone) this.pending = frame
     const h = Math.max(20, frame.camera.pos[1])
     const viewDue =
       Math.abs(this.sunDir[1] - this.lastSun) > 0.0008 || Math.abs(h - this.lastHeight) > 40 + h * 0.02

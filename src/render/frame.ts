@@ -54,17 +54,23 @@ export class FrameBlock {
     const p = f.camera.pos
     d.set(f.viewProj, 0)
     d.set(f.invViewProj, 16)
-    d.set([p[0], p[1], p[2], f.time], 32)
-    d.set([...f.sunDir, l.daylight], 36)
-    d.set([...l.sunColor, l.exposure], 40)
-    d.set([...l.skyUp, 0], 44)
-    d.set([...l.skyDown, 0], 48)
-    d.set([f.width, f.height, 1 / f.width, 1 / f.height], 52)
-    d.set(
-      [relief.x - p[0], relief.z - p[2], relief.size ? 1 / relief.size : 0, relief.size ? 1 : 0],
-      56,
-    )
-    d.set([l.cloudCover, l.cloudBase, l.cloudTop, l.haze], 60)
+    let k = 32
+    const put = (x: number, y: number, z: number, w: number) => {
+      d[k] = x
+      d[k + 1] = y
+      d[k + 2] = z
+      d[k + 3] = w
+      k += 4
+    }
+    const color = (c: readonly number[], w: number) => put(c[0], c[1], c[2], w)
+    put(p[0], p[1], p[2], f.time)
+    color(f.sunDir, l.daylight)
+    color(l.sunColor, l.exposure)
+    color(l.skyUp, 0)
+    color(l.skyDown, 0)
+    put(f.width, f.height, 1 / f.width, 1 / f.height)
+    put(relief.x - p[0], relief.z - p[2], relief.size ? 1 / relief.size : 0, relief.size ? 1 : 0)
+    put(l.cloudCover, l.cloudBase, l.cloudTop, l.haze)
     gl.bindBufferBase(gl.UNIFORM_BUFFER, FRAME_BINDING, this.buffer)
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d)
   }

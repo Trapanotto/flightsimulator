@@ -45,7 +45,7 @@ void main() {
   vRel = rel;
   vWall = vec3(roof ? 0.0 : aU / 128.0, h, h + drop);
   vec3 c = unpack(roof ? t.z : abs(t.w));
-  vColor = c * c * (0.4 * c + 0.6);
+  vColor = c * c * (0.4 * c + 0.6) * (roof ? 1.25 : 0.8);
   vInfo = vec2(hash1(t.z * 0.001 + float(id % 97)), roof ? 0.0 : t.w < 0.0 ? 2.0 : 1.0);
   vSun = sunlight(rel);
   gl_Position = show < 0.001 ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProj * vec4(rel, 1.0);
@@ -143,8 +143,9 @@ layout(location = 2) in float aY;    // floor(height * 8) * 2 + broadleaf, 0 = n
 layout(location = 3) in vec4 aShape; // height, spin, bias, rank
 layout(location = 4) in vec4 aTint;
 out vec3 vRel;
-out vec3 vColor;
-out vec3 vAmbient;
+// Centroid: extrapolation at the rim of tiny triangles gives black and white specks.
+centroid out vec3 vColor;
+centroid out vec3 vAmbient;
 out vec3 vLocal;
 #ifdef NEAR
 out vec3 vNormal;
@@ -191,7 +192,7 @@ void main() {
   float lum = dot(tint, vec3(0.25, 0.65, 0.1));
   tint *= clamp(mix(0.040, lum, 0.75) / max(lum, 0.004), 0.5, 3.0);
   tint = mix(tint, vec3(0.034, 0.052, 0.020), 0.3) * (0.80 + 0.4 * hash1(aShape.y * 37.0 + aTint.w));
-  tint *= mix(vec3(0.86, 0.95, 0.95), vec3(1.18, 1.16, 0.85), leafy);
+  tint *= mix(vec3(0.86, 0.95, 0.95), vec3(0.98, 1.10, 0.86), leafy);
   float sun = sunlight(rel);
   vAmbient = ambient(n) * mix(0.45, 1.0, aMesh.w);
   vLocal = vec3(m.x * radius, m.y * height, m.z * radius) + aTint.w * 40.0;
@@ -199,10 +200,10 @@ void main() {
   vNormal = n;
   vSun = sun * mix(0.35, 1.0, aMesh.w);
   // The trunk is marked by a negative shade
-  vColor = aMesh.w < 0.0 ? vec3(0.055, 0.042, 0.032) : tint * 1.75;
+  vColor = aMesh.w < 0.0 ? vec3(0.055, 0.042, 0.032) : tint * 1.6;
 #else
   float light = max(0.0, dot(n, uSun.xyz) * 0.8 + 0.2);
-  vColor = tint * 1.75 * (uSunColor.rgb * light * sun * mix(0.45, 1.0, aMesh.w) + vAmbient);
+  vColor = tint * 1.6 * (uSunColor.rgb * light * sun * mix(0.45, 1.0, aMesh.w) + vAmbient);
 #endif
   gl_Position = uViewProj * vec4(rel, 1.0);
 }`
@@ -212,8 +213,8 @@ export const treeFS =
   common +
   `
 in vec3 vRel;
-in vec3 vColor;
-in vec3 vAmbient;
+centroid in vec3 vColor;
+centroid in vec3 vAmbient;
 in vec3 vLocal;
 #ifdef NEAR
 in vec3 vNormal;

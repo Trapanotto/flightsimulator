@@ -7,7 +7,7 @@ export interface MvtFeature {
   /** Flat x, y lists in tile units (y down); polygon rings are not closed. */
   parts: number[][]
 }
-export interface MvtLayer {
+interface MvtLayer {
   name: string
   extent: number
   features: MvtFeature[]

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { toSelection, toSettings } from '../src/ui/settings.ts'
-import { headingText, stickVector, terrainAhead, timeText } from '../src/ui/format.ts'
+import { stickVector, terrainAhead, timeText } from '../src/ui/format.ts'
 import {
   bell,
   chirp,
@@ -41,10 +41,7 @@ test('damaged stored values become valid settings', () => {
   assert.equal(toSelection({ place: 'lugano', aircraft: 'jet' }).place, 'lugano')
 })
 
-test('headings and times are formatted', () => {
-  assert.equal(headingText(0), '000°')
-  assert.equal(headingText(Math.PI * 2 - 0.0001), '000°')
-  assert.equal(headingText(-Math.PI / 2), '270°')
+test('times are formatted', () => {
   assert.equal(timeText(0), '0:00.0')
   assert.equal(timeText(59.99), '0:59.9')
   assert.equal(timeText(125.3), '2:05.3')

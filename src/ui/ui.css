@@ -2,10 +2,10 @@
 #panel {
   position: absolute;
   inset: 0;
-  text-shadow:
-    0 0 2px #04101cd9,
-    0 0 7px #04101cb3,
-    0 0 22px #04101c99;
+  text-shadow: var(--shade);
+}
+:root {
+  --shade: 0 0 2px #04101ce6, 0 0 5px #04101cd9, 0 0 16px #04101ccc;
 }
 #flight {
   pointer-events: none;
@@ -71,21 +71,17 @@
   transform: scaleY(0);
   transform-origin: 0 100%;
 }
-#thrust-label {
-  position: absolute;
-  left: calc(max(10px, env(safe-area-inset-left)) + 26px);
-  bottom: calc(var(--b) + 58px);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
 .swap #thrust {
   left: auto;
   right: calc(max(10px, env(safe-area-inset-right)) + 12px);
 }
-.swap #thrust-label {
-  left: auto;
-  right: calc(max(10px, env(safe-area-inset-right)) + 26px);
+/* With keys the lever shows up only while it moves. */
+html:not(.touch) #thrust {
+  left: var(--l);
+  bottom: var(--b);
+}
+html:not(.touch) #thrust:not(.on) {
+  opacity: 0;
 }
 #brake {
   position: absolute;
@@ -146,25 +142,23 @@ html:not(.touch) #brake {
   top: calc(var(--t) + 2px);
   flex-direction: column;
 }
-#hud::before,
-#warning::before,
-#hint::before,
-#toast::before {
+/* Barely visible, but the numbers stay readable in front of clouds and snow. */
+.touch #flight::before {
   content: '';
   position: absolute;
-  z-index: -1;
-  inset: -34px -70px;
-  background: radial-gradient(closest-side, #04101c85, #04101c4d 45%, #04101c00);
+  inset: 0 0 auto;
+  height: calc(var(--t) + 96px);
+  background: linear-gradient(#04101c40, #04101c00);
 }
 #numbers {
   display: flex;
-  gap: 34px;
+  gap: 30px;
 }
 #numbers p,
 #ring {
   font-size: 21px;
   line-height: 32px;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
@@ -178,17 +172,6 @@ html:not(.touch) #brake {
   font-size: 12px;
   letter-spacing: 0;
   margin-left: 3px;
-}
-#vario {
-  position: absolute;
-  left: -9px;
-  top: 4px;
-  width: 2px;
-  height: 12px;
-  background: #fff;
-  box-shadow: 0 0 4px #04101c99;
-  transform: scaleY(0);
-  transform-origin: 0 100%;
 }
 #ring small {
   margin: 0 14px 0 5px;
@@ -225,23 +208,31 @@ html:not(.touch) #brake {
 #toast {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--b) + 96px);
+  bottom: calc(var(--b) + 92px);
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 48px);
+  max-width: calc(100% - 96px);
   text-align: center;
   text-wrap: balance;
   font-size: 17px;
+  font-weight: 500;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.5s;
-  text-shadow:
-    0 0 2px #04101cd9,
-    0 0 7px #04101cb3,
-    0 0 22px #04101c99;
+  text-shadow: var(--shade);
 }
+/* One message at a time. */
+:has(#toast.on) #hint {
+  opacity: 0;
+}
+/* Below the aircraft, above resting thumbs. */
 .touch #hint {
-  bottom: 38%;
+  bottom: calc(var(--b) + 15%);
+}
+@media (max-height: 460px) {
+  .touch #hint {
+    bottom: calc(var(--b) + 4px);
+  }
 }
 #toast {
   bottom: auto;
@@ -253,27 +244,28 @@ html:not(.touch) #brake {
 }
 #hud,
 #flight .glyph,
-#thrust,
-#thrust-label {
+#thrust {
   transition: opacity 0.35s;
 }
-.calm #hud {
-  opacity: 0.62;
+.calm #flight .glyph,
+.calm #thrust {
+  opacity: 0;
   transition-duration: 1.6s;
 }
-.calm #flight .glyph,
-.calm #thrust,
-.calm #thrust-label {
-  opacity: 0.3;
-  transition-duration: 1.6s;
+/* Without a mouse to bring them back they only step back. */
+.touch.calm #flight .glyph,
+.touch.calm #thrust {
+  opacity: 0.45;
+}
+.calm #flight .glyph:focus-visible {
+  opacity: 1;
 }
 .calm[data-screen='flight'] {
   cursor: none;
 }
 .bare #hud,
 .bare #flight .glyph,
-.bare #thrust,
-.bare #thrust-label {
+.bare #thrust {
   opacity: 0;
 }
 .bare #flight .glyph:focus-visible {
@@ -307,7 +299,12 @@ html[data-screen]:not([data-screen='menu']) #menu,
   flex-direction: column;
   justify-content: flex-end;
   padding: var(--t) var(--r) var(--b) var(--l);
-  background: linear-gradient(to top, #04101cd9, #04101c8c 45%, #04101c33);
+  background: linear-gradient(
+    to top,
+    #04101cb8,
+    #04101c80 calc(var(--b) + 130px),
+    #04101c00 calc(var(--b) + 300px)
+  );
 }
 #panel::before {
   content: '';
@@ -319,7 +316,7 @@ html[data-screen]:not([data-screen='menu']) #menu,
   transition: opacity 0.9s;
 }
 #panel.crash::before {
-  opacity: 0.6;
+  opacity: 0.45;
 }
 #title {
   font-size: clamp(34px, min(9vw, 15vh), 76px);
@@ -358,7 +355,8 @@ html[data-screen]:not([data-screen='menu']) #menu,
   font-weight: 500;
   text-shadow: none;
 }
-#fly[aria-busy] {
+#fly[aria-busy],
+.main[aria-busy] {
   background: #9d161c;
 }
 #bar.wait {
@@ -380,7 +378,7 @@ dialog {
   padding: var(--t) var(--r) var(--b) var(--l);
   border: 0;
   color: #fff;
-  background: #04101cb8;
+  background: linear-gradient(to top, #04101cd1, #04101c8c);
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -432,6 +430,9 @@ dialog::backdrop {
   width: 16px;
   height: 2px;
   background: var(--red);
+}
+#note:empty {
+  display: none;
 }
 dialog .main {
   justify-self: start;
@@ -486,11 +487,4 @@ dialog .fine + .fine {
 }
 #fatal p {
   max-width: 22em;
-}
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }

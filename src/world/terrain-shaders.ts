@@ -97,14 +97,17 @@ vec3 far(vec2 rel, float h, float up) {
   if (uHasOverview > 0.0) c = mix(c, textureLod(uOverview, (rel - uOverviewBox.xy) * uOverviewBox.zw, 0.0).rgb, uHasOverview);
   return c;
 }
-// Shade in a landscape is not lit by the blue sky alone, sunny slopes around add neutral light.
-vec3 shade(vec3 n) {
-  vec3 a = ambient(n);
-  return mix(vec3(lum(a)), a, 0.5) * vec3(1.05, 1.15, 1.08) + uSunColor.rgb * max(uSun.y, 0.0) * 0.035;
-}
 // The pictures contain their own sun: lift and neutralise their blue shadows.
 vec3 albedo(vec3 c, float h) {
   float l = lum(c);
+  // Lowland pictures date from early spring: put leaves on the bare brown woods.
+  float warm = (c.r - c.g) / (l + 0.004);
+  float bare = smoothstep(0.10, 0.34, (c.r - c.b) / (l + 0.004)) * smoothstep(-0.04, 0.05, warm)
+    * (1.0 - smoothstep(0.5, 0.8, warm)) * (1.0 - smoothstep(0.05, 0.16, l)) * (1.0 - smoothstep(1500.0, 1900.0, h));
+  c = mix(c, l * vec3(0.80, 1.13, 0.42), bare);
+  // and give the pale meadows some green.
+  float dry = smoothstep(0.2, 0.5, (c.r - c.b) / (l + 0.004)) * smoothstep(-0.12, 0.0, warm) * (1.0 - smoothstep(0.1, 0.25, warm)) * (1.0 - smoothstep(700.0, 1100.0, h));
+  c *= mix(vec3(1.0), vec3(0.80, 1.05, 0.72), dry);
   float dark = 1.0 - smoothstep(0.0, 0.11, l);
   float blue = clamp((c.b - c.r) / (l + 0.02), 0.0, 1.0);
   // Violet never belongs to dark ground.
@@ -165,7 +168,7 @@ vec3 water(vec3 view, vec3 base, float metres, float dist, float sun) {
         vec3 m = normalize(vec3(-hx, 2.0 * e / uReliefBox.z, -hz));
         vec3 hit = vRel + q * walked;
         float lit = smoothstep(g.g - 40.0, g.g + 25.0, g.r) * max(dot(m, uSun.xyz), 0.0);
-        vec3 c = albedo(far(hit.xz, g.r, m.y), g.r) * (uSunColor.rgb * lit + shade(m));
+        vec3 c = albedo(far(hit.xz, g.r, m.y), g.r) * (uSunColor.rgb * lit + ambient(m));
         mirror = aerial(mix(vec3(lum(c)), c, 0.8) * 0.65, hit);
         break;
       }
@@ -185,7 +188,7 @@ vec3 water(vec3 view, vec3 base, float metres, float dist, float sun) {
   float rough = mix(420.0, 60.0, smoothstep(200.0, 9000.0, dist));
   float glint = pow(max(dot(n, half_), 0.0), rough) * (rough + 8.0) * 0.04;
   float edge = 0.02 + 0.98 * pow(1.0 - max(dot(-view, half_), 0.0), 5.0);
-  return mix(body, mirror, fresnel) + uSunColor.rgb * sun * min(glint * edge * 2.6, 12.0);
+  return mix(body, mirror, fresnel) + uSunColor.rgb * sun * min(glint * edge * 2.0, 3.0);
 }
 
 void main() {
@@ -263,12 +266,13 @@ void main() {
       a *= 1.0 - (1.0 - d1.a) * 0.35 * rock * near1;
     }
 #endif
-    float ndl = max(dot(n, uSun.xyz), 0.0);
+    // Woods and houses stand upright: flat ground catches more of a low sun than a plane would.
+    float ndl = max((dot(n, uSun.xyz) + 0.12) / 1.12, 0.0);
     vec3 direct = uSunColor.rgb * sun * ndl;
 #if TIER > 0
     direct *= mix(1.0, clamp(open, 0.6, 1.15), 0.6);
 #endif
-    color = a * (direct + shade(n) * clamp(open, 0.35, 1.25));
+    color = a * (direct + ambient(n) * clamp(open, 0.35, 1.25));
 #if TIER > 1
     if (snow > 0.0 && dist < 500.0) {
       vec2 cell = floor(vNoise * 14.0);

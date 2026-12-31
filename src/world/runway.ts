@@ -83,7 +83,7 @@ void main() {
 
   float big = noise(vUv * vec2(0.03, 0.11)), mid = noise(vUv * vec2(0.45, 0.9)), fine = noise(vUv * 5.0);
   float detail = clamp(1.0 - fw.x * 0.6, 0.0, 1.0);
-  vec3 c = vec3(0.085, 0.088, 0.093) * (0.82 + 0.3 * big + 0.12 * mid);
+  vec3 c = vec3(0.108, 0.109, 0.110) * (0.82 + 0.3 * big + 0.12 * mid);
   c *= 1.0 + (fine - 0.5) * 0.3 * detail;
   float grain = clamp(1.0 - max(fw.x, fw.y) * 22.0, 0.0, 1.0);
   if (grain > 0.0) c *= 1.0 + (noise(vUv * 38.0) + noise(vUv * 91.0) - 1.0) * 0.55 * grain;
@@ -136,23 +136,23 @@ void main() {
   float d = length(rel);
   vec3 toCam = -rel / d;
   float along = -dot(toCam.xz, aLight.xy), kind = aLight.z;
-  float night = 1.0 - smoothstep(-0.03, 0.24, uSun.y);
-  float beam = 1.0, power = mix(0.16, 1.0, night);
+  float night = 1.0 - smoothstep(-0.03, 0.3, uSun.y);
+  float beam = 1.0, power = mix(0.07, 0.8, night);
   vec3 c = vec3(1.0, 0.80, 0.52);
   if (kind > 2.5) {
     float angle = toCam.y / max(length(toCam.xz), 1e-3);
     c = mix(vec3(1.0, 0.06, 0.03), vec3(1.0, 0.92, 0.80), smoothstep(-0.001, 0.001, angle - aLight.w));
     beam = smoothstep(0.75, 0.93, along);
-    power = mix(1.8, 2.2, night);
+    power = mix(0.9, 1.8, night);
   } else if (kind > 1.5) {
     c = vec3(1.0, 0.93, 0.82);
     beam = smoothstep(0.1, 0.8, along);
-    power = mix(0.7, 1.7, night);
+    power = mix(0.07, 1.2, night);
   } else if (kind > 0.5) {
     c = along > 0.0 ? vec3(0.08, 1.0, 0.42) : vec3(1.0, 0.07, 0.04);
   }
   float px = uViewport.y * (0.9 + 0.8 * night) / d;
-  float size = clamp(px, 1.6, mix(7.0, 24.0, night)) * 2.2;
+  float size = clamp(px, mix(1.0, 1.5, night), mix(6.0, 20.0, night)) * 2.2;
   float far = min(1.0, px / 0.10) * exp(-d * mix(0.00004, 0.00016, uWeather4.w));
   gl_PointSize = size;
   vColor = c * (2.6 * power * beam * far / max(uSunColor.w, 0.02));

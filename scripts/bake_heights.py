@@ -5,7 +5,9 @@ then:  node scripts/bake_heights.ts WORK_DIR
 
 Writes heights.f32 (12289 x 16385), shore.i16 (decimetres, positive = water), fixes.u32
 (grid indices of runway samples) and cover.u8 (z12 parents: 1 = detail area, 2 = always keep).
-LAKES_BIN: gzip JSON [[id, name, level, [[ring deltas in 1e-6 deg]]]]. Needs numpy scipy rasterio pillow.
+LAKES_BIN: gzip JSON [[id, name, level, [[ring deltas in 1e-6 deg]]]]. Source: BAFU.
+BORDER_GEOJSON: swisstopo ch.swisstopo.swissboundaries3d-land-flaeche.fill, feature CH, as delivered by
+the identify service of api3.geo.admin.ch in WGS 84. Needs numpy scipy rasterio pillow.
 """
 
 import glob

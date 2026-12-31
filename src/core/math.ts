@@ -109,13 +109,6 @@ export function viewFromQuat(out: Mat4, q: Quat): Mat4 {
   out.set([r[0], u[0], b[0], 0, r[1], u[1], b[1], 0, r[2], u[2], b[2], 0, 0, 0, 0, 1])
   return out
 }
-export function modelMatrix(out: Mat4, q: Quat, t: Vec3, s = 1): Mat4 {
-  const r = rotate([0, 0, 0], q, [s, 0, 0])
-  const u = rotate([0, 0, 0], q, [0, s, 0])
-  const b = rotate([0, 0, 0], q, [0, 0, s])
-  out.set([...r, 0, ...u, 0, ...b, 0, ...t, 1])
-  return out
-}
 export function mul4(out: Mat4, a: Mat4, b: Mat4): Mat4 {
   for (let c = 0; c < 16; c += 4) {
     const x = b[c]

@@ -15,11 +15,11 @@ import {
 } from '../core/math.ts'
 import type { Quat, Vec3 } from '../core/math.ts'
 
-export type CameraMode = 'chase' | 'cockpit' | 'orbit'
+type CameraMode = 'chase' | 'cockpit' | 'orbit'
 const MODES: readonly CameraMode[] = ['chase', 'cockpit', 'orbit']
 
 /** Attitude looking along f (unit) with the given up hint. */
-export function lookRotation(out: Quat, f: Vec3, up: Vec3): Quat {
+function lookRotation(out: Quat, f: Vec3, up: Vec3): Quat {
   const bx = -f[0]
   const by = -f[1]
   const bz = -f[2]
@@ -87,6 +87,13 @@ export class Cameras {
   private orbitYaw = 0
   private orbitTilt = 0
   private shake = 0
+  /** Slow offsets that let the aircraft swing out in turns and pull ahead when it accelerates. */
+  private swayX = 0
+  private swayY = 0
+  private surge = 0
+  private speed = 0
+  /** Seconds since the crash. */
+  private after = 0
   private menuY = NaN
   // Scratch.
   private readonly f: Vec3 = [0, 0, 0]
@@ -105,10 +112,12 @@ export class Cameras {
     this.fresh = true
   }
 
+  private view() {
+    return this.aspect || (globalThis.innerWidth || 16) / (globalThis.innerHeight || 9)
+  }
   /** Landscape view angle turned into fovY; tall screens keep a useful width. */
   private fov(base: number) {
-    const aspect = this.aspect || (globalThis.innerWidth || 16) / (globalThis.innerHeight || 9)
-    return Math.min(84 * DEG, Math.max(base, 2 * Math.atan((Math.tan(base / 2) * 0.66) / aspect)))
+    return Math.min(84 * DEG, Math.max(base, 2 * Math.atan((Math.tan(base / 2) * 0.66) / this.view())))
   }
 
   update(
@@ -130,6 +139,8 @@ export class Cameras {
     this.fresh = false
     if (fresh) {
       this.yaw = this.tilt = this.lift = this.shake = 0
+      this.swayX = this.swayY = this.surge = 0
+      this.speed = state.airspeed
       this.orbitYaw = state.heading + 0.6
       this.orbitTilt = -0.18
     }
@@ -164,7 +175,7 @@ export class Cameras {
     }
     look[0] = look[1] = 0
 
-    if (this.mode === 'cockpit') {
+    if (this.mode === 'cockpit' && !state.crashed) {
       rotate(o, rot, spec.eye)
       for (let i = 0; i < 3; i++) out.pos[i] = pos[i] + o[i]
       quatFromEuler(l, this.yaw, this.tilt - 0.035, 0)
@@ -175,11 +186,27 @@ export class Cameras {
       return
     }
 
+    // Far enough that the wings cover about a third of a wide and half of a tall screen.
+    const aspect = this.view()
+    const share = lerp(0.56, 0.36, smoothstep(0.5, 1.6, aspect))
+    const wide = Math.tan(this.fov(56 * DEG) / 2) * aspect
+    const base = Math.max(spec.chase, spec.span / 2 / (share * wide))
+    this.after = state.crashed ? this.after + h : 0
+    let side = 0
     let distance: number
     let height: number
-    if (this.mode === 'orbit') {
+    if (state.crashed) {
+      // Step back, look down on the site and circle slowly.
+      quatFromEuler(t, state.heading + this.yaw + this.after * 0.05, this.tilt - 0.38, 0)
+      if (fresh) for (let i = 0; i < 4; i++) this.q2[i] = t[i]
+      approach(this.q2, t, damp(3, h))
+      for (let i = 0; i < 4; i++) this.q1[i] = out.rot[i] = this.q2[i]
+      distance = base * lerp(1.5, 8, smoothstep(0, 1.8, this.after))
+      height = 0
+      out.fovY = this.fov(50 * DEG)
+    } else if (this.mode === 'orbit') {
       quatFromEuler(out.rot, this.orbitYaw, this.orbitTilt, 0)
-      distance = spec.chase * 1.35
+      distance = base * 1.25
       height = 0
       out.fovY = this.fov(48 * DEG)
     } else {
@@ -209,11 +236,21 @@ export class Cameras {
       approach(this.q2, this.q1, k)
       quatFromEuler(l, this.yaw, this.tilt - 0.09, 0)
       quatMul(out.rot, this.q2, l)
-      distance = spec.chase * lerp(0.94, 1.18, this.pace)
-      height = spec.chase * 0.13
       out.fovY = this.fov(lerp(50, 64, this.pace) * DEG)
+      rotate(o, rot, state.omega)
+      this.swayX += (clamp(o[1] * 0.5, -0.1, 0.1) - this.swayX) * damp(1.8, h)
+      this.swayY += (clamp(state.omega[0] * 0.25, -0.05, 0.05) - this.swayY) * damp(2.2, h)
+      if (h > 0) {
+        const gain = state.crashed ? 0 : (state.airspeed - this.speed) / h
+        this.surge += (clamp(gain * 0.012, -0.06, 0.1) - this.surge) * damp(1.5, h)
+        this.speed = state.airspeed
+      }
+      distance = base * lerp(0.94, 1.14, this.pace) * (1 + this.surge)
+      // Just below the middle of the screen.
+      height = distance * (0.26 * Math.tan(out.fovY / 2) - this.swayY)
+      side = distance * this.swayX
     }
-    o[0] = 0
+    o[0] = side
     o[1] = height
     o[2] = distance
     rotate(o, out.rot, o)

@@ -35,10 +35,11 @@ uniform vec2 uJitter; // sub-texel offset in clip space, resolved by the tempora
 in vec2 vUv;
 layout(location = 0) out vec4 oColor; // premultiplied radiance, transmittance
 layout(location = 1) out vec4 oDist;  // cloud distance km, scene distance km
-const float SIGMA = 0.05;
+// Negative results tell how far outside the cumulus field the point is.
 float density(vec3 p, float h, float lod, bool fine) {
   vec2 f = cloudFieldLod(p.xz, max(lod - 0.5, 0.0));
-  if (f.x <= 0.0) return 0.0;
+  if (f.x <= 0.0) return f.x;
+  f.x = min(f.x, 1.0);
   float y = (h - uWeather4.y) / (uWeather4.z - uWeather4.y);
   float top = (0.3 + 0.7 * f.y) * (0.35 + 0.65 * f.x);
   y /= top;
@@ -71,12 +72,10 @@ void main() {
   s.y = min(min(s.y, scene), 70000.0);
   if (s.y <= s.x) return;
   oDist.r = (s.x + min(s.y - s.x, 1500.0) * 0.5) * 0.001;
-  // Steps grow with distance; short chords need fewer.
-  const float a = 1300.0;
-  float n = clamp((s.y - s.x) / 28.0, 8.0, float(STEPS));
-  float ratio = pow((s.y + a) / (s.x + a), 1.0 / n);
+  // Steps grow with distance; outside the clouds the field tells how far it is safe to leap.
+  float leap = 330.0 / max(length(d.xz), 0.02);
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(0.06711056, 0.00583715))));
-  float t = (s.x + a) * pow(ratio, jitter);
+  float r = s.x + jitter * (s.x + 1300.0) * PACE;
   float k = dot(d.xz, d.xz) / (2.0 * 6371000.0);
   float mu = dot(d, uSun.xyz);
   // Two lobes, softened for each order of scattering; units: uSunColor is irradiance / pi.
@@ -84,22 +83,31 @@ void main() {
     mix(hg(-0.25, mu), hg(0.72, mu), 0.62) + 0.35 * hg(0.93, mu),
     mix(hg(-0.12, mu), hg(0.4, mu), 0.62),
     mix(1.0, hg(0.2, mu), 0.6));
-  float T = 1.0, mean = 0.0;
+  float T = 1.0, mean = 0.0, fine = 1.0;
   vec3 L = vec3(0.0);
   vec3 sunStep = vec3(uSun.x, max(uSun.y, 0.03), uSun.z);
-  for (float i = 0.0; i < n; i++) {
-    float r = t - a, dt = t * (ratio - 1.0);
-    t *= ratio;
+  for (int i = 0; i < STEPS; i++) {
     if (r > s.y) break;
+    float dt = (r + 1300.0) * PACE * (1.0 + r * 0.00003) * fine, here = r;
     float h = uCam.y + (d.y + k * r) * r;
     vec3 p = vec3(uCam.x + d.x * r, h, uCam.z + d.z * r);
     float lod = clamp(log2(r * 0.00007), 0.0, 4.0);
     float den = density(p, h, lod, true);
-    if (den <= 0.0) continue;
+    // Entering a cloud: go back and approach its surface with short steps.
+    if (den > 0.0 && fine == 1.0) {
+      fine = 0.25;
+      r = max(r - dt * 3.0 * fine, s.x);
+      continue;
+    }
+    r += max(dt, -den * leap);
+    if (den <= 0.0) {
+      fine = min(fine * 1.6, 1.0);
+      continue;
+    }
     float tau = 0.0, len = 270.0 / float(LIGHT), at = 0.0;
     for (int j = 0; j < LIGHT; j++) {
       vec3 q = p + sunStep * (at + len * 0.5);
-      tau += density(q, q.y, lod + 0.5 * float(j) * 0.7, j < 2) * len;
+      tau += max(density(q, q.y, lod + 0.5 * float(j) * 0.7, j < 2), 0.0) * len;
       at += len;
       len *= 1.9;
     }
@@ -107,12 +115,12 @@ void main() {
     float y = clamp((h - uWeather4.y) / (uWeather4.z - uWeather4.y), 0.0, 1.0);
     float powder = mix(1.0 - 0.75 * exp(-den * 9.0 - tau * 0.7), 1.0, clamp(mu * 0.6 + 0.4, 0.0, 1.0));
     float sun = phase.x * exp(-tau) + phase.y * 0.72 * exp(-tau * 0.32) + phase.z * 0.6 * exp(-tau * 0.09);
-    vec3 S = uSunColor.rgb * sun * 3.14159 * powder * 0.5
+    vec3 S = uSunColor.rgb * sun * 3.14159 * powder * 0.62
       + mix(uSkyDown.rgb * 0.8 + uSkyUp.rgb * 0.25, uSkyUp.rgb * 0.95, y) * (0.55 + 0.45 * exp(-den * 2.0));
     float tr = exp(-den * SIGMA * dt);
     float part = T * (1.0 - tr);
     L += S * part;
-    mean += part * r;
+    mean += part * here;
     T *= tr;
     if (T < 0.012) { T = 0.0; break; }
   }
@@ -147,6 +155,12 @@ void main() {
     dist = min(dist, texelFetch(uDist, q, 0).r);
   }
   m1 /= 9.0;
+  // Trade a little detail for a calm, soft picture.
+#ifdef HDR
+  now = mix(now, m1, 0.4);
+#else
+  now = mix(now, m1, 0.5);
+#endif
   vec4 dev = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * 1.4 + 0.004;
   vec4 far = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec4 prev = uPrevViewProj * vec4(normalize(far.xyz / far.w) * dist * 1000.0 + uShift.xyz, 1.0);
@@ -156,7 +170,11 @@ void main() {
     return;
   }
   vec4 old = clamp(textureLod(uHistory, uv, 0.0), m1 - dev, m1 + dev);
-  o = mix(old, now, 0.1);
+#ifdef HDR
+  o = mix(old, now, 0.08);
+#else
+  o = mix(old, now, 0.07);
+#endif
 }`
 
 // Upsampling that only mixes cloud texels whose scene distance matches the full-resolution pixel.
@@ -209,8 +227,13 @@ void main() {
   float alpha = 1.0 - c.a;
   if (alpha < 0.006) discard;
   o = vec4(encode(c.rgb / alpha).rgb, alpha * uFade);
+  // The distances jitter from texel to texel; averaged, clouds meet a ridge in a smooth line.
+  vec2 texel = 1.5 / vec2(textureSize(uDist, 0));
+  float dist = 0.0;
+  for (int i = 0; i < 9; i++)
+    dist += texture(uDist, vUv + vec2(i % 3 - 1, i / 3 - 1) * texel).r;
   vec4 far = uInvViewProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-  vec4 clip = uViewProj * vec4(normalize(far.xyz / far.w) * texture(uDist, vUv).r * 1000.0, 1.0);
+  vec4 clip = uViewProj * vec4(normalize(far.xyz / far.w) * dist * 111.1, 1.0);
   gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
 }`
 
@@ -262,7 +285,9 @@ export class Clouds {
         DETAIL: this.flat ? 1.55 : 1.35,
       }),
       createProgram(gl, fullscreenVS, marchFS, {
-        STEPS: quality.cloudSteps || 28 + 8 * quality.tier,
+        STEPS: [48, 64, 100, 160][quality.tier],
+        PACE: [0.06, 0.05, 0.04, 0.03][quality.tier],
+        SIGMA: this.flat ? 0.022 : 0.032,
         LIGHT: [3, 4, 5, 6][quality.tier],
       }),
       createProgram(gl, fullscreenVS, temporalFS),

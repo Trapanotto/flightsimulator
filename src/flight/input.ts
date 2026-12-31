@@ -8,7 +8,8 @@
 import type { ControlInput, FlightState } from '../core/contracts.ts'
 import { DEG, clamp } from '../core/math.ts'
 
-export type Action = 'camera' | 'pause' | 'reset' | 'gear' | 'flaps' | 'hud' | 'sound'
+export type Action =
+  'camera' | 'pause' | 'reset' | 'gear' | 'flaps' | 'hud' | 'sound' | 'confirm' | 'previous' | 'next'
 
 const ACTIONS: Record<string, Action> = {
   KeyC: 'camera',
@@ -51,6 +52,14 @@ const PAD_ACTIONS: readonly (readonly [number, Action])[] = [
   [12, 'hud'],
   [14, 'sound'],
 ]
+/** The same buttons in menus: A or Menu confirms, d-pad left and right change the place. */
+const PAD_MENU: typeof PAD_ACTIONS = [
+  [0, 'confirm'],
+  [8, 'reset'],
+  [9, 'confirm'],
+  [14, 'previous'],
+  [15, 'next'],
+]
 
 /** Dead zone and expo: fine around the centre, full travel at the edge. */
 export function shape(v: number, dead = 0.1, expo = 0.45) {
@@ -79,7 +88,7 @@ export class Input {
   }
   /** Accumulated look in radians [right, up]; Cameras.update consumes and clears it. */
   readonly look: [number, number] = [0, 0]
-  /** false in menus: only the pause keys are heard and no default action is prevented. */
+  /** false in menus: only pause and reset are heard and no default action is prevented. */
   enabled = true
   /** Aviation style by default: pulling down raises the nose. true = up raises it. */
   invert = false
@@ -89,6 +98,8 @@ export class Input {
   private readonly down = new Set<string>()
   private readonly keys = { pitch: 0, roll: 0, yaw: 0 }
   private readonly touch = { x: 0, y: 0, active: false }
+  /** The thumb let go: the wings level by themselves until another control is used. */
+  private level = false
   private brake = false
   private seen = -1e9
   /** The gear works by itself until G is pressed. */
@@ -127,7 +138,7 @@ export class Input {
     if ((tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') && e.code === 'Space') return
     const action = ACTIONS[e.code]
     if (action) {
-      if (e.repeat || (!this.enabled && action !== 'pause')) return
+      if (e.repeat || (!this.enabled && action !== 'pause' && action !== 'reset')) return
       return this.act(action)
     }
     // Without recent updates a menu is open: arrows and space belong to it.
@@ -180,6 +191,7 @@ export class Input {
     this.touch.x = active ? clamp(x, -1, 1) : 0
     this.touch.y = active ? clamp(y, -1, 1) : 0
     this.touch.active = active
+    this.level = !active
   }
   setThrottle(v: number) {
     this.control.throttle = clamp(v, 0, 1)
@@ -198,6 +210,7 @@ export class Input {
     c.throttle = clamp(throttle, 0, 1)
     keys.pitch = keys.roll = keys.yaw = 0
     this.look[0] = this.look[1] = 0
+    this.level = false
     this.recentreTilt()
   }
 
@@ -220,7 +233,7 @@ export class Input {
       pitch += shape((this.tiltRaw.y - this.tiltRaw.y0) / 28, 0.07, 0.4)
       roll += shape((this.tiltRaw.x - this.tiltRaw.x0) / 32, 0.07, 0.4)
     }
-    const pad = this.pads ? this.pad() : null
+    const pad = this.poll()
     if (pad) {
       roll += shape(pad.axes[0] ?? 0)
       pitch += shape(pad.axes[1] ?? 0)
@@ -230,14 +243,10 @@ export class Input {
       yaw += value(5) - value(4)
       power += shape(value(7), 0.05, 0) - shape(value(6), 0.05, 0)
       brake ||= value(0) > 0.5
-      let bits = 0
-      for (const [button, action] of PAD_ACTIONS) {
-        if (value(button) <= 0.5) continue
-        bits |= 1 << button
-        if (!(this.padButtons & (1 << button)) && (this.enabled || action === 'pause')) this.act(action)
-      }
-      this.padButtons = bits
     }
+    if (roll || yaw) this.level &&= touch.active
+    if (this.level && !state.onGround && Math.abs(state.pitch) < 0.7)
+      roll = clamp(-state.bank * 0.6, -0.3, 0.3)
     if (this.invert) pitch = -pitch
     const live = this.enabled && !state.crashed ? 1 : 0
     c.pitch = clamp(pitch, -1, 1) * live
@@ -253,11 +262,19 @@ export class Input {
     if (live) c.throttle = clamp(c.throttle + clamp(power, -1, 1) * 0.55 * h, 0, 1)
   }
 
-  /** Call while paused too when a gamepad should be able to resume: update() polls it. */
-  private pad() {
-    for (const p of navigator.getGamepads?.() ?? [])
-      if (p?.connected && p.mapping === 'standard') return p
-    return null
+  /** Reports pressed gamepad buttons. update() includes it; menus call it alone once per frame. */
+  poll(): Gamepad | null {
+    if (!this.pads) return null
+    const pad = navigator.getGamepads().find((p) => p?.connected && p.mapping === 'standard')
+    if (!pad) return null
+    const before = this.padButtons
+    this.padButtons = 0
+    // First the state, then the actions: one of them can switch between menu and flight.
+    pad.buttons.forEach((b, i) => (this.padButtons |= b.value > 0.5 ? 1 << i : 0))
+    const fresh = this.padButtons & ~before
+    for (const [button, action] of this.enabled ? PAD_ACTIONS : PAD_MENU)
+      if (fresh & (1 << button)) this.act(action)
+    return pad
   }
 
   /** Must run inside a user gesture on iOS. Resolves to false when unavailable or denied. */

@@ -1,12 +1,11 @@
 // The ring course of a place: race logic plus drawing as camera-facing ribbons with a bright core and soft halo.
-import type { AircraftSpec, FlightState, FrameState, Ground } from '../core/contracts.ts'
-import { lonLatToWorld } from '../core/geo.ts'
-import { DEG } from '../core/math.ts'
+import type { AircraftSpec, FlightState, FrameState } from '../core/contracts.ts'
 import type { Place } from '../core/places.ts'
 import { atmosphereGLSL } from '../render/atmosphere.ts'
 import { createProgram } from '../render/gl.ts'
 import type { GL, Program } from '../render/gl.ts'
-import { Race } from './race.ts'
+import courses from './courses.json'
+import { Race, toRings } from './race.ts'
 import type { RaceEvent } from './race.ts'
 
 const MAX = 12
@@ -81,14 +80,10 @@ export class Course {
   private readonly style = new Float32Array(MAX * 4)
   private readonly kind = new Float32Array(MAX * 2)
 
-  /** The path search runs in slices inside update(); rings appear about half a second later. */
-  constructor(gl: GL, place: Place, spec: AircraftSpec, ground: Ground, from?: FlightState) {
+  constructor(gl: GL, place: Place, spec: AircraftSpec) {
     this.gl = gl
-    const [x, z] = lonLatToWorld(place.lon, place.lat)
-    const start = from
-      ? { x: from.pos[0], z: from.pos[2], alt: from.pos[1], heading: from.heading }
-      : { x, z, alt: place.alt, heading: place.heading * DEG }
-    this.race = new Race(place.id, start, spec, ground, true)
+    const id = `${place.id}.${spec.id}`
+    this.race = new Race(id, toRings(courses[id as keyof typeof courses], spec))
     this.program = createProgram(gl, vertex, fragment)
     this.vao = gl.createVertexArray()!
   }

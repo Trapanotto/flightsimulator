@@ -98,7 +98,7 @@ export class Pacing {
     if (this.rung === 0) return
     // On fast displays short frame times prove headroom; at 60 Hz only trying tells.
     const headroom = median < budget * 0.62
-    const wait = this.rung - 1 === this.failedRung ? this.patience : headroom ? 1500 : 6000
+    const wait = this.rung - 1 === this.failedRung ? this.patience : headroom ? 1200 : 3000
     if (this.good < wait) return
     this.good = 0
     this.rung--

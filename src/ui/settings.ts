@@ -1,8 +1,8 @@
 import type { AircraftId, Tier } from '../core/contracts.ts'
 import { places } from '../core/places.ts'
 
-export type TimeOfDay = 'morning' | 'day' | 'evening'
-export type Mode = 'free' | 'rings' | 'runway'
+type TimeOfDay = 'morning' | 'day' | 'evening'
+type Mode = 'free' | 'rings' | 'runway'
 export interface Selection {
   place: string
   aircraft: AircraftId

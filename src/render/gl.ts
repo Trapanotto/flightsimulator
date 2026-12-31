@@ -8,11 +8,12 @@ const SHARED_SAMPLERS: Record<string, number> = {
   uWeather: UNIT.weather,
   uTransmittance: UNIT.transmittance,
 }
+/** The default of every uniform block, so programs need no assignment (each query costs a round trip). */
 export const FRAME_BINDING = 0
 
 export interface Program {
   readonly handle: WebGLProgram
-  /** True once linked; never blocks when KHR_parallel_shader_compile exists. */
+  /** True once linked, false for good after an error. Never blocks with KHR_parallel_shader_compile. */
   ready(): boolean
   /** Binds the program. Finalises linking (may block if not ready yet). */
   use(): void
@@ -39,7 +40,20 @@ const definesToText = (d: Record<string, string | number | boolean>) =>
     .map(([k, v]) => `#define ${k} ${v === true ? 1 : v}\n`)
     .join('')
 
-/** Starts compiling immediately and in parallel; errors surface on first use(). */
+const pending = new Set<Program>()
+/** Programs the driver rejected. Their modules stay invisible, because ready() is false. */
+export let rejected = 0
+/**
+ * True once every program created so far is linked. The first frames wait for this: the first draw
+ * with a program builds its pipeline, and every later link query would wait behind that.
+ */
+export function allLinked(): boolean {
+  for (const p of pending) if (!p.ready() && pending.has(p)) return false
+  for (const p of pending) p.use()
+  return true
+}
+
+/** Starts compiling immediately and in parallel; an error is logged and leaves ready() false. */
 export function createProgram(
   gl: GL,
   vertex: string,
@@ -61,38 +75,55 @@ export function createProgram(
   })
   gl.linkProgram(handle)
   const locations = new Map<string, WebGLUniformLocation | null>()
-  let linked = false
-  const finalise = () => {
+  let state: 'linking' | 'linked' | 'used' | 'rejected' = 'linking'
+  const check = () => {
+    if (state !== 'linking') return
+    state = 'linked'
     if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) {
+      state = 'rejected'
+      rejected++
+      pending.delete(program)
       const log = stages.map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(handle)
-      throw new Error('Shader: ' + log)
+      console.error('Shader: ' + log)
     }
     for (const s of stages) gl.deleteShader(s)
-    linked = true
+  }
+  const finalise = () => {
+    check()
+    if (state === 'rejected') throw new Error('Shader')
+    state = 'used'
+    pending.delete(program)
     gl.useProgram(handle)
-    const block = gl.getUniformBlockIndex(handle, 'Frame')
-    if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(handle, block, FRAME_BINDING)
     for (const [name, unit] of Object.entries(SHARED_SAMPLERS)) {
       const loc = gl.getUniformLocation(handle, name)
       if (loc) gl.uniform1i(loc, unit)
     }
   }
-  return {
+  const program: Program = {
     handle,
-    ready: () => linked || !parallel || gl.getProgramParameter(handle, parallel.COMPLETION_STATUS_KHR),
+    ready() {
+      if (state === 'linking')
+        if (!parallel || gl.getProgramParameter(handle, parallel.COMPLETION_STATUS_KHR)) check()
+      return state === 'linked' || state === 'used'
+    },
     use() {
-      if (linked) gl.useProgram(handle)
+      if (state === 'used') gl.useProgram(handle)
       else finalise()
     },
     u(name) {
       if (!locations.has(name)) locations.set(name, gl.getUniformLocation(handle, name))
       return locations.get(name)!
     },
-    dispose: () => gl.deleteProgram(handle),
+    dispose() {
+      pending.delete(program)
+      gl.deleteProgram(handle)
+    },
   }
+  pending.add(program)
+  return program
 }
 
-export interface TextureOptions {
+interface TextureOptions {
   internal: number
   format: number
   type: number
