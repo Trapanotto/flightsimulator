@@ -154,6 +154,7 @@ try {
     night: [0, 22, 3760, 0, 0.166, 0, 0],
     economy: [1, 16, 3600, 0, 0.099, 0, 0, false, 0],
     restored: [4, 17.95, 5770, 1.93, 0.085, -500, -1300, false, 2],
+    referenz: [4, 17.92, 5770, 1.93, 0.085, -500, -1300, true, 3, true],
   }
   for (const [name, args] of Object.entries(scenes)) {
     const result = await page.evaluate((args) => window.scene(args), args)

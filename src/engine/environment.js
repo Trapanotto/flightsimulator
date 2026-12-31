@@ -1,11 +1,12 @@
 import { program } from './gl.js'
 import { clamp } from './math.js'
+import { getQualityTier } from '../core/quality.js'
 
 // Image-based lighting. A probe at the camera records the actual sky, the
 // clouds and the surrounding terrain as an HDR cube map. Its GGX-filtered
 // levels light glossy materials. A cosine integral over the same picture
 // yields six directional sky colours for every diffuse surface.
-const size = 128
+const defaultProbeSize = 128
 export const probeLevels = 6
 // Post-processing uses these two units for flat pictures. Cube maps and
 // arrays have binding points of their own and never meet them in a program.
@@ -65,6 +66,7 @@ void frame(vec3 n,out vec3 t,out vec3 b){
 const prefilter =
   filterGLSL +
   `
+uniform float cubeSize;
 void main(){
   vec3 n=normalize(vec3(uv,1.)*view),t,b;
   frame(n,t,b);
@@ -86,7 +88,7 @@ void main(){
       // Read the level whose texels cover the solid angle of this sample.
       float k=ct*ct*(a*a-1.)+1.;
       float pdf=a*a/(PI*k*k)*.25+.0001;
-      float level=.5*log2(6.*${size * size}./(4.*PI*float(count)*pdf))+.7;
+      float level=.5*log2(6.*cubeSize*cubeSize/(4.*PI*float(count)*pdf))+.7;
       sum+=textureLod(source,l,max(0.,level)).rgb*nl;
       total+=nl;
     }
@@ -169,12 +171,32 @@ export class Environment {
     this._skyFlat = new Float32Array(18)
     this._faceTiles = []
     this._sceneU = {}
+    this.probeSize = defaultProbeSize
     this._eye = new Float32Array(3)
     this._lens = new Float32Array([1, 1])
-    this._viewport = new Float32Array([size, size])
+    this._viewport = new Float32Array([defaultProbeSize, defaultProbeSize])
   }
-  allocate() {
+  allocate(probeSize = defaultProbeSize) {
     const gl = this.gl
+    const maxTex =
+      (typeof gl.getParameter === 'function' && Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) || 4096
+    const size = Math.min(maxTex, probeSize)
+    if (this.capture && this.probeSize === size) return
+    if (this.capture) {
+      gl.deleteTexture(this.capture)
+      for (const tex of this.cubes) gl.deleteTexture(tex)
+      for (const tex of this.fog) gl.deleteTexture(tex)
+      gl.deleteTexture(this.average)
+      gl.deleteRenderbuffer(this.depth)
+      gl.deleteBuffer(this.transfer)
+      if (this.fence) {
+        gl.deleteSync(this.fence)
+        this.fence = null
+      }
+    }
+    this.probeSize = size
+    this._viewport[0] = size
+    this._viewport[1] = size
     const cube = (mips) => {
       const tex = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, tex)
@@ -227,11 +249,16 @@ export class Environment {
       return
     }
     const gl = this.gl
-    if (!this.capture) this.allocate()
+    const tier = getQualityTier(quality)
+    const wantedSize = tier.iblSize
+    const resized =
+      !this.capture ||
+      this.probeSize !== Math.min(Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096, wantedSize)
+    if (resized) this.allocate(wantedSize)
     const far =
       this.eye &&
       Math.hypot(u.eye[0] - this.eye[0], u.eye[1] - this.eye[1], u.eye[2] - this.eye[2]) > 2500
-    const reset = this.key !== revision || !this.ready
+    const reset = resized || this.key !== revision || !this.ready
     if (reset) {
       this.key = revision
       this.step = 0
@@ -267,7 +294,7 @@ export class Environment {
     this.step++
     if (this.step > 7) {
       this.step = 0
-      this.wait = quality === 2 ? 28 : 60
+      this.wait = getQualityTier(quality).iblWait
       this.ready = true
       this.fresh = false
     }
@@ -308,7 +335,7 @@ export class Environment {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame)
     this.attach(this.capture, i, 0)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth)
-    gl.viewport(0, 0, size, size)
+    gl.viewport(0, 0, this.probeSize, this.probeSize)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     this.backdrop.use(scene)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -356,12 +383,13 @@ export class Environment {
     const next = 1 - this.cycle
     const levels = stage ? [2, 3, 4, 5] : [0, 1]
     for (const level of levels) {
-      gl.viewport(0, 0, size >> level, size >> level)
+      gl.viewport(0, 0, this.probeSize >> level, this.probeSize >> level)
       for (let i = 0; i < 6; i++) {
         this.attach(this.cubes[next], i, level)
         this.filter.use({
           source: 0,
           previous: 4,
+          cubeSize: this.probeSize,
           view: probeFaces[i].view,
           rough: level / (probeLevels - 1),
           keep: this.fresh ? 0 : 0.5,

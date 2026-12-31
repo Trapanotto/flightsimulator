@@ -58,10 +58,27 @@ export interface LiveWeatherObs {
   metar?: string
 }
 
+export type QualityLevel = 0 | 1 | 2 | 3
+
+export interface HardwareProfile {
+  renderer: string
+  mobile: boolean
+  weakGpu: boolean
+  lowMemory: boolean
+  weakDevice: boolean
+  highEndGpu: boolean
+  saveData: boolean
+  hdr: boolean
+  parallelCompile: boolean
+  maxTextureSize: number
+  anisotropyCap: number
+  workerBudget: number
+}
+
 export interface FlightSettings {
   weather: number
   hour: number
-  quality: number
+  quality: QualityLevel | number
   wind: number
   sound: boolean
   atc: boolean

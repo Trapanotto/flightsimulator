@@ -1,4 +1,3 @@
-@import '@fontsource/barlow-condensed/latin-800-italic.css';
 @font-face {
   font-family: 'Inter Variable';
   font-style: normal;
@@ -50,8 +49,11 @@
   display: block;
   font:
     italic 800 1em/1 'Barlow Condensed',
-    Arial,
+    'Arial Narrow',
+    'Roboto Condensed',
+    system-ui,
     sans-serif;
+  font-stretch: condensed;
   text-transform: uppercase;
   letter-spacing: -0.021em;
   white-space: nowrap;

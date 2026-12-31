@@ -91,8 +91,12 @@ export class PhotoAtlas {
     const cooldown =
       quality === 1 && lowPower ? (cam.pos[1] > 1100 ? 1250 : 900) : cam.pos[1] > 1100 ? 750 : 420
     if (now - this.time < cooldown) return
-    const size = quality === 2 ? 2048 : lowPower ? 1024 : 1536,
-      radius = quality === 2 ? 5000 : lowPower ? 2800 : 3400
+    const maxTex =
+      (typeof this.gl.getParameter === 'function' &&
+        Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE))) ||
+      4096
+    const size = Math.min(maxTex, quality >= 3 ? 3072 : quality === 2 ? 2048 : lowPower ? 1024 : 1536),
+      radius = quality >= 3 ? 6800 : quality === 2 ? 5000 : lowPower ? 2800 : 3400
     const unit = 128
     const x = Math.round(cam.pos[0] / unit) * unit,
       z = Math.round(cam.pos[2] / unit) * unit

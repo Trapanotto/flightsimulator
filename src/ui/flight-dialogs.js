@@ -463,10 +463,10 @@ export function createFlightDialogs(app, panel, deps) {
       '',
       row(
         'Grafikqualität',
-        'Ab Hoch mit zeitlicher Kantenglättung, Lichtstrahlen und automatischer Belichtung',
+        'Ab Hoch mit HDR/TAA, auf Referenz mit Multi-Scattering-Wolken, 3K-Schatten & 4K-Schärfe',
       ),
     )
-    for (const name of ['Leistung', 'Hoch', 'Ultra']) el('option', '', select, name)
+    for (const name of ['Leistung', 'Hoch', 'Ultra', 'Referenz']) el('option', '', select, name)
     select.selectedIndex = s.quality
     select.onchange = () => {
       s.quality = select.selectedIndex

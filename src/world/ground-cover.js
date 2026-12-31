@@ -1,6 +1,7 @@
 import { program } from '../engine/gl.js'
 import { landscapeGLSL } from '../engine/landlight.js'
 import { snowGLSL } from '../engine/snow-cover.js'
+import { getQualityTier } from '../core/quality.js'
 
 // Scatter on a jittered world grid. A triangle may be hundreds of metres
 // across, so rasterise only the square around the observer. Exclude the
@@ -254,7 +255,7 @@ export class GroundCover {
   draw(world, u, quality, agl = 0) {
     const gl = this.gl
     const [x, y, z] = u.eye
-    const reach = quality === 2 ? 112 : 60
+    const reach = getQualityTier(quality).groundCoverReach || 60
     const cx = Math.round(x / 24) * 24,
       cz = Math.round(z / 24) * 24
     const radius = reach + 20

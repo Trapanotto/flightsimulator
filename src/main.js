@@ -1,37 +1,32 @@
 import { startPrograms, finishPrograms, setAnisotropyCap } from './engine/gl.js'
-import {
-  Pacer,
-  graphicsName,
-  handheld,
-  lowMemoryDevice,
-  renderScale,
-  weakGraphics,
-} from './engine/pacing.js'
+import { Pacer, handheld, renderScale } from './engine/pacing.js'
+import { detectHardwareProfile } from './core/hardware.js'
+import { QUALITY_NAMES, getQualityTier } from './core/quality.js'
+import { lazyGlInstance, scheduleIdleTask } from './core/module-loader.js'
+import { computeActiveCamera, clampCameraToTerrain } from './core/camera-rig.js'
+import { createPinchTracker, createGamepadPoller } from './core/input-router.js'
 import { prepare, menuProgress, selectRegion, startupError } from './ui/startup.js'
-import { clamp, sub, add, mul, basis, orient, localGrid, damp, RAD } from './engine/math.js'
+import { clamp, damp, sub, basis, localGrid, RAD } from './engine/math.js'
 import { apronStart, localPosition } from './world/apron-layout.js'
 import { World } from './world/world.js'
 import { places, fleet, launch } from './flight/data.js'
 import { valleyFloor, valleyGradient } from './engine/valley-floor.js'
 import { createSettings, saveSettings } from './ui/settings-store.js'
 import { pilotInput } from './flight/flight-controls.js'
-import { readGamepadInput } from './flight/gamepad.js'
 import { interfaceUI, notify } from './ui/ui.js'
 import { runway, landingReport } from './world/runway-data.js'
 import { apronAircraft } from './flight/airport-spots.js'
 import { incompleteApproach } from './flight/approach.js'
-import { follow } from './flight/follow-camera.js'
 import { keyCommands } from './aircraft/switch-defs.js'
 
 /** @type {(id: string) => any} */
 const $ = (id) => document.getElementById(id)
 const canvas = $('scene')
-const mobile = handheld()
-await prepare(0)
+const mobileEarly = handheld()
 const gl = canvas.getContext('webgl2', {
-  antialias: !mobile,
+  antialias: !mobileEarly,
   alpha: false,
-  powerPreference: mobile ? 'low-power' : 'high-performance',
+  powerPreference: mobileEarly ? 'low-power' : 'high-performance',
   failIfMajorPerformanceCaveat: false,
 })
 function fault(text) {
@@ -55,37 +50,25 @@ canvas.addEventListener('webglcontextrestored', () => {
   location.reload()
 })
 
-const pacer = new Pacer()
-const weakDevice = mobile || weakGraphics(graphicsName(gl)) || lowMemoryDevice()
-setAnisotropyCap(gl, weakDevice ? 4 : 16)
+const hw = detectHardwareProfile(gl)
+const mobile = hw.mobile
+const pacer = new Pacer(mobile ? 32 : 45)
+const weakDevice = hw.weakDevice
+setAnisotropyCap(gl, hw.anisotropyCap)
 const settings = /** @type {any} */ (createSettings(() => app.spec.id, weakDevice))
 const lowStartup = settings.quality === 0 || mobile
 const world = new World(gl, lowStartup)
 world.stream.mode = settings.economy ? 'eco' : 'auto'
-function lazyGl(load) {
-  let Cls = null,
-    promise = null,
-    instance = null
-  const prefetch = () => (promise ??= load().then((c) => (Cls = c)))
-  return {
-    get value() {
-      return instance
-    },
-    prefetch,
-    ensure() {
-      if (instance) return instance
-      if (Cls) return (instance = new Cls(gl))
-      void prefetch()
-      return null
-    },
-  }
-}
-const airspaceMod = lazyGl(() => import('./world/airspace.js').then((m) => m.Airspace))
-const streetMod = lazyGl(() => import('./world/vehicles.js').then((m) => m.SurfaceTraffic))
-const groundEffectsMod = lazyGl(() => import('./engine/ground-effects.js').then((m) => m.GroundEffects))
-const plumeMod = lazyGl(() => import('./engine/plume.js').then((m) => m.Plume))
-const gatesMod = lazyGl(() => import('./engine/gate-renderer.js').then((m) => m.GateRenderer))
-const taxiGuideMod = lazyGl(() => import('./flight/taxi-guide.js').then((m) => m.TaxiGuide))
+const airspaceMod = lazyGlInstance(gl, () => import('./world/airspace.js').then((m) => m.Airspace))
+const streetMod = lazyGlInstance(gl, () => import('./world/vehicles.js').then((m) => m.SurfaceTraffic))
+const groundEffectsMod = lazyGlInstance(gl, () =>
+  import('./engine/ground-effects.js').then((m) => m.GroundEffects),
+)
+const plumeMod = lazyGlInstance(gl, () => import('./engine/plume.js').then((m) => m.Plume))
+const gatesMod = lazyGlInstance(gl, () =>
+  import('./engine/gate-renderer.js').then((m) => m.GateRenderer),
+)
+const taxiGuideMod = lazyGlInstance(gl, () => import('./flight/taxi-guide.js').then((m) => m.TaxiGuide))
 let sky = null,
   SkyClass = null,
   skyLoading = null,
@@ -1103,26 +1086,19 @@ window.addEventListener('blur', () => {
 })
 canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 // Two fingers on the scenery zoom like the mouse wheel.
-const fingers = new Map()
-let pinch = null
-function spread() {
-  const [a, b] = [...fingers.values()]
-  return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))
-}
+const pinchTracker = createPinchTracker()
 for (const type of ['pointerup', 'pointercancel'])
   canvas.addEventListener(type, (/** @type {PointerEvent} */ e) => {
-    fingers.delete(e.pointerId)
-    if (!fingers.size) pinch = null
+    pinchTracker.up(e.pointerId)
   })
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') {
-    fingers.set(e.pointerId, [e.clientX, e.clientY])
-    if (fingers.size === 2) {
+    const multi = pinchTracker.down(e.pointerId, e.clientX, e.clientY, zoom)
+    if (pinchTracker.active) {
       app.drag = null
       setHover(null)
-      pinch = { zoom, reach: spread() }
     }
-    if (fingers.size > 1) return
+    if (multi) return
   }
   if ((e.button !== 0 && e.button !== 2) || app.drag) return
   if (app.state !== 'flight') return
@@ -1157,14 +1133,12 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 })
 canvas.addEventListener('pointermove', (e) => {
-  if (fingers.has(e.pointerId)) {
-    fingers.set(e.pointerId, [e.clientX, e.clientY])
-    if (pinch) {
-      if (fingers.size > 1)
-        zoom = clamp((pinch.zoom * pinch.reach) / Math.max(20, spread()), 0.61, 1.77)
-      return
-    }
+  const pinchedZoom = pinchTracker.move(e.pointerId, e.clientX, e.clientY)
+  if (pinchedZoom !== null) {
+    zoom = pinchedZoom
+    return
   }
+  if (pinchTracker.active) return
   const d = app.drag
   if (!d) return setHover(pick(e), e.clientX, e.clientY)
   if (d.lever !== undefined) {
@@ -1211,30 +1185,10 @@ canvas.addEventListener(
   },
   { passive: true },
 )
-const lastPad = { gear: false, flaps: false, camera: false, pause: false }
+const pollPadState = createGamepadPoller()
+const padActions = { operate, camera, pause: () => ui.pause() }
 function pollGamepad() {
-  const gp = readGamepadInput(navigator.getGamepads?.(), {
-    deadzone: settings.gamepadDeadzone,
-    sensitivity: settings.gamepadSensitivity,
-    invertPitch: settings.invertPitch,
-    invertYaw: settings.invertYaw,
-    invertThrottle: settings.invertThrottle,
-  })
-  if (!gp) {
-    lastPad.gear = lastPad.flaps = lastPad.camera = lastPad.pause = false
-    return null
-  }
-  if (app.state === 'flight' && !$('panel').open) {
-    if (gp.gear && !lastPad.gear && !app.walk && keyCommands.KeyG) operate(keyCommands.KeyG)
-    if (gp.flaps && !lastPad.flaps && !app.walk && keyCommands.KeyF) operate(keyCommands.KeyF)
-    if (gp.camera && !lastPad.camera) camera()
-    if (gp.pause && !lastPad.pause) ui.pause()
-  }
-  lastPad.gear = gp.gear
-  lastPad.flaps = gp.flaps
-  lastPad.camera = gp.camera
-  lastPad.pause = gp.pause
-  return gp
+  return pollPadState(settings, app, $('panel').open, padActions)
 }
 function input() {
   const drag = app.drag?.steer ? app.drag : (touch.drag ?? app.drag)
@@ -1478,132 +1432,68 @@ function simulate(dt, ts) {
     ui.end('Fluggebiet verlassen')
   }
 }
-function cameras(aspect, dt) {
-  const f = app.flight,
-    a = f.spec
-  const size = Math.max(a.length, a.span * 0.82)
-  const dir = f.attitude ?? basis(f.heading, f.pitch, f.roll)
-  if (f.wreck && !app.walk) return { dir, cam: f.wreck.camera(aspect) }
-  if (app.walk) {
-    const person = app.walk
-    const seconds = app.state === 'flight' ? dt : 0
-    if (person.transfer) {
-      const transit = person.transfer
-      const frame = transit.step(f, seconds)
-      const cam = boardingMod.boardingCamera(f, dir, frame, aspect)
-      person.inside = frame[0] > (a.id === 'sport' ? -0.624 : -0.535)
-      if (transit.done) {
-        moveTo(
-          transit.target,
-          transit.to === 'walk'
-            ? a.id === 'sport'
-              ? 'E  Pilotentür   ·   I  Kabine   ·   U  Pilotensitz'
-              : 'E  Tür und Treppe   ·   I  Kabine   ·   U  Pilotensitz'
-            : transit.to === 'cabin'
-              ? 'WASD  Kabine   ·   I  Zum Sitz'
-              : 'Zurück im Cockpit',
-        )
-        if (!transit.target) {
-          const c = ensureCockpit()
-          if (c) return { cam: c.camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
-        }
-      }
-      return { cam, dir }
-    }
-    if (boardingMod && hasBoarding(f)) boardingMod.moveHatch(f, seconds)
-    if (person.kind !== 'jump' || person.landed)
-      yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * seconds * 1.79
-    tilt = clamp(
-      tilt + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * seconds * 1.3,
-      -1.48,
-      1.37,
-    )
-    if (person.kind === 'jump')
-      return { dir, cam: person.camera(world, keys, yaw, tilt, zoom, aspect, seconds, footObstacles) }
-    if (person.kind === 'walk') {
-      const from = person.camera(f, world, yaw, tilt, zoom, aspect).pos
-      from[1] -= 0.78
-      footObstacles.prepare(world, buildings, lights, from, null, settings.buildings)
-      person.move(keys, yaw, seconds, (dx, dz) =>
-        footObstacles.walking(from, add(from, orient(basis(f.heading), [dx, 0, dz]))),
-      )
-    } else person.move(keys, yaw, seconds)
-    return {
-      dir,
-      cam: person.camera(f, person.kind === 'cabin' ? dir : world, yaw, tilt, zoom, aspect),
-    }
-  }
-  if (!app.drag || app.drag.steer) {
-    yaw = damp(yaw, 0, 4, dt)
-    tilt = damp(tilt, 0, 4, dt)
-  }
-  camPitch = damp(camPitch, f.pitch, 5, dt)
-  // Keep the same chase frame through the first steep turn, touchdown and
-  // other views. Mouse look is relative to that frame and never feeds back.
-  app.follow = follow(app.follow, dir, dt)
-  if (app.view === 1) {
-    const c = ensureCockpit()
-    if (c) return { cam: c.camera(f, dir, aspect, zoom, yaw, tilt, dt, settings), dir }
-  }
-  if (app.view === 6) {
-    // The film camera follows the aircraft's real pose.
+const camRig = {
+  app,
+  keys,
+  world,
+  get buildings() {
+    return buildings
+  },
+  get lights() {
+    return lights
+  },
+  settings,
+  get footObstacles() {
+    return footObstacles
+  },
+  get now() {
+    return now
+  },
+  get yaw() {
+    return yaw
+  },
+  set yaw(v) {
+    yaw = v
+  },
+  get tilt() {
+    return tilt
+  },
+  set tilt(v) {
+    tilt = v
+  },
+  get zoom() {
+    return zoom
+  },
+  get camPitch() {
+    return camPitch
+  },
+  set camPitch(v) {
+    camPitch = v
+  },
+  hasBoarding,
+  moveTo,
+  ensureCockpit,
+  getBoarding: () => boardingMod,
+  ensureShowcase: () => {
     if (!app.showcase) {
       if (ShowcaseClass) app.showcase = new ShowcaseClass(app.flight, app.start)
       else void loadShowcase()
     }
-    if (app.showcase) {
-      const elapsed = app.still ? 0 : (now - app.shotStart) * 0.57
-      const { cam } = app.showcase.camera(f, aspect, zoom, yaw, tilt, elapsed)
-      cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 0.68)
-      return { cam, dir }
+    return app.showcase
+  },
+  ensureInspection: () => {
+    if (!inspectionMod) void loadInspection()
+    return inspectionMod
+  },
+}
+function cameras(aspect, dt) {
+  if (!app.walk && !app.flight?.wreck) {
+    if (!app.drag || app.drag.steer) {
+      yaw = damp(yaw, 0, 4, dt)
+      tilt = damp(tilt, 0, 4, dt)
     }
   }
-  if (app.view === 5) {
-    if (inspectionMod)
-      return {
-        cam: inspectionMod.inspectCamera(f, dir, app.detail, aspect, zoom, yaw, tilt, world),
-        dir,
-      }
-    void loadInspection()
-  }
-  if (app.view === 4) {
-    const tan = 0.302,
-      distance = (Math.max(53, size * 3.2) * zoom) / Math.min(1, aspect / 1.37)
-    const angle = Math.min(0.362, aspect * 0.207)
-    const cam = /** @type {any} */ ({
-      ...basis(f.heading + Math.PI + angle + yaw, clamp(-0.137 - 0.51 * camPitch + tilt, -1.45, 1.4)),
-      tan,
-      aspect,
-    })
-    const focus = add(mul(cam.r, 0.305 * aspect * tan * distance), mul(cam.u, -0.026 * distance))
-    cam.pos = sub(sub(f.pos, mul(cam.f, distance)), focus)
-    cam.pos[1] = Math.max(cam.pos[1], (world.elevation(cam.pos)?.h ?? f.ground) + 1.6)
-    return { cam, dir }
-  }
-  if (app.view !== 0) {
-    const local = basis(yaw, tilt + (app.spot.look ?? -0.045))
-    const cam = {
-      r: orient(dir, local.r),
-      u: orient(dir, local.u),
-      f: orient(dir, local.f),
-      aspect,
-      tan: 0.518 * zoom,
-    }
-    cam.pos = add(f.pos, add(mul(dir.u, a.length * 0.083), mul(dir.f, a.length * 0.149)))
-    return { cam, dir }
-  }
-  const look = basis(yaw, tilt - 0.17)
-  const cam = {
-    r: orient(app.follow, look.r),
-    u: orient(app.follow, look.u),
-    f: orient(app.follow, look.f),
-    aspect,
-    tan: 0.483,
-  }
-  const distance = (Math.max(a.span * 0.93, size * 0.87) * zoom * 1.73) / Math.min(1, aspect / 1.36)
-  cam.pos = sub(f.pos, add(mul(cam.f, distance), mul(cam.u, -0.079 * distance)))
-  cam.pos[1] = Math.max(f.ground + 1, cam.pos[1])
-  return { cam, dir }
+  return computeActiveCamera(camRig, aspect, dt)
 }
 let nextMenuUpdate = 0
 let pausedDrawn = 0
@@ -1623,7 +1513,7 @@ function render(ts) {
     requestAnimationFrame(render)
     return
   }
-  const dt = clamp((ts - last) * 0.001, 0.001, 0.1)
+  const dt = clamp((ts - last) * 0.001, 0.001, lowStartup ? 1 / 24 : 0.1)
   if (pacedQuality !== settings.quality || !settings.adaptive) pacer.reset()
   else if (app.state === 'flight') pacer.frame(ts - last)
   else pacer.restart()
@@ -1632,9 +1522,7 @@ function render(ts) {
     lowered.add(settings.quality)
     settings.quality--
     notify(
-      'Grafik auf «' +
-        ['Leistung', 'Hoch'][settings.quality] +
-        '» gesenkt, damit das Bild flüssig läuft',
+      'Grafik auf «' + QUALITY_NAMES[settings.quality] + '» gesenkt, damit das Bild flüssig läuft',
       4200,
     )
   }
@@ -1712,11 +1600,8 @@ function render(ts) {
   const jumped = !replay && app.walk?.kind === 'jump'
   const ground = jumped ? app.walk.ground : f.ground
   const inMenu = app.state === 'home' || app.state === 'loading'
-  world.flush(
-    inMenu || !world.ready,
-    settings.quality === 0 ? 1.2 : 2.2,
-    settings.quality === 0 ? 2 : settings.quality === 1 ? 3 : 4,
-  )
+  const qTier = getQualityTier(settings.quality)
+  world.flush(inMenu || !world.ready, qTier.uploadBudgetMs, qTier.uploadMaxCost)
   world.select(
     cam,
     settings.quality,
@@ -1747,13 +1632,7 @@ function render(ts) {
     requestAnimationFrame(render)
     return
   }
-  if (cam.pos[1] - ground < 65) {
-    const surface = world.visibleSurface(cam.pos)
-    if (surface && surface.h + 0.14 > cam.pos[1]) {
-      // The camera never writes a temporary render height back to the aircraft.
-      cam.pos = [cam.pos[0], surface.h + 0.14, cam.pos[2]]
-    }
-  }
+  clampCameraToTerrain(cam, ground, world)
   const strike = storm.step(
     now,
     settings,
@@ -1781,7 +1660,7 @@ function render(ts) {
   if (fl) {
     Object.assign(lightUniforms, uniforms)
     if (buildings?.photos.uniforms) Object.assign(lightUniforms, buildings.photos.uniforms)
-    lightUniforms.grassRows = [0, 4, 8][settings.quality]
+    lightUniforms.grassRows = qTier.grassRows
     fl.draw(world, cam, lightUniforms, app.circuit?.fieldTraffic)
   }
   if (!replay && (settings.traffic || settings.trails)) {
@@ -1947,39 +1826,39 @@ $('hangar').inert = false
 
 // The interactive menu and the terrain workers are running before the first
 // batch of scene shaders. All batches yield to input and to the tile queue.
-if (!lowStartup) await prepare(0.05)
 startPrograms(gl)
-// The largest programs go first: the driver compiles them in parallel while
-// the models are being built here.
+// Load desktop flight and high-quality modules in parallel instead of serially.
 if (!lowStartup) {
   await prepare(0.08)
-  await loadBuildings()
+  const [, , , , , , , hqMod] = await Promise.all([
+    loadBuildings(),
+    loadFlightScene(),
+    loadInstruments(),
+    loadHudFont(),
+    loadTraffic(),
+    loadCareerMod(),
+    loadCockpit(),
+    import('./engine/sky-hq.js'),
+    hw.saveData ? null : import('@fontsource/barlow-condensed/latin-800-italic.css'),
+  ])
+  if (!sky && SkyClass) sky = new SkyClass(gl, lowStartup)
+  if (sky) sky._hq = hqMod
   buildings = ensureBuildings()
-  await prepare(0.12)
-  await loadFlightScene()
-  await loadInstruments()
-  await loadHudFont()
-  await loadTraffic()
-  await loadCareerMod()
-  await sky.loadHighQuality()
-  sky.ensureHighQuality()
-  await prepare(0.18)
-  await loadCockpit()
+  sky?.ensureHighQuality?.()
   cockpit = ensureCockpit()
+  await prepare(0.18)
 }
 await finishPrograms(gl, (ready, total) => prepare(0.28 + (0.71 * ready) / total))
 await prepare(1, 'Startgebiet wird geladen')
 if (app.state === 'loading') launchTime = performance.now()
 graphicsReady = true
 if (lowStartup) {
-  const scheduleCorePrefetch = () => {
-    const run = () => {
+  scheduleIdleTask(
+    () => {
       if (app.state === 'home' && !flightSceneLoading && !document.hidden) void loadFlightScene()
-    }
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 })
-    else run()
-  }
-  setTimeout(scheduleCorePrefetch, 1600)
+    },
+    { delayMs: 1600, timeoutMs: 2000, skip: hw.saveData },
+  )
 }
 if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
   setTimeout(() => {

@@ -1,12 +1,13 @@
 import { photoURL } from './photo-url.js'
 import { anisotropyInfo } from '../engine/gl.js'
+import { getQualityTier } from '../core/quality.js'
 
 // The finest terrain tile carries roughly 0.6 m per pixel. Close to the
 // ground, assemble the next one or two photo levels (down to 0.15 m) into
 // one texture. Geometry, water masks and the original photo stay untouched.
 export function fineLevel(tile, distance, speed, quality) {
   if (!quality || !tile.tex) return 0
-  if (distance < 1.7 * tile.h && speed < 90) return quality === 2 ? 2 : 1
+  if (distance < 1.7 * tile.h && speed < 90) return quality >= 2 ? 2 : 1
   if (distance < (speed > 120 ? 2.6 : 4.6) * tile.h) return 1
   return 0
 }
@@ -35,9 +36,10 @@ export class FinePhotos {
     } else this.last = { x, z, now }
     const wanted = this._wanted
     wanted.length = 0
-    const finest = [14, 16, 17][quality]
+    const tier = getQualityTier(quality)
+    const finest = tier.maxTerrainZ
     const calm = !world.stream.paced && !world.stream.blocked && !world.stream.cooldown
-    const maxActive = world.lowPower ? 1 : 3
+    const maxActive = world.lowPower ? 1 : tier.finePhotoConcurrency
     const canFetch = calm && world.active === 0 && this.active < maxActive
     const levelCap = world.lowPower ? 1 : 2
     for (const t of world.drawList) {

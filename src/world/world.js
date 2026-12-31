@@ -8,6 +8,7 @@ import { sampleTerrain } from './quantized.js'
 import { splitTerrainTile } from './cliff-mesh.js'
 import { photoURL } from './photo-url.js'
 import { FinePhotos } from './fine-photos.js'
+import { getQualityTier } from '../core/quality.js'
 
 const base = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/'
 export { photoURL }
@@ -34,13 +35,17 @@ export function terrainURL(z, x, y) {
     .replace('{y}', String(2 ** z - y - 1))
 }
 
-function shoreTexture(gl, { size, pixels }) {
+function shoreTexture(gl, { size, pixels }, lowPower = false) {
   const tex = gl.createTexture()
   gl.activeTexture(gl.TEXTURE11)
   gl.bindTexture(gl.TEXTURE_2D, tex)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, size, size, 0, gl.RG, gl.UNSIGNED_BYTE, pixels)
-  gl.generateMipmap(gl.TEXTURE_2D)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  if (lowPower) {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  } else {
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  }
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
   gl.activeTexture(gl.TEXTURE0)
@@ -53,13 +58,13 @@ export class World {
     this.stream = stream
     if (lowPower) stream.setMemoryLimit(20 * 1024 * 1024, 800)
     this.maxLoadedZ = 9
-    loadTerrainMeta()
+    queueMicrotask(() => loadTerrainMeta())
     /** @type {any} */
     this.runway = null
     this.baseTexture = texture(gl, new ImageData(new Uint8ClampedArray([95, 103, 82, 255]), 1, 1))
     this.activePhotos = 0
     this.photos = []
-    this.dry = shoreTexture(gl, { size: 2, pixels: new Uint8Array(8) })
+    this.dry = shoreTexture(gl, { size: 2, pixels: new Uint8Array(8) }, lowPower)
     this.nodes = new Map()
     this.pending = new Map()
     this.frame = 0
@@ -75,42 +80,48 @@ export class World {
     this.drawList = []
     this.casters = []
     this._prune = []
-    // Decode mesh and shoreline together, outside the render loop. The network
-    // still has one shared quota, independent of the number of CPU workers.
-    const count = lowPower ? 1 : clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
-    const createWorkerSlot = () => {
-      const worker = new Worker(new URL('./decode.worker.js', import.meta.url), { type: 'module' })
-      /** @type {{ worker: Worker, load: number, jobs: Set<number> }} */
-      const slot = { worker, load: 0, jobs: new Set() }
-      worker.onmessage = ({ data: { id, t, error } }) => {
-        const d = this.pending.get(id)
-        if (!d) return
-        this.pending.delete(id)
-        slot.jobs.delete(id)
-        slot.load = Math.max(0, slot.load - 1)
-        if (error) d.reject(Error(error))
-        else d.resolve(t)
-      }
-      worker.onerror = (e) => {
-        e.preventDefault()
-        for (const id of slot.jobs) {
-          const d = this.pending.get(id)
-          if (d) {
-            this.pending.delete(id)
-            d.reject(Error(e.message || 'Terrain-Worker abgestürzt'))
-          }
-        }
-        slot.jobs.clear()
-        slot.load = 0
-        try {
-          slot.worker.terminate()
-        } catch {}
-        const idx = this.workers.indexOf(slot)
-        if (idx >= 0) this.workers[idx] = createWorkerSlot()
-      }
-      return slot
+    // Terrain workers are created lazily on first tile decode so first paint
+    // never pays thread spawn & module parse cost before the menu is interactive.
+    this._workerCount = lowPower ? 1 : clamp(Math.floor((navigator.hardwareConcurrency || 4) / 3), 1, 3)
+    /** @type {Array<{ worker: Worker, load: number, jobs: Set<number> }>} */
+    this.workers = []
+  }
+  _createWorkerSlot() {
+    const worker = new Worker(new URL('./decode.worker.js', import.meta.url), { type: 'module' })
+    /** @type {{ worker: Worker, load: number, jobs: Set<number> }} */
+    const slot = { worker, load: 0, jobs: new Set() }
+    worker.onmessage = ({ data: { id, t, error } }) => {
+      const d = this.pending.get(id)
+      if (!d) return
+      this.pending.delete(id)
+      slot.jobs.delete(id)
+      slot.load = Math.max(0, slot.load - 1)
+      if (error) d.reject(Error(error))
+      else d.resolve(t)
     }
-    this.workers = Array.from({ length: count }, createWorkerSlot)
+    worker.onerror = (e) => {
+      e.preventDefault()
+      for (const id of slot.jobs) {
+        const d = this.pending.get(id)
+        if (d) {
+          this.pending.delete(id)
+          d.reject(Error(e.message || 'Terrain-Worker abgestürzt'))
+        }
+      }
+      slot.jobs.clear()
+      slot.load = 0
+      try {
+        slot.worker.terminate()
+      } catch {}
+      const idx = this.workers.indexOf(slot)
+      if (idx >= 0) this.workers[idx] = this._createWorkerSlot()
+    }
+    return slot
+  }
+  _ensureWorkers() {
+    if (!this.workers.length) {
+      this.workers = Array.from({ length: this._workerCount }, () => this._createWorkerSlot())
+    }
   }
   reset(grid) {
     this.surroundingsReady = false
@@ -146,6 +157,7 @@ export class World {
     this.nodes.delete(t.key)
   }
   decode(buffer, t) {
+    this._ensureWorkers()
     return new Promise((resolve, reject) => {
       const id = ++this.id
       const slot = this.workers.reduce((a, b) => (a.load <= b.load ? a : b))
@@ -205,7 +217,11 @@ export class World {
             ? mesh(gl, cliffData.v, cliffData.indices, [3, 3, 1])
             : mesh(gl, terrain.v, terrain.indices, [3, 3])
           if (waterData?._pixels) {
-            t.waterTex = shoreTexture(gl, { size: waterData.size, pixels: waterData._pixels })
+            t.waterTex = shoreTexture(
+              gl,
+              { size: waterData.size, pixels: waterData._pixels },
+              this.lowPower,
+            )
             delete waterData._pixels
           }
         },
@@ -312,17 +328,19 @@ export class World {
     }
     const approach = destination && Math.hypot(destination.x - px, destination.z - pz) < 8000
     this.arrival = approach ? destination : null
+    const tier = getQualityTier(quality)
     const horizon = preview
       ? this.lowPower
         ? 14000
-        : [15000, 22000, 26000][quality]
-      : [this.lowPower ? 34000 : 42000, 59000, 77000][quality] * (stream.mode === 'eco' ? 0.76 : 1)
+        : tier.previewHorizon
+      : (this.lowPower && tier.id === 0 ? tier.terrainHorizonLow : tier.terrainHorizon) *
+        (stream.mode === 'eco' ? 0.76 : 1)
     const threshold = Math.max(
       preview ? 0.59 : 0,
-      [1.02, 0.59, 0.434][quality] * clamp(cam.tan / 0.415, 0.58, 1.5),
+      tier.terrainThreshold * clamp(cam.tan / 0.415, 0.58, 1.5),
     )
     const minZ = 9,
-      maxZ = preview ? (quality === 0 ? 10 : 11) : [14, 16, 17][quality]
+      maxZ = preview ? (tier.id === 0 ? 10 : 11) : tier.maxTerrainZ
     const half = Math.atan(cam.tan * Math.max(1, cam.aspect)) + 0.12
     const back = Math.cos(half)
     const list = this.queue
@@ -491,8 +509,8 @@ export class World {
     list.sort((a, b) => a.priority - b.priority)
     photos.sort((a, b) => a.priority - b.priority)
     this.pump()
-    const maxNodes = quality === 0 ? (this.lowPower ? 160 : 220) : 370
-    const idleFrames = this.lowPower && quality === 0 ? 120 : 180
+    const maxNodes = this.lowPower && tier.id === 0 ? tier.maxTerrainNodesLow : tier.maxTerrainNodes
+    const idleFrames = this.lowPower && tier.id === 0 ? 90 : 180
     const cutoff = frame - idleFrames
     if (this.nodes.size > maxNodes) {
       const prune = this._prune

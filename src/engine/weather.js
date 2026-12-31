@@ -1,5 +1,6 @@
 import { clamp } from './math.js'
 import { frontGLSL, curtainGLSL } from './weather-front.js'
+import { getQualityTier } from '../core/quality.js'
 export { weatherAt } from './weather-front.js'
 
 // One set of lighting parameters for the terrain, clouds, windows, aircraft and runway.
@@ -86,9 +87,10 @@ export function lighting(
   const lightVal =
     0.144 * night +
     (1 - night) * (1 - 0.44 * dusk - 0.055 * warmth) * (1 - 0.14 * rain) * (weather === 5 ? 0.795 : 1)
-  const visibility = live?.visibility ?? range * [0.8, 1, 1.14][quality]
+  const tier = getQualityTier(quality)
+  const visibility = live?.visibility ?? range * tier.visibilityScale
   const cloudTop = bottom + (summit - base) * cloudDepth * layerScale
-  const steps = [20, 46, 58][quality]
+  const steps = tier.cloudSteps
   if (out) {
     valleyWeather(weather, hour, floor, bottom, wind, live, out)
     out.sun[0] = sunX
@@ -391,6 +393,12 @@ float densityAt(vec3 p, float lod, out float margin){
   if(lod>.22){
    detail=textureLod(cloudTex,turn*r*4.17+.046*(curl.brg-.5),0.).rgb;
    fine=dot(detail-.5,vec3(.235,.142,.079));
+#ifdef TIER_MAX
+   if(lod>.35){
+    vec3 detail2=textureLod(cloudTex,turn*r*8.91+.03*(detail.brg-.5),0.).rgb;
+    fine+=dot(detail2-.5,vec3(.095,.055,.03))*smoothstep(.35,.75,lod);
+   }
+#endif
   }
   scud=lod*(.2*(curl.r-.5)+.16*(detail.r-.5));
   shape+=lod*smoothstep(-.165,-.082,shape)*(erosion+fine*lod);
@@ -404,7 +412,18 @@ float densityAt(vec3 p, float lod, out float margin){
 
 float densityAt(vec3 p,float lod){float ignore;return densityAt(p,lod,ignore);}
 `
-export const cloudShader = `
+/**
+ * Build tier-specialized volumetric cloud GLSL.
+ * - `low`: strips 3rd detail octave, cirrus 4-tap noise and lightning ray noise
+ * - `std`: balanced volumetric dual-lobe HG scattering (Hoch & Ultra)
+ * - `max`: wispy curl rim octave, 4th solar extinction sample, enhanced snow bounce & Mie silver lining
+ * @param {'low' | 'std' | 'max'} [tier]
+ */
+export function buildCloudShader(tier = 'std') {
+  const define = tier === 'low' ? '#define TIER_LOW 1\n' : tier === 'max' ? '#define TIER_MAX 1\n' : ''
+  return (
+    define +
+    `
 in vec2 uv;
 layout(location=0) out vec4 frag;
 layout(location=1) out vec4 depthRange;
@@ -416,6 +435,10 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   float b=densityAt(p+sun*321.,.0);
   float c=a+b>1.35?1.:densityAt(p+sun*1090.,.0);
   float tau=.54*den+1.73*a+2.74*b+3.11*c;
+#ifdef TIER_MAX
+  float e=tau>2.4?1.:densityAt(p+sun*2250.,.0);
+  tau+=1.85*e;
+#endif
   float direct=exp(-tau);
   // Successive scattering orders broaden the forward lobe. Anisotropy
   // decreases while light penetrates further towards the cloud base.
@@ -429,7 +452,13 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   float third=exp(-.201*tau)*(.208+.067*mu);
   float multiple=second+third+.093*exp(-.071*tau);
   float edge=pow(mu,8.)*.34+pow(mu,65.)*1.48+pow(mu,480.)*2.32;
+#ifdef TIER_MAX
+  edge+=pow(mu,120.)*.92*exp(-.8*tau);
+#endif
   float powder=1.-exp(-den*3.7);
+#ifdef TIER_MAX
+  powder=mix(powder,1.-exp(-den*5.2),.35);
+#endif
   float above=clamp(height*1.35+.13,0.,1.);
 
   vec3 low=mix(vec3(.027,.059,.116),vec3(.036,.048,.084),warmth);
@@ -457,6 +486,9 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   float skyPath=clamp(.87-.35*den-.31*b+.32*height,.13,1.);
   vec3 skylight=vec3(.05,.086,.156)*skyPath*(.22+.78*above);
   vec3 bounce=mix(vec3(.039,.038,.026),vec3(.081,.105,.148),smoothstep(1900.,3800.,cloudLayer.x));
+#ifdef TIER_MAX
+  bounce*=1.38;
+#endif
   vec3 radiance=(ambient+skylight+bounce*multiple*(1.-above))*(1.-.41*columnRain)+solar*brightness;
   radiance+=vec3(.040,.036,.060)*glow*(1.-direct)+silver*solar*.54;
   radiance*=1.-dusk*.31-storm*.14;
@@ -477,6 +509,9 @@ vec3 scatter(vec3 p,float height,float den,float mu,float d,float lod){
   return mix(col,nocturnal+vec3(.088,.123,.207)*pulse,night);
 }
 vec3 cirrus(vec3 rd, vec3 sky){
+#ifdef TIER_LOW
+ return sky;
+#else
  if(rd.y<.008||eye.y>12500.)return sky;
  vec3 p=cloudPoint(eye+rd*(12500.-eye.y)/rd.y);
  vec2 jetStream=mat2(.89,.454,-.454,.89)*p.xz;
@@ -485,6 +520,7 @@ vec3 cirrus(vec3 rd, vec3 sky){
  float jet=noise3(q*.44)*.48+noise3(q*1.8)*.28+noise3(q*4.31)*.16+(steps>30.?noise3(q*10.13)*.08:.04);
  return mix(sky,mix(vec3(.962,.977,1.),vec3(1.,.73,.51),warmth)*light,
    smoothstep(.542,.767,jet)*.238*smoothstep(.012,.173,rd.y)*(1.-rain));
+#endif
 }
 void main(){
  vec3 rd=normalize(vec3(uv*lens,1.)*view);
@@ -530,6 +566,9 @@ void main(){
      float height=(p.y-cloudLayer.x)/(cloudLayer.y-cloudLayer.x);
      float lod=1.-smoothstep(21000.,54000.,d);
      float sampleLod=probe>0.?lod:0.;
+#ifdef TIER_LOW
+     sampleLod=min(sampleLod,.21);
+#endif
      float den=densityAt(p,sampleLod,margin);
      if(probe<=0.&&(den>.00035||margin>-.055)){
        // Revisit the whole interval and the preceding edge, even when
@@ -566,6 +605,7 @@ void main(){
  col=mix(col,farAir,rain*(1.-smoothstep(0.,.116,abs(rd.y)))*.54);
  float average=moment/max(.001,cloud.a);
  // Pack the entry and opacity-weighted distance into two 16-bit pairs.
+#ifndef TIER_LOW
  if(pulse>.001){
    vec2 rel=bolt.xz-eye.xz;
    float along=dot(rel,rd.xz)/max(.001,dot(rd.xz,rd.xz));
@@ -580,8 +620,12 @@ void main(){
      col+=vec3(.72,.81,1.)*pulse*lightning*smoothstep(0.,230.,t);
    }
  }
+#endif
  vec2 range=clamp(vec2(min(first,average),average)/56000.,0.,.9999);
  vec2 carry=fract(range*255.);
  depthRange=vec4(range-carry/255.,carry);
  frag=vec4(col,cloud.a);
 }`
+  )
+}
+export const cloudShader = buildCloudShader('std')

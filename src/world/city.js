@@ -15,6 +15,7 @@ import { viewGLSL } from '../engine/sky-core.js'
 import { materialsGLSL } from '../engine/materials.js'
 
 import { clamp, dot, sub } from '../engine/math.js'
+import { getQualityTier } from '../core/quality.js'
 
 // Keep decoded tiles in the cache when turning, but reject their draw calls
 // outside the current three-dimensional camera frustum.
@@ -276,11 +277,8 @@ export class Buildings {
     // A GPU stall or a background tab must not skip the entire fade.
     this.clock += Math.min(instant - this.prev, 70)
     this.prev = instant
-    this.uploads.drain(
-      settings.quality === 0 ? 1.0 : 1.8,
-      !settings.buildings || agl > 3100,
-      settings.quality === 0 ? 2 : 3,
-    )
+    const qTier = getQualityTier(settings.quality)
+    this.uploads.drain(qTier.cityUploadMs, !settings.buildings || agl > 3100, qTier.cityUploadCost)
     const now = this.clock
     if (agl > 3100) {
       this.queue.length = 0
@@ -343,7 +341,8 @@ export class Buildings {
       bridge.reveal += Math.max(-0.08, Math.min(0.08, target - bridge.reveal))
     }
 
-    const budget = limits[q][0] + limits[q][1] + [36, 80, 112][q]
+    const qi = qTier.id
+    const budget = limits[qi][0] + limits[qi][1] + qTier.cityExtraBudget
     for (const [key, tile] of this.tiles) {
       const amount = envelope(tile, now)
       if (!tile.wanted && !amount && (now - tile.last > 30000 || this.tiles.size > budget)) {
@@ -386,7 +385,8 @@ export class Buildings {
     const trees = this._trees
     houses.length = 0
     trees.length = 0
-    const range = ranges[q]
+    const qTier = getQualityTier(q)
+    const range = qTier.cityRange
     for (const tile of this.structures()) {
       if (tile.reveal <= 0.003 || !visible(tile, cam)) continue
       const dist = Math.hypot(tile.mid[0] - cam.pos[0], tile.mid[2] - cam.pos[2]) - tile.radius
@@ -474,7 +474,7 @@ export class Buildings {
       this.forest.use(uniforms)
       this.forest.set('urbanRange', range * 0.69)
       // Ripples hide single boughs: the reflection only needs closed crowns.
-      const detailRange = mirror ? 1 : q === 2 ? 710 : this.lowPower ? 240 : 365
+      const detailRange = mirror ? 1 : qTier.id >= 2 ? qTier.cityDetailRange : this.lowPower ? 240 : 365
       this.forest.set('detailRange', detailRange)
       for (const tile of trees) {
         const far =

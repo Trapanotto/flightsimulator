@@ -95,7 +95,7 @@ export function loadSettings(settings) {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY)
     const prefs = raw ? JSON.parse(raw) : null
-    if ([0, 1, 2].includes(prefs?.quality)) {
+    if ([0, 1, 2, 3].includes(prefs?.quality)) {
       const { assist: _assist, keybinds, ...current } = prefs
       // Earlier versions stored this switch as off without having been asked.
       if (!prefs.pacing) delete current.adaptive

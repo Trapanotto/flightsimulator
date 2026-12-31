@@ -23,12 +23,13 @@ export function vectorURL(x, y) {
   )
 }
 
-export const cityHorizon = [3200, 6100, 8300]
-export const districtLimits = [13, 30, 49]
+export const cityHorizon = [3200, 6100, 8300, 11200]
+export const districtLimits = [13, 30, 49, 68]
 export function districts(grid, cam, quality, motion) {
+  const q = quality === 3 ? 3 : quality === 2 ? 2 : quality === 1 ? 1 : 0
   const [lon, lat] = grid.geo(cam.pos)
   const [x, y] = vectorIndex(lon, lat)
-  const range = cityHorizon[quality],
+  const range = cityHorizon[q],
     reach = Math.ceil(range / 1500) + 1
   const tiles = []
   for (let a = x - reach; a <= x + reach; a++)
@@ -44,7 +45,7 @@ export function districts(grid, cam, quality, motion) {
       const score = d - 0.51 * Math.max(view, lead * 0.84, 0) + Math.max(0, -view) * 0.36
       tiles.push({ key: a + '/' + b, url: vectorURL(a, b), rect, radius, score })
     }
-  return tiles.sort((a, b) => a.score - b.score).slice(0, districtLimits[quality])
+  return tiles.sort((a, b) => a.score - b.score).slice(0, districtLimits[q])
 }
 
 // Tune parallel requests to actual transfer time. A cold or constrained link

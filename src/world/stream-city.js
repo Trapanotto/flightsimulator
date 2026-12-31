@@ -1,13 +1,15 @@
 import { clamp } from '../engine/math.js'
+import { clampQuality } from '../core/quality.js'
 export const limits = [
   [76, 0],
   [210, 56],
   [346, 94],
+  [480, 145],
 ]
-export const ranges = [1300, 2680, 3860]
+export const ranges = [1300, 2680, 3860, 4950]
 export function tilePriority({ quality, forward, motion }, dx, dz, tree) {
   const dist = Math.hypot(dx, dz)
-  const range = ranges[quality] * (tree ? 0.69 : 1)
+  const range = ranges[clampQuality(quality)] * (tree ? 0.69 : 1)
   const look = forward[0] * dx + forward[2] * dz
   const lead = clamp(motion[2] / 135) * Math.max(0, dx * motion[0] + dz * motion[1])
   if (dist > range + lead * 0.24 || (dist > range * 0.52 && Math.max(look, lead) < dist * 0.18))
@@ -19,7 +21,7 @@ export function tilePriority({ quality, forward, motion }, dx, dz, tree) {
 // the actual edge along each tile's azimuth from the same weighted distances
 // used for selection. The shader interpolates across the whole interval in m.
 export function visibilityRange(scan, dx, dz, edge) {
-  const cap = ranges[scan.quality]
+  const cap = ranges[clampQuality(scan.quality)]
   const distance = Math.hypot(dx, dz)
   if (!(edge > 0) || distance < 1) return cap
   const weight = tilePriority(scan, dx, dz, false) / distance

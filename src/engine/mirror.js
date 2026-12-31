@@ -1,6 +1,7 @@
 import { townsGLSL } from '../world/towns.js'
 import { program } from './gl.js'
 import { CloudPass } from './cloud-history.js'
+import { getQualityTier } from '../core/quality.js'
 
 // Select the main lake by approximate solid angle, not tile count. Smaller
 // lakes at other elevations retain the screen-space path.
@@ -163,7 +164,8 @@ export class LakeMirror {
       this.clouds.history.previous = null
       return
     }
-    const size = quality === 2 ? 0.48 : 0.33
+    const tier = getQualityTier(quality)
+    const size = tier.mirrorScale
     const w = Math.max(32, Math.round(u.viewport[0] * size)),
       h = Math.max(32, Math.round(u.viewport[1] * size))
     const { view, lens, eye } = mirrorView(u, level, this._mirrorView)
@@ -177,14 +179,14 @@ export class LakeMirror {
       !last ||
       last.level !== level ||
       now - this.stamp >
-        (buildings?.transitioning ? (quality === 2 ? 64 : 90) : quality === 2 ? 120 : 180) ||
+        (buildings?.transitioning ? tier.mirrorTransitionInterval : tier.mirrorInterval) ||
       last.weather !== revision ||
       Math.abs(last.pulse - u.pulse) > 0.15 ||
       Math.hypot(eye[0] - last.eye[0], eye[1] - last.eye[1], eye[2] - last.eye[2]) > moveLimit ||
       last.f[0] * cam.f[0] + last.f[1] * cam.f[1] + last.f[2] * cam.f[2] <
-        (quality === 2 ? 0.9999 : 0.9997) ||
+        (quality >= 2 ? 0.9999 : 0.9997) ||
       last.r[0] * cam.r[0] + last.r[1] * cam.r[1] + last.r[2] * cam.r[2] <
-        (quality === 2 ? 0.9998 : 0.9995) ||
+        (quality >= 2 ? 0.9998 : 0.9995) ||
       Math.abs(last.lens[0] - lens[0]) > 0.01
     gl.activeTexture(gl.TEXTURE13)
     gl.bindTexture(gl.TEXTURE_2D, this.color)
@@ -230,7 +232,7 @@ export class LakeMirror {
       reflection.viewport = this._viewport
       reflection.aerialObjects = 1
       reflection.frame = this.revision++ % 256
-      reflection.steps = quality === 2 ? 36 : 26
+      reflection.steps = tier.mirrorSteps
       // Terrain and windows need better resolution than soft cloud edges.
       this.clouds.render(reflection, Math.ceil(w * 0.68), Math.ceil(h * 0.68), revision + '/' + level)
       gl.viewport(0, 0, w, h)
@@ -240,7 +242,7 @@ export class LakeMirror {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.enable(gl.DEPTH_TEST)
       world.draw(this.terrain, reflection)
-      if (buildings && Math.abs(eye[1] - level) < 1350) {
+      if (buildings && Math.abs(eye[1] - level) < tier.mirrorBuildingAlt) {
         const mc = this._mirrorCam
         mc.r[0] = cam.r[0]
         mc.r[1] = -cam.r[1]

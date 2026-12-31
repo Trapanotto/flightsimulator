@@ -13,6 +13,7 @@
   },
   "include": [
     "src/main.js",
+    "src/core/**/*.js",
     "src/engine/**/*.js",
     "src/audio/**/*.js",
     "src/flight/**/*.js",

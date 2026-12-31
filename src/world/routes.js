@@ -181,7 +181,7 @@ export class Mobility {
     }
     const nearby = (a, b) => a.range - b.range
     const chosen = boats.sort(nearby).slice(0, 16)
-    const max = [32, 100, 165][s.quality]
+    const max = [32, 100, 165, 220][s.quality === 3 ? 3 : s.quality === 2 ? 2 : s.quality === 1 ? 1 : 0]
     cars.sort(nearby)
     for (const v of cars) {
       if (chosen.length >= max + Math.min(16, boats.length)) break

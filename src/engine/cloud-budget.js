@@ -52,7 +52,7 @@ export class CloudBudget {
     const age = now - this.window
     const minCount = this.query && measured ? 4 : 20
     if (age < 1050 || this.count < minCount) return
-    const limit = [4, 3, 4][quality] ?? 3
+    const limit = [4, 3, 4, 3][quality] ?? 3
     if (this.slow > this.count * 0.43 && this.level < limit) {
       this.level++
     } else if (this.fast > this.count * 0.82 && this.level > 0) {

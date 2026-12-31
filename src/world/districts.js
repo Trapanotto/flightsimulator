@@ -205,8 +205,11 @@ export class Districts {
   }
   plan(world, cam, q, detail) {
     const gl = this.gl
-    const size = q === 0 && this.lowPower ? 768 : [1280, 2048, 3072][q],
-      radius = cityHorizon[q] + 600
+    const maxTex =
+      (typeof gl.getParameter === 'function' && Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) || 4096
+    const qi = q === 3 ? 3 : q === 2 ? 2 : q === 1 ? 1 : 0
+    const size = Math.min(maxTex, qi === 0 && this.lowPower ? 768 : [1280, 2048, 3072, 4096][qi]),
+      radius = cityHorizon[qi] + 600
     const unit = (2 * radius) / size
     const snap = (x) => Math.round(x / unit) * unit
     const [x, , z] = cam.pos
@@ -293,14 +296,16 @@ export class Districts {
   draw(cam, u, q) {
     if (!this.active || !this.atlas) return
     const gl = this.gl,
+      qi = q === 3 ? 3 : q === 2 ? 2 : q === 1 ? 1 : 0,
       shader = this.shells,
-      horizon = cityHorizon[q],
+      horizon = cityHorizon[qi],
       // Beyond these shares only the larger buildings remain.
       [middle, coarse] = [
         [0.25, 0.55],
         [0.45, 0.74],
         [0.52, 0.79],
-      ][q]
+        [0.58, 0.84],
+      ][qi]
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.enable(gl.POLYGON_OFFSET_FILL)

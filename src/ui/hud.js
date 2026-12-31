@@ -177,7 +177,11 @@ export class Instruments {
       hudMode === this._hudMode
     // On a slow device the interval has to exceed one frame to save anything.
     const frame = Math.min(46, 1000 / Math.max(1, app.fps || 60))
-    const wait = !s.quality ? Math.max(48, 2 * frame) : Math.max(33, 1.5 * frame)
+    const wait = !s.quality
+      ? Math.max(48, 2 * frame)
+      : s.quality >= 3
+        ? Math.max(16, frame)
+        : Math.max(33, 1.5 * frame)
     if (same && !app.drag && now - this.drawn < wait) return false
     this._w = w
     this._h = h
@@ -196,7 +200,12 @@ export class Instruments {
     const { flight: f, spec: a, settings: s, world } = app
     const w = innerWidth,
       h = innerHeight,
-      scale = !s.quality || s.touch ? Math.min(1.25, devicePixelRatio) : Math.min(2, devicePixelRatio)
+      scale =
+        !s.quality || s.touch
+          ? Math.min(1.25, devicePixelRatio)
+          : s.quality >= 3
+            ? Math.min(2.5, devicePixelRatio)
+            : Math.min(2, devicePixelRatio)
     const ratio = clamp(Math.min(w / 1330, h / 790), 0.64, 1.65)
     // Assign the same integers we compare. The canvas setters truncate
     // fractional sizes, resetting the drawing buffer on every frame at 125%.

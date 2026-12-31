@@ -1,7 +1,7 @@
 import { riverFrame } from '../world/limmat.js'
 import { groundLightGLSL, contactLight } from './ground-light.js'
 import { townLights, townsGLSL } from '../world/towns.js'
-import { SunMaps, landscapeGLSL } from './landlight.js'
+import { SunMaps, buildLandscapeGLSL } from './landlight.js'
 import { CloudPass } from './cloud-history.js'
 import { CloudBudget } from './cloud-budget.js'
 import { fractureTexture, gradientVolume, materialGLSL } from '../world/terrain-material.js'
@@ -11,9 +11,10 @@ import { Environment, analyticSky, environmentUnit, skyFillGLSL, surfaceUnit } f
 import { materialsGLSL, surfaceMaps } from './materials.js'
 import { program } from './gl.js'
 import { runwayShader, numberTexture } from '../world/runway.js'
-import { airGLSL, cloudShader, lighting, weatherAt } from './weather.js'
+import { airGLSL, buildCloudShader, lighting, weatherAt } from './weather.js'
 import { WeatherMap, frontSun } from './weather-front.js'
 import { valleyFloor, valleyGradient } from './valley-floor.js'
+import { getQualityTier } from '../core/quality.js'
 
 export const viewGLSL = `
 uniform vec3 eye;
@@ -81,16 +82,20 @@ void main(){
   gl_Position=project(vpos,1.,99000.);
   uv=point.xz*tile.zw;
 }`
-const groundFrag =
-  viewGLSL +
-  materialGLSL +
-  landscapeGLSL +
-  materialsGLSL +
-  'uniform float lowPower;\n' +
-  runwayShader +
-  townsGLSL +
-  groundLightGLSL +
-  `
+/** @param {'low' | 'std' | 'max'} [tier] */
+function buildGroundFrag(tier = 'std') {
+  const define = tier === 'low' ? '#define TIER_LOW 1\n' : tier === 'max' ? '#define TIER_MAX 1\n' : ''
+  return (
+    define +
+    viewGLSL +
+    materialGLSL +
+    buildLandscapeGLSL(tier) +
+    materialsGLSL +
+    'uniform float lowPower;\n' +
+    runwayShader +
+    townsGLSL +
+    groundLightGLSL +
+    `
 uniform highp sampler2D ortho,parentMap,skyMap,rangeMap,lakeMask;
 uniform vec2 viewport;
 uniform vec3 parentUV;
@@ -116,6 +121,7 @@ void main(){
   // the picture still shows their crowns: glaring tops beside black gaps.
   // Even it out over about ten metres to leave a plausible forest floor.
   raw.g+=.85*max(0.,min(raw.r,raw.b)-raw.g);
+#ifndef TIER_LOW
   float standNear=1.-smoothstep(900.,2600.,dist);
   if(standNear>.01){
     vec3 broadTone=textureLod(ortho,uv,max(0.,log2(float(textureSize(ortho,0).x))-4.)).rgb;
@@ -133,6 +139,7 @@ void main(){
     crowns*=1.-smoothstep(9.,26.,pixelScale);
     raw=mix(raw,raw*vec3(.74,.77,.7)*(1.+1.1*crowns),farWood);
   }
+#endif
   // Meadows between the summer hay cuts lean towards yellow.
   float sward=smoothstep(.02,.1,raw.g-max(raw.r,raw.b));
   raw.r+=.36*sward*(raw.g-raw.r);
@@ -144,6 +151,7 @@ void main(){
   float stone=lowPower<.5?outcrop(materialPos,pixelScale,rough*near,raw,n):
     (noise3(materialPos*.06)-.5)*.34*rough*near*(1.-smoothstep(8.,24.,pixelScale));
   float runnel=0.;
+#ifndef TIER_LOW
   float massif=smoothstep(930.,2130.,materialPos.y)*(1.-smoothstep(.54,.98,surfaceNormal.y))*
     (1.-smoothstep(12.,65.,pixelScale));
   if(lowPower<.5&&massif>.002){
@@ -160,6 +168,7 @@ void main(){
     n=displacedNormal(n,massif*(gully.yzw*vec3(1.93,.57,1.84)+seam.yzw*vec3(.69,1.85,.64)));
     stone=clamp(stone+runnel,-.69,.64);
   }
+#endif
   float grey=dot(raw,vec3(.235,.664,.101));
   // Photographed shade is bluish and nearly black. Stretching its contrast
   // turned woodland floors violet, so treat it as neutral, lifted soil.
@@ -205,6 +214,18 @@ void main(){
   // Broken snow fields collect on benches and gullies. Sample in metres
   // across tile boundaries, with detail limited by the pixel footprint.
   float alpenglow=warmth*(1.-rain)*smoothstep(.025,.18,sun.y);
+#ifdef TIER_LOW
+  if(water<.05 && (p.y>1980.||(snowState.y>.01&&p.y>snowState.x-350.))){
+    float ridge=noise3(materialPos*vec3(.0042,.0027,.0042))-.5;
+    float pack=smoothstep(2220.,3220.,p.y+ridge*440.+(n.z-.15)*170.);
+    float slope=smoothstep(.2,.68,surfaceNormal.y+ridge*.32);
+    float deposited=settledSnow(materialPos,precip.x)*smoothstep(.35,.82,surfaceNormal.y);
+    float coverIce=max(smoothstep(.36,.72,pack*slope+.22*grey+ridge*.28),deposited);
+    float sunlit=smoothstep(-.02,.52,exposure)*(1.-.85*shadow);
+    vec3 snow=mix(mix(vec3(.526,.682,.87),vec3(.388,.464,.584),alpenglow),mix(vec3(1.11,1.115,1.14),vec3(1.49,.899,.618),alpenglow),sunlit)*(.84+.16*n.y)*light;
+    color=mix(color,snow,coverIce*mix(.88,.95,deposited));
+  }
+#else
   if(water<.05 && (p.y>1920.||(snowState.y>.01&&p.y>snowState.x-400.))){
     vec3 q=materialPos*vec3(.0042,.0027,.0042);
     float ridge=noise3(q)+.48*noise3(q*2.36)+(lowPower<.5?.18*noise3(q*6.91):.09)-.83;
@@ -253,8 +274,13 @@ void main(){
     if(lowPower<.5&&ice>.002){
       color+=ice*snowRelief(materialPos,n,rd,pixelScale,sunlit,color);
       color=mix(color,iceFractures(materialPos,surfaceNormal,pixelScale,sunlit,color),ice);
+#ifdef TIER_MAX
+      float firn=pow(max(0.,dot(reflect(rd,n),sun)),96.)*sunlit*(1.-smoothstep(4.,24.,pixelScale));
+      color+=sunTint()*firn*ice*.14*light;
+#endif
     }
   }
+#endif
   if(water<.05){
     float shade=1.-smoothstep(.03,.59,exposure)*(1.-shadow);
     color*=mix(vec3(1.),vec3(.69,.82,.98),alpenglow*shade*.84);
@@ -290,8 +316,12 @@ void main(){
   }
   if(water>.01&&reflectionPass<.5){
     float wave=noise3(vec3(p.xz*vec2(.062,.21),time*.14))-.5;
+#ifdef TIER_LOW
+    vec3 nw=normalize(vec3(wave*.085,1.,wave*.055));
+#else
     float ripple=noise3(vec3(p.xz*.72,time*.45))-.5;
     vec3 nw=normalize(vec3(wave*.095,1.,ripple*.075));
+#endif
     vec3 reflected=reflect(rd,nw);
     float spec=pow(max(0.,dot(reflected,sun)),450.);
     vec3 lake=mix(color*vec3(.76,1.04,1.13),airColor(reflected),.075+.59*pow(1.-abs(rd.y),4.));
@@ -299,7 +329,7 @@ void main(){
   }
   if(lowPower<.5&&water<.05&&p.y<2680.)color=pasture(materialPos,surfaceNormal,turfScale,dist,raw,color,(1.-shadow)*(1.-.74*precip.x));
   color*=mix(vec3(1.),vec3(.711,.93,1.58),night);
-  color+=cityLights(p,n,dist,water,raw);
+  if(night>.004||dusk>.18)color+=cityLights(p,n,dist,water,raw);
   color=runwaySurface(color,p,dist,rd,shadow);
   color=planeLighting(color,p);
   if(pulse>.001)color+=vec3(.36,.48,.99)*pulse*exp(-length(bolt-p)*.00061);
@@ -309,22 +339,31 @@ void main(){
   vec4 atmospheric=cloudAtmosphere(color,vpos,sky,cloudRange);
   atmospheric.rgb+=vec3(.067,.085,.112)*alpenglow*exp(-abs(p.y-1330.)/490.)*smoothstep(1400.,9300.,dist)*(1.-atmospheric.a);
   // Thin, wind-advected ribbons of mist drift across saddles at dusk.
+#ifndef TIER_LOW
   if(lowPower<.5 && alpenglow>.015 && dist>2600. && frontMotion.w==0. && waterLine<-1000.){
     float depth=0.;
     vec3 wind=vec3(windAxis.x,0.,windAxis.y)*time*windSpeed;
     float reach=min(dist,21000.);
-    for(int j=0;j<5;j++){
-      vec3 w=eye+vpos*((float(j)+.51)*.2*reach/dist)-wind;
+#ifdef TIER_MAX
+    const int mistSteps=7;
+#else
+    const int mistSteps=5;
+#endif
+    for(int j=0;j<mistSteps;j++){
+      vec3 w=eye+vpos*((float(j)+.51)/(float(mistSteps))*reach/dist)-wind;
       float field=noise3(w*vec3(.00042,.00086,.00053));
       float height=w.y-1880.-(field-.5)*1130.;
       float layer=1.-smoothstep(40.,311.,abs(height));
       if(layer>0.)depth+=layer*smoothstep(.52,.829,field+.17*(noise3(w*.0027)-.5));
     }
-    float amount=(1.-exp(-reach*depth*.000057))*alpenglow*(1.-atmospheric.a);
+    float amount=(1.-exp(-reach*depth*(.000057*5./float(mistSteps))))*alpenglow*(1.-atmospheric.a);
     atmospheric.rgb=mix(atmospheric.rgb,mix(vec3(.475,.592,.756),vec3(1.,.71,.559),smoothstep(-.2,.78,dot(rd,sun))),amount*.78);
   }
+#endif
   frag=vec4(atmospheric.rgb,1.-water*(1.-atmospheric.a));
 }`
+  )
+}
 const rainFrag = `
 uniform float time,rain,inCabin,slipstream,light,pulse,night;
 in vec2 uv;
@@ -405,12 +444,24 @@ export class AtmosphereCore {
     this.frame = 0
     this.snowCover = null
     this.cumulusRequested = false
+    const initialTier = lowPower ? 'low' : 'std'
     this.loadTowns = townLights(gl, lowPower)
-    this.sky = program(gl, full, viewGLSL + cloudShader)
+    this._skyPrograms = {
+      [initialTier]: program(gl, full, viewGLSL + buildCloudShader(initialTier)),
+    }
+    this._groundPrograms = {
+      [initialTier]: program(gl, groundVert, buildGroundFrag(initialTier)),
+    }
+    this._activeTier = initialTier
+    this.sky = this._skyPrograms[initialTier]
     this.backdrop = program(gl, full, backdrop)
     this.layers = new CloudPass(gl, full, this.sky)
     this.cloudBudget = new CloudBudget(gl)
-    this.ground = program(gl, groundVert, groundFrag)
+    this.ground = this._groundPrograms[initialTier]
+    this._lastCloudRev = ''
+    this._lastCloudEye = new Float32Array(3)
+    this._lastCloudF = new Float32Array(3)
+    this._lastCloudValid = false
     fractureTexture(gl, lowPower ? 128 : 256)
     this.drops = program(gl, full, rainFrag)
     this._uniforms = /** @type {any} */ ({})
@@ -583,6 +634,22 @@ export class AtmosphereCore {
     gl.activeTexture(gl.TEXTURE0)
     const floor = valleyFloor(world.grid, cam.pos)
     const lightState = lighting(settings, floor, this._lightOut)
+    const qTier = getQualityTier(settings.quality)
+    const wantedTier = qTier.shaderTier
+    if (!this._groundPrograms[wantedTier]) {
+      this._groundPrograms[wantedTier] = program(gl, groundVert, buildGroundFrag(wantedTier), true)
+    }
+    if (!this._skyPrograms[wantedTier]) {
+      this._skyPrograms[wantedTier] = program(gl, full, viewGLSL + buildCloudShader(wantedTier), true)
+    }
+    const wantG = this._groundPrograms[wantedTier]
+    const wantS = this._skyPrograms[wantedTier]
+    if (wantG.ready() && wantS.ready()) {
+      this.ground = wantG
+      this.sky = wantS
+      this.layers.shader = wantS
+      this._activeTier = wantedTier
+    }
     if (settings.quality > 0) this.ensureHighQuality()
     if (lightState.dusk > 0.05 || lightState.night > 0.05) this.loadTowns?.()
     const { sun } = lightState
@@ -766,12 +833,39 @@ export class AtmosphereCore {
       uniforms.columnPlane = this._defaultZero4
       uniforms.columnWind = this._defaultZero2
     }
-    const scale =
-      [0.36, 0.44, 0.56][settings.quality] *
-      this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
+    if (this.lowPower && qTier.id === 0) {
+      uniforms.steps = qTier.cloudStepsLow
+    }
+    const cloudScaleBase = this.lowPower && qTier.id === 0 ? qTier.cloudScaleLow : qTier.cloudScale
+    const scale = cloudScaleBase * this.cloudBudget.begin(settings.quality, uniforms.cover > 0.05, time)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
-    this.layers.render(uniforms, w, h, revision)
+    const canReuseClouds =
+      this.lowPower &&
+      qTier.id === 0 &&
+      this._lastCloudValid &&
+      this._lastCloudRev === revision &&
+      (this.frame & 1) === 1 &&
+      Math.hypot(
+        cam.pos[0] - this._lastCloudEye[0],
+        cam.pos[1] - this._lastCloudEye[1],
+        cam.pos[2] - this._lastCloudEye[2],
+      ) < 3.2 &&
+      cam.f[0] * this._lastCloudF[0] + cam.f[1] * this._lastCloudF[1] + cam.f[2] * this._lastCloudF[2] >
+        0.9996
+    if (canReuseClouds) {
+      this.layers.history.bind()
+    } else {
+      this.layers.render(uniforms, w, h, revision)
+      this._lastCloudRev = revision
+      this._lastCloudEye[0] = cam.pos[0]
+      this._lastCloudEye[1] = cam.pos[1]
+      this._lastCloudEye[2] = cam.pos[2]
+      this._lastCloudF[0] = cam.f[0]
+      this._lastCloudF[1] = cam.f[1]
+      this._lastCloudF[2] = cam.f[2]
+      this._lastCloudValid = true
+    }
     this.cloudBudget.end()
     if (settings.quality && this.surfaces) this.surfaces()
     uniforms.motionBlur = settings.motionBlur

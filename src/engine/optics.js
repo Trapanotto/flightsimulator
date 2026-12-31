@@ -125,7 +125,7 @@ void main(){
       float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588*mod(frame,8.),vec2(.06711056,.00583715))))-.5;
       vec4 surface=vec4(0.);
       float total=0.;
-      int span=traceSteps>30.?3:2;
+      int span=traceSteps>48.?4:traceSteps>30.?3:2;
       for(int i=-span;i<=span;i++){
         float s=(float(i)+jitter)*.5;
         vec2 across=vec2(-ahead.y,ahead.x)*(fract(float(i)*.618+jitter+.5)-.5)*.5;

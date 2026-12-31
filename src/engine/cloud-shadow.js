@@ -1,5 +1,6 @@
 import { program } from './gl.js'
 import { cloudDensity } from './weather.js'
+import { getQualityTier } from '../core/quality.js'
 
 // Optical thickness in four height bands along the sunlight direction.
 // A texel is a column of the actual advected 3D cloud field, not a second
@@ -57,10 +58,13 @@ export class CloudShadow {
   }
   update(u, q, revision) {
     const gl = this.gl
+    const tier = getQualityTier(q)
+    const maxTex =
+      (typeof gl.getParameter === 'function' && Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) || 4096
     const use = q > 0 && u.cover > 0.05 && u.night < 0.99
-    const size = q === 2 ? 512 : 256
-    const radius = q === 2 ? 20480 : 19200
-    const steps = q === 2 ? 5 : 3
+    const size = Math.min(maxTex, tier.cloudShadowSize)
+    const radius = tier.cloudShadowRadius
+    const steps = tier.cloudShadowSteps
     const grid = (2 * radius) / size
     const anchor = (v) => Math.round(v / grid) * grid
     const advance = u.frontMotion[3] > 0 ? u.frontMotion[2] : u.windSpeed * u.time
@@ -121,7 +125,7 @@ export class CloudShadow {
       } else {
         if (
           !this.job &&
-          (age > (q === 2 ? 0.65 : 1.0) ||
+          (age > tier.cloudShadowAge ||
             Math.abs(advance - this.advance) > 45 ||
             Math.hypot(this.plane[0] - x, this.plane[1] - z) > 750)
         ) {

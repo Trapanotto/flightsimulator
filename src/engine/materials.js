@@ -15,10 +15,9 @@ export const surfaces = {
   wood: 7,
 }
 const size = 512
-// One program per surface. In a single program the compiler would expand all
-// eight patterns for every lookup and take many seconds.
-const synthesis = (layer) => `
-const int layer=${layer};
+// One unified parameterized synthesis program (saves 7 WebGL2 program links at boot).
+const synthesisUnified = `
+uniform int layer;
 in vec2 uv;
 out vec4 frag;
 float hash(vec2 p){
@@ -111,7 +110,7 @@ void main(){
 }`
 const steepness = [3.2, 1.4, 2, 2, 2, 2, 2.4, 2]
 export function surfaceMaps(gl, full) {
-  const patterns = steepness.map((_, i) => program(gl, full, synthesis(i))),
+  const pattern = program(gl, full, synthesisUnified),
     relief = program(gl, full, slopes)
   const tex = gl.createTexture(),
     frame = gl.createFramebuffer(),
@@ -143,7 +142,7 @@ export function surfaceMaps(gl, full) {
     gl.viewport(0, 0, size, size)
     for (let i = 0; i < layers; i++) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, heights, 0)
-      patterns[i].use({})
+      pattern.use({ layer: i })
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, i)
       relief.use({ heights: 0, steep: steepness[i] })

@@ -5,6 +5,11 @@
   },
   "include": [
     "src/types.d.ts",
+    "src/core/camera-rig.js",
+    "src/core/hardware.js",
+    "src/core/input-router.js",
+    "src/core/module-loader.js",
+    "src/core/quality.js",
     "src/aircraft/c172-layout.js",
     "src/aircraft/cj4-layout.js",
     "src/aircraft/dial-drive.js",

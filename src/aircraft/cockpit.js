@@ -693,9 +693,13 @@ export class Cockpit {
             ? app.flight.systems.tbm
               ? 20
               : 15
-            : app.flight.systems.tbm
-              ? 25
-              : 18
+            : q >= 3
+              ? app.flight.systems.tbm
+                ? 50
+                : 36
+              : app.flight.systems.tbm
+                ? 25
+                : 18
       this.next = ts + 1000 / hz
     }
   }

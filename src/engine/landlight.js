@@ -1,5 +1,6 @@
 import { program } from './gl.js'
 import { speciesGLSL } from '../world/forest-species.js'
+import { getQualityTier } from '../core/quality.js'
 
 const shadowFragment = `
 uniform float opacity;
@@ -47,14 +48,36 @@ void main(){
  vec2 at=mix(crown,cone,pine)*tree.w;
  projectSun(tree.xyz+vec3(0.,mix(.56,.13,pine)*tree.w,0.)+right*at.x+up*at.y);
 }`
-export const landscapeGLSL = `
-uniform highp sampler2DShadow microSun,nearSun,farSun;
-uniform mat3 sunBasis;
-uniform vec3 focusM,focusA,focusB;
-uniform vec3 areas;
-uniform float shadowPass;
-float shadeLevel(highp sampler2DShadow atlas,vec3 q,float radius,float bias){
- vec3 tc=.5+vec3(q.xy*(.5/radius),(-q.z-bias)/66000.);
+/**
+ * Build tier-specialized cascaded shadow GLSL.
+ * - `low`: zero shadow samplers, instant constant 0 return for mobile/weak GPUs
+ * - `std`: 8-tap IGN-rotated Poisson disk PCF (Hoch & Ultra)
+ * - `max`: 12-tap IGN-rotated Vogel-spiral PCF with smoother penumbras (Referenz)
+ * @param {'low' | 'std' | 'max'} [tier]
+ */
+export function buildLandscapeGLSL(tier = 'std') {
+  if (tier === 'low') {
+    return `
+float landShadow(vec3 p,vec3 n){return 0.;}`
+  }
+  const maxTier = tier === 'max'
+  const taps = maxTier
+    ? `
+ vec2 texel=1.35/vec2(textureSize(atlas,0));
+ float angle=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float ca=cos(angle),sa=sin(angle);
+ mat2 rot=mat2(ca,-sa,sa,ca);
+ const vec2 disk[12]=vec2[12](
+  vec2(.2041,.0000),vec2(-.2604,.2364),vec2(.0391,-.4492),vec2(.3217,.4215),
+  vec2(-.5869,.0718),vec2(.4482,-.4691),vec2(-.0882,.6932),vec2(-.4143,-.6181),
+  vec2(.7823,.1514),vec2(-.7496,.3775),vec2(.3374,-.8116),vec2(-.0427,.9544)
+ );
+ float visibility=0.;
+ for(int i=0;i<12;i++){
+  visibility+=texture(atlas,tc+vec3(rot*disk[i]*texel,0.));
+ }
+ return (1.-visibility/12.)*(1.-smoothstep(.795,.983,max(abs(q.x),abs(q.y))/radius));`
+    : `
  vec2 texel=1.2/vec2(textureSize(atlas,0));
  // 8-tap Interleaved-Gradient-Noise rotated Poisson disk PCF for smooth penumbras.
  float angle=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -68,7 +91,15 @@ float shadeLevel(highp sampler2DShadow atlas,vec3 q,float radius,float bias){
  for(int i=0;i<8;i++){
   visibility+=texture(atlas,tc+vec3(rot*disk[i]*texel,0.));
  }
- return (1.-visibility*.125)*(1.-smoothstep(.795,.983,max(abs(q.x),abs(q.y))/radius));
+ return (1.-visibility*.125)*(1.-smoothstep(.795,.983,max(abs(q.x),abs(q.y))/radius));`
+  return `
+uniform highp sampler2DShadow microSun,nearSun,farSun;
+uniform mat3 sunBasis;
+uniform vec3 focusM,focusA,focusB;
+uniform vec3 areas;
+uniform float shadowPass;
+float shadeLevel(highp sampler2DShadow atlas,vec3 q,float radius,float bias){
+ vec3 tc=.5+vec3(q.xy*(.5/radius),(-q.z-bias)/66000.);${taps}
 }
 float landShadow(vec3 p,vec3 n){
  if(shadowPass<.5)return 0.;
@@ -88,6 +119,8 @@ float landShadow(vec3 p,vec3 n){
  if(wm>=1.)nearBlend=a;
  return clamp(nearBlend+b*smoothstep(.76,.95,w),0.,1.)*(1.-rain*.72);
 }`
+}
+export const landscapeGLSL = buildLandscapeGLSL('std')
 export class SunMaps {
   constructor(gl) {
     this.gl = gl
@@ -145,12 +178,15 @@ export class SunMaps {
     sunBasis[6] = rz
     sunBasis[7] = uz
     sunBasis[8] = sz
+    const tier = getQualityTier(quality)
+    const maxTex =
+      (typeof gl.getParameter === 'function' && Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))) || 4096
     const agl = cam.pos[1] - ground
-    const useMicro = quality > 0 && agl < 180
+    const useMicro = quality > 0 && agl < (tier.id >= 3 ? 260 : 180)
     const areas = this._areas
-    areas[0] = useMicro ? 65 : 0.001
-    areas[1] = quality === 2 ? 940 : 810
-    areas[2] = 13200
+    areas[0] = useMicro ? tier.shadowMicroArea : 0.001
+    areas[1] = tier.shadowNearArea
+    areas[2] = tier.shadowFarArea
     const now = performance.now()
     const result = this._result
     result.shadowPass = +!!quality
@@ -159,7 +195,7 @@ export class SunMaps {
       const map = this.maps[i],
         radius = areas[i]
       if (i === 0 && !useMicro && map.size > 0) {
-        if (map.size > 1 && agl > 260) {
+        if (map.size > 1 && agl > (tier.id >= 3 ? 340 : 260)) {
           gl.activeTexture(gl.TEXTURE0 + map.unit)
           gl.bindTexture(gl.TEXTURE_2D, map.tex)
           gl.texImage2D(
@@ -178,7 +214,7 @@ export class SunMaps {
         result.focusM = map.center
         continue
       }
-      const size = !quality ? 1 : i === 0 ? (quality === 2 ? 1536 : 1024) : quality === 2 ? 2048 : 1280
+      const size = Math.min(maxTex, !quality ? 1 : i === 0 ? tier.shadowMicroSize : tier.shadowMainSize)
       const gap = (2 * radius) / size
       const axis = cam.f
       const fDist = i === 0 ? radius * 0.25 : radius * 0.23

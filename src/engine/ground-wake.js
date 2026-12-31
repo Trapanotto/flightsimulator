@@ -378,7 +378,9 @@ export class GroundWake {
     }
     this.samples.length = 0
     if (this.parts.length) {
-      const limit = [790, 1690, 2760][quality]
+      const limit = [790, 1690, 2760, 3800][
+        quality === 3 ? 3 : quality === 2 ? 2 : quality === 1 ? 1 : 0
+      ]
       if (this.parts.length > limit) this.parts.splice(0, this.parts.length - limit)
       let next = 0
       for (const p of this.parts) {

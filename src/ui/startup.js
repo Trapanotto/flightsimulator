@@ -12,6 +12,7 @@ let graphics = 0
 let coverage = 0
 let shown = 0
 let painted = 0
+let lastYield = 0
 
 function report(label, state = 'loading') {
   if (failed) return
@@ -36,6 +37,9 @@ export function prepare(fraction, label = 'Grafik wird vorbereitet') {
   // A warning stays while the remaining shaders are compiled.
   if (blocked) report('Geodaten eingeschränkt', 'warning')
   else report(label)
+  const now = performance.now()
+  if (fraction < 1 && now - lastYield < 6) return Promise.resolve()
+  lastYield = now
   // Keep the selection usable between shader batches.
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 }

@@ -1,3 +1,5 @@
+import { QUALITY_TIERS, clampQuality } from '../core/quality.js'
+
 // Resolution that follows the device. A phone slows down when it gets warm;
 // fewer pixels keep the controls responsive without another quality level.
 const slow = 1000 / 38
@@ -5,7 +7,8 @@ const quick = 1000 / 55
 const smallest = 0.48
 
 export class Pacer {
-  constructor() {
+  constructor(windowFrames = 45) {
+    this.windowFrames = Math.max(15, windowFrames)
     this.scale = 1
     this.floor = 0
     /** @type {{ from: number, before: number } | null} */
@@ -42,7 +45,7 @@ export class Pacer {
       return this.scale
     }
     this.sum += ms
-    if (++this.count < 45) return this.scale
+    if (++this.count < this.windowFrames) return this.scale
     const mean = this.sum / this.count
     this.sum = this.count = 0
     if (this.trial) {
@@ -107,11 +110,10 @@ export function graphicsName(gl) {
 export function handheld(match = (q) => matchMedia(q).matches) {
   return match('(pointer: coarse)') && !match('(any-pointer: fine)')
 }
-const widths = [1280, 2240, 3840]
-const pixels = [0.64e6, 1.85e6, 3.7e6]
 // Device pixels per CSS pixel. Upright phones are limited by their area.
 export function renderScale({ width, height, density, quality, mobile, pace = 1 }) {
-  let limit = Math.min(density, widths[quality] / width)
-  if (mobile) limit = Math.min(limit, Math.sqrt(pixels[quality] / (width * height)))
+  const tier = QUALITY_TIERS[clampQuality(quality)]
+  let limit = Math.min(density, tier.maxWidth / width)
+  if (mobile) limit = Math.min(limit, Math.sqrt(tier.mobilePixels / (width * height)))
   return limit * pace
 }

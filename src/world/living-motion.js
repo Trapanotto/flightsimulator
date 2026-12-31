@@ -430,7 +430,7 @@ export class LocalLife {
         }
     }
     if (cy > 4400) return actors
-    let budget = [0, 19, 39][s.quality]
+    let budget = [0, 19, 39, 56][s.quality === 3 ? 3 : s.quality === 2 ? 2 : s.quality === 1 ? 1 : 0]
     for (const path of network.active) {
       if (budget <= 0) break
       if (path.kind > 1 || path.bridge || path.length < 40) continue

@@ -1,5 +1,6 @@
 import { program } from './gl.js'
 import { sub, clamp } from './math.js'
+import { getQualityTier } from '../core/quality.js'
 import {
   blockPass,
   blurPass,
@@ -193,7 +194,7 @@ void main(){
 const develop = `
 in vec2 uv;
 uniform highp sampler2D source,halo,meterMap;
-uniform float night;
+uniform float night,casStrength,anamorphic;
 out vec4 frag;
 vec3 agxContrast(vec3 x){
  vec3 x2=x*x;
@@ -229,6 +230,12 @@ void main(){
  // combining light levels, then develop with AgX filmic tonemapping.
  vec3 radiance=base*base;
  vec3 glow=textureLod(halo,tc,0.).rgb;
+ if(anamorphic>.001){
+   vec2 shift=vec2(14./vec2(textureSize(halo,0)).x,0.);
+   vec3 streak=.5*(textureLod(halo,tc+shift,0.).rgb+textureLod(halo,tc-shift,0.).rgb);
+   float flare=max(0.,dot(streak,vec3(.2126,.7152,.0722))-.08);
+   glow+=streak*vec3(1.15,.94,.72)*flare*anamorphic;
+ }
  radiance+=glow*mix(.11,.3,night);
  // Natural light fall-off towards the corners of a wide lens.
  radiance*=1.-.075*dot(uv,uv);
@@ -242,16 +249,23 @@ void main(){
  // Blend display-encoded AgX directly in display space (no double gamma).
  vec3 agx=agxTonemap(linearLit*1.12);
  vec3 x=mix(shouldered,agx,.68);
- // A mild, band-limited local contrast correction recovers terrain
- // detail after accumulation. Cap it to avoid ringing near silhouettes.
+ // Band-limited local contrast recovery plus Contrast-Adaptive Sharpening (CAS)
+ // reusing the same 4 neighbor taps so silhouettes never ring.
  float y=dot(x,vec3(.2126,.7152,.0722));
  vec2 texel=1./vec2(textureSize(source,0));
- vec3 blur=textureLod(source,tc+texel*vec2(1.6,.35),0.).rgb+
-           textureLod(source,tc-texel*vec2(1.6,.35),0.).rgb+
-           textureLod(source,tc+texel*vec2(-.35,1.6),0.).rgb+
-           textureLod(source,tc-texel*vec2(-.35,1.6),0.).rgb;
- float band=dot(base-.25*blur,vec3(.2126,.7152,.0722));
- float relief=clamp(.26*band,-.021,.021);
+ vec3 s0=textureLod(source,tc+texel*vec2(1.6,.35),0.).rgb;
+ vec3 s1=textureLod(source,tc-texel*vec2(1.6,.35),0.).rgb;
+ vec3 s2=textureLod(source,tc+texel*vec2(-.35,1.6),0.).rgb;
+ vec3 s3=textureLod(source,tc-texel*vec2(-.35,1.6),0.).rgb;
+ vec3 lw=vec3(.2126,.7152,.0722);
+ vec3 blur=s0+s1+s2+s3;
+ float bY=dot(base,lw);
+ float n0=dot(s0,lw),n1=dot(s1,lw),n2=dot(s2,lw),n3=dot(s3,lw);
+ float band=bY-.25*dot(blur,lw);
+ float mnY=min(bY,min(min(n0,n1),min(n2,n3)));
+ float mxY=max(bY,max(max(n0,n1),max(n2,n3)));
+ float casAmp=clamp(min(mnY,1.-mxY)/max(mxY,1e-4),0.,1.);
+ float relief=clamp((.26+casStrength*casAmp)*band,-.032,.032);
  float toe=smoothstep(.008,.16,y)*(1.-smoothstep(.28,.67,y));
  // On a clear day the whole sky fills the shade. Open it up without
  // lifting black or flattening the sunlit half of the picture.
@@ -351,7 +365,7 @@ export class CameraResponse {
     this._extractU = { source: 26, landscape: 6, night: 0, pixel: this._pixel }
     this._spreadU = { pyramid: 27, wider: 28, level: 0, share: 0, first: 0, fast: 0 }
     this._meterU = { pyramid: 27, priorMeter: 28, night: 0, resetMeter: 0, adapt: 0 }
-    this._devU = { source: 26, halo: 27, meterMap: 28, night: 0 }
+    this._devU = { source: 26, halo: 27, meterMap: 28, night: 0, casStrength: 0, anamorphic: 0 }
   }
   bind(unit, texture) {
     const gl = this.gl
@@ -428,8 +442,9 @@ export class CameraResponse {
   }
   // Water, reflections and light shafts of the landscape.
   world(shading, u, q, lit) {
+    const tier = getQualityTier(q)
     const [w, h] = u.viewport
-    const factor = q === 2 ? 3 : 4
+    const factor = tier.airDiv
     const air = this.target('air', Math.ceil(w / factor), Math.ceil(h / factor), false)
     const power =
       u.light * (1 - u.night) * (1 - 0.81 * u.rain) * (0.35 + 0.65 * Math.max(u.warmth, u.cover))
@@ -438,7 +453,7 @@ export class CameraResponse {
     if (shafts) {
       const au = Object.assign(this._airU, u)
       au.depthMap = 7
-      au.sampleCount = q === 2 ? 20 : 8
+      au.sampleCount = tier.airSamples
       this.draw(air, this.air, au)
     }
     this.bind(25, air.tex)
@@ -449,7 +464,7 @@ export class CameraResponse {
     const su = Object.assign(this._shadeU, u)
     su.sceneMap = 6
     su.depthMap = 7
-    su.traceSteps = q === 2 ? 39 : 18
+    su.traceSteps = tier.ssrSteps
     su.airPower = shafts ? power : 0
     su.scattering = 25
     this.draw(lt, shading, su)
@@ -532,12 +547,13 @@ export class CameraResponse {
       this.draw(half, this.half, this._halfU)
       this.bind(25, half.tex)
       const occU = this._occU
+      const tier = getQualityTier(q)
       this._halfExtent[0] = hw
       this._halfExtent[1] = hh
       occU.lens = u.lens
       occU.lamp = turn(u.view, u.sun)
-      occU.slices = q === 2 ? 3 : 2
-      occU.marches = q === 2 ? 10 : 5
+      occU.slices = tier.gtaoSlices
+      occU.marches = tier.contactMarches
       occU.phase = u.frame % 8
       occU.day = day
       this.draw(raw, this.occlusion, occU)
@@ -585,7 +601,7 @@ export class CameraResponse {
       this.bind(27, b.tex)
       picture = this.target('exposed', w, h)
       const blurU = this._blurU
-      blurU.taps = q === 2 ? 12 : 8
+      blurU.taps = getQualityTier(q).motionBlurTaps
       blurU.phase = u.frame % 8
       this.draw(picture, this.blur, blurU)
       this.bind(26, picture.tex)
@@ -632,9 +648,10 @@ export class CameraResponse {
     this.bind(27, pyramid.tex)
     gl.generateMipmap(gl.TEXTURE_2D)
     let wider = null
-    const maxLevel = q === 2 ? bloomLevels.length - 1 : Math.min(3, bloomLevels.length - 1)
+    const tier = getQualityTier(q)
+    const maxLevel = tier.bloomMaxLevel
     const spreadU = this._spreadU
-    spreadU.fast = +(q < 2)
+    spreadU.fast = +tier.bloomFast
     for (let level = maxLevel; level >= 0; level--) {
       const next = this.target('halo' + level, Math.max(1, bw >> level), Math.max(1, bh >> level))
       if (wider) this.bind(28, wider.tex)
@@ -657,6 +674,8 @@ export class CameraResponse {
     gl.viewport(0, 0, w, h)
     const devU = this._devU
     devU.night = u.night
+    devU.casStrength = tier.casStrength
+    devU.anamorphic = tier.anamorphicFlare
     this.develop.use(devU)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.activeTexture(gl.TEXTURE0)
