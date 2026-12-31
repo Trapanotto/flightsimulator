@@ -3,238 +3,409 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#121b28" />
-    <title>Trapanotto Flight Simulator · Schweiz</title>
-    <link rel="icon" href="/trapanotto.svg" />
-    <link rel="stylesheet" href="/src/ui/style.css" />
-    <link rel="stylesheet" href="/src/ui/startup.css" />
-    <link rel="stylesheet" href="/src/ui/departures.css" />
-    <link rel="stylesheet" href="/src/ui/flight-menu.css" />
+    <title>Trapanotto Flight Simulator</title>
+    <meta
+      name="description"
+      content="Fliegen über den echten Schweizer Alpen, direkt im Browser. Ohne Installation, auf Telefon und Computer."
+    />
+    <meta name="theme-color" content="#2c5684" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Trapanotto" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link vite-ignore rel="preload" href="h/root.bin" as="fetch" crossorigin />
+    <link vite-ignore rel="preload" href="h/index.bin" as="fetch" crossorigin />
+    <link vite-ignore rel="preload" href="overview.webp" as="fetch" crossorigin />
+    <link rel="preconnect" href="https://wmts.geo.admin.ch" crossorigin />
+    <link vite-ignore rel="manifest" href="manifest.webmanifest" />
+    <link vite-ignore rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link vite-ignore rel="apple-touch-icon" href="icon-180.png" />
+    <style>
+      :root {
+        --red: #d8232a;
+        --l: max(24px, env(safe-area-inset-left));
+        --r: max(24px, env(safe-area-inset-right));
+        --t: max(16px, env(safe-area-inset-top));
+        --b: max(20px, env(safe-area-inset-bottom));
+        --sky: #2c5684, #7fa9cc 42%, #d5e3ea 62%;
+        --far: #8fabc0;
+        --mid: #56758a;
+        --near: #1f3a40;
+        color-scheme: dark;
+      }
+      [data-time='morning'] {
+        --sky: #3c5c8c, #c3a7ae 44%, #f6d3b0 62%;
+        --far: #a692a6;
+        --mid: #63617f;
+        --near: #232c44;
+      }
+      [data-time='evening'] {
+        --sky: #26365f, #a5718a 44%, #f0a878 62%;
+        --far: #84607f;
+        --mid: #453d61;
+        --near: #171b31;
+      }
+      *,
+      ::before,
+      ::after {
+        box-sizing: border-box;
+        margin: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        background: linear-gradient(var(--sky));
+        color: #fff;
+        font:
+          400 16px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button {
+        background: none;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      :focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      #ridges {
+        position: absolute;
+        height: 100%;
+        width: max(100%, 95vh);
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      #scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #scene {
+        opacity: 0;
+        transition: opacity 1.1s;
+        outline: none;
+      }
+      .ready #scene {
+        opacity: 1;
+      }
+      .glyph {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+      }
+      .glyph svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        filter: drop-shadow(0 0 1px #04101cb3) drop-shadow(0 0 5px #04101ca6);
+      }
+      #menu {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: var(--t) var(--r) var(--b) var(--l);
+        text-shadow: 0 0 14px #04101c66;
+        background:
+          linear-gradient(#04101c8f, #04101c85 calc(var(--t) + 26px), #04101c00 220px),
+          linear-gradient(to top, #04101cd6, #04101c99 38%, #04101c00 84%);
+        touch-action: none;
+      }
+      h1 {
+        position: absolute;
+        top: var(--t);
+        left: var(--l);
+        font-size: 15px;
+        line-height: 44px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      h1::before {
+        content: '';
+        display: inline-block;
+        width: 13px;
+        height: 11px;
+        margin-right: 9px;
+        background: var(--red);
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+      }
+      h1 span {
+        font-weight: 400;
+      }
+      #gear {
+        position: absolute;
+        top: var(--t);
+        right: calc(var(--r) - 11px);
+      }
+      #where {
+        transition:
+          opacity 0.22s,
+          transform 0.22s;
+      }
+      #where.out {
+        opacity: 0;
+        transform: translateX(calc(var(--dir, 1) * -18px));
+      }
+      #region {
+        font-size: clamp(15px, 2.2vmin, 19px);
+        line-height: 44px;
+      }
+      h2 {
+        font-size: clamp(44px, min(16.2vw, 25vh), 156px);
+        font-weight: 200;
+        line-height: 1.02;
+        letter-spacing: -0.045em;
+        margin-left: -0.05em;
+        padding-bottom: 0.1em;
+        white-space: nowrap;
+      }
+      #arrows {
+        position: absolute;
+        right: calc(var(--r) - 11px);
+        bottom: calc(var(--b) + 34px);
+        display: flex;
+        gap: 4px;
+      }
+      #row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 36px;
+        margin-top: clamp(6px, 2vh, 22px);
+      }
+      #choices {
+        display: flex;
+        gap: 30px;
+        margin-right: auto;
+      }
+      #choices button {
+        min-width: 44px;
+        height: 44px;
+        text-align: left;
+        font-size: 17px;
+      }
+      #choices i {
+        display: flex;
+        gap: 3px;
+        margin-top: 5px;
+      }
+      #choices b {
+        width: 11px;
+        height: 1.5px;
+        background: #fff;
+        opacity: 0.4;
+        transition: opacity 0.2s;
+      }
+      #choices b.on {
+        opacity: 1;
+      }
+      #go {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      #fly {
+        height: 52px;
+        min-width: 148px;
+        padding: 0 34px;
+        border-radius: 26px;
+        background: var(--red);
+        font-size: 18px;
+        font-weight: 500;
+        text-shadow: none;
+        transition:
+          background 0.2s,
+          transform 0.12s;
+      }
+      #fly:active {
+        transform: scale(0.97);
+      }
+      #bar {
+        width: 88px;
+        height: 1px;
+        background: #ffffff4d;
+        transition: opacity 0.6s;
+      }
+      #bar i {
+        display: block;
+        height: 100%;
+        background: #fff;
+        transform: scaleX(0);
+        transform-origin: 0 0;
+        transition: transform 0.3s;
+      }
+      #bar.done {
+        opacity: 0;
+      }
+      #credit {
+        margin-top: 18px;
+        font-size: 11px;
+        line-height: 16px;
+        color: #ffffffd9;
+      }
+      #failed {
+        display: none;
+      }
+      .failed #failed {
+        display: block;
+      }
+      .failed #go {
+        display: none;
+      }
+      @media (hover: hover) {
+        #fly:hover {
+          background: #bf1a21;
+        }
+      }
+      @media (min-width: 700px) {
+        :root {
+          --l: max(44px, env(safe-area-inset-left));
+          --r: max(44px, env(safe-area-inset-right));
+        }
+        #go {
+          display: contents;
+        }
+        #fly {
+          order: -1;
+        }
+        #choices {
+          margin: 0;
+        }
+        #arrows {
+          bottom: calc(var(--b) + 38px);
+        }
+      }
+      @media (min-width: 1100px) {
+        :root {
+          --l: 64px;
+          --r: 64px;
+          --t: 36px;
+          --b: 36px;
+        }
+      }
+      @media (max-width: 699px) {
+        #arrows {
+          top: 0;
+          bottom: auto;
+        }
+        #place {
+          position: relative;
+        }
+        #arrows {
+          right: -11px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+          transition-duration: 0.01s !important;
+          animation-duration: 0.01s !important;
+        }
+      }
+    </style>
+    <script>
+      try {
+        var s = JSON.parse(localStorage.getItem('tfs-selection')) || {}
+        document.documentElement.dataset.time = s.time || 'day'
+      } catch (e) {}
+      // A cached page can point at bundles of an older release: fetch a fresh page once.
+      addEventListener(
+        'error',
+        function (e) {
+          if (!e.target || e.target.tagName !== 'SCRIPT') return
+          if (/[?&]r=/.test(location.search)) document.documentElement.classList.add('failed')
+          else location.replace(location.pathname + '?r=' + Date.now())
+        },
+        true,
+      )
+    </script>
+    <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <canvas hidden id="scene" aria-label="3D-Flugsimulator"></canvas>
-    <canvas id="instruments" hidden></canvas>
-    <div id="hud-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
-    <main id="hangar" inert>
-      <picture class="backdrop-wrap">
-        <source media="(max-width: 760px)" srcset="/alpine-valley-mobile.webp" type="image/webp" />
-        <source srcset="/alpine-valley.webp" type="image/webp" />
-        <img class="backdrop" src="/alpine-valley.jpg" fetchpriority="high" alt="" />
-      </picture>
-      <header>
-        <div class="brand">
-          <svg viewBox="0 0 84 48" aria-hidden="true">
-            <path fill="white" d="M2 5h80L69 16H51L40 44H27l11-28H15zm16 15h13l-3 7z" />
-            <path fill="#ff3345" d="M54 20h12L51 32z" /></svg
-          ><span>Trapanotto Flight Simulator</span>
+    <svg id="ridges" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+      <path
+        fill="var(--far)"
+        d="M0 560l60-30 50 22 70-62 44 34 60-70 58-88 34 50 28-18 62 88 54-34 70 60 66-96 48-54 40 62 54 30 60 66 72-34 70 40v474H0z"
+      />
+      <path
+        fill="var(--mid)"
+        d="M0 640l80-44 74 40 96-76 70 62 82 34 96-70 92 78 84-24 90-92 66 40 82 74 88-30v408H0z"
+      />
+      <path fill="var(--near)" d="M0 700l120 34 150 66 170 26 150-34 170-60 120-50 120-22v340H0z" />
+    </svg>
+    <canvas id="scene" tabindex="-1" aria-label="Flug über die Schweizer Alpen"></canvas>
+    <main id="menu">
+      <h1>Trapanotto <span>Flight Simulator</span></h1>
+      <button id="gear" class="glyph" aria-label="Einstellungen" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 8h9M18 8h3M3 16h3M12 16h9" />
+          <circle cx="15" cy="8" r="2.6" />
+          <circle cx="9" cy="16" r="2.6" />
+        </svg>
+      </button>
+      <div id="place">
+        <div id="where" aria-live="polite">
+          <p id="region">Berner Oberland</p>
+          <h2 id="name">Jungfrau</h2>
         </div>
-        <div class="toolbar">
-          <button id="career" aria-label="Karriere" title="Karriere und Landetraining">
-            <i data-icon="award"></i><span>Karriere</span>
+        <div id="arrows">
+          <button id="prev" class="glyph" aria-label="Vorheriger Ort">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7" /></svg>
           </button>
-          <button id="challenges" aria-label="Alpen-Parcours" title="3D Alpen-Parcours">
-            <i data-icon="flag"></i><span>Parcours</span>
+          <button id="next" class="glyph" aria-label="Nächster Ort">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7" /></svg>
           </button>
-          <button id="planner" aria-label="Flugplanung">
-            <i data-icon="route"></i><span>Flugplanung</span>
-          </button>
-          <button
-            class="round"
-            id="help"
-            data-icon="keyboard"
-            aria-label="Steuerung"
-            title="Steuerung (F1)"
-            aria-keyshortcuts="F1"
-          ></button>
-          <button
-            class="round"
-            id="sound"
-            title="Ton einschalten"
-            aria-label="Ton einschalten"
-            data-icon="mute"
-          ></button>
-          <button
-            class="round"
-            id="settings"
-            title="Einstellungen"
-            aria-label="Einstellungen"
-            data-icon="settings"
-          ></button>
-          <button
-            class="round"
-            id="fullscreen"
-            title="Vollbild"
-            aria-label="Vollbild"
-            data-icon="expand"
-          ></button>
         </div>
-      </header>
-      <div class="flight-setup">
-        <section class="departures setup-panel" aria-labelledby="departure-title">
-          <div class="departure-head">
-            <h1 id="departure-title">Startort</h1>
-            <span class="departure-count" role="status"></span>
-          </div>
-          <div class="departure-find">
-            <i data-icon="search"></i>
-            <input
-              id="departure-query"
-              title="Startort suchen (/)"
-              aria-keyshortcuts="/"
-              type="search"
-              placeholder="Ort, Region oder ICAO-Code"
-              aria-label="Startort suchen"
-              maxlength="70"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </div>
-          <div class="departure-modes" role="group" aria-label="Startorte">
-            <button id="map" data-kind="area" aria-pressed="true">Fluggebiete</button>
-            <button data-kind="port" aria-pressed="false">Flugplätze</button>
-            <button data-kind="tour" aria-pressed="false">Szenen</button>
-          </div>
-          <div class="departure-body">
-            <div class="departure-list"></div>
-            <button class="departure-search" hidden></button>
-            <div class="stack departure-results"></div>
-            <div class="tour-grid" hidden></div>
-          </div>
-        </section>
-        <section class="fleet-menu setup-panel" id="fleet" aria-labelledby="fleet-title">
-          <div class="departure-head">
-            <h2 id="fleet-title">Flugzeug</h2>
-            <span class="fleet-count" role="status"></span>
-          </div>
-          <div class="departure-find fleet-find">
-            <i data-icon="search"></i>
-            <input
-              type="search"
-              placeholder="Modell, Typ oder Kennzeichen"
-              aria-label="Flugzeug suchen"
-              maxlength="70"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </div>
-          <div class="fleet-grid"></div>
-        </section>
-        <section class="sky-menu setup-panel" aria-labelledby="weather-title">
-          <div class="departure-head">
-            <h2 id="weather-title">Wetter &amp; Zeit</h2>
-            <button
-              id="weather"
-              title="Wind und Wolken einstellen"
-              aria-label="Wetterdetails"
-              aria-haspopup="dialog"
-            >
-              <i data-icon="sliders"></i>Details
-            </button>
-          </div>
-          <div class="sky-grid" role="group" aria-label="Wetter wählen"></div>
-          <div class="sky-source">
-            <span class="live-report" role="status"></span>
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Livewetter übermittelt die gerundete Flugposition an Open-Meteo"
-              >Open-Meteo</a
-            >
-          </div>
-          <div id="daytime">
-            <label for="menu-hour"
-              >Tageszeit <output id="hour-display" for="menu-hour">14:30</output></label
-            >
-            <input
-              id="menu-hour"
-              type="range"
-              min="0"
-              max="23.75"
-              step="0.25"
-              value="14.5"
-              aria-label="Tageszeit"
-            />
-            <div class="hour-presets"></div>
-          </div>
-        </section>
       </div>
-      <div class="launchbar" role="group" aria-label="Flugeinstellungen">
-        <button class="field" id="start">
-          <i data-icon="takeoff"></i
-          ><span><small>Startposition</small><b id="position">In der Luft</b></span
-          ><i data-icon="down"></i>
-        </button>
-        <div class="flight-summary" role="status">
-          <span><i data-icon="pin"></i><b id="departure-name"></b></span>
-          <span><i data-icon="plane"></i><b id="aircraftName"></b></span>
-          <span><i id="wicon" data-icon="cloud"></i><b id="conditions"></b></span>
+      <script>
+        try {
+          var p = localStorage.getItem('tfs-label').split('|')
+          document.getElementById('name').textContent = p[0]
+          document.getElementById('region').textContent = p[1]
+        } catch (e) {}
+      </script>
+      <div id="row">
+        <div id="choices"></div>
+        <div id="go">
+          <button id="fly" aria-keyshortcuts="Enter">Fliegen</button>
+          <div id="bar" role="progressbar" aria-label="Landschaft wird geladen"><i></i></div>
         </div>
-        <button class="primary" id="fly" aria-keyshortcuts="Control+Enter Meta+Enter">
-          <span>Flug starten</span> <i data-icon="arrow"></i>
-        </button>
       </div>
-      <div id="startup">
-        <progress max="100" value="0" aria-label="Simulator laden"></progress>
-        <b class="percent" aria-hidden="true">0 %</b>
-        <span role="status">Simulator wird vorbereitet</span>
-      </div>
+      <p id="failed">Der Start ist fehlgeschlagen. Bitte die Seite neu laden.</p>
+      <p id="credit">Luftbild: swisstopo · Höhen: Copernicus DEM © DLR/Airbus, ESA</p>
+      <noscript>Dieser Flugsimulator braucht JavaScript und WebGL 2.</noscript>
     </main>
-    <div id="flightbar" hidden class="toolbar">
-      <button
-        class="round"
-        id="flightHelp"
-        data-icon="keyboard"
-        aria-label="Steuerung"
-        title="Steuerung (F1)"
-        aria-keyshortcuts="F1"
-      ></button>
-      <button
-        class="round"
-        id="pilot"
-        data-icon="pilot"
-        title="Pilot, Kabine und Ausstieg"
-        aria-label="Pilot, Kabine und Ausstieg"
-      ></button>
-      <button
-        class="round"
-        id="camera"
-        data-icon="camera"
-        title="Kamera (C)"
-        aria-label="Kamera"
-      ></button>
-      <button
-        class="round"
-        id="flightSound"
-        data-icon="sound"
-        title="Ton (O)"
-        aria-label="Ton"
-      ></button>
-      <button
-        class="round"
-        id="pause"
-        data-icon="pause"
-        title="Pause (Esc)"
-        aria-label="Pause"
-      ></button>
-    </div>
-    <div id="load" role="status" hidden>
-      <div class="spinner"></div>
-      <span>Landschaft wird geladen</span>
-    </div>
-    <div id="approach-aid" hidden><strong></strong><span></span><b></b><span></span><span></span></div>
-    <div id="toast" role="status" hidden></div>
-    <aside id="checklist" aria-label="Checkliste für das aktuelle Flugzeug" hidden></aside>
-    <aside id="course" aria-label="Übungsrunde Zürich" hidden><strong></strong><span></span></aside>
-    <div id="controlHint" role="tooltip" hidden></div>
-    <div id="error" hidden role="alert"></div>
-    <dialog id="panel"></dialog>
-    <a class="credit" href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener"
-      >© Daten: swisstopo, BAFU, BFE</a
-    >
-    <script type="module">
-      import { moduleError } from '/src/ui/startup.js'
-      import('/src/main.js').catch(moduleError)
-    </script>
   </body>
 </html>
