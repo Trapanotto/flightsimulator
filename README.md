@@ -45,7 +45,7 @@ npm start
 | `src/ui`, `src/audio` | Oberfläche und synthetischer Klang |
 | `scripts` | Vorberechnung der Höhendaten und Ringkurse |
 
-Das Format der Höhenkacheln steht in [FORMAT.md](src/world/FORMAT.md). Die Vorgängerversion liegt im Tag `v1-final`; der Ordner `docs` und `ENTWICKLUNGSPLAN.md` beziehen sich auf sie.
+Das Format der Höhenkacheln steht in [FORMAT.md](src/world/FORMAT.md). Die Vorgängerversion liegt samt ihrer Dokumentation im Tag `v1-final`.
 
 ## Daten
 

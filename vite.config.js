@@ -37,7 +37,7 @@ const dataVersion = {
 export default defineConfig({
   base: './',
   plugins: [preloadWorker, dataVersion],
-  server: { watch: { ignored: ['**/.playwright/**', '**/docs/**', '**/public/h/**'] } },
+  server: { watch: { ignored: ['**/.playwright/**', '**/public/h/**'] } },
   build: { target: 'es2022', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   worker: { format: 'es' },
 })
